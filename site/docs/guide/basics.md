@@ -468,6 +468,48 @@ fn main() uses console {
 ```error E0101
 ```
 
+### Documentation comments
+
+The comment lines directly above a function, record, variant, field or case are its documentation: an
+editor shows them on hover, and [`vo doc`](../tools/doc.md) prints them. There are no tags and no markup.
+Three kinds of line make up a documentation comment:
+
+- text describes the item, and lines that follow each other are one paragraph;
+- a `#` with nothing after it starts a new paragraph, and lists of items show only the first one;
+- a line that starts with `#` and five spaces is an example, written `EXPR is VALUE`. An item can have
+  several.
+
+```vo
+# Cents as units with two decimals.
+#
+# Negative amounts are not handled: format the sign yourself.
+#     money(1250) is "12.50"
+#     money(5) is "0.05"
+fn money(cents: int) -> str {
+    let rest = cents % 100;
+    if rest < 10 {
+        return str(cents / 100) + ".0" + str(rest);
+    }
+    return str(cents / 100) + "." + str(rest);
+}
+
+fn main() uses console {
+    print(money(1250));
+}
+```
+
+```output
+12.50
+```
+
+`vo doc main.vo money` prints the signature, both paragraphs and both examples.
+
+An example is checked, not only shown: [`vo test` runs every example](tests.md#examples-in-comments-are-tests)
+of the program as a test, so one that stopped being true fails. Because examples are code,
+[`vo query refs`](../tools/query.md) lists the names used in them and [`vo edit rename`](../tools/edit.md)
+renames them with the rest of the program. A blank line between a comment and the item below it ends the
+documentation: that comment describes nothing.
+
 ## Names
 
 Functions, variables, parameters, record fields and variant cases are `snake_case`; records and variants
