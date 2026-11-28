@@ -49,7 +49,9 @@ must equal, for each `vo` step: `$ LINE`, its stdout, `--- stderr`, its stderr, 
 Timings (`12ms)`, `"ms":12`) are masked as in run.sh. With VO_REPLAY_BIN set, `vo replay` steps run
 that build instead (tests/cross_replay.py).
 
-  steps.py [--accept] [--repeat N] [PATH...]
+  steps.py [--accept] [--repeat N] [--shard K/N] [PATH...]
+
+--shard K/N runs every Nth case starting from the Kth (make test runs the shards side by side).
 """
 import os
 import re
@@ -407,9 +409,14 @@ def main():
         i = args.index("--repeat")
         repeat = int(args[i + 1])
         del args[i:i + 2]
+    shard, of = 1, 1
+    if "--shard" in args:
+        i = args.index("--shard")
+        shard, of = map(int, args[i + 1].split("/"))
+        del args[i:i + 2]
     args = [a for a in args if a != "--accept"]
     passed = failed = 0
-    for case in cases(args or [os.path.join(ROOT, "tests", "cases")]):
+    for case in cases(args or [os.path.join(ROOT, "tests", "cases")])[shard - 1::of]:
         name = os.path.relpath(case, ROOT)
         if os.environ.get("VO_GC_STRESS") and os.path.exists(os.path.join(case, "stress-skip")):
             print("SKIP", name, "(output depends on collections)")  # as <case>.stress-every `skip` in run.sh

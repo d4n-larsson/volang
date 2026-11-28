@@ -1,0 +1,148 @@
+# Performance sweep (2026-11-28)
+
+A measured sweep at commit `cf66e79c` on x86-64 (12 cores), native `build/vo`: the runtime, `vo check`,
+the HTTP server and `make test`. Vendored code was not profiled on its own.
+
+**Result: 5 findings worth doing, 3 minor, 3 scaling limits that today's programs do not reach.**
+Finding 1 is done in part; see [Status](#status).
+
+The VM core needed nothing: the 10-million-iteration loop takes 38 ms, and the six `tests/speed` programs
+run 2 to 15 times faster than Python.
+
+## Method
+
+- **Profiles**: a sampling profiler over ptrace (leaf functions only), since `perf` is not permitted on
+  the machine.
+- **Runtime scaling**: 48 small programs, each run at N and 4N. A time ratio well above 4 means more than
+  linear.
+- **Checker scaling**: generated programs (many functions, records, tests, locals, generic calls), `vo
+  check` at N and 4N.
+- **Server**: `http.serve` answering a fixed body, `ab -c 16`, and `strace -c` for the system calls.
+- **`make test`**: one run with a timestamp on every output line.
+
+The three scripts were written for the sweep and are not in the repository.
+
+## Status
+
+| # | Finding | Status |
+|---|---|---|
+| 1 | `make test` wall time | partly done: 282 s to 265 s; see below |
+| 2 | One HTTP request per connection | open |
+| 3 | `for k, v in m` over a map | open |
+| 4 | Ordered collections compare through the general path | open |
+| 5 | Memory primitives work a byte at a time | open |
+| 6 to 8 | Minor | open |
+| 9 to 11 | Scaling limits | open, not needed yet |
+
+## Findings
+
+### 1. `make test` wall time
+
+Measured before: 282 s.
+
+| Phase | Before | Cause |
+|---|---|---|
+| `tests/run.sh` | 15 s | |
+| `tls-selftest` | 29 s | compiled Mbed TLS for three platforms, one after the other, on every run |
+| `math-selftest` | 4 s | |
+| `tests/run.sh --repeat 3` | 16 s | |
+| scripts, side by side | 140 s | as long as its longest script, `steps.py` (140 s) |
+| scripts that run alone | 68 s | `workers.py` 41 s, `stream.py` 18 s, `iteration.py` 9 s, `bits.py` 1 s |
+| examples, `diff_engines.py` | 9 s | |
+
+Done:
+
+- **`tls-selftest`**: each platform's test program and its output are make targets, built with `-j3` and
+  only when their sources change. 29 s to 0 s; 10 s after a change.
+- **`steps.py --shard K/N`** runs every Nth case; `make test` runs four shards (16 to 53 s each).
+- **`package_fetch.py`** runs once per group. Its `fuzz` group alone takes 115 s (2000 fetches in a
+  row) and is now the longest script.
+- **`run_scripts.py`**: the order of the slow scripts follows this run's measurements.
+
+Measured after: 265 s, every check passing.
+
+Left:
+
+- **`events.py --quick`** (74 s) starts late and ends 36 s after every other script. Starting it first
+  gives 232 s, but one run of three then failed `client/a socket a test left open is closed when that
+  test ends`. That case compares times recorded by two threads of the test's own server, so it is likely
+  the test and not vo; it needs a look before `events.py` moves.
+- **The `fuzz` group of `package_fetch.py`**: its 2000 fetches depend on each other (one project), so it
+  cannot be split as it is.
+- **The scripts that run alone** (68 s) time themselves and need an idle machine. `iteration.py` failed
+  its speed check once (60 ms against 64 ms) when it ran directly after the side-by-side phase instead of
+  after `workers.py`; the order is back as it was.
+
+### 2. One HTTP request per connection
+
+The server always answers `Connection: close`, and the client sends it. A server answering a fixed body
+gives 29,000 requests per second, each paying `accept4` and `close`. An HTTPS client pays a full TLS
+handshake per request. Both are recorded as `ponytail:` in `src/serve.c` and `std/http.vo`.
+
+**Fix**: keep-alive on both sides. The largest gain for servers and for clients of HTTPS APIs.
+
+### 3. `for k, v in m` over a map
+
+The loop takes a copy of the keys first (spec 046), then looks each key up.
+
+- About 57 ns per element, against about 3 ns for a list.
+- Taking the first key and leaving the loop costs O(n): 20,000 such loops take 589 ms, 80,000 take
+  10.9 s. The removed entries at the front of the entries array are also skipped one by one.
+
+**Fix**: keep each key's entry index in the copy and read the value by index while the entry is still
+that key. This fixes the cost per element. The first-key loop stays O(n) unless the copy is made lazily.
+
+### 4. Ordered collections compare through the general path
+
+| Operation | Cost |
+|---|---|
+| `ordered_map[int, int]` insert, 200,000 random keys | 580 ns each |
+| `priority_queue[int]` push and pop, 200,000 items | 320 ns per pair |
+
+More than half the time is `ccmp`, `value_cmp` and `rt_concrete`, called for every comparison.
+
+**Fix**: in `ccmp` (`src/rt_coll.c`), compare int and str keys directly when the collection has no
+comparison function. About twice as fast.
+
+### 5. Memory primitives work a byte at a time
+
+`mem_copy`, `mem_eq` and `str_cmp` (`src/text.c`), and `memcpy`, `memmove`, `memset` and `memcmp`
+(`src/vo_c.c`), which SQLite and Mbed TLS also use, are byte loops.
+
+| Operation | vo | Python |
+|---|---|---|
+| Copy (concatenating 32 MB strings) | 3.4 GB/s | 9 GB/s |
+| `find` without a match | 0.55 GB/s | 4.5 GB/s |
+| Comparing equal 1 MB strings | 1.4 GB/s | |
+
+`str_find_from` is 17% of `tests/speed/str_build.vo`.
+
+**Fix**: loops over 8-byte words in C. In `str_find_from`, look for the first byte before comparing the
+rest.
+
+### Minor
+
+6. **Reused pages**: `new_small_page` links every slot of a page into a free list each time the page is
+   reused: 7 to 9% of programs that allocate a lot (27% of a JSON round trip, which also pays the first
+   touch of new memory). Allocating from a fresh page by moving a pointer would avoid most of it.
+7. **`sort` of sorted input**: no check, so a sorted list of 400,000 ints costs 13 ms. One pass before
+   the sort answers it.
+8. **Clock reads are system calls** (a static binary has no vDSO). The server makes three per request.
+
+### Scaling limits
+
+`vo check` takes 71 ms for 25,000 lines and grows faster than linearly above that. The largest file of
+a real program so far has 493 lines.
+
+9. **Effects**: the fixpoint in `fx_file_end` passes over every call once per level of a call chain, and
+   `own_find` is a linear search: 20,000 functions take 511 ms.
+10. **Test names**: `check_tests_unique` compares every pair: 12,000 tests take 413 ms.
+11. **Locals**: `scope_find` is linear: 20,000 locals in one function take 1.8 s.
+
+## Checked, nothing found
+
+- Startup: 1 ms.
+- Console input and output: buffered, 29 `write` calls for 200,000 lines.
+- Regular expressions: programs are cached, a search skips to a byte a match can start with.
+- Linear, as they should be: JSON, `split`, `join`, records, variants, closures, the deque, map insert
+  and remove, `text.replace`, `chars`.

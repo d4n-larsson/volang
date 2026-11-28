@@ -183,13 +183,18 @@ SELFTEST_FLAGS = -std=gnu11 -O2 -static -w -ffp-contract=off -fno-strict-aliasin
 # Spec 019: the second TLS implementation of the interoperability tests (test-only), pinned by hash.
 tls-deps:
 	python3 -m pip install --quiet --no-deps --require-hashes --target build/py -r tests/tls/requirements.txt
-tls-selftest:
-	@mkdir -p build-selftest; for a in x86_64 aarch64 riscv64; do \
-	  c=$$([ $$a = $(HOST) ] && echo gcc || echo $$a-linux-gnu-gcc); \
-	  $$c $(SELFTEST_FLAGS) -o build-selftest/selftest-$$a tests/tls/selftest.c $(MBED_SRCS) || exit 1; \
-	  r=$$([ $$a = $(HOST) ] && echo "" || echo qemu-$$a); \
-	  $$r build-selftest/selftest-$$a > build-selftest/out-$$a || { cat build-selftest/out-$$a; exit 1; }; done; \
-	  cmp -s build-selftest/out-x86_64 build-selftest/out-aarch64 && cmp -s build-selftest/out-x86_64 build-selftest/out-riscv64 \
+# Each platform's test program and its output are files, rebuilt only when their sources change
+# (ponytail: the vendored headers are covered by VENDOR.md, which every vendoring rewrites).
+ST_ARCHS := x86_64 aarch64 riscv64
+build-selftest/selftest-%: tests/tls/selftest.c $(MBED_SRCS) $(MBED)/VENDOR.md src/tls_config.h src/tls_crypto_config.h Makefile
+	@mkdir -p build-selftest
+	$(if $(filter $*,$(HOST)),gcc,$*-linux-gnu-gcc) $(SELFTEST_FLAGS) -o $@ tests/tls/selftest.c $(MBED_SRCS)
+build-selftest/out-%: build-selftest/selftest-%
+	$(if $(filter $*,$(HOST)),,qemu-$*) $< > $@.tmp || { cat $@.tmp; exit 1; }
+	@mv $@.tmp $@
+.PRECIOUS: $(ST_ARCHS:%=build-selftest/selftest-%)
+tls-selftest: $(ST_ARCHS:%=build-selftest/out-%)
+	@cmp -s build-selftest/out-x86_64 build-selftest/out-aarch64 && cmp -s build-selftest/out-x86_64 build-selftest/out-riscv64 \
 	  || { echo "tls-selftest: outputs differ between platforms"; exit 1; }; \
 	  echo "tls-selftest: $$(grep -c ' ok$$' build-selftest/out-x86_64) checks passed, identical on x86_64, aarch64 and riscv64"
 lint-c:
@@ -223,7 +228,7 @@ grammars:
 # The constitution's quality gate: every check that exists so far.
 test: all
 	tests/run.sh
-	$(MAKE) -s --no-print-directory tls-selftest
+	$(MAKE) -s --no-print-directory -j3 tls-selftest
 	$(MAKE) -s --no-print-directory math-selftest
 	@for a in x86_64 aarch64 riscv64; do $(MAKE) -s --no-print-directory ARCH=$$a cm-noasm || exit 1; done
 	@! grep -n 'MBEDTLS_SSL_VERIFY_NONE\|MBEDTLS_SSL_VERIFY_OPTIONAL\|\*flags *=' src/tls.c || \
@@ -231,10 +236,10 @@ test: all
 	tests/run.sh --repeat 3 tests/cases/run tests/cases/effects tests/cases/func tests/cases/generic tests/cases/prop
 	python3 tests/run_scripts.py "fuzz.py --iterations 200 --seed 1" "fuzz.py --manifests 200 --seed 1" "fuzz.py --specs 300 --seed 1" spec_identity.py apply_fixes.py catalog.py ref_examples.py site_examples.py fmt_corpus.py \
 	  migrate.py migrate_056.py std_names.py libchange_rows.py message_style.py record_changes.py doc_conformance.py json_corpus.py packages_check.py time_check.py "scope_fuzz.py --iterations 300 --seed 1" "scope_calls.py --iterations 300 --seed 1" gc_bounds.py gc/baseline.py gc/timeout_check.py \
-	  steps.py json_stream.py https_interop.py "steps.py --repeat 3 tests/cases/trace tests/cases/replay" "fuzz_inputs.py --iterations 300 --seed 1" \
+	  "steps.py --shard 1/4" "steps.py --shard 2/4" "steps.py --shard 3/4" "steps.py --shard 4/4" json_stream.py https_interop.py "steps.py --repeat 3 tests/cases/trace tests/cases/replay" "fuzz_inputs.py --iterations 300 --seed 1" \
 	  math_vectors.py "bytes_fuzz.py --count 2000 --runs 200" "format_diff.py --quick" "regex_diff.py --quick" \
 	  "regex_fuzz.py --count 20000" "sqlite_scope.py --quick" "sqlite_fuzz.py --count 1000" sqlite_corpus.py structure_corpus.py "serve_workers.py --quick" "web_fuzz.py --quick" effect_sets_records.py \
-	  "const_equiv.py --count 300" const_records.py build_examples.py crypto_vectors.py mcp.py grammars.py lsp.py example_quiet.py tcp.py stream.py package_fetch.py package_git.py package_graphs.py strings.py bits.py decimals.py web_security.py iteration.py workers.py zones.py "events.py --quick" "scope_paths.py --count 300 --seed 1" "recorded_tests.py --quick" "operations.py --quick"
+	  "const_equiv.py --count 300" const_records.py build_examples.py crypto_vectors.py mcp.py grammars.py lsp.py example_quiet.py tcp.py stream.py "package_fetch.py --group fuzz" "package_fetch.py --group corpus" "package_fetch.py --group fetch" "package_fetch.py --group hostile" "package_fetch.py --group quiet" "package_fetch.py --group restore" "package_fetch.py --group effects" package_git.py package_graphs.py strings.py bits.py decimals.py web_security.py iteration.py workers.py zones.py "events.py --quick" "scope_paths.py --count 300 --seed 1" "recorded_tests.py --quick" "operations.py --quick"
 	@echo "== examples"; for m in examples/*/src/main.vo examples/*/*/src/main.vo; do d=$$(dirname $$(dirname $$m)); \
 	  (cd $$d && $(CURDIR)/bin/vo check src/main.vo >/dev/null && \
 	  if [ -d recordings/tests ]; then $(CURDIR)/bin/vo test --replay recordings/tests src/main.vo >/dev/null; else $(CURDIR)/bin/vo test src/main.vo >/dev/null; fi && for r in recordings/*.jsonl; do [ -f "$$r" ] || continue; \
