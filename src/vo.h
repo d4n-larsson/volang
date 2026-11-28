@@ -2866,6 +2866,12 @@ extern Vec *sel_diff_fns;
 extern void test_summary(long files);
 
 /* src/text.c */
+/* An 8-byte word at any address: the compiler picks loads and stores the platform allows. */
+typedef struct {
+    unsigned long v;
+} __attribute__((packed)) Word8;
+#define LD8(p) (((const Word8 *)(p))->v)
+#define ST8(p, x) (((Word8 *)(p))->v = (x))
 extern void mem_copy(char *dst, char *src, long n);
 extern int mem_eq(char *a, char *b, long n);
 extern long cstr_len(char *s);

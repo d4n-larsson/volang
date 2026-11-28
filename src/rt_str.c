@@ -117,12 +117,35 @@ Str *rt_slice_str(Str *s, long a, long b, Node *node)
     return str_new(s->data + a, b - a);
 }
 
+/* The offset of the first byte c in p[0..n), or n: 8 bytes at a time while none of them is c. */
+static long find_byte(const char *p, long n, char c)
+{
+    const unsigned long ones = 0x0101010101010101UL, highs = 0x8080808080808080UL;
+    unsigned long pat = (unsigned char)c * ones;
+    long i = 0;
+    for (; i + 8 <= n; i += 8) {
+        unsigned long x = LD8(p + i) ^ pat; /* a zero byte where p has c */
+        if ((x - ones) & ~x & highs) break;
+    }
+    while (i < n && p[i] != c) i++;
+    return i;
+}
+
 /* Byte offset of the first occurrence at or after from, or -1. */
 long str_find_from(Str *s, Str *sub, long from)
 {
     long last = s->len - sub->len; /* last start */
+    if (!sub->len) return from <= last ? from : -1;
     for (long i = from; i <= last; i++) {
-        long k = 0;
+        if (s->data[i] != sub->data[0]) { /* skip to the next place the first byte occurs */
+            long span = last + 1 - i;
+            if (span > BUDGET_UNITS) span = BUDGET_UNITS; /* the deadline is still checked on the way */
+            long skip = find_byte(s->data + i, span, sub->data[0]);
+            POLL(skip);
+            i += skip - 1;
+            continue;
+        }
+        long k = 1;
         while (k < sub->len && s->data[i + k] == sub->data[k]) k++;
         if (k >= sub->len) return i;
         POLL(k + 1); /* one work unit per byte compared */

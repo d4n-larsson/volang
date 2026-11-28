@@ -2,16 +2,22 @@
  * (ported from src/text.s, spec 008 step 2). */
 #include "vo.h"
 
-/* Forward byte copy, as the assembly did (callers rely on nothing more; overlapping ranges copy
- * forward). */
+/* Forward copy with the result of a byte-by-byte one, as the assembly did (callers rely on nothing
+ * more; overlapping ranges copy forward): 8 bytes at a time unless dst is 1 to 7 bytes above src. */
 void mem_copy(char *dst, char *src, long n)
 {
-    for (long i = 0; i < n; i++) dst[i] = src[i];
+    long i = 0;
+    if ((unsigned long)(dst - src) >= 8)
+        for (; i + 8 <= n; i += 8) ST8(dst + i, LD8(src + i));
+    for (; i < n; i++) dst[i] = src[i];
 }
 
 int mem_eq(char *a, char *b, long n)
 {
-    for (long i = 0; i < n; i++)
+    long i = 0;
+    for (; i + 8 <= n; i += 8)
+        if (LD8(a + i) != LD8(b + i)) return 0;
+    for (; i < n; i++)
         if (a[i] != b[i]) return 0;
     return 1;
 }
@@ -56,7 +62,9 @@ int str_cmp(Str *a, Str *b)
     unsigned long la = (unsigned long)a->len, lb = (unsigned long)b->len;
     unsigned long n = la < lb ? la : lb;
     const unsigned char *x = (const unsigned char *)a->data, *y = (const unsigned char *)b->data;
-    for (unsigned long i = 0; i < n; i++) {
+    unsigned long i = 0;
+    while (i + 8 <= n && LD8(x + i) == LD8(y + i)) i += 8; /* equal words: the first difference is after them */
+    for (; i < n; i++) {
         if (x[i] < y[i]) return -1;
         if (x[i] > y[i]) return 1;
     }
