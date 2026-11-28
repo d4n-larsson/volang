@@ -785,8 +785,12 @@ void rp_mismatch(long kind, Str *name, Event *event)
         if (rt_missing)
             m = msg("The test $1, but it has no recording in `$2`: record it with `$3`.", asked,
                     str_from_cstr((char *)opt_replay_dir), cmd);
-        else if (event)
-            m = msg("The test $1, but its recording has $2 next: $3.", asked, rp_has(event), rt_advice());
+        else if (event) {
+            Str *has = rp_has(event); /* rooted: the advice is allocated after it */
+            GC_ROOT(&has);
+            m = msg("The test $1, but its recording has $2 next: $3.", asked, has, rt_advice());
+            GC_UNROOT(1);
+        }
         else
             m = msg("The test $1, but its recording has no more inputs: $2.", asked, rt_advice(), 0);
         GC_UNROOT(2);
@@ -1788,11 +1792,12 @@ long rt_testing(void)
  * another body, than recorded. */
 void rp_mismatch_sent(Str *name, int http)
 {
+    GC_ROOT(&name); /* (the caller's description may be new: the advice is allocated after it) */
     Str *cmd = rt_advice();
     GC_ROOT(&cmd);
     Str *m = http ? msg("The test makes an HTTP request $1 with another body than its recording has: $2.", name, cmd, 0)
                   : msg("The test sends other bytes to `$1` than its recording has: $2.", name, cmd, 0);
-    GC_UNROOT(1);
+    GC_UNROOT(2);
     rt_raise("R0014", m, (void *)cur_node);
 }
 
