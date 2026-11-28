@@ -1,0 +1,7 @@
+open     FR-001 A note is saved and gets a new id.
+    hole main.vo:4:12 in save: append the note, return its id (result[int])
+proven   FR-002 Notes are listed newest first.
+unproven FR-003 A note can be deleted.
+failing  FR-004 An empty list prints nothing.
+    FAIL main.vo::empty list
+4 requirements: 1 open, 1 failing, 1 unproven, 1 proven; 0 holes name no requirement

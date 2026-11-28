@@ -1724,6 +1724,30 @@ static void p_method_diag(Node *call)
 }
 
 /* Parses a lexed file; stores and returns its N_FILE_NODE. */
+/* Spec 064: the `uses` clause that tokens (lex_range) of a file hold and nothing else, or 0. The
+ * parser's state is left as it was. */
+Node *parse_uses_only(int file, Token *toks)
+{
+    long file0 = cur_file, pos0 = p_pos, err0 = p_err, hard0 = p_hard;
+    Token *toks0 = p_toks;
+    char *text0 = p_text;
+    cur_file = file;
+    p_toks = toks;
+    p_text = file_get(file)->text;
+    p_pos = 0;
+    p_err = 0;
+    p_hard = 0;
+    Node *n = parse_uses();
+    if (p_failed() || p_kind()) n = 0;
+    cur_file = file0;
+    p_toks = toks0;
+    p_text = text0;
+    p_pos = pos0;
+    p_err = err0;
+    p_hard = hard0;
+    return n;
+}
+
 Node *parse_file(int file)
 {
     cur_file = file;

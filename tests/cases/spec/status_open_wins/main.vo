@@ -1,0 +1,13 @@
+# Spec 064 US2: a hole keeps a requirement open whatever its tests say.
+fn inc(n: int) -> int {
+    return n + 1;
+}
+
+fn later() -> int {
+    return todo("FR-001", "the second half");
+}
+
+@spec("FR-001")
+test "first half" {
+    expect_eq(inc(1), 2);
+}

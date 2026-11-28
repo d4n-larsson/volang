@@ -1,0 +1,4 @@
+{"v":1,"kind":"impact","name":"save","role":"changed","file":"notes/main.vo","start":{"line":3,"col":1}}
+{"v":1,"kind":"impact","name":"test \"saves\"","role":"test","file":"notes/main.vo","start":{"line":22,"col":1},"via":"save"}
+{"v":1,"kind":"impact","name":"FR-001","role":"requirement","file":"notes/vo.spec","start":{"line":1,"col":1},"via":"save"}
+{"v":1,"kind":"summary","command":"impact","errors":0,"warnings":0,"truncated":0,"files":1,"changed":1,"added":0,"removed":0,"affected":0,"tests":1,"requirements":1}

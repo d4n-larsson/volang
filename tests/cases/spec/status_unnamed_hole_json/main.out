@@ -1,0 +1,2 @@
+{"v":1,"kind":"requirement","id":"FR-001","sentence":"A note is saved.","state":"proven","file":"vo.spec","start":{"line":1,"col":1},"holes":[],"tests":[{"id":"main.vo::saved","kind":"test","status":"pass"}],"functions":[]}
+{"v":1,"kind":"summary","command":"spec","errors":0,"warnings":1,"truncated":0,"files":1,"requirements":1,"open":0,"failing":0,"unproven":0,"proven":1,"unnamed_holes":1}

@@ -1,0 +1,7 @@
+main.vo:7:4: error[E0514]: `charge` is outside the budget of FR-010 (`uses net("api.stripe.com")`): it also uses net.
+   7 | fn charge(cents: int) -> result[str] uses net {
+     |    ^^^^^^
+main.vo:23:4: error[E0514]: `rates` is outside the budget of FR-013 (`uses net("rates.example.com")`): it also uses net("example.com").
+  23 | fn rates() -> result[str] uses net("example.com") {
+     |    ^^^^^
+2 errors, 0 warnings

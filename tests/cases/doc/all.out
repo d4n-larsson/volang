@@ -96,7 +96,7 @@ ok (v: T) -> result[T]
 err (message: str) -> result[T]
     failure with a message
 todo (what: str) -> T
-    a hole of any type: the program checks; reaching it is R0011
+    a hole of any type: the program checks; reaching it is R0011; `todo(id, what)` names its requirement
 assume (cond: bool)
     only in `prop`: discards an input that does not apply
 expect (cond: bool)

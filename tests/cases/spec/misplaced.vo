@@ -1,8 +1,20 @@
+@spec("FR-000")
+import std.text;
+
 @spec("FR-001")
-fn f() {
+fn f() -> str {
+    return text.repeat("a", 2);
 }
 
 @spec("FR-002")
 record R {
     x: int;
 }
+
+@spec("FR-003")
+variant V {
+    one;
+}
+
+@spec("FR-004")
+const limit = 3;

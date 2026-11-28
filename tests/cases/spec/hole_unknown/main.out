@@ -1,0 +1,16 @@
+main.vo:3:12: warning[W0601]: Hole for `FR_001`: `"append the note"` needs a value of type `int`.
+   3 |     return todo("FR_001", "append the note");
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    in scope: text: str
+main.vo:3:17: error[E0125]: `vo.spec` defines no `FR_001`.
+   3 |     return todo("FR_001", "append the note");
+     |                 ^^^^^^^^
+  fix: replace with `FR-001`
+main.vo:7:12: warning[W0601]: Hole for `FR-007`: `"remove the note"` needs a value of type `bool`.
+   7 |     return todo("FR-007", "remove the note");
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    in scope: id: int
+main.vo:7:17: error[E0125]: `vo.spec` defines no `FR-007`. Add the requirement to vo.spec or correct the ID.
+   7 |     return todo("FR-007", "remove the note");
+     |                 ^^^^^^^^
+2 errors, 2 warnings (2 holes)

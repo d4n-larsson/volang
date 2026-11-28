@@ -1,0 +1,35 @@
+# Spec 064 US2: the state of each requirement comes from the program.
+@spec("FR-001")
+fn save(last: int) -> result[int] {
+    return todo("FR-001", "append the note, return its id");
+}
+
+@spec("FR-002")
+fn newest_first(ids: list[int]) -> list[int] {
+    sort_by(ids, fn(id) => 0 - id);
+    return ids;
+}
+
+@spec("FR-003")
+fn without(ids: list[int], gone: int) -> list[int] {
+    return filter(ids, fn(id) => id != gone);
+}
+
+fn listing(ids: list[int]) -> str {
+    return join(map(ids, fn(id) => str(id)), ",");
+}
+
+@spec("FR-002")
+test "newest first" {
+    expect_eq(newest_first([1, 3, 2]), [3, 2, 1]);
+}
+
+@spec("FR-004")
+test "one note" {
+    expect_eq(listing([7]), "7");
+}
+
+@spec("FR-004")
+test "empty list" {
+    expect_eq(listing(without([7], 7)), "none");
+}

@@ -1,0 +1,8 @@
+--- a/vo.spec
++++ b/vo.spec
+@@ -1,4 +1,4 @@
+ FR-001 A note is saved and gets a new id.
+ FR-002 Notes are listed newest first.
+-    uses console, clock
++    uses console
+ FR-003 A note can be deleted.

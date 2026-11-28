@@ -1,10 +1,10 @@
 ## T0011 unknown_test
 
-`vo test --test ID` names no test, or `--spec ID` is named by no test.
+`vo test --test ID` names no test, `--spec ID` is named by no test, or `vo spec status ENTRY ID` names no requirement.
 
 Fixable: no
 
-A test's identifier is `FILE::NAME`, with FILE as reports print it (`main.vo::parses`). `--spec ID` selects the tests whose `@spec` names `ID` or an ID starting with `ID/`. The message lists up to three closest identifiers. Nothing runs. Run `vo test --list` for every identifier.
+A test's identifier is `FILE::NAME`, with FILE as reports print it (`main.vo::parses`). `--spec ID` selects the tests whose `@spec` names `ID` or an ID starting with `ID/`. The message lists up to three closest identifiers. Nothing runs. Run `vo test --list` for every identifier. `vo spec status ENTRY ID` reports an `ID` that `vo.spec` does not define the same way, with the closest IDs (exit status 66).
 
 ### Example
 

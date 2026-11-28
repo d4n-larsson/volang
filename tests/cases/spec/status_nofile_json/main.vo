@@ -1,0 +1,5 @@
+# Spec 064 US2: status needs a vo.spec.
+@spec("FR-001")
+test "saved" {
+    expect_eq(1 + 1, 2);
+}

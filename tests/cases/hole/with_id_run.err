@@ -1,0 +1,7 @@
+with_id_run.vo:3:12: runtime error[R0011]: Hole reached (FR-001): append the note.
+   3 |     return todo("FR-001", "append the note");
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at save (with_id_run.vo:3:12)
+      text: str = "a", last: int = 1
+  at main (with_id_run.vo:7:15)

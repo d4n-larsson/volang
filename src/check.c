@@ -1518,7 +1518,7 @@ static void check_export_types(Vec *items)
 /* ---- spec 012: annotations ---- */
 
 /* 1 when id is PART(/PART)*, PART one or more of A-Z a-z 0-9 _ -. */
-static int spec_id_ok(Str *id)
+int spec_id_ok(Str *id)
 {
     long part = 0;
     for (long i = 0; i <= id->len; i++) {
@@ -1619,6 +1619,8 @@ static void check_annotations(Vec *items)
                     ck_err1("E0118", id,
                             "\"$1\" is not a requirement ID: use letters, digits, `-` and `_`, parts separated by `/` (`FR-003`, `US1/AC2`).",
                             id->a.s);
+                else
+                    req_check_id(id); /* spec 064: E0125 when vo.spec does not define it */
                 for (long m = 0; m < k; m++) repeated |= str_eq(((Node *)vec_get(ids, m))->a.s, id->a.s);
             }
             if (repeated) {
@@ -1649,8 +1651,8 @@ static void check_annotations(Vec *items)
                     ck_err("E0117", a, str_from_cstr("`@allow` goes on a `fn`, `test` or `prop`, on the line right above it."));
                 else if (a->c.i)
                     structure_allow(a, target);
-            } else if (target->kind != N_TEST) {
-                ck_err("E0117", a, str_from_cstr("`@spec` goes on a `test` or `prop`, on the line right above it."));
+            } else if (target->kind != N_TEST && target->kind != N_FN) { /* spec 064: also on a fn */
+                ck_err("E0117", a, str_from_cstr("`@spec` goes on a `fn`, `test` or `prop`, on the line right above it."));
             }
         }
         if (specs->n > 1) { /* one fix: every @spec of the item merged into the first's place */
@@ -1717,6 +1719,7 @@ void check_items(int file, int mode)
     }
     ck_item_set(0);
     fx_file_end(items);
+    req_budgets(file); /* spec 064: vo.spec's budgets, read in the entry file's scope */
     const_report_unused(items); /* spec 031: W0202 */
     imports_report_unused(items); /* spec 058: W0203 */
     if (mig) migrate_imports(file, mig_log);

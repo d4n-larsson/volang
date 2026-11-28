@@ -1,0 +1,7 @@
+# Spec 064 US1: IDs in a package's files are not matched against the program's vo.spec.
+import money.format;
+
+@spec("FR-001")
+test "cents" {
+    expect_eq(format.cents(1234), "12.34");
+}

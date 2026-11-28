@@ -1,0 +1,5 @@
+main.vo:4:12: warning[W0601]: Hole for `FR-002`: `"the order is not decided yet"` needs a value of type `int`.
+   4 |     return todo("FR-002", "the order is not decided yet");
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    in scope: text: str
+0 errors, 1 warning (1 hole)

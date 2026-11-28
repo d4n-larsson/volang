@@ -328,6 +328,10 @@ void diag_json(SB *sb, Diag *d)
         }
         sb_byte(sb, ']');
     }
+    if (d->spec) { /* spec 064: the requirement a hole names */
+        sb_cstr(sb, ",\"spec\":");
+        json_str_into(sb, d->spec);
+    }
     sb_cstr(sb, ",\"fixes\":[");
     int first = 1;
     for (Fix *f = d->fixes.p; f; f = f->next) {

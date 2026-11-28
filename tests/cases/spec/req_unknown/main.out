@@ -1,0 +1,14 @@
+main.vo:7:7: error[E0125]: `vo.spec` defines no `FR_001`.
+   7 | @spec("FR_001")
+     |       ^^^^^^^^
+  fix: replace with `FR-001`
+main.vo:12:7: error[E0125]: `vo.spec` defines no `FR-003`. Add the requirement to vo.spec or correct the ID.
+  12 | @spec("FR-003")
+     |       ^^^^^^^^
+main.vo:17:7: error[E0125]: `vo.spec` defines no `FR-00`. Add the requirement to vo.spec or correct the ID.
+  17 | @spec("FR-00")
+     |       ^^^^^^^
+main.vo:22:7: error[E0125]: `vo.spec` defines no `ZZ-9`. Add the requirement to vo.spec or correct the ID.
+  22 | @spec("ZZ-9")
+     |       ^^^^^^
+4 errors, 0 warnings

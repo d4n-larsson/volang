@@ -1,0 +1,5 @@
+{"v":1,"kind":"spec","id":"US1/AC1","tests":[{"name":"newest first","kind":"test","file":"main.vo","start":{"line":19,"col":1}}],"sentence":"Saving a note and listing notes shows it first."}
+{"v":1,"kind":"spec","id":"FR-001","tests":[{"name":"saves","kind":"test","file":"main.vo","start":{"line":14,"col":1}}],"sentence":"A note is saved and gets a new id.","functions":[{"name":"save","file":"main.vo","start":{"line":3,"col":1}}],"holes":[{"file":"main.vo","start":{"line":4,"col":12},"description":"append the note, return its id"}]}
+{"v":1,"kind":"spec","id":"FR-002","tests":[{"name":"newest first","kind":"test","file":"main.vo","start":{"line":19,"col":1}},{"name":"keeps every id","kind":"prop","file":"main.vo","start":{"line":24,"col":1}}],"sentence":"Notes are listed newest first.","functions":[{"name":"newest_first","file":"main.vo","start":{"line":8,"col":1}}]}
+{"v":1,"kind":"spec","id":"FR-003","tests":[],"sentence":"A note can be deleted."}
+{"v":1,"kind":"summary","command":"query","errors":0,"warnings":1,"truncated":0,"files":1,"results":4}

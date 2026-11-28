@@ -1,0 +1,5 @@
+# Spec 064 US3: each bad budget is an error at its line of vo.spec.
+@spec("FR-055")
+fn hello() uses console {
+    print("hello");
+}

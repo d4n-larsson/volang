@@ -1,0 +1,6 @@
+# Spec 064 US3: a function under two budgets is held by each.
+@spec("FR-020", "FR-021")
+fn list_notes() -> result[void] uses console, file.read("data/") {
+    print(try read_file("data/notes.txt"));
+    return ok();
+}

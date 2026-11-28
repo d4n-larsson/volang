@@ -1,0 +1,4 @@
+main.vo:18:4: error[E0514]: `shown` is outside the budget of FR-012 (`pure`): it also uses console.
+  18 | fn shown(cents: int) -> str uses console {
+     |    ^^^^^
+1 error, 0 warnings

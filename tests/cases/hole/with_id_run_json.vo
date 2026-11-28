@@ -1,0 +1,8 @@
+# Spec 064: a hole that names its requirement.
+fn save(text: str, last: int) -> int {
+    return todo("FR-001", "append the note");
+}
+
+fn main() uses console {
+    print(str(save("a", 1)));
+}

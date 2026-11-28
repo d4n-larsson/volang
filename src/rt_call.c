@@ -76,8 +76,19 @@ long builtin_call(Node *call, long a0, long a1, long a2)
     case BU_TODO: { /* R0011: "Hole reached: <desc>." */
         SB *sb = sb_new();
         GC_ROOT(&sb); /* (rt_raise does not return: no unroot) */
-        sb_cstr(sb, "Hole reached: ");
-        sb_str(sb, (Str *)a0);
+        if (call->b.v->n == 2) { /* spec 064: todo(id, what) */
+            SB *extra = sb_new();
+            sb_cstr(extra, ",\"spec\":");
+            json_str_into(extra, (Str *)a0);
+            rt_err_extra = (long)sb_finish(extra);
+            sb_cstr(sb, "Hole reached (");
+            sb_str(sb, (Str *)a0);
+            sb_cstr(sb, "): ");
+            sb_str(sb, (Str *)a1);
+        } else {
+            sb_cstr(sb, "Hole reached: ");
+            sb_str(sb, (Str *)a0);
+        }
         sb_byte(sb, '.');
         rt_raise("R0011", sb_finish(sb), call);
         return 0;

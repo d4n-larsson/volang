@@ -1,0 +1,12 @@
+US1/AC1  vo.spec:1:1 requirement "Saving a note and listing notes shows it first."
+US1/AC1  main.vo:19:1 test "newest first"
+FR-001  vo.spec:2:1 requirement "A note is saved and gets a new id."
+FR-001  main.vo:3:1 fn save
+FR-001  main.vo:4:12 hole "append the note, return its id"
+FR-001  main.vo:14:1 test "saves"
+FR-002  vo.spec:3:1 requirement "Notes are listed newest first."
+FR-002  main.vo:8:1 fn newest_first
+FR-002  main.vo:19:1 test "newest first"
+FR-002  main.vo:24:1 prop "keeps every id"
+FR-003  vo.spec:4:1 requirement "A note can be deleted."
+4 requirement IDs

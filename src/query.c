@@ -28,6 +28,7 @@ static char r_added[] = "added";
 static char r_removed[] = "removed";
 static char r_affected[] = "affected";
 static char r_test[] = "test";
+static char r_requirement[] = "requirement"; /* spec 064: x is a SpecReq */
 static char r_ignored[] = "ignored";
 
 static char *const role_names[] = {"declaration", "call", "value", "type", "import", "use"};
@@ -582,81 +583,100 @@ int q_finish(long results, char *noun1, char *noun_n)
     return 0;
 }
 
-/* spec 012: `vo query specs ENTRY`: every @spec ID of the program's tests and properties (not the
- * standard library's or packages'), sorted, each with its tests in source order. */
+/* spec 012, 064: `vo query specs ENTRY`: each requirement with what names it in the program's own
+ * files: its line of vo.spec (when there is one), then annotated functions, holes, tests and
+ * properties. With a vo.spec every defined ID, in file order; without one the IDs named, sorted. */
+static void q_spec_line(SB *sb, Str *id, int file, long start, char *kind)
+{
+    sb_str(sb, id);
+    sb_cstr(sb, "  ");
+    human_loc(sb, file, start);
+    sb_byte(sb, ' ');
+    sb_cstr(sb, kind);
+    sb_byte(sb, ' ');
+}
+
 static int q_specs(void)
 {
-    Vec *ids = vec_new(), *tests = vec_new(); /* pairs, sorted by ID (stable: source order within one) */
-    Vec *files = ld_files();
-    for (long f = 0; f < files->n; f++) {
-        FileRec *fr = file_get((int)(long)vec_get(files, f));
-        if (fr->std || pkg_relpath(fr->path)) continue;
-        Vec *items = fr->ast->a.v;
-        for (long i = 0; i < items->n; i++) {
-            Node *t = vec_get(items, i);
-            if (t->kind != N_TEST) continue;
-            for (long a = i - 1; a >= 0 && ((Node *)vec_get(items, a))->kind == N_ANNOTATION; a--) {
-                Node *an = vec_get(items, a);
-                if (!str_eq_cstr(an->a.n->a.s, "spec")) continue;
-                for (long k = 0; k < an->b.v->n; k++) {
-                    Str *id = ((Node *)vec_get(an->b.v, k))->a.s;
-                    int dup = 0;
-                    for (long m = 0; m < ids->n; m++) dup |= vec_get(tests, m) == t && str_eq(vec_get(ids, m), id);
-                    if (dup) continue;
-                    vec_push(ids, id);
-                    vec_push(tests, t);
-                    for (long j = ids->n - 1; j > 0 && str_cmp(vec_get(ids, j - 1), id) > 0; j--) {
-                        ids->data[j] = ids->data[j - 1];
-                        tests->data[j] = tests->data[j - 1];
-                        ids->data[j - 1].s = id;
-                        tests->data[j - 1].n = t;
-                    }
-                }
-            }
-        }
-    }
-    long distinct = 0;
-    for (long i = 0; i < ids->n;) {
-        Str *id = vec_get(ids, i);
-        long j = i;
-        while (j < ids->n && str_eq(vec_get(ids, j), id)) j++;
+    Vec *links = req_links(ld_files());
+    for (long i = 0; i < links->n; i++) {
+        SpecReq *r = vec_get(links, i);
         SB *sb = sb_new();
         if (opt_json) {
             sb_cstr(sb, "{\"v\":1,\"kind\":\"spec\",\"id\":");
-            json_str_into(sb, id);
+            json_str_into(sb, r->id);
             sb_cstr(sb, ",\"tests\":[");
-        }
-        for (long k = i; k < j; k++) {
-            Node *t = vec_get(tests, k);
-            char *kind = t->flags & NF_PROP ? "prop" : "test";
-            if (opt_json) {
-                if (k > i) sb_byte(sb, ',');
+            for (long k = 0; k < r->tests->n; k++) {
+                Node *t = vec_get(r->tests, k);
+                if (k) sb_byte(sb, ',');
                 sb_cstr(sb, "{\"name\":");
                 json_str_into(sb, t->a.s);
-                sb_cstr(sb, ",\"kind\":\"");
-                sb_cstr(sb, kind);
-                sb_cstr(sb, "\",\"file\":");
+                sb_cstr(sb, t->flags & NF_PROP ? ",\"kind\":\"prop\",\"file\":" : ",\"kind\":\"test\",\"file\":");
                 json_str_into(sb, file_get((int)t->file)->path);
                 sb_cstr(sb, ",\"start\":");
                 json_pos(sb, (int)t->file, t->start);
                 sb_byte(sb, '}');
-            } else {
-                sb_str(sb, id);
-                sb_cstr(sb, "  ");
-                human_loc(sb, (int)t->file, t->start);
-                sb_byte(sb, ' ');
-                sb_cstr(sb, kind);
-                sb_byte(sb, ' ');
+            }
+            sb_byte(sb, ']');
+            if (r->sentence) {
+                sb_cstr(sb, ",\"sentence\":");
+                json_str_into(sb, r->sentence);
+            }
+            if (r->fns->n) sb_cstr(sb, ",\"functions\":[");
+            for (long k = 0; k < r->fns->n; k++) {
+                Node *fn = vec_get(r->fns, k);
+                if (k) sb_byte(sb, ',');
+                sb_cstr(sb, "{\"name\":");
+                json_str_into(sb, fn->a.n->a.s);
+                sb_cstr(sb, ",\"file\":");
+                json_str_into(sb, file_get((int)fn->file)->path);
+                sb_cstr(sb, ",\"start\":");
+                json_pos(sb, (int)fn->file, fn->start);
+                sb_byte(sb, '}');
+            }
+            if (r->fns->n) sb_byte(sb, ']');
+            if (r->holes->n) sb_cstr(sb, ",\"holes\":[");
+            for (long k = 0; k < r->holes->n; k++) {
+                SpecHole *h = vec_get(r->holes, k);
+                if (k) sb_byte(sb, ',');
+                sb_cstr(sb, "{\"file\":");
+                json_str_into(sb, file_get((int)h->call->file)->path);
+                sb_cstr(sb, ",\"start\":");
+                json_pos(sb, (int)h->call->file, h->call->start);
+                sb_cstr(sb, ",\"description\":");
+                json_str_into(sb, h->desc);
+                sb_byte(sb, '}');
+            }
+            if (r->holes->n) sb_byte(sb, ']');
+            sb_cstr(sb, "}\n");
+        } else {
+            if (r->sentence) {
+                q_spec_line(sb, r->id, (int)req_file(), r->start, "requirement");
+                render_str_lit(sb, r->sentence);
+                sb_byte(sb, '\n');
+            }
+            for (long k = 0; k < r->fns->n; k++) {
+                Node *fn = vec_get(r->fns, k);
+                q_spec_line(sb, r->id, (int)fn->file, fn->start, "fn");
+                sb_str(sb, fn->a.n->a.s);
+                sb_byte(sb, '\n');
+            }
+            for (long k = 0; k < r->holes->n; k++) {
+                SpecHole *h = vec_get(r->holes, k);
+                q_spec_line(sb, r->id, (int)h->call->file, h->call->start, "hole");
+                render_str_lit(sb, h->desc);
+                sb_byte(sb, '\n');
+            }
+            for (long k = 0; k < r->tests->n; k++) {
+                Node *t = vec_get(r->tests, k);
+                q_spec_line(sb, r->id, (int)t->file, t->start, t->flags & NF_PROP ? "prop" : "test");
                 render_str_lit(sb, t->a.s);
                 sb_byte(sb, '\n');
             }
         }
-        if (opt_json) sb_cstr(sb, "]}\n");
         q_out(sb);
-        distinct++;
-        i = j;
     }
-    return q_finish(distinct, " requirement ID\n", " requirement IDs\n");
+    return q_finish(links->n, " requirement ID\n", " requirement IDs\n");
 }
 
 /* `vo query callers|refs|type-at ENTRY TARGET | specs ENTRY` (contracts/cli.md). */
@@ -817,6 +837,7 @@ long df_file(char *p, long n)
     Str *path = str_new(p, n);
     long file = q_program_file(path);
     if (file >= 0) return file;
+    if (req_active() && path_suffix_match(file_get((int)req_file())->path, path)) return req_file(); /* spec 064 */
     if (!df_ignored) df_ignored = vec_new(); /* not part of the program: reported as ignored */
     vec_push(df_ignored, path);
     return -1;
@@ -853,7 +874,7 @@ void df_parse(char *text, long len)
             } else if (c == '-') {
                 if (file >= 0) {
                     df_push_key(&df_minus, file, line);
-                    df_removed_scan(file, p + 1, n - 1);
+                    if (!req_active() || file != req_file()) df_removed_scan(file, p + 1, n - 1);
                 }
                 old_left--;
             } else if (c != '\\') { /* backslash: "\ No newline at end of file" */
@@ -976,7 +997,7 @@ void im_callers(void)
     for (long q = 0; im_list && q < im_list->n; q++) { /* queue position in im_list */
         Impact *e = vec_get(im_list, q);
         void *x = e->x; /* an item, or a removed name (a str) */
-        if (e->role == r_test) continue; /* nothing calls a test */
+        if (e->role == r_test || e->role == r_requirement) continue; /* nothing calls a test or a requirement */
         int is_const = e->role != r_removed && ((Node *)x)->kind == N_CONST;
         for (long k = 0; q_log && k < q_log->n; k++) {
             RefLog *r = vec_get(q_log, k);
@@ -1001,6 +1022,9 @@ void im_callers(void)
 /* The name of an impact entry: an item's name (`test "x"` for tests), or the str itself. */
 Str *im_name(void *x)
 {
+    Vec *reqs = req_all(); /* spec 064: a requirement is named by its ID */
+    for (long i = 0; reqs && i < reqs->n; i++)
+        if (vec_get(reqs, i) == x) return ((SpecReq *)x)->id;
     Node *n = x;
     if (n->kind == N_FN || n->kind == N_TEST) return fx_item_name(n);
     if (n->kind == N_CONST) return n->a.n->a.s; /* spec 031 */
@@ -1014,6 +1038,14 @@ void im_print(void *entry)
     Node *n = e->x; /* item or str */
     SB *sb = sb_new();
     int is_item = e->role != r_removed && e->role != r_ignored; /* those are names, not items */
+    long at_file = 0, at = 0; /* where it is: an item, or a requirement's line of vo.spec */
+    if (e->role == r_requirement) {
+        at_file = req_file();
+        at = ((SpecReq *)e->x)->start;
+    } else if (is_item) {
+        at_file = n->file;
+        at = n->start;
+    }
     if (opt_json) {
         sb_cstr(sb, "{\"v\":1,\"kind\":\"impact\",\"name\":");
         json_str_into(sb, im_name(n));
@@ -1022,9 +1054,9 @@ void im_print(void *entry)
         sb_byte(sb, '"');
         if (is_item) {
             sb_cstr(sb, ",\"file\":");
-            json_str_into(sb, file_get((int)n->file)->path);
+            json_str_into(sb, file_get((int)at_file)->path);
             sb_cstr(sb, ",\"start\":");
-            json_pos(sb, (int)n->file, n->start);
+            json_pos(sb, (int)at_file, at);
         }
         if (e->via) {
             sb_cstr(sb, ",\"via\":");
@@ -1043,9 +1075,9 @@ void im_print(void *entry)
         }
         if (is_item) {
             sb_cstr(sb, " (");
-            sb_str(sb, file_get((int)n->file)->path);
+            sb_str(sb, file_get((int)at_file)->path);
             sb_byte(sb, ':');
-            int_to_dec(sb, pos_line((int)n->file, n->start));
+            int_to_dec(sb, pos_line((int)at_file, at));
             sb_byte(sb, ')');
         }
         sb_byte(sb, '\n');
@@ -1075,7 +1107,9 @@ void im_print_role(char *role)
 {
     for (long i = 0; im_list && i < im_list->n; i++) {
         Impact *e = vec_get(im_list, i);
-        if (role ? e->role != role : (e->role == r_changed || e->role == r_added || e->role == r_removed)) continue;
+        if (role ? e->role != role
+                 : (e->role == r_changed || e->role == r_added || e->role == r_removed || e->role == r_requirement))
+            continue;
         im_print(e);
     }
 }
@@ -1128,17 +1162,57 @@ void impact_for_test(Vec *tests, Vec *fns)
     }
 }
 
+/* Spec 064 (a program with a vo.spec): the requirements a diff touches. One whose entry or budget
+ * line the diff adds or changes is listed, and the functions and tests that name it join the list
+ * `via` it, with their callers. Then each requirement named by a listed function or test is listed
+ * `via` the first of them.
+ * ponytail: a requirement or a budget line that the diff only removes is not listed (what still
+ * names a removed ID is E0125 in the check); list removed lines if reviews need them. */
+static void im_requirements(void)
+{
+    if (!req_active()) return;
+    Vec *reqs = req_links(ld_files());
+    long rf = req_file();
+    for (long i = 0; i < reqs->n; i++) {
+        SpecReq *r = vec_get(reqs, i);
+        long l1 = pos_line((int)rf, r->line_start);
+        if (!df_count_in(df_plus, rf, l1, r->budget_line >= 0 ? l1 + 1 : l1, 0)) continue;
+        im_add(r, r_requirement, 0);
+        for (long k = 0; k < r->fns->n; k++)
+            if (!im_has(vec_get(r->fns, k))) im_add(vec_get(r->fns, k), r_affected, r);
+        for (long k = 0; k < r->tests->n; k++)
+            if (!im_has(vec_get(r->tests, k))) im_add(vec_get(r->tests, k), r_test, r);
+    }
+    im_callers();
+    long listed = im_list ? im_list->n : 0;
+    for (long q = 0; q < listed; q++) {
+        Impact *e = vec_get(im_list, q);
+        if (e->role == r_removed || e->role == r_ignored || e->role == r_requirement) continue;
+        for (long i = 0; i < reqs->n; i++) {
+            SpecReq *r = vec_get(reqs, i);
+            if (im_has(r)) continue;
+            int names = 0;
+            for (long k = 0; k < r->fns->n && !names; k++) names = vec_get(r->fns, k) == e->x;
+            for (long k = 0; k < r->tests->n && !names; k++) names = vec_get(r->tests, k) == e->x;
+            if (names) im_add(r, r_requirement, e->x);
+        }
+    }
+}
+
 int cmd_impact(void)
 {
     if (pos_n != 1) usage_error(str_from_cstr("`impact` takes the entry file of the program: `vo impact main.vo --diff FILE`."));
     q_load(((char **)pos_args)[0]);
     im_from_diff();
+    im_requirements(); /* spec 064 */
     for (long i = 0; df_ignored && i < df_ignored->n; i++) /* ignored diff files come last */
         im_add(vec_get(df_ignored, i), r_ignored, 0);
     im_print_role(r_changed); /* changed, added, removed, then the rest */
     im_print_role(r_added);
     im_print_role(r_removed);
     im_print_role(0);
+    im_print_role(r_requirement); /* spec 064 */
+    long nreq = im_count(r_requirement);
     SB *sb = sb_new(); /* the counts */
     if (opt_json) {
         im_count_into(sb, ",\"changed\":", r_changed);
@@ -1146,6 +1220,7 @@ int cmd_impact(void)
         im_count_into(sb, ",\"removed\":", r_removed);
         im_count_into(sb, ",\"affected\":", r_affected);
         im_count_into(sb, ",\"tests\":", r_test);
+        if (nreq) im_count_into(sb, ",\"requirements\":", r_requirement);
         sb_byte(sb, 0);
         Str *extra = str_from_cstr(sb->ptr);
         long files = ld_files()->n;
@@ -1157,7 +1232,12 @@ int cmd_impact(void)
     im_count_into(sb, " added, ", r_removed);
     im_count_into(sb, " removed, ", r_affected);
     im_count_into(sb, " affected, ", r_test);
-    sb_cstr(sb, im_count(r_test) == 1 ? " test\n" : " tests\n");
+    sb_cstr(sb, im_count(r_test) == 1 ? " test" : " tests");
+    if (nreq) {
+        im_count_into(sb, ", ", r_requirement);
+        sb_cstr(sb, nreq == 1 ? " requirement" : " requirements");
+    }
+    sb_byte(sb, '\n');
     q_out(sb);
     q_finish(0, 0, 0);
     return 0;

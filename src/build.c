@@ -251,6 +251,7 @@ int cmd_build(char *output, char *base)
     long file = load_source(entry);
     check_program((int)file, 1);
     if (!diag_errors) rec_review((int)file, ld_files()); /* what was reviewed is what ships (E0504) */
+    if (!diag_errors) req_review(ld_files()); /* spec 064: and what stays inside its budgets (E0514) */
     if (diag_errors) return finish_check(1);
 
     char *base_text; /* the toolchain the executable is made from */

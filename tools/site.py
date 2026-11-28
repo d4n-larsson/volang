@@ -30,9 +30,9 @@ SITE = "https://d4n-larsson.github.io/volang/"
 
 START = ["install", "first-program", "tests-and-effects"]
 GUIDE = ["basics", "types", "records-and-variants", "functions", "generics", "results-and-errors", "lists-and-maps",
-         "collections", "effects", "tests", "properties", "contracts", "holes", "modules-and-packages",
+         "collections", "effects", "tests", "properties", "contracts", "holes", "requirements", "modules-and-packages",
          "standard-library", "files-and-processes", "concurrency", "workers", "apis", "events", "operating", "postgres", "determinism", "structure"]
-TOOLS = ["check", "run", "test", "build", "fmt", "effects", "explain", "doc", "reference", "query", "impact", "edit",
+TOOLS = ["check", "run", "test", "spec", "build", "fmt", "effects", "explain", "doc", "reference", "query", "impact", "edit",
          "replay", "package", "mcp", "lsp", "editors", "version", "json-output", "exit-statuses"]
 
 # repository file -> generated page (site-src path), for rewriting links between sources

@@ -1,0 +1,20 @@
+# Spec 064 US3: a budget bounds what the functions of its requirement may reach.
+import std.http;
+
+const provider = "api.stripe.com";
+
+@spec("FR-010")
+fn charge(cents: int) -> result[str] uses net("api.stripe.com") {
+    let r = try http.get("https://api.stripe.com/v1/charges?amount=" + str(cents));
+    return ok(r.body);
+}
+
+@spec("FR-011")
+fn keep(receipt: str) -> result[void] uses file.write("receipts/") {
+    return write_file("receipts/last.txt", receipt);
+}
+
+@spec("FR-012")
+fn shown(cents: int) -> str {
+    return str(cents / 100) + "." + str(cents % 100);
+}

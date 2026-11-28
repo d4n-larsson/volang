@@ -1,0 +1,15 @@
+main.vo:2:7: error[E0125]: `vo.spec` defines no `FR-003`. Add the requirement to vo.spec or correct the ID.
+   2 | @spec("FR-003")
+     |       ^^^^^^^^
+main.vo:4:18: error[E0301]: Expected `int`, found `str`.
+   4 |     let n: int = "three";
+     |                  ^^^^^^^
+  expected `int`, found `str`
+vo.spec:2:1: error[E0123]: A requirement is an ID, one space and a sentence: `FR-001 What must hold.`
+   2 | FR-002
+     | ^^^^^^
+vo.spec:3:1: error[E0124]: `FR-001` is defined twice in vo.spec: a requirement has one line.
+   3 | FR-001 A note is saved again.
+     | ^^^^^^
+  note: vo.spec:1:1: `FR-001` is first defined here.
+4 errors, 0 warnings

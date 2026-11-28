@@ -150,12 +150,48 @@ def manifests(n, rng):
     return failures
 
 
+def specs(n, rng):
+    """Spec 064: n damaged `vo.spec` files beside a program that names requirements. `vo check --json`,
+    `vo spec status --json` and `vo query --json specs` must end with a status and JSON records."""
+    d = os.path.join(WORK, "spec")
+    os.makedirs(d, exist_ok=True)
+    open(os.path.join(d, "main.vo"), "w").write(
+        'const host = "api.example.com";\n\n@spec("FR-001", "US1/AC1")\nfn save(last: int) -> int {\n'
+        '    return todo("FR-002", "the rest");\n}\n\n@spec("FR-001")\ntest "saves" {\n    expect_eq(save(1), 2);\n}\n')
+    base = (b"# requirements\nFR-001 A note is saved.\n    uses net(host), file.read(\"data/\")\n"
+            b"FR-002 Notes are listed.\n    pure\nUS1 A visitor keeps notes.\nUS1/AC1 Saving shows the note.\n")
+    noise = [b"    uses ", b"    pure\n", b"uses", b"pure", b"\t", b"  ", b"\r", b"\n", b"#", b"/", b"//", b"FR-001 ",
+             b"net(", b")", b"\"", b",", b"E", b"console", b"host", b"file.write(\"../\")", b"\x01", b"\xff", b"x" * 1100]
+    failures = 0
+    for i in range(n):
+        data = bytearray(base)
+        for _ in range(rng.randint(1, 5)):
+            at = rng.randrange(len(data) + 1)
+            if rng.random() < 0.5:
+                data[at:at] = rng.choice(noise)
+            else:
+                del data[at:at + rng.randint(1, 12)]
+        open(os.path.join(d, "vo.spec"), "wb").write(bytes(data))
+        path = os.path.join(d, "main.vo")
+        for args in (["check", "--json"], ["spec", "status", "--json"], ["query", "--json", "specs"]):
+            why = problem(args, path)
+            if why:
+                failures += 1
+                os.makedirs(FAILS, exist_ok=True)
+                keep = os.path.join(FAILS, f"spec-seed-{i}.spec")
+                open(keep, "wb").write(bytes(data))
+                print(f"FAIL vo {' '.join(args)} {keep}: {why}")
+                break
+    return failures
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--iterations", type=int, default=200)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--stress", action="store_true", help="run with build-stress/vo, collecting every 16th allocation")
     ap.add_argument("--manifests", type=int, default=0, help="spec 061: this many generated vo.packages files instead")
+    ap.add_argument("--specs", type=int, default=0, help="spec 064: this many damaged vo.spec files instead")
     a = ap.parse_args()
     global ENV, SLOW
     if a.stress:
@@ -166,6 +202,10 @@ def main():
     if a.manifests:
         failures = manifests(a.manifests, rng)
         print(f"fuzz: {a.manifests} manifests, {failures} failures")
+        return 1 if failures else 0
+    if a.specs:
+        failures = specs(a.specs, rng)
+        print(f"fuzz: {a.specs} vo.spec files, {failures} failures")
         return 1 if failures else 0
     files = corpus()
     if a.stress:  # the cases tests/run.sh --stress skips (`<case>.stress-every` is `skip`) do not fit that build

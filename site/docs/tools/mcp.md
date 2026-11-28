@@ -33,6 +33,7 @@ Each tool is the command of the same name with `--json`, and its arguments are t
 | `check` | `paths` | [vo check](check.md): diagnostics with fixes |
 | `run` | `file`, `args`, `stdin`, `timeout`, `seed`, `clock_ms`, `max_memory`, `mem_stats`, `workers`, `ca_files` | [vo run](run.md): checks, then runs `main` with the effects it declares |
 | `test` | `paths`, `filter`, `tests`, `specs`, `diff`, `mode` (`list`, `coverage`, `mutate`), `max_mutants`, and `run`'s limits | [vo test](test.md) |
+| `spec` | `entry`, `id`, and `run`'s limits | [vo spec status](spec.md): the state of each requirement |
 | `fmt` | `paths`, `check` | [vo fmt](fmt.md): rewrites files unless `check` is true |
 | `effects` | `file`, `update` | [vo effects](effects.md) |
 | `explain` | `code` | [vo explain](explain.md) |

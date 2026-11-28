@@ -1,0 +1,5 @@
+# Spec 064 story 1, scenario 6: a requirement that nothing names is not a check error.
+@spec("FR-001")
+test "a new id" {
+    expect_eq(1 + 1, 2);
+}

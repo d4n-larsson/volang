@@ -1,0 +1,26 @@
+# Spec 064: what names each requirement: a function, a hole, a test and a property.
+@spec("FR-001")
+fn save(text: str) -> result[int] {
+    return todo("FR-001", "append the note, return its id");
+}
+
+@spec("FR-002")
+fn newest_first(ids: list[int]) -> list[int] {
+    sort_by(ids, fn(id) => 0 - id);
+    return ids;
+}
+
+@spec("FR-001")
+test "saves" {
+    expect_eq(save("a"), ok(1));
+}
+
+@spec("FR-002", "US1/AC1")
+test "newest first" {
+    expect_eq(newest_first([1, 2]), [2, 1]);
+}
+
+@spec("FR-002")
+prop "keeps every id" (ids: list[int]) {
+    expect_eq(len(newest_first(ids)), len(ids));
+}

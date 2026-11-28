@@ -1,0 +1,13 @@
+# Spec 064 US2: a hole with no ID is counted in the summary and changes no state.
+fn inc(n: int) -> int {
+    return n + 1;
+}
+
+fn later() -> int {
+    return todo("something else");
+}
+
+@spec("FR-001")
+test "saved" {
+    expect_eq(inc(1), 2);
+}

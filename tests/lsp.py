@@ -369,6 +369,16 @@ def diagnostics(work):
         check("a file only the editor has", "fresh/new.vo", "fresh/new.vo")
         e.set("main.vo", MAIN.replace("\n", "\r\n").replace('str(a)', 'a'))
         check("Windows line endings", "main.vo", "main.vo")
+        # spec 064: a program's vo.spec is not open in the editor; its lines and the IDs it does not define
+        os.makedirs(os.path.join(e.ws, "reqs"), exist_ok=True)
+        e.set("reqs/vo.spec", "FR-001 A note is saved.\nFR-002\n", open_=False)
+        e.set("reqs/main.vo", 'fn one() -> int {\n    return 1;\n}\n\n@spec("FR_001")\ntest "saved" {\n    expect_eq(one(), 1);\n}\n')
+        got = check("an ID that vo.spec does not define", "reqs/main.vo", "reqs/main.vo")
+        if [d["code"] for d in got] != ["E0125"]:
+            fail("fixture", f"expected E0125, got {got}")
+        got = check("a malformed line of vo.spec", "reqs/vo.spec", "reqs/main.vo")
+        if [d["code"] for d in got] != ["E0123"]:
+            fail("fixture", f"expected E0123 for vo.spec, got {got}")
         if e.close() != 0:
             fail("diagnostics", "exit status")
 

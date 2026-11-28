@@ -68,6 +68,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [060](../specs/060-case-fields-value-match/) | Variant cases with fields and `match` on values (vo 0.6.0): `malformed { path: str; line: int; }` built as `LoadError.malformed { ... }`, read-only (E0344), one field is E0216; `match` on `int`/`str` with literal or constant arms and a required `else` (E0414); `else` on a variant is E0415, other scrutinees E0345; `time.Repeated` became `LocalError.repeated`'s fields | **Implemented** ([results](../specs/060-case-fields-value-match/results.md)) |
 | [061](../specs/061-package-manager/) | Package manager (vo 0.7.0): versioned packages from git repositories over HTTPS (`vo package ENTRY NAME SOURCE[@VERSION]`), bringing what each package's own `vo.packages` requires; one version per package, the highest compatible one any manifest asks for (E0707 to E0711); `--update`, `--outdated`, `--repair`, `--dry-run`; `vo check` reports an incomplete manifest offline (E0709) | **Implemented** ([results](../specs/061-package-manager/results.md)) |
 | [063](../specs/063-events/) | Events: `std.sse` (reading event streams, answering a request with one) and `std.websocket` (connecting and accepting), on `std.tcp` and `std.http`; a handler takes its request's connection; a bound on open conversations per route; a clean stop with 1001; record and replay of all four roles | **Implemented** ([results](../specs/063-events/results.md)) |
+| [064](../specs/064-checked-requirements/) | Checked requirements: `vo.spec` lists what a program must do; IDs in `@spec` (now also on functions) and in holes are checked against it; `vo spec status` derives each requirement's state from holes and tests; budgets bound the effects of a requirement's functions | **Implemented** ([results](../specs/064-checked-requirements/results.md)) |
 | [065](../specs/065-expiring-values/) | Values that expire: `std.time`'s `Expiring[T]`, a value kept with the moment it stops being valid and read only with a time, as a result | **Implemented** |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
@@ -726,6 +727,25 @@ opened a plain connection before every `https://` one and left it open; `vo test
 - **Not done (on purpose):** broadcast to every connected client (it needs serving processes that
   exchange messages: "Workers in tasks and servers" below), automatic reconnection, compression,
   fragments in the program's hands, HTTP/2.
+
+### 064: checked requirements (implemented)
+
+Requirements get a home the toolchain reads: `vo.spec`, one line per requirement (`ID sentence`), found
+like `vo.effects`. With it, an ID in `@spec` or in `todo(id, what)` that the file does not define is
+E0125, so typos and requirements that were dropped stop the check; a malformed line is E0123, a repeated
+ID E0124. `@spec` above a function says whose code it is. The state of the work is derived and never
+written: `vo spec status` runs the tests that name each requirement (the test runner with another
+selection and report) and shows it as open, failing, unproven or proven, with parents taking the least
+advanced state of their children. A budget line under a requirement (`pure`, `uses ...`, read by the
+language's own lexer and parser in the entry file's scope) bounds the effects of the functions annotated
+with it (E0514, with the notes of E0504). `vo query specs` and `vo impact` know requirements. All of it
+is in one new file, `src/spec.c`, and a program without a `vo.spec` behaves as before (compared against
+the build from before the spec over 101 programs). Decided on the way: E0125 offers its fix only when
+the closest ID has the same digits (`FR-003` for `FR-001` is another requirement, and a mechanical fix
+there would link the wrong one); `vo.spec` is named in reports relative to the entry file.
+
+- **Not done (on purpose):** state kept on disk, generating `vo.spec`, priorities and owners, a
+  requirement or budget line that a diff only removes in `vo impact`, budgets for tests.
 
 ### 065: expiring values (implemented)
 

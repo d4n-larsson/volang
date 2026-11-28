@@ -219,9 +219,10 @@ static void pkg_requirements(void)
     long n = pkg_entries->n;
     for (long i = 0; i < n; i++) {
         Pkg *e = vec_get(pkg_entries, i);
-        char *text;
+        char *text = 0;
         long len = e->versioned ? read_whole_file(path_join(e->dir, str_from_cstr(MANIFEST))->data, &text) : -1;
-        for (char *line = text, *end = text + len; len > 0 && line < end;) {
+        if (len <= 0) continue; /* (no manifest: `text + len` would be arithmetic on no pointer) */
+        for (char *line = text, *end = text + len; line < end;) {
             char *le = line;
             while (le < end && *le != '\n') le++;
             int problem;

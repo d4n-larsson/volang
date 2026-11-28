@@ -1,0 +1,1 @@
+spec status --filter x {}

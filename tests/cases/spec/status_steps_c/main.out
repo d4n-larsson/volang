@@ -1,0 +1,5 @@
+proven   FR-001 A note is saved and gets a new id.
+proven   FR-002 Notes are listed newest first.
+proven   FR-003 A note can be deleted.
+proven   FR-004 An empty list prints nothing.
+4 requirements: 0 open, 0 failing, 0 unproven, 4 proven; 0 holes name no requirement

@@ -123,6 +123,14 @@ void rec_sort(Vec *v)
     }
 }
 
+/* A program entry for one function, as rec_via takes it (spec 064). */
+void *rec_entry_of(Node *item)
+{
+    Rec *e = rec_entry(0, fx_item_name(item), 0);
+    e->item = item;
+    return e;
+}
+
 /* Entries of every function and test in the program's files (a vec of file ids), sorted. */
 Vec *rec_entries(Vec *files)
 {

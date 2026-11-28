@@ -49,6 +49,7 @@ cases() {
     json) echo "json doc" ;;
     text) echo "text doc run" ;;
     time) echo "time sleep_steps doc" ;;
+    spec) echo "spec hole query annotations fmt cli test" ;; # spec 064
     random) echo "random doc" ;;
     collections) echo "collections ordered doc" ;;
     http) echo "http https https_steps serve serve_concurrent replay security" ;;
@@ -101,6 +102,7 @@ scripts() { # one per line, with arguments
     float) printf '%s\n' math_vectors.py json_corpus.py json_stream.py ref_examples.py doc_conformance.py ;;
     json) printf '%s\n' json_corpus.py json_stream.py doc_conformance.py ;;
     time) printf '%s\n' time_check.py doc_conformance.py ;;
+    spec) printf '%s\n' catalog.py message_style.py spec_identity.py ;; # spec 064
     text|random|collections) echo doc_conformance.py ;;
     http) echo https_interop.py ;;
     front) printf '%s\n' apply_fixes.py catalog.py fmt_corpus.py "fuzz.py --iterations 50 --seed 1" ;;
@@ -153,6 +155,7 @@ area_of() {
     std/text.vo|src/text.c) echo text ;;
     std/time.vo|src/tz.c|tests/zones.py|third_party/tzdata/*|tools/vendor_tzdata.sh) echo zones ;; # spec 048
     tests/sleep_check.py) echo time ;;
+    src/spec.c|tests/spec_identity.py|tests/spec_speed.py) echo spec ;; # spec 064
     std/random.vo) echo random ;;
     std/collections.vo|src/rt_coll.c) echo collections ;;
     third_party/shim/*) echo "math http" ;; # both vendored libraries
@@ -199,7 +202,7 @@ for a in $areas; do
     dir:*) dirs="$dirs ${a#dir:}"; continue ;;
     esac
     c=$(cases "$a")
-    if [ -z "$c" ]; then echo "quick: unknown area $a (known: imports lambdas match math format regex sqlite structure serve_workers web effects const typed_errors map_keys build crypto bytes float json text time random collections http fs front query testing tasks trace packages docs cli tcp stream bits decimal web_security iteration workers zones recorded)"; exit 2; fi
+    if [ -z "$c" ]; then echo "quick: unknown area $a (known: imports lambdas match math format regex sqlite structure serve_workers web effects const typed_errors map_keys build crypto bytes float json text time random collections http fs front query testing tasks trace packages docs cli tcp stream bits decimal web_security iteration workers zones recorded spec)"; exit 2; fi
     dirs="$dirs $c"; scr="$scr
 $(scripts "$a")"; tgt="$tgt $(targets "$a")"
 done

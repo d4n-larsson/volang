@@ -256,6 +256,11 @@ static const Tool tools[] = {
        "list: name the tests without running; coverage: report lines not run; mutate: mutation testing."},
       {"max_mutants", 'n', K_OPTION, 0, "--max-mutants", "With mode mutate: how many mutants at most."},
       RUN_OPTIONS}},
+    {"spec", 'x', "The state of each requirement in the program's vo.spec: open (a hole names it), failing, unproven "
+                  "(no test names it) or proven. Runs the tests that name them.",
+     {{"entry", 's', K_OPERAND, 1, 0, "The program's entry file."},
+      {"id", 's', K_OPERAND, 0, 0, "Only this requirement and the ones under it."},
+      RUN_OPTIONS}},
     {"fmt", 'w', "Rewrite vo files in canonical form (or only list the ones that are not, with `check`).",
      {{"paths", 'l', K_OPERAND, 1, 0, "Files or directories."},
       {"check", 'b', K_FLAG, 0, "--check", "Change nothing; list the files that are not canonical."}}},
@@ -670,7 +675,9 @@ static void tools_call(char *params)
     long input_len = 0;
     ac = words_len = 0;
     call_bad = 0;
+    static char w_status[] = "status";
     push(w_vo), push(tool->name), push(w_json);
+    if (cstr_eq((char *)tool->name, "spec")) push(w_status); /* spec 064: `vo spec status ENTRY [ID]` */
     for (int pass = 0; pass < 3; pass++) {
         for (const Arg *a = tool->args; a->name; a++) {
             v = js_get(args, a->name);

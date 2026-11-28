@@ -1,0 +1,1 @@
+{"v":1,"kind":"toolchain_error","code":"T0015","name":"no_spec_file","message":"This program has no vo.spec: create `vo.spec` beside the entry file with one line per requirement, `ID sentence`."}

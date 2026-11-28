@@ -1,0 +1,11 @@
+--- a/main.vo
++++ b/main.vo
+@@ -1,7 +1,7 @@
+ # Spec 064 US4: a diff says which requirements it touches.
+ @spec("FR-001")
+ fn save(last: int) -> int {
+-    return next_id(last) + 0;
++    return next_id(last);
+ }
+ 
+ fn next_id(last: int) -> int {

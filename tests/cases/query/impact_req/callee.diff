@@ -1,0 +1,11 @@
+--- a/main.vo
++++ b/main.vo
+@@ -5,7 +5,7 @@
+ }
+ 
+ fn next_id(last: int) -> int {
+-    return last + 2;
++    return last + 1;
+ }
+ 
+ fn title(text: str) -> str {

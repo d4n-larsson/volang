@@ -1,0 +1,14 @@
+# Spec 064: `@spec` above a function says which requirement its code belongs to; nothing else changes.
+@spec("FR-001")
+fn next_id(last: int) -> int {
+    return last + 1;
+}
+
+@spec("FR-001")
+test "a new id" {
+    expect_eq(next_id(1), 2);
+}
+
+fn main() uses console {
+    print(str(next_id(41)));
+}

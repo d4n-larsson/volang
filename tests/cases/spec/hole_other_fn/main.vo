@@ -1,0 +1,5 @@
+# Spec 064: a hole may name another requirement than its function is annotated with.
+@spec("FR-001")
+fn save(text: str) -> int {
+    return todo("FR-002", "the order is not decided yet");
+}

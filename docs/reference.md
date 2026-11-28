@@ -189,7 +189,7 @@ fn main() uses console {
 
 ### Records
 
-A record is a named set of fields, each ending with `;`. Create one with `new Name { field: value, ... }`, giving every field exactly once (E0305 if one is missing), in any order; without fields, `new Name {}`. Annotations on the lines above a field limit what `from_json` and std.web accept: `@size(min, max)` (characters of a `str`, items of a list or map), `@range(min, max)` (`int`, `float`), `@pattern("re")` (the whole `str`), `@default(v)` (the field may be absent: a literal or constant, an enum-like case or `[]`), `@header("Name")` (std.web input) (E0329). Read with `p.x` and write with `set p.x = v;`. Records are references: a copy of the variable, an argument or a list element points to the same record.
+A record is a named set of fields, each ending with `;`. Create one with `new Name { field: value, ... }`, every field once (E0305 if one is missing), in any order; without fields, `new Name {}`. Annotations on the lines above a field limit what `from_json` and std.web accept: `@size(min, max)` (characters of a `str`, items of a list or map), `@range(min, max)` (`int`, `float`), `@pattern("re")` (the whole `str`), `@default(v)` (the field may be absent: a literal or constant, an enum-like case or `[]`), `@header("Name")` (std.web input) (E0329). Read `p.x`; write `set p.x = v;`. Records are references: a copied variable, an argument or a list element points to the same record.
 
 ```vo
 record Point {
@@ -257,7 +257,7 @@ fn main() uses console {
 
 ### Constants
 
-`const name = value;` (or `const name: type = value;`) names a value at the top level, written in `snake_case`. Its type is `int`, `float`, `bool` or `str` (E0332), and its value is made of literals, other constants and operators: no calls, not even `len` or `str` (E0212). The checker computes it once, by the run-time rules, so an overflow or a division by zero is a check error (E0333). A constant cannot be changed (E0208) or declared inside a function (E0122: use `let`). It works wherever a value of its type does, and where a literal is required: effect scopes, field annotations, and the templates of `format`, `regex`, `sql` and routes. `vo.effects` and every report show the value.
+`const name = value;` (or `const name: type = value;`) names a value at the top level, written in `snake_case`. Its type is `int`, `float`, `bool` or `str` (E0332), its value literals, other constants and operators: no calls, not even `len` or `str` (E0212). The checker computes it by the run-time rules, so an overflow or a division by zero is a check error (E0333). A constant cannot be changed (E0208) or declared inside a function (E0122: use `let`). It works wherever a value of its type does and where a literal is required: effect scopes, field annotations, and the templates of `format`, `regex`, `sql` and routes. `vo.effects` and every report show the value.
 
 ```vo
 const out_dir = "out/";
@@ -378,7 +378,7 @@ Details:
 - A name cannot be declared again inside a nested block while it is visible (shadowing, E0203), and no local may take a builtin's name (`len`, `keys`, ...) or an imported module's name. Sibling blocks may reuse names. A local never read is W0201.
 - A call statement must not drop a value: `len(s);` alone is E0405 (write `let _ = len(s);` or use the value), and ignoring a `result` is E0404.
 - `if` and `while` conditions must be `bool` (E0301). Parentheses around a condition are optional.
-- `for x in xs` visits list elements, `for c in s` the characters of a `str`. `for i in a..b` visits the ints `a, a+1, ..., b-1` (empty when `a >= b`). `for _ in 0..n` repeats n times without a counter. `..` exists only in `for`. `for k, v in m` visits a map's keys with their values, `for i, x in xs` a list's indexes with their elements (`_` for either): what was there when the loop began; additions are not visited, removed entries are skipped. No C-style `for (;;)`, `do`, `loop` or `until`.
+- `for x in xs` visits list elements, `for c in s` the characters of a `str`. `for i in a..b` visits the ints `a, a+1, ..., b-1` (empty when `a >= b`). `for _ in 0..n` repeats n times. `..` exists only in `for`. `for k, v in m` visits a map's keys with their values, `for i, x in xs` a list's indexes with their elements (`_` for either): what was there when the loop began; additions are not visited, removed entries are skipped. No C-style `for (;;)`, `do`, `loop` or `until`.
 - `break` and `continue` apply to the innermost `while` or `for` (E0407 outside a loop), also from inside a `match` arm.
 - `match` takes a variant or `result`, each case once (E0401 if missing, with a fix; E0402 if repeated), no `else` (E0415); or an `int` or `str`, literal or constant arms once each, then `else` (E0414). Bind a case's value or fields with `case name(v)`, ignore it with `case name(_)`, and write a case without a value as `case name`.
 
@@ -547,7 +547,7 @@ al,cy
 10
 ```
 
-**Tasks**: `concurrent_map` runs `f` on each element as a separate task, for waiting on several things at once (HTTP requests). Results, and each task's whole output, come in the order of `xs`, however the tasks finish. Each task works on its own copy of everything it gets or captures: changes stay in the task, only its result comes back. The first task in `xs` order that stops with a runtime error or `exit` stops the others and the program, as `map` would. Results cannot hold functions (E0314) or a collection with its own order (R0015); `f` cannot read stdin (E0511). Inside a task, tasks run one at a time. Each task has its own random sequence (fixed by `--seed`) and its own `--max-memory`.
+**Tasks**: `concurrent_map` runs `f` on each element as a separate task, to wait on several things at once (HTTP requests). Results, and each task's whole output, come in the order of `xs`, however the tasks finish. Each task works on its own copy of what it gets or captures: only its result comes back. The first task in `xs` order to stop with a runtime error or `exit` stops the others and the program, as `map` would. Results cannot hold functions (E0314) or a collection with its own order (R0015); `f` cannot read stdin (E0511). Inside a task, tasks run one at a time. Each task has its own random sequence (fixed by `--seed`) and its own `--max-memory`.
 
 ```vo
 fn work(n: int) -> int uses console {
@@ -761,7 +761,7 @@ fn main() {
 
 ## Lists and maps
 
-**Lists**: `[1, 2, 3]` builds a list from at least one element of one type. An empty list is `new list[int]`, or `[]` where the context gives the type (E0306 otherwise). `xs[i]` reads (0-based; out of range is R0003), `set xs[i] = v;` replaces an existing element, `push(xs, v)` appends, `pop(xs)` removes the last element and returns a `result`. `len(xs)` is the length. `slice(xs, a, b)` returns a new list with elements `a` to `b - 1`. `sort(xs)` sorts a list of `int`, `float` or `str` in place.
+**Lists**: `[1, 2, 3]` builds a list from at least one element of one type. An empty list is `new list[int]`, or `[]` where the context gives the type (E0306 otherwise). `xs[i]` reads (0-based; out of range is R0003), `set xs[i] = v;` replaces an existing element, `push(xs, v)` appends, `pop(xs)` removes and returns the last element as a `result`. `len(xs)` is the length. `slice(xs, a, b)` returns a new list with elements `a` to `b - 1`. `sort(xs)` sorts a list of `int`, `float` or `str` in place.
 
 **Maps**: no map literal: create with `new map[str, int]`. A record key (`map[Cell, str]`) replaces a key glued together from text. `set m[k] = v;` inserts or updates. `m[k]` reads, stopping with R0004 if the key is missing: check `has(m, k)` first. `remove(m, k)` deletes. `keys(m)` lists keys in insertion order; updating an existing key keeps its position. `len(m)` counts entries.
 
@@ -887,7 +887,7 @@ fn main() uses console {
 | keys | `(m: map[K, T]) -> list[K]` | in insertion order |
 | ok | `(v: T) -> result[T]` | success; `ok()` for `result[void]`; its type comes from its place |
 | err | `(message: str) -> result[T]` | failure with a message |
-| todo | `(what: str) -> T` | a hole of any type: the program checks; reaching it is R0011 |
+| todo | `(what: str) -> T` | a hole of any type: the program checks; reaching it is R0011; `todo(id, what)` names its requirement |
 | assume | `(cond: bool)` | only in `prop`: discards an input that does not apply |
 | expect | `(cond: bool)` | only inside `test` (E0410) |
 | expect_eq | `(actual: T, expected: T)` | only inside `test` (E0410); reports both values |
@@ -953,9 +953,9 @@ fn main() -> result[void] uses console, input {
 
 ## Holes
 
-`todo("description")` stands for code not written yet. It has whatever type its place expects, so the rest of the program checks, runs and tests while the gap is open.
+`todo("description")` stands for code not written yet. It has the type its place expects, so the rest of the program checks, runs and tests meanwhile.
 
-- Each hole is warning W0601, whose `expected` is the type needed and whose `scope` lists the names in scope with their types. With `--json` the `check` summary counts them: `"holes":N`.
+- Each hole is warning W0601: `expected` is the type needed, `scope` the names in scope with their types. With `--json` the `check` summary counts them: `"holes":N`.
 - The place must have a type: `let x = todo("...");` is E0601 (write `let x: int = todo("...");`).
 - `todo("...");` as a statement ends its path like `return` and needs the function's return type.
 - While a function has a hole, unused locals (W0201) and unused effects (W0501) are not reported.
@@ -963,7 +963,7 @@ fn main() -> result[void] uses console, input {
 
 ```vo-test
 fn mean(xs: list[int]) -> int {
-    todo("the average, 0 for an empty list");
+    todo("FR-001", "the average");
 }
 
 test "mean of three" {
@@ -972,12 +972,12 @@ test "mean of three" {
 ```
 
 ```output
-main.vo:2:5: warning[W0601]: Hole: `"the average, 0 for an empty list"` needs a value of type `int`.
-   2 |     todo("the average, 0 for an empty list");
-     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+main.vo:2:5: warning[W0601]: Hole for `FR-001`: `"the average"` needs a value of type `int`.
+   2 |     todo("FR-001", "the average");
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     in scope: xs: list[int]
 ERROR mean of three (0ms)
-  main.vo:2:5: runtime error[R0011]: Hole reached: the average, 0 for an empty list.
+  main.vo:2:5: runtime error[R0011]: Hole reached (FR-001): the average.
     at mean (main.vo:2:5)
         xs: list[int] = [1, 2, 3]
     at test "mean of three" (main.vo:6:15)
@@ -986,11 +986,11 @@ ERROR mean of three (0ms)
 
 ## Tests
 
-A `test "name" uses ... { ... }` item (the clause is optional, see Effects) holds statements that check behavior with `expect(cond)` and `expect_eq(actual, expected)`, which work only inside tests. A test fails at its first failing check, and `expect_eq` reports both values. Test names are unique in a file. Tests cannot use `try` (they return no result): `match` instead, or compare whole results with `expect_eq(parse_int("3"), ok(3))`.
+A `test "name" uses ... { ... }` item (the clause is optional, see Effects) holds statements that check behavior with `expect(cond)` and `expect_eq(actual, expected)` (only inside tests). A test fails at its first failing check, and `expect_eq` reports both values. Test names are unique in a file. Tests cannot use `try` (they return no result): `match` instead, or compare whole results with `expect_eq(parse_int("3"), ok(3))`.
 
 `vo test file.vo` runs every test and property of the program: the file and the files it imports (a file with tests needs no `main`); `vo run` ignores tests. `--filter TEXT` runs only tests whose name contains `TEXT`. A test that hits a runtime error is reported as `error`, and the remaining tests still run. The exit status is 1 if any test did not pass.
 
-Each test has an identifier `FILE::NAME` (`main.vo::doubles`). `--list` checks and lists the selected tests (identifier, kind, location, `@spec` IDs, effects, the comment above) without running anything. `--test ID` runs exactly that test, `--spec ID` the tests naming `ID` (or `ID/...`), `--diff FILE` the tests `vo impact` reports. Options combine; an empty selection passes. A failing `expect` on a comparison shows each operand (for `and`, the false part); a failing `expect_eq` on larger values shows the first difference. What a test prints is kept with its report: under a test that did not pass, and as `output` in JSON. Tests share the working directory and run in listed order, so a test can see files another wrote.
+Each test has an identifier `FILE::NAME` (`main.vo::doubles`). `--list` checks and lists the selected tests (identifier, kind, location, `@spec` IDs, effects, the comment above), running nothing. `--test ID` runs that test, `--spec ID` the tests naming `ID` (or `ID/...`), `--diff FILE` the tests `vo impact` reports. Options combine; an empty selection passes. A failing `expect` on a comparison shows each operand (for `and`, the false part); a failing `expect_eq` on larger values shows the first difference. What a test prints is kept with its report: under a test that did not pass, and as `output` in JSON. Tests share the working directory and run in listed order: a test can see files another wrote.
 
 ```vo-test
 fn clamp(x: int, hi: int) -> int {
@@ -1090,15 +1090,15 @@ PASS sorting twice changes nothing (100 cases, 0ms)
 1 passed, 1 failed
 ```
 
-`@spec("FR-003", "US1/AC2")` on the line right above a `test` or `prop` names the requirements it proves (an ID is letters, digits, `-` and `_`, parts separated by `/`). It changes nothing about the test: `vo test` adds the IDs to a failing test's line and ends with a summary per ID, and `vo query specs main.vo` lists every ID with its tests. The other annotation is `@allow` (Structure).
+`@spec("FR-003", "US1/AC2")` right above a `test` or `prop` names the requirements it proves, above a `fn` those its code belongs to (ID: letters, digits, `-`, `_`, parts separated by `/`). `vo test` adds the IDs to a failing test's line and a summary per ID. With a `vo.spec` beside or above the entry file (lines `ID sentence`; `#` comments; malformed E0123, repeated E0124) every ID must be defined (E0125), and a line `    pure` or `    uses ...` under a requirement bounds the effects of its `fn`s (E0514). `vo spec status ENTRY [ID]` runs the tests naming each requirement: `open` (a `todo(id, what)` names it), `failing`, `unproven` (no test) or `proven`; exit 0 when all are proven. The other annotation is `@allow` (Structure).
 
 ### Coverage and mutation testing
 
-`vo test --coverage` lists what the selected tests never ran in the program's own files: functions, branches (also an `if` whose condition was never false), `match` cases, loop bodies, then totals. `vo test --mutate` runs the tests (they must pass, T0012), then changes the functions they reach one step at a time (`<` to `<=`, `+` to `-`, `and` to `or`, `true` to `false`, dropping `not`, `n` to `n + 1`) and reruns the tests that reach it. Each change no test notices (`SURVIVED`) is a check you are probably missing; a failing, erroring or much slower test counts as noticing. `--max-mutants N` (default 500) caps the changes, `--diff` limits them to changed functions; neither option changes the exit status. W0602 is a test with no check, W0603 a check that cannot depend on the program.
+`vo test --coverage` lists what the selected tests never ran in the program's own files: functions, branches (also an `if` whose condition was never false), `match` cases, loop bodies, then totals. `vo test --mutate` runs the tests (they must pass, T0012), then changes the functions they reach one step at a time (`<` to `<=`, `+` to `-`, `and` to `or`, `true` to `false`, dropping `not`, `n` to `n + 1`) and reruns the tests that reach it. A change no test notices (`SURVIVED`) is probably a missing check; a failing, erroring or much slower test notices. `--max-mutants N` (default 500) caps the changes, `--diff` limits them to changed functions; neither changes the exit status. W0602 is a test with no check, W0603 a check that cannot depend on the program.
 
 ## Programs in several files
 
-`import a.b;` loads the file `a/b.vo`, relative to the importing file's directory, and binds its module name `b`: its top-level items (functions, records, variants, constants, effect sets) are written `b.name`, `b.Point`, `b.Shape.circle(1.0)`, `uses b.Storage`. Only items declared with `export` can be used; the others are private (E0209, whose fix adds `export`). An exported function, record or variant cannot use a private type of its file (E0210). Write one `import` per module, before all items. Paths cannot contain `..`, and import cycles are E0206. A module used without its import is E0204, whose fix adds it. Run the program through the file containing `main`: `vo run main.vo`.
+`import a.b;` loads the file `a/b.vo`, relative to the importing file's directory, and binds its module name `b`: its top-level items (functions, records, variants, constants, effect sets) are written `b.name`, `b.Point`, `b.Shape.circle(1.0)`, `uses b.Storage`. Only `export` items can be used; others are private (E0209; the fix adds `export`). An exported function, record or variant cannot use a private type of its file (E0210). Write one `import` per module, before all items. Paths cannot contain `..`, and import cycles are E0206. A module used without its import is E0204; the fix adds it. Run the program through the file containing `main`: `vo run main.vo`.
 
 ```vo
 # file: geometry.vo
@@ -1127,7 +1127,7 @@ fn main() uses console {
 
 ### Structure
 
-A program is a thin shell over a pure core: `main` and the other functions with effects gather input, call functions without `uses` and act on their result, so the decisions can be tested with no grant. Write one concept per file, tests next to the code they test, and one function instead of copies (with an effect parameter when copies differ only in effects). `vo check` warns about a function with effects and 15 or more statements using none (W0701), a file over 400 code lines (W0702), a function over 50 statements (W0703), repeated statements (W0704) and a test far from its code (W0705). `@allow("W0703", "reason")` above a `fn`, `test` or `prop` accepts one of these (or W0506) there; an unused one is W0706.
+A program is a thin shell over a pure core: `main` and the other functions with effects gather input, call functions without `uses` and act on the result, so decisions are tested with no grant. Write one concept per file, tests next to their code, and one function instead of copies (with an effect parameter when copies differ only in effects). `vo check` warns about a function with effects and 15 or more statements using none (W0701), a file over 400 code lines (W0702), a function over 50 statements (W0703), repeated statements (W0704) and a test far from its code (W0705). `@allow("W0703", "reason")` above a `fn`, `test` or `prop` accepts one of these (or W0506) there; an unused one is W0706.
 
 ## Standard library and packages
 
@@ -1228,14 +1228,14 @@ fn pad_left(s: str, width: int, fill: str) -> str
 
 ## Querying and editing programs
 
-Ask the toolchain instead of searching the text: answers follow the checker, so strings, comments and other things with the same name never match. Every command takes the program's entry file first; only the files it imports are searched or changed.
+Ask the toolchain instead of searching the text: answers follow the checker, so strings, comments and other same-named things never match. Every command takes the entry file first; only files it imports are searched or changed.
 
 ```text
 vo query callers ENTRY NAME              call sites, and uses as a value, of a function or builtin
-vo query specs ENTRY                     every `@spec` ID and the tests that name it
+vo query specs ENTRY                     every requirement ID and what names it
 vo query refs ENTRY TARGET               the declaration and every use
 vo query type-at ENTRY FILE:LINE:COL     the type of the name or expression there, its declaration and documentation
-vo impact ENTRY --diff FILE              functions and tests a unified diff (git diff, diff -u) affects; - is stdin
+vo impact ENTRY --diff FILE              functions, tests and requirements a unified diff (git diff, diff -u) affects; - is stdin
 vo edit rename [--dry-run] ENTRY TARGET NEW_NAME
 vo edit add-field [--dry-run] ENTRY RECORD FIELD: TYPE = DEFAULT
 ```
@@ -1273,7 +1273,7 @@ renamed area to rect_area: 2 changes in 1 file (dry run, nothing written)
 
 - `vo run --trace FILE` (and `vo test`) writes JSON lines: `call` (function, call site, depth, `args` by name) and `return` (value) for every vo function, `error` when a runtime error ends it, `test` before each test, `task` (`index`) before each task's records, and `end` (`records`, `omitted`, `status`). Values are shortened to 200 bytes. After `--trace-limit N` records (default 100000) the rest are only counted.
 - A runtime error lists, under each frame, its parameters and the locals declared before the failing statement: `i: int = 3` (in JSON, `locals` of each `trace` entry). Timeouts show no values: they depend on the machine's speed.
-- `vo run --record FILE` saves everything the program receives: arguments, stdin, environment variables, file reads, results of file writes, HTTP responses and requests, the clock, the seed and the bytes of `random_bytes`. `vo replay FILE` runs the current program on exactly that, reading and writing nothing outside: the same program gives the same output and exit status (unless it timed out). A changed program is run with a note; one that asks for a different input (another file, variable or HTTP request: host, port, method or path) stops with R0014. A server gets the recorded requests again, opens no port, and each response that changed is a note. A recording holds the file contents and variables the program read.
+- `vo run --record FILE` saves everything the program receives: arguments, stdin, environment variables, file reads, results of file writes, HTTP responses and requests, the clock, the seed and the bytes of `random_bytes`. `vo replay FILE` runs the current program on that, reading and writing nothing outside: the same program gives the same output and exit status (unless it timed out). A changed program runs with a note; one asking for a different input (another file, variable or HTTP request: host, port, method or path) stops with R0014. A server gets the recorded requests again, opens no port, and each changed response is a note. A recording holds the file contents and variables the program read.
 - `vo test --record DIR` records each test that receives anything from outside into `DIR/FILE/NAME.jsonl` (`FILE` without `.vo`; also the bodies and headers it sends); `vo test --replay DIR` runs each test on its file, offline. A test asking for an input its recording lacks is that test's R0014. `Authorization`, `Cookie` and `Set-Cookie` values, and headers, query parameters and variables named by `--redact`, are recorded as `[redacted]`.
 
 ```vo
@@ -1296,6 +1296,7 @@ fn main() uses console {
 vo check     [--json] PATH...
 vo run       [--json] [--timeout SEC] [--seed N] [--clock-ms N] [--max-memory MiB] [--mem-stats] [--ca-file FILE] [--workers N] [--log-level LEVEL] [--drain SEC] FILE [-- ARG...]
 vo build     [--json] [-o OUTPUT] [--base TOOLCHAIN] FILE
+vo spec      [--json] status ENTRY [ID]
 vo test      [--json] [--timeout SEC] [--seed N] [--clock-ms N] [--max-memory MiB] [--mem-stats] [--filter TEXT] [--test ID] [--spec ID] [--diff FILE] [--ca-file FILE] [--record DIR [--redact NAME] | --replay DIR] [--list | --coverage | --mutate [--max-mutants N]] PATH...
 vo fmt       [--json] [--check] PATH...
 vo effects   [--json] [--update] FILE
@@ -1392,7 +1393,7 @@ With `print(total);` on line 3 instead, `vo check --json main.vo` prints:
 
 **summary**: the last record of every command that reads a program (`check`, `test`, `fmt`, `effects`, `query`, ...), of `build` when it fails, and of `run` when it stops before the program starts: `{"v":1,"kind":"summary","command":"check","errors":1,"warnings":0,"truncated":0,"files":1}`. `test` adds `passed`, `failed`, `errored`, `timed_out`; `fmt` adds `changed`. At most 50 diagnostics are listed; `truncated` counts the rest.
 
-Other kinds: `toolchain_error` (`code`, `name`, `message`, optional `path` and `related` declarations) for T codes, `ref`, `type_at`, `impact` and `edit` (see Querying and editing programs; `edit` is a fix with the replaced `text`), `replay` (a changed program), `explain` (`code`, `name`, `fixable`, `text`), `reference` (`text`), `version` (`version`, `schema`), `fmt` (`file`, `changed`), `capabilities` (`vo effects`: `entry`, `file`, `uses`), `build` (`output`, `files`, `bytes`), and from `test`: `test_entry` (`--list`: `id`, `name`, `test_kind`, `file`, `start`, `end`, `doc`, `uses`, `spec`), `coverage` (`file`, `start`, `end`, `point`, `function`), `coverage_summary`, `mutant` (`file`, `start`, `end`, `function`, `text`, `mutated`, `tests`) and `mutation_summary` (`mutants`, `caught`, `survived`, `not_tried`). The test summary adds `selected` (or `listed`).
+Other kinds: `toolchain_error` (`code`, `name`, `message`, optional `path` and `related` declarations) for T codes, `ref`, `type_at`, `impact` and `edit` (see Querying and editing programs; `edit` is a fix with the replaced `text`), `replay` (a changed program), `explain` (`code`, `name`, `fixable`, `text`), `reference` (`text`), `version` (`version`, `schema`), `requirement` (`vo spec status`), `fmt` (`file`, `changed`), `capabilities` (`vo effects`: `entry`, `file`, `uses`), `build` (`output`, `files`, `bytes`), and from `test`: `test_entry` (`--list`: `id`, `name`, `test_kind`, `file`, `start`, `end`, `doc`, `uses`, `spec`), `coverage` (`file`, `start`, `end`, `point`, `function`), `coverage_summary`, `mutant` (`file`, `start`, `end`, `function`, `text`, `mutated`, `tests`) and `mutation_summary` (`mutants`, `caught`, `survived`, `not_tried`). The test summary adds `selected` (or `listed`).
 
 ## Error codes
 

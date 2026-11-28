@@ -1,0 +1,16 @@
+# Spec 064: the first of two `todo` arguments is a requirement ID written as a string literal.
+fn name() -> str {
+    return "FR-001";
+}
+
+fn a() -> int {
+    return todo(name(), "not a literal");
+}
+
+fn b() -> int {
+    return todo("FR 1", "not the shape of an ID");
+}
+
+fn c() -> int {
+    return todo("FR-001", "three", "arguments");
+}

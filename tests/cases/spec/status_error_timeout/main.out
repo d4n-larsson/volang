@@ -1,0 +1,5 @@
+failing  FR-001 Division is defined.
+    ERROR main.vo::divides
+failing  FR-002 The search ends.
+    TIMEOUT main.vo::ends
+2 requirements: 0 open, 2 failing, 0 unproven, 0 proven; 0 holes name no requirement

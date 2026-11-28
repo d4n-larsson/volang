@@ -1,0 +1,8 @@
+# Spec 064: a hole's ID is checked like an ID in `@spec`.
+fn save(text: str) -> int {
+    return todo("FR_001", "append the note");
+}
+
+fn drop(id: int) -> bool {
+    return todo("FR-007", "remove the note");
+}

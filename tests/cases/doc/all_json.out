@@ -46,7 +46,7 @@
 {"v":1,"kind":"doc","module":"builtins","name":"keys","item":"builtin","signature":"(m: map[K, T]) -> list[K]","description":"in insertion order"}
 {"v":1,"kind":"doc","module":"builtins","name":"ok","item":"builtin","signature":"(v: T) -> result[T]","description":"success; `ok()` for `result[void]`; its type comes from its place"}
 {"v":1,"kind":"doc","module":"builtins","name":"err","item":"builtin","signature":"(message: str) -> result[T]","description":"failure with a message"}
-{"v":1,"kind":"doc","module":"builtins","name":"todo","item":"builtin","signature":"(what: str) -> T","description":"a hole of any type: the program checks; reaching it is R0011"}
+{"v":1,"kind":"doc","module":"builtins","name":"todo","item":"builtin","signature":"(what: str) -> T","description":"a hole of any type: the program checks; reaching it is R0011; `todo(id, what)` names its requirement"}
 {"v":1,"kind":"doc","module":"builtins","name":"assume","item":"builtin","signature":"(cond: bool)","description":"only in `prop`: discards an input that does not apply"}
 {"v":1,"kind":"doc","module":"builtins","name":"expect","item":"builtin","signature":"(cond: bool)","description":"only inside `test` (E0410)"}
 {"v":1,"kind":"doc","module":"builtins","name":"expect_eq","item":"builtin","signature":"(actual: T, expected: T)","description":"only inside `test` (E0410); reports both values"}

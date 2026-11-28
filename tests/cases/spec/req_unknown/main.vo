@@ -1,0 +1,30 @@
+# Spec 064 US1: an ID that vo.spec does not define. The fix is the one defined ID within two edits
+# that has the same digits; other digits mean another requirement, not a typo.
+fn inc(n: int) -> int {
+    return n + 1;
+}
+
+@spec("FR_001")
+test "one close ID" {
+    expect_eq(inc(1), 2);
+}
+
+@spec("FR-003")
+test "other digits" {
+    expect_eq(inc(1), 2);
+}
+
+@spec("FR-00")
+test "two equally close" {
+    expect_eq(inc(1), 2);
+}
+
+@spec("ZZ-9")
+test "nothing close" {
+    expect_eq(inc(1), 2);
+}
+
+@spec("FR-002", "US1")
+test "defined ones say nothing" {
+    expect_eq(inc(2), 3);
+}

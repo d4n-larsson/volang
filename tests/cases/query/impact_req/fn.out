@@ -1,0 +1,4 @@
+changed save (notes/main.vo:3)
+test "saves" via save (notes/main.vo:22)
+requirement FR-001 via save (notes/vo.spec:1)
+1 changed, 0 added, 0 removed, 0 affected, 1 test, 1 requirement

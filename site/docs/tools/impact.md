@@ -13,6 +13,8 @@ as written by `git diff` or `diff -u`, of the program's **current** files: every
 line must match the files as they are now. `--diff -` reads the diff from stdin
 (`git diff | vo impact main.vo --diff -`). Paths in the diff may carry git's `a/` and `b/` prefixes.
 
+For a program with a `vo.spec`, the list ends with the requirements the diff touches (role `requirement`): each one named by a listed function or test, `via` the first of them, and each one whose line of `vo.spec` the diff adds or changes, whose functions and tests are then listed `via` its ID. See the guide's [Requirements](../guide/requirements.md) chapter.
+
 The answer follows calls, not text: a function is affected when it calls a changed function, or calls a
 function that does, and a test when its body does. See the reference's
 [Querying and editing programs](../reference/querying-and-editing-programs.md).

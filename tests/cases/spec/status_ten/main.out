@@ -1,0 +1,14 @@
+proven   FR-001 Requirement number 1 holds.
+open     FR-002 Requirement number 2 holds.
+    hole main.vo:12:12 in part2: part 2 (int)
+unproven FR-003 Requirement number 3 holds.
+proven   FR-004 Requirement number 4 holds.
+open     FR-005 Requirement number 5 holds.
+    hole main.vo:26:12 in part5: part 5 (int)
+proven   FR-006 Requirement number 6 holds.
+proven   FR-007 Requirement number 7 holds.
+unproven FR-008 Requirement number 8 holds.
+failing  FR-009 Requirement number 9 holds.
+    FAIL main.vo::requirement 9
+proven   FR-010 Requirement number 10 holds.
+10 requirements: 2 open, 1 failing, 2 unproven, 5 proven; 0 holes name no requirement

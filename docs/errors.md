@@ -327,45 +327,56 @@ test "doubles" {
 
 ## E0117 misplaced_annotation
 
-An annotation is not on the line right above the item it annotates (`@spec`: a `test` or `prop`; `@allow`: a `fn`, `test` or `prop`).
+An annotation is not on the line right above the item it annotates (`@spec` and `@allow`: a `fn`, `test` or `prop`).
 
 Fixable: no
 
-`@spec` annotates the `test` or `prop` that follows it, and `@allow` the `fn`, `test` or `prop`, with nothing but blank lines or other annotations in between. On any other item, after a comment or at the end of the file, it is this error: move it above the test that proves the requirement.
+`@spec` and `@allow` annotate the `fn`, `test` or `prop` that follows, with nothing but blank lines or other annotations in between. Above a function `@spec` names the requirement its code belongs to, above a test or property the requirement it proves. On any other item (a record, a variant, a constant, an import), after a comment or at the end of the file, it is this error: move it above the function or the test.
 
 ### Example
 
 ```vo
 @spec("FR-001")
+record Pair {
+    a: int;
+    b: int;
+}
+
 fn double(x: int) -> int {
     return x * 2;
 }
 
 test "doubles" {
-    expect_eq(double(2), 4);
+    expect_eq(double(new Pair { a: 2, b: 0 }.a), 4);
 }
 ```
 
 ### Fixed
 
 ```vo
+record Pair {
+    a: int;
+    b: int;
+}
+
+@spec("FR-001")
 fn double(x: int) -> int {
     return x * 2;
 }
 
 @spec("FR-001")
 test "doubles" {
-    expect_eq(double(2), 4);
+    expect_eq(double(new Pair { a: 2, b: 0 }.a), 4);
 }
 ```
 
 ## E0118 invalid_spec_id
 
-A `@spec` ID is not a requirement ID, or there is none.
+A requirement ID in `@spec` or `todo` is not one, or `@spec` has none.
 
 Fixable: no
 
-An ID is letters, digits, `-` and `_`, optionally followed by `/`-separated parts of the same: `FR-003`, `SC-002`, `US1/AC2`. `@spec()` needs at least one.
+An ID is letters, digits, `-` and `_`, optionally followed by `/`-separated parts of the same: `FR-003`, `SC-002`, `US1/AC2`. `@spec()` needs at least one. The first of two `todo` arguments, `todo("FR-003", "what is missing")`, is such an ID too, written as a string literal.
 
 ### Example
 
@@ -511,6 +522,140 @@ fn main() uses console {
     let greeting = "hi";
     print(greeting);
 }
+```
+
+## E0123 unreadable_spec_line
+
+A line of `vo.spec` is not a comment, a requirement or a budget.
+
+Fixable: sometimes
+
+`vo.spec` lists what a program must do, one requirement per line: an ID, one space and a sentence. A line that starts with `#` is a comment. The line right after a requirement may be its budget: four spaces, then `pure` or `uses` and effects as in a function's clause. Reported under this code, each with its own message: an ID with no sentence, an ID of the wrong shape, `uses` or `pure` where an ID belongs, a budget with no requirement on the line above or a second budget, a budget that cannot be read or names an effect parameter, a control character, a line over 1,024 bytes, and a file over 1 MiB (nothing of it is read). When only the spacing is wrong (a tab, a wrong indent, two spaces after the ID, a space or a carriage return at the end), the fix is the line as it must be written.
+
+### Example
+
+```vo
+fn double(x: int) -> int {
+    return x * 2;
+}
+
+@spec("FR-001")
+test "doubles" {
+    expect_eq(double(2), 4);
+}
+```
+
+```text
+# file: vo.spec
+FR-001  Doubling a number multiplies it by two.
+```
+
+### Fixed
+
+```vo
+fn double(x: int) -> int {
+    return x * 2;
+}
+
+@spec("FR-001")
+test "doubles" {
+    expect_eq(double(2), 4);
+}
+```
+
+```text
+# file: vo.spec
+FR-001 Doubling a number multiplies it by two.
+```
+
+## E0124 repeated_requirement
+
+`vo.spec` defines an ID twice.
+
+Fixable: no
+
+A requirement has one line. The error is at the second definition and a note points at the first; the second is not used. Give the new requirement its own ID, or remove the line.
+
+### Example
+
+```vo
+fn double(x: int) -> int {
+    return x * 2;
+}
+
+@spec("FR-001")
+test "doubles" {
+    expect_eq(double(2), 4);
+}
+```
+
+```text
+# file: vo.spec
+FR-001 Doubling a number multiplies it by two.
+FR-001 Doubling zero gives zero.
+```
+
+### Fixed
+
+```vo
+fn double(x: int) -> int {
+    return x * 2;
+}
+
+@spec("FR-001")
+test "doubles" {
+    expect_eq(double(2), 4);
+}
+```
+
+```text
+# file: vo.spec
+FR-001 Doubling a number multiplies it by two.
+FR-002 Doubling zero gives zero.
+```
+
+## E0125 unknown_requirement
+
+An ID in `@spec` or `todo` is not defined in the program's `vo.spec`.
+
+Fixable: sometimes
+
+When a program has a `vo.spec` (beside its entry file or in a directory above), every ID that its own files name in `@spec` or as the first of two `todo` arguments must be defined there. Files of packages and of the standard library are not matched. The fix is the defined ID within two edits when there is exactly one and it has the same digits (`FR_001` for `FR-001`); an ID with other digits is another requirement, so there the message says to add the requirement to `vo.spec` or correct the ID. Without a `vo.spec`, IDs are checked by shape only (E0118).
+
+### Example
+
+```vo
+fn double(x: int) -> int {
+    return x * 2;
+}
+
+@spec("FR_001")
+test "doubles" {
+    expect_eq(double(2), 4);
+}
+```
+
+```text
+# file: vo.spec
+FR-001 Doubling a number multiplies it by two.
+```
+
+### Fixed
+
+```vo
+fn double(x: int) -> int {
+    return x * 2;
+}
+
+@spec("FR-001")
+test "doubles" {
+    expect_eq(double(2), 4);
+}
+```
+
+```text
+# file: vo.spec
+FR-001 Doubling a number multiplies it by two.
 ```
 
 ## E0201 undefined_name
@@ -3442,6 +3587,53 @@ fn main() uses console, Storage {
 }
 ```
 
+## E0514 outside_budget
+
+A function uses an effect that the budget of its requirement does not cover.
+
+Fixable: no
+
+In `vo.spec`, the line after a requirement may bound what its code reaches: `pure`, or `uses` and effects. Every function annotated `@spec` with that requirement must stay inside it: each of its effects, its effect parameters left out, must be covered as a callee's effects must be covered by its caller's (a scope covers the same or a narrower scope; an effect without a scope covers every scope). The error is at the function's name, names the requirement, the budget and what lies outside it, and notes point at the calls that bring it in. Tests and properties are not checked. It is reported by `vo check`, `vo build` and `vo spec status`, for a program that otherwise checks. Remove the effect from the function, or widen the budget in `vo.spec`, which a reviewer then sees in the diff. An invalid scope or an unknown effect in a budget is E0506 or E0509 at its place in `vo.spec`.
+
+### Example
+
+```vo
+@spec("FR-001")
+fn double(x: int) -> int uses console {
+    print("doubling");
+    return x * 2;
+}
+
+fn main() uses console {
+    print(str(double(2)));
+}
+```
+
+```text
+# file: vo.spec
+FR-001 Doubling a number multiplies it by two.
+    pure
+```
+
+### Fixed
+
+```vo
+@spec("FR-001")
+fn double(x: int) -> int {
+    return x * 2;
+}
+
+fn main() uses console {
+    print(str(double(2)));
+}
+```
+
+```text
+# file: vo.spec
+FR-001 Doubling a number multiplies it by two.
+    pure
+```
+
 ## E0601 hole_type_unknown
 
 A hole is in a place whose type is not known.
@@ -4046,7 +4238,7 @@ A `todo(...)` hole marks code that is not written yet.
 
 Fixable: no
 
-`todo("description")` stands for a value of the type its context expects, so the rest of the program can be checked before the gap is filled. The report gives that type (`expected`) and the names in scope with their types (`scope`). A statement `todo("...");` ends its path, like `return`, and needs a value of the function's return type. While a function has a hole, W0201 and W0501 are not reported for it. Running into a hole is R0011. Replace the hole with an expression of the expected type.
+`todo("description")` stands for a value of the type its context expects, so the rest of the program can be checked before the gap is filled. The report gives that type (`expected`) and the names in scope with their types (`scope`). A statement `todo("...");` ends its path, like `return`, and needs a value of the function's return type. While a function has a hole, W0201 and W0501 are not reported for it. Running into a hole is R0011. `todo("FR-001", "description")` also names the requirement the hole belongs to: the message reads "Hole for `FR-001`", the record has `"spec":"FR-001"`, and `vo spec status` shows that requirement as open. Replace the hole with an expression of the expected type.
 
 ### Example
 
@@ -5181,7 +5373,7 @@ The program ran into a `todo(...)` hole.
 
 Fixable: no
 
-A hole checks as any type, but it has no value: running into one stops the program with its description. Write the missing code (W0601 lists every hole and what it needs).
+A hole checks as any type, but it has no value: running into one stops the program with its description, and with its requirement ID when it has one (`Hole reached (FR-001): ...`, `"spec":"FR-001"` in the record). Write the missing code (W0601 lists every hole and what it needs).
 
 ### Example
 
@@ -5601,11 +5793,11 @@ vo doc std.json
 
 ## T0011 unknown_test
 
-`vo test --test ID` names no test, or `--spec ID` is named by no test.
+`vo test --test ID` names no test, `--spec ID` is named by no test, or `vo spec status ENTRY ID` names no requirement.
 
 Fixable: no
 
-A test's identifier is `FILE::NAME`, with FILE as reports print it (`main.vo::parses`). `--spec ID` selects the tests whose `@spec` names `ID` or an ID starting with `ID/`. The message lists up to three closest identifiers. Nothing runs. Run `vo test --list` for every identifier.
+A test's identifier is `FILE::NAME`, with FILE as reports print it (`main.vo::parses`). `--spec ID` selects the tests whose `@spec` names `ID` or an ID starting with `ID/`. The message lists up to three closest identifiers. Nothing runs. Run `vo test --list` for every identifier. `vo spec status ENTRY ID` reports an `ID` that `vo.spec` does not define the same way, with the closest IDs (exit status 66).
 
 ### Example
 
@@ -5678,4 +5870,24 @@ printf x | dd of=app bs=1 seek=10300000 conv=notrunc && ./app
 
 ```sh
 vo build main.vo -o app && ./app
+```
+
+## T0015 no_spec_file
+
+`vo spec status` is run on a program that has no `vo.spec`.
+
+Fixable: no
+
+The status of a program's requirements is derived from its `vo.spec` and its code. The file is looked for beside the entry file and in each directory above. Nothing runs (exit status 66). Create `vo.spec` with one line per requirement: an ID, one space and a sentence.
+
+### Example
+
+```sh
+vo spec status main.vo
+```
+
+### Fixed
+
+```sh
+printf 'FR-001 A note is saved and gets a new id.\n' > vo.spec && vo spec status main.vo
 ```

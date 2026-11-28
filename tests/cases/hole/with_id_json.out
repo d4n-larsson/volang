@@ -1,0 +1,2 @@
+{"v":1,"kind":"diagnostic","code":"W0601","name":"hole","severity":"warning","file":"with_id_json.vo","start":{"line":3,"col":12},"end":{"line":3,"col":45},"text":"todo(\"FR-001\", \"append the note\")","message":"Hole for `FR-001`: `\"append the note\"` needs a value of type `int`.","expected":"int","scope":[{"name":"last","type":"int"},{"name":"text","type":"str"}],"spec":"FR-001","fixes":[],"related":[]}
+{"v":1,"kind":"summary","command":"check","errors":0,"warnings":1,"truncated":0,"files":1,"holes":1}

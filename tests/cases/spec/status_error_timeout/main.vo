@@ -1,0 +1,22 @@
+# Spec 064 US2: a test that stops with an error or runs out of time makes its requirement failing.
+fn half(n: int, by: int) -> int {
+    return n / by;
+}
+
+fn forever(n: int) -> int {
+    var i = n;
+    while true {
+        set i = i + 1;
+    }
+    return i;
+}
+
+@spec("FR-001")
+test "divides" {
+    expect_eq(half(4, 0), 2);
+}
+
+@spec("FR-002")
+test "ends" {
+    expect_eq(forever(1), 2);
+}

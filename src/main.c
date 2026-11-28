@@ -64,7 +64,8 @@ long path_n;
 static long path_cap;
 
 static char *const cmd_names[] = {"check", "run",    "test",   "fmt",  "explain", "reference", "version",
-                                  "effects", "query", "impact", "edit", "replay",  "doc",       "package", "build", "mcp", "lsp", 0};
+                                  "effects", "query", "impact", "edit", "replay",  "doc",       "package", "build", "mcp", "lsp", "spec", 0};
+long opt_status; /* spec 064: `vo spec status`: the test command with another selection and report */
 
 int cstr_eq(char *a, char *b)
 {
@@ -219,6 +220,7 @@ long load_source(Str *path)
 
 char *cmd_name(void)
 {
+    if (opt_status) return "spec";
     return cmd_names[opt_cmd - 1];
 }
 
@@ -245,15 +247,20 @@ int vo_main(long argc, char **argv, char **env)
     pos_args = (long)alloc(argc * 8L);
     if (argc < 2)
         usage_error(str_from_cstr("Missing command. Commands: check, run, test, build, fmt, effects, query, impact, "
-                                  "edit, replay, doc, package, mcp, lsp, explain, reference, version."));
+                                  "edit, replay, doc, package, spec, mcp, lsp, explain, reference, version."));
     char *cmd = argv[1];
     long c = 0;
     while (cmd_names[c] && !cstr_eq(cmd, cmd_names[c])) c++;
     if (!cmd_names[c])
         usage_error_arg("Unknown command `$1`. Commands: check, run, test, build, fmt, effects, query, impact, edit, "
-                        "replay, doc, package, mcp, lsp, explain, reference, version.",
+                        "replay, doc, package, spec, mcp, lsp, explain, reference, version.",
                         cmd);
     opt_cmd = c + 1;
+    opt_status = 0;
+    if (cstr_eq(cmd, "spec")) { /* spec 064: runs as `test` does */
+        opt_status = 1;
+        opt_cmd = CMD_TEST;
+    }
     if (opt_cmd == CMD_MCP) { /* spec 036: a server, before any option is read; its calls run vo_main again */
         if (argc != 2)
             usage_error(str_from_cstr("`mcp` takes no arguments: it serves the Model Context Protocol on standard "
@@ -458,7 +465,11 @@ void opt_spec006_check(void)
     } else if (opt_diff && cmd != CMD_TEST) {
         only_with("--diff", "impact` or `test");
     }
-    if (cmd != CMD_TEST) { /* spec 018: the options of `vo test` */
+    if (opt_status) { /* spec 064: `spec status` selects and reports by itself */
+        if (opt_diff) only_with("--diff", "impact` or `test");
+        if (opt_filter) only_with("--filter", "test");
+    }
+    if (cmd != CMD_TEST || opt_status) { /* spec 018: the options of `vo test` */
         if (opt_list) only_with("--list", "test");
         if (opt_coverage) only_with("--coverage", "test");
         if (opt_mutate) only_with("--mutate", "test");
@@ -547,6 +558,7 @@ int cmd_check(void)
         long errors = diag_errors;
         check_program((int)file, 0); /* mode: check */
         if (diag_errors == errors) rec_review((int)file, ld_files()); /* a clean program: its effects record */
+        if (diag_errors == errors) req_review(ld_files()); /* spec 064: the budgets of vo.spec */
         if (diag_errors == errors) structure_check((int)file, ld_files()); /* spec 027 */
     }
     return finish_check(i);
@@ -642,8 +654,19 @@ static void add_test_file(Vec *files, long file)
 
 int cmd_test(void)
 {
-    need_paths();
-    expand_paths();
+    Str *status_id = 0; /* spec 064: `vo spec status ENTRY [ID]` */
+    if (opt_status) {
+        char **args = (char **)pos_args;
+        if (pos_n < 2 || pos_n > 3 || !cstr_eq(args[0], "status"))
+            usage_error(str_from_cstr("`spec` has one form: `vo spec status ENTRY [ID]`."));
+        if (pos_n == 3) status_id = str_from_cstr(args[2]);
+        args[0] = args[1];
+        pos_n = 1;
+        path_push(str_from_cstr(args[0])); /* one entry file, never a directory of them */
+    } else {
+        need_paths();
+        expand_paths();
+    }
     long n = path_n;
     Vec *files = vec_new(); /* the program files of every entry (spec 027: not only the entries), each once */
     if (opt_diff) q_collect = 1; /* spec 018: --diff needs the reference log, as `vo impact` */
@@ -664,8 +687,13 @@ int cmd_test(void)
     for (long i = 0; i < m; i++) ids[i] = (long)vec_get(files, i);
     q_collect = 0;
     if (diag_errors) return finish_check(n);
+    if (opt_status) { /* spec 064: budgets, then which requirements are shown; warnings are not printed */
+        req_review(ld_files());
+        if (diag_errors) return finish_check(n);
+        req_status_begin(status_id);
+    }
     test_select_start(ids, m); /* spec 018: --diff, and T0011 before anything runs */
-    diag_emit_all((int)opt_json, 1); /* warnings first, then the tests */
+    if (!opt_status) diag_emit_all((int)opt_json, 1); /* warnings first, then the tests */
     ca_files_load();                 /* spec 019: --ca-file, before any test runs */
     if (opt_list) { /* spec 018: nothing is compiled or run */
         for (long i = 0; i < m; i++) list_file_tests((int)ids[i]);
@@ -691,6 +719,7 @@ int cmd_test(void)
     for (long i = 0; i < m; i++) run_file_tests((int)ids[i]);
     long failing = t_failed + t_errored + t_timed_out;
     if (opt_mutate && !failing) mutate_run(); /* spec 018: before the summary, which reports it */
+    if (opt_status) return req_status_report();
     test_summary(n);
     if (opt_mutate && failing) { /* T0012: changes cannot be judged against failing tests */
         Str *why = msg("Mutation testing needs passing tests: $1 of the selected tests did not pass. Fix them first.",

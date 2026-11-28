@@ -84,6 +84,7 @@ fn notes_created() -> metrics.Metric {
 }
 
 # serve_app's setup: data/notes.db, with its table the first time.
+@spec("FR-006")
 export fn open_notes() -> result[Notes[uses Storage]] uses Storage {
     let db = try sqlite.open(data_dir + "notes.db");
     try notes.prepare(db);
@@ -105,6 +106,7 @@ fn note_problem(e: notes.NoteError) -> web.Problem {
     }
 }
 
+@spec("FR-001")
 fn list_notes[D: effects](
     app: Notes[uses D],
     input: web.NoInput
@@ -112,6 +114,7 @@ fn list_notes[D: effects](
     return ok(web.json_reply(200, try map_err(notes.all_notes(app.db), notes.db_error)));
 }
 
+@spec("FR-002", "FR-003")
 fn create[D: effects](app: Notes[uses D], input: NewNote) -> result[http.Response, notes.NoteError]
     uses log, D {
     let text = trim(input.body.text);
@@ -124,16 +127,19 @@ fn create[D: effects](app: Notes[uses D], input: NewNote) -> result[http.Respons
     return ok(web.created("/notes/" + str(note.id), note));
 }
 
+@spec("FR-004")
 fn show[D: effects](app: Notes[uses D], input: NoteId) -> result[http.Response, notes.NoteError]
     uses D {
     return ok(web.json_reply(200, try notes.find_note(app.db, input.id)));
 }
 
+@spec("FR-004")
 fn done[D: effects](app: Notes[uses D], input: NoteId) -> result[http.Response, notes.NoteError]
     uses D {
     return ok(web.json_reply(200, try notes.mark_done(app.db, input.id)));
 }
 
+@spec("FR-004")
 fn erase[D: effects](app: Notes[uses D], input: NoteId) -> result[http.Response, notes.NoteError]
     uses D {
     try notes.remove_note(app.db, input.id);

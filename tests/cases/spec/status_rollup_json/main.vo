@@ -1,0 +1,13 @@
+# Spec 064 US2: a story takes the least advanced state of its criteria.
+fn inc(n: int) -> int {
+    return n + 1;
+}
+
+fn hide(id: int) -> bool {
+    return todo("US1/AC2", "remove the note");
+}
+
+@spec("US1/AC1", "US2/AC1", "US2/AC2", "US3/AC1")
+test "counts" {
+    expect_eq(inc(1), 2);
+}

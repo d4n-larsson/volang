@@ -6,6 +6,23 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **Checked requirements (spec 064).** A program may have a `vo.spec` beside its entry file (or above
+  it): one requirement per line, `ID sentence`, and optionally a budget line under it (`    pure` or
+  `    uses ...`). With the file, every ID in `@spec` and `todo` must be defined in it (E0125, with a
+  fix for a typo), a malformed line is E0123 (with a fix when only the spacing is wrong) and a
+  repeated ID E0124. `@spec` is now also accepted above a `fn` (its code), and `todo("FR-001", "what")`
+  names the requirement a hole belongs to (W0601 and R0011 carry it, `"spec"` in their records). A
+  function annotated with a budgeted requirement must stay inside the budget: E0514 in `vo check`,
+  `vo build` and the new command. **`vo spec status ENTRY [ID]`** runs the tests that name a
+  requirement and reports each as open (a hole names it), failing, unproven (no test names it) or
+  proven; a parent takes the least advanced state of its children; exit 0 when all are proven; T0015
+  when there is no `vo.spec`. `vo query specs` lists each requirement with its line of `vo.spec` and
+  the functions, holes and tests that name it; `vo impact` ends with the requirements a diff touches
+  (role `requirement`). MCP has a `spec` tool. A program without a `vo.spec` prints what it printed
+  before, except that it accepts `@spec` on `fn` and `todo(id, what)`. E0117's message names `fn`;
+  E0118 also covers a hole's ID. The reference is at about 14,999 tokens (14,998 before): its
+  annotation paragraph grew by about 110 words and the same number went from the wording of 30
+  sentences elsewhere and from the hole example, with no rule removed.
 - **Values that expire (spec 065).** `std.time` gains `Expiring[T]`: a value kept with the moment it
   stops being valid, for tokens, cached responses and leases. `expiring(value, expires_at)` and
   `expiring_for(value, start, ms)` make one; the value is read only with `held.value_at(now)`, which

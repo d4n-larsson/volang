@@ -1,0 +1,4 @@
+main.vo:3:4: error[E0514]: `hello` is outside the budget of FR-060 (`pure`): it also uses console.
+   3 | fn hello() uses console {
+     |    ^^^^^
+1 error, 0 warnings

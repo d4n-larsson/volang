@@ -227,28 +227,35 @@ static void lx_fstring(long pos, long end)
 /* Tokenizes a registered file; stores and returns the token array (ending with T_EOF). */
 Token *lex(int file)
 {
+    return lex_range(file, 0, file_get(file)->len);
+}
+
+/* The same for the bytes [first, len) of the file only, with positions in the file (spec 064: one
+ * budget line of vo.spec). */
+Token *lex_range(int file, long first, long len)
+{
     static const char hexup[] = "0123456789ABCDEF";
     lx_file = file;
     FileRec *f = file_get(file);
     char *text = f->text;
-    long len = f->len;
     lx_text = text;
     lx_len = len;
-    lx_toks = alloc((len + 2) * 16);
+    lx_toks = alloc((len - first + 2) * 16);
     f->tokens = lx_toks;
     lx_n = 0;
     lx_nl = 1;
     lx_code = 0;
-    lx_lstart = 0;
-    long bad = utf8_validate(text, len); /* UTF-8 check first: report the first bad byte */
+    lx_lstart = first;
+    long bad = utf8_validate(text + first, len - first); /* UTF-8 check first: report the first bad byte */
     if (bad >= 0) {
+        bad += first;
         unsigned b = (unsigned char)text[bad];
         char *hex = alloc(2);
         hex[0] = hexup[b >> 4];
         hex[1] = hexup[b & 15];
         lx_err("E0104", bad, bad + 1, msg("Invalid UTF-8 byte 0x$1.", str_new(hex, 2), 0, 0));
     }
-    long pos = 0;
+    long pos = first;
     while (pos < len) {
         int c = (unsigned char)text[pos];
         long start = pos;

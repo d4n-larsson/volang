@@ -1,0 +1,29 @@
+# Spec 064 US4: a diff says which requirements it touches.
+@spec("FR-001")
+fn save(last: int) -> int {
+    return next_id(last);
+}
+
+fn next_id(last: int) -> int {
+    return last + 1;
+}
+
+fn title(text: str) -> str {
+    return text;
+}
+
+@spec("FR-002")
+fn newest_first(ids: list[int]) -> list[int] {
+    sort_by(ids, fn(id) => 0 - id);
+    return ids;
+}
+
+@spec("FR-001")
+test "saves" {
+    expect_eq(save(1), 2);
+}
+
+@spec("FR-002")
+test "newest first" {
+    expect_eq(newest_first([1, 2]), [2, 1]);
+}

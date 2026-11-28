@@ -1,0 +1,2 @@
+write vo.spec {bytes:1048577}
+vo check main.vo

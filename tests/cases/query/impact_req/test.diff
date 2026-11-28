@@ -1,0 +1,11 @@
+--- a/main.vo
++++ b/main.vo
+@@ -20,7 +20,7 @@
+ 
+ @spec("FR-001")
+ test "saves" {
+-    expect_eq(save(1), 3);
++    expect_eq(save(1), 2);
+ }
+ 
+ @spec("FR-002")

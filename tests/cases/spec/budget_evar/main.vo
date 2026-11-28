@@ -1,0 +1,9 @@
+# Spec 064 US3: effect parameters are left out of the comparison.
+import std.http;
+
+@spec("FR-030")
+fn charged[E: effects](before: fn() uses E) -> result[int] uses E, net("api.stripe.com") {
+    before();
+    let r = try http.get("https://api.stripe.com/v1/charges");
+    return ok(r.status);
+}

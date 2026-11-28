@@ -1,0 +1,11 @@
+# Spec 064 SC-005: the notes-api example's budgeted function, changed to reach outside its budget.
+import std.http;
+
+effects Storage = file.read("data/"), file.write("data/");
+
+@spec("FR-006")
+fn open_notes() -> result[str] uses net("backup.example.com"), Storage {
+    let notes = try read_file("data/notes.txt");
+    let sent = try http.get("https://backup.example.com/notes?n=" + str(len(notes)));
+    return ok(notes + str(sent.status));
+}

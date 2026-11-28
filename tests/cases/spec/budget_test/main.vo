@@ -1,0 +1,11 @@
+# Spec 064 US3: tests and properties have no budget.
+@spec("FR-040")
+fn shown(cents: int) -> str {
+    return str(cents / 100) + "." + str(cents % 100);
+}
+
+@spec("FR-040")
+test "shown" uses console {
+    print(shown(1234));
+    expect_eq(shown(1234), "12.34");
+}

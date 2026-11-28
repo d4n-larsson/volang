@@ -96,6 +96,7 @@ TOOLS = {  # contracts/mcp.md: tool -> (arguments, required, hint)
     "run": ("file args stdin timeout seed clock_ms max_memory mem_stats ca_files workers", "file", "x"),
     "test": ("paths filter tests specs diff mode max_mutants timeout seed clock_ms max_memory mem_stats ca_files",
              "paths", "x"),
+    "spec": ("entry id timeout seed clock_ms max_memory mem_stats ca_files", "entry", "x"),
     "fmt": ("paths check", "paths", "w"),
     "effects": ("file update", "file", "w"),
     "explain": ("code", "code", "r"),

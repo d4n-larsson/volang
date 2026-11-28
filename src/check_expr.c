@@ -210,8 +210,21 @@ Type *check_sig_builtin(Node *call, char *sig)
  * or E0601 when there is no expected type. A statement hole needs the function's return type. */
 static Type *check_todo(Node *call, Type *expected)
 {
-    if (!check_argc(call, 1)) return t_error;
-    check_arg(call, 0, t_str);
+    long argc = call->b.v->n;
+    if (argc != 2 && !check_argc(call, 1)) return t_error;
+    Node *id = 0; /* spec 064: `todo(id, what)` names the requirement the hole belongs to */
+    if (argc == 2) {
+        id = vec_get(call->b.v, 0);
+        if (id->kind != N_STR || !spec_id_ok(id->a.s)) {
+            ck_err("E0118", id,
+                   str_from_cstr("The first of two `todo` arguments is the requirement ID, a string literal such as \"FR-001\"."));
+            check_arg(call, 0, t_str);
+            id = 0;
+        } else {
+            req_check_id(id);
+        }
+    }
+    check_arg(call, argc - 1, t_str);
     Fx *fx = (Fx *)ck_fx;
     if (fx) fx->holes = 1;
     if (ck_stmt_call == call) expected = ck_ret && ck_ret != t_collect ? ck_ret : t_void; /* `todo(...);` */
@@ -220,9 +233,12 @@ static Type *check_todo(Node *call, Type *expected)
                str_from_cstr("Cannot tell what type this hole must have; annotate the binding: `let x: T = todo(...)`."));
         return t_error;
     }
-    Str *desc = src_text(vec_get(call->b.v, 0)); /* W0601: Hole: `<desc>` needs a value of type `T`. */
+    Str *desc = src_text(vec_get(call->b.v, argc - 1)); /* W0601: Hole: `<desc>` needs a value of type `T`. */
     Str *tname = ty_name(expected);
-    Diag *d = ck_warn("W0601", call, msg("Hole: `$1` needs a value of type `$2`.", desc, tname, 0));
+    Diag *d = id ? ck_warn("W0601", call, msg("Hole for `$1`: `$2` needs a value of type `$3`.", id->a.s, desc, tname))
+                 : ck_warn("W0601", call, msg("Hole: `$1` needs a value of type `$2`.", desc, tname, 0));
+    if (d && id) d->spec = id->a.s;
+    req_hole(call, id ? id->a.s : 0, vec_get(call->b.v, argc - 1), tname);
     diag_set_ef(d, tname, 0);
     Vec *locals = vec_new(); /* the locals in scope, innermost first: {name, type name} */
     diag_set_scope(d, locals);

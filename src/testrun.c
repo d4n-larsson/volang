@@ -191,6 +191,7 @@ static int spec_matches(Vec *items, long index, Str *x)
  * the kinds combine as an intersection, repeated --test or --spec as a union. */
 int test_selected(Node *test, Vec *items, long index)
 {
+    if (opt_status) return req_test_shown(test); /* spec 064: the tests that name a shown requirement */
     if (opt_filter && str_find_from(test->a.s, (void *)opt_filter, 0) < 0) return 0;
     if (opt_tests) {
         long hit = 0;
@@ -211,7 +212,7 @@ int test_selected(Node *test, Vec *items, long index)
 }
 
 /* Up to three candidates closest to want (edit distance, ties in order), as " Closest: `A`, `B`." */
-static Str *closest_note(Vec *cands, Str *want)
+Str *closest_note(Vec *cands, Str *want)
 {
     long best[3], dist[3], n = 0;
     for (long i = 0; i < cands->n; i++) {
@@ -424,6 +425,10 @@ static void cap_note(SB *sb, int json)
 
 void report_test(Node *test, int status, long ms)
 {
+    if (opt_status) { /* spec 064: the result goes into the status table; nothing is printed */
+        req_result(test, status);
+        return;
+    }
     SB *sb = sb_new();
     GC_ROOT(&sb);
     /* the failure location: expect call, or the runtime error node */

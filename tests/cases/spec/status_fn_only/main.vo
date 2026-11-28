@@ -1,0 +1,5 @@
+# Spec 064 US2: a requirement named only by a function has no proof.
+@spec("FR-001")
+fn inc(n: int) -> int {
+    return n + 1;
+}

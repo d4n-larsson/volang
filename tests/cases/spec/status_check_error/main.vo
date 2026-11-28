@@ -1,0 +1,6 @@
+# Spec 064 US2: a program that does not check is not run.
+@spec("FR-001")
+test "saved" {
+    let n: int = "two";
+    expect_eq(n, 2);
+}

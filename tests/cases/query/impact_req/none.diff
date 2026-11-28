@@ -1,0 +1,11 @@
+--- a/main.vo
++++ b/main.vo
+@@ -9,7 +9,7 @@
+ }
+ 
+ fn title(text: str) -> str {
+-    return text + "";
++    return text;
+ }
+ 
+ @spec("FR-002")

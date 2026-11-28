@@ -41,6 +41,7 @@ codes in [Error codes](../reference/error-codes.md).
 | [check](check.md) | no errors | 64, 65, 66 |
 | [run](run.md) | `main` ended | 0–63 from `exit()`, 1 `main` returned `err`, 64, 65, 66, 70, 74, 124 |
 | [test](test.md) | all tests passed | 1, 64, 65, 66, 74 |
+| [spec](spec.md) | every requirement shown is proven | 1, 64, 65, 66, 74 |
 | [fmt](fmt.md) | formatted, or canonical with `--check` | 1 with `--check`, 64, 65, 66 |
 | [effects](effects.md) | printed or written | 64, 65, 66 |
 | [explain](explain.md) | printed | 64 |

@@ -1,0 +1,6 @@
+# Spec 064 SC-002: a malformed line, a repeated ID, an unknown ID and a type error, all in one run.
+@spec("FR-003")
+test "unknown" {
+    let n: int = "three";
+    expect_eq(n, 3);
+}

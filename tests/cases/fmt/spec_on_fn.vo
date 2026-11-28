@@ -1,0 +1,2 @@
+@spec( "FR-001","US1/AC1" )
+fn next_id(last:int)->int{return last+1;}

@@ -49,7 +49,8 @@ the fields and kinds it does not know. Fields marked "optional" below are left o
 | `effect_change` | `effects --update` | `change`, `file`, `function`, `effects`, `before`, `after`, `via`, optional `old_function` |
 | `ref` | `query callers`, `query refs` | `target`, `role`, `file`, `start`, `end`, `text`, optional `in` |
 | `type_at` | `query type-at` | `file`, `start`, `end`, `text`, `type`, optional `name` and `declaration` |
-| `spec` | `query specs` | `id`, `tests` |
+| `spec` | `query specs` | `id`, `tests`, optional `sentence`, `functions` and `holes` |
+| `requirement` | `spec status` | `id`, `sentence`, `state`, `file`, `start`, `holes`, `tests`, `functions`, optional `parent`, `budget` and `effects` |
 | `impact` | `impact` | `name`, `role`, optional `file`, `start` and `via` |
 | `edit` | `edit` | `file`, `start`, `end`, `text`, `replacement` |
 | `replay` | `replay` (stderr) | `program`, `changed` |
@@ -202,7 +203,7 @@ From `vo query type-at`. `name` and `declaration` (a span) only when the positio
 
 ### spec
 
-From `vo query specs`, one per ID: the tests and properties that name it, `{name, kind, file, start}`.
+From `vo query specs`, one per ID: the tests and properties that name it, `{name, kind, file, start}`. A program with a `vo.spec` adds the requirement's `sentence`; `functions` (`{name, file, start}`) and `holes` (`{file, start, description}`) are present when something of that kind names the ID. The `requirement` record of [vo spec status](spec.md) is described on its page.
 
 ```json
 {"v":1,"kind":"spec","id":"FR-001","tests":[{"name":"total adds tax","kind":"test","file":"main.vo","start":{"line":11,"col":1}}]}

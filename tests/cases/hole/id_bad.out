@@ -1,0 +1,18 @@
+id_bad.vo:7:12: warning[W0601]: Hole: `"not a literal"` needs a value of type `int`.
+   7 |     return todo(name(), "not a literal");
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    in scope: nothing
+id_bad.vo:7:17: error[E0118]: The first of two `todo` arguments is the requirement ID, a string literal such as "FR-001".
+   7 |     return todo(name(), "not a literal");
+     |                 ^^^^^^
+id_bad.vo:11:12: warning[W0601]: Hole: `"not the shape of an ID"` needs a value of type `int`.
+  11 |     return todo("FR 1", "not the shape of an ID");
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    in scope: nothing
+id_bad.vo:11:17: error[E0118]: The first of two `todo` arguments is the requirement ID, a string literal such as "FR-001".
+  11 |     return todo("FR 1", "not the shape of an ID");
+     |                 ^^^^^^
+id_bad.vo:15:12: error[E0302]: `todo` takes 1 argument(s), found 3.
+  15 |     return todo("FR-001", "three", "arguments");
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+3 errors, 2 warnings (2 holes)

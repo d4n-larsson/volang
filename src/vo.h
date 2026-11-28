@@ -220,7 +220,8 @@
 #define D_RELATED (72)
 #define D_SEQ (80)
 #define D_SCOPE (88) /* W0601: vec of {name str, type} pairs, innermost first, or 0 */
-#define D_SIZE (96)
+#define D_SPEC (96) /* spec 064: W0601: the requirement ID of the hole (str), or 0 */
+#define D_SIZE (104)
 /* fix: next | file | start | end | replacement str */
 #define FX_NEXT (0)
 #define FX_FILE (8)
@@ -977,6 +978,7 @@ typedef struct Diag {
     W related;
     long seq;
     Vec *scope;
+    Str *spec;
 } Diag;
 CHECK_OFFSET(Diag, code, D_CODE);
 CHECK_OFFSET(Diag, sev, D_SEV);
@@ -990,6 +992,7 @@ CHECK_OFFSET(Diag, fixes, D_FIXES);
 CHECK_OFFSET(Diag, related, D_RELATED);
 CHECK_OFFSET(Diag, seq, D_SEQ);
 CHECK_OFFSET(Diag, scope, D_SCOPE);
+CHECK_OFFSET(Diag, spec, D_SPEC);
 CHECK_SIZE(Diag, D_SIZE);
 
 /* AST nodes: kind:u16 | flags:u16 | file:u32 | type | start:u32 | end:u32 | a..e */
@@ -1954,11 +1957,66 @@ extern Str * rec_root;
 extern Str *rec_relpath(int file);
 extern long rec_find(int entry);
 extern long find_up(int entry, char *slash_name, void **dir_out);
+
+/* spec 064: one requirement of vo.spec (src/spec.c) */
+typedef struct SpecReq {
+    Str *id;
+    Str *sentence;
+    long start, end;           /* the entry without the spacing around it */
+    long line_start, line_end; /* its whole line */
+    long budget_line;          /* where its budget line starts, or -1 */
+    long has_budget;
+    long budget_start, budget_end; /* the effects after `uses`, or `pure` */
+    EffSet *budget;
+    Vec *fns;     /* N_FN items annotated with it */
+    Vec *tests;   /* N_TEST items annotated with it */
+    Vec *holes;   /* Hole * that name it */
+    Vec *results; /* status: the test status of tests[i] + 1, 0 when it did not run */
+    struct SpecReq *parent;
+    long state;
+    long shown;
+    long depth;
+    EffSet *effects;   /* the union of its functions' effects, or 0 */
+    Str *budget_text;  /* `pure` or `uses ...`, or 0 */
+    Str *effects_text; /* the same for the union of its functions' effects, or 0 */
+} SpecReq;
+extern int req_active(void);
+extern Vec *req_all(void);
+extern long req_file(void);
+extern SpecReq *req_find(Str *id);
+extern void req_load(int entry);
+extern int req_own_file(int file);
+extern void req_check_id(Node *id);
+extern int spec_id_ok(Str *id);
+/* spec 064: one `todo` call of the program's own files */
+typedef struct SpecHole {
+    Node *call;
+    Str *id;   /* the requirement it names, or 0 */
+    Str *desc; /* its description: the literal's text, or the source of the expression */
+    Str *type; /* the type its place needs */
+    Node *item; /* the function or test around it, or 0 */
+    Str *item_name;
+} SpecHole;
+extern void req_program_begin(void);
+extern void req_hole(Node *call, Str *id, Node *desc, Str *type);
+extern Vec *req_holes(void);
+extern Vec *spec_ids_above(Vec *items, long index);
+extern Vec *req_links(Vec *files);
+extern long opt_status;
+extern void req_review(Vec *files);
+extern void req_budgets(int file);
+extern void req_status_begin(Str *only);
+extern int req_test_shown(Node *test);
+extern void req_result(Node *test, int status);
+extern int req_status_report(void);
+extern Str *closest_note(Vec *cands, Str *want);
+extern void path_push(Str *path);
 extern long find_up_dir(Str *dir, char *slash_name, void **dir_out);
 extern void *rec_entry(Str *path, Str *name, EffSet *set);
 extern int rec_cmp(void *a, void *b);
 extern void rec_sort(Vec *v);
 extern Vec *rec_entries(Vec *files);
+extern void *rec_entry_of(Node *item);
 extern long rec_skip_spaces(char *p, long i, long n);
 extern EffSet *rec_parse_set(char *p, long n, void *match);
 extern Vec *rec_parse(int file, Vec *program);
@@ -2051,6 +2109,8 @@ extern int is_word_char(int c);
 extern int is_hex_digit(int c);
 extern int keyword_kind(char *p, long n);
 extern Token *lex(int file);
+extern Token *lex_range(int file, long first, long len);
+extern Node *parse_uses_only(int file, Token *toks);
 
 /* src/loader.c */
 extern long ld_hard;

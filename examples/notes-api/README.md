@@ -17,6 +17,16 @@ cd examples/notes-api
 ../../bin/vo test src/main.vo       # nine tests and a property: every request through the app, a database in memory
 ```
 
+## What it must do
+
+`src/vo.spec` lists the requirements; the functions and tests in `src/api.vo` name them with `@spec`.
+FR-006 has a budget, `uses api.Storage`: the function that opens the database may read and write under
+`data/` and nothing else, and `vo check` refuses a change that lets it reach further.
+
+```sh
+../../bin/vo spec status src/main.vo    # each requirement: open, failing, unproven or proven
+```
+
 ## Try it
 
 In another terminal (`std.web` takes JSON bodies with `Content-Type: application/json`, as Spring does;

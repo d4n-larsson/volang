@@ -1,0 +1,5 @@
+main.vo:7:4: error[E0514]: `charge` is outside the budget of FR-010 (`uses net("api.stripe.com")`): it also uses file.write("log/").
+   7 | fn charge(cents: int) -> result[str] uses net("api.stripe.com"), file.write("log/") {
+     |    ^^^^^^
+  note: main.vo:8:9: `charge` calls `log`, which uses file.write("log/").
+1 error, 0 warnings

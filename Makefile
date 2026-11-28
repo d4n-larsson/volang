@@ -229,7 +229,7 @@ test: all
 	@! grep -n 'MBEDTLS_SSL_VERIFY_NONE\|MBEDTLS_SSL_VERIFY_OPTIONAL\|\*flags *=' src/tls.c || \
 	  { echo "src/tls.c must never weaken certificate verification (spec 019 FR-006)"; exit 1; }
 	tests/run.sh --repeat 3 tests/cases/run tests/cases/effects tests/cases/func tests/cases/generic tests/cases/prop
-	python3 tests/run_scripts.py "fuzz.py --iterations 200 --seed 1" "fuzz.py --manifests 200 --seed 1" apply_fixes.py catalog.py ref_examples.py site_examples.py fmt_corpus.py \
+	python3 tests/run_scripts.py "fuzz.py --iterations 200 --seed 1" "fuzz.py --manifests 200 --seed 1" "fuzz.py --specs 300 --seed 1" spec_identity.py apply_fixes.py catalog.py ref_examples.py site_examples.py fmt_corpus.py \
 	  migrate.py migrate_056.py std_names.py libchange_rows.py message_style.py record_changes.py doc_conformance.py json_corpus.py packages_check.py time_check.py "scope_fuzz.py --iterations 300 --seed 1" "scope_calls.py --iterations 300 --seed 1" gc_bounds.py gc/baseline.py gc/timeout_check.py \
 	  steps.py json_stream.py https_interop.py "steps.py --repeat 3 tests/cases/trace tests/cases/replay" "fuzz_inputs.py --iterations 300 --seed 1" \
 	  math_vectors.py "bytes_fuzz.py --count 2000 --runs 200" "format_diff.py --quick" "regex_diff.py --quick" \
@@ -343,6 +343,7 @@ gate-step: all asm
 	@echo "== gate: regex speed" && python3 tests/regex_speed.py
 	@echo "== gate: sqlite speed" && python3 tests/sqlite_speed.py
 	@echo "== gate: structure rules speed" && python3 tests/structure_speed.py
+	@echo "== gate: vo.spec speed" && python3 tests/spec_speed.py
 	@echo "== gate-step: passed"
 
 # SC-004 compares like with like: the RISC-V build against build-asm/vo, both under qemu.

@@ -640,6 +640,8 @@ void check_program(int file, int mode)
     ld_tree = rt_resolve(f->dir);
     load_imports(file);
     if (ld_hard) return;
+    req_program_begin();
+    req_load(file); /* spec 064: the program's vo.spec, before any ID is checked */
     web_inputs = vec_new(); /* spec 029: std.web operations' input records, for @header */
     for (long i = 0; i < ld_order->n; i++) {
         int id = (int)(long)vec_get(ld_order, i);

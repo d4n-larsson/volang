@@ -1,0 +1,60 @@
+vo.spec:3:1: error[E0123]: A requirement is an ID, one space and a sentence: `FR-001 What must hold.`
+   3 | FR-002
+     | ^^^^^^
+vo.spec:4:1: error[E0123]: `FR.3` is not a requirement ID: use letters, digits, `-` and `_`, parts separated by `/` (`FR-003`, `US1/AC2`).
+   4 | FR.3 An ID of the wrong shape.
+     | ^^^^
+vo.spec:5:1: error[E0123]: `a//b` is not a requirement ID: use letters, digits, `-` and `_`, parts separated by `/` (`FR-003`, `US1/AC2`).
+   5 | a//b An empty part.
+     | ^^^^
+vo.spec:6:1: error[E0123]: `pure` is a budget and stands alone on its line; `pure` and `uses` cannot be requirement IDs.
+   6 | pure Nothing follows a budget word.
+     | ^^^^
+vo.spec:7:1: error[E0123]: A budget names its effects: `uses net("api.example.com")`, or `pure` for none.
+   7 | uses
+     | ^^^^
+vo.spec:9:5: error[E0123]: A budget belongs to the requirement on the line right above it: there is none.
+   9 |     pure
+     |     ^^^^
+vo.spec:12:5: error[E0123]: A requirement has one budget line: this is a second one.
+  12 |     uses console
+     |     ^^^^^^^^^^^^
+vo.spec:14:1: error[E0123]: A budget line is four spaces, then `pure` or `uses` and its effects, with no other spacing around it.
+  14 | 	pure
+     | ^^^^^
+  fix: replace with `    pure`
+vo.spec:16:1: error[E0123]: A budget line is four spaces, then `pure` or `uses` and its effects, with no other spacing around it.
+  16 |   uses console
+     | ^^^^^^^^^^^^^^
+  fix: replace with `    uses console`
+vo.spec:17:1: error[E0123]: A requirement line is its ID, one space and its sentence, with no other spacing around them.
+  17 | FR-007  Two spaces after the ID.
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  fix: replace with `FR-007 Two spaces after the ID.`
+vo.spec:18:1: error[E0123]: A requirement line is its ID, one space and its sentence, with no other spacing around them.
+  18 | FR-008 A space at the end. 
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  fix: replace with `FR-008 A space at the end.`
+vo.spec:19:1: error[E0123]: A requirement line is its ID, one space and its sentence, with no other spacing around them.
+  19 | FR-009 A carriage return at the end.
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  fix: replace with `FR-009 A carriage return at the end.`
+vo.spec:20:18: error[E0123]: A line of vo.spec holds no control character: write the text on one line, with spaces.
+  20 | FR-010 A control \x01 character.
+     |                  ^
+vo.spec:21:1: error[E0123]: A comment in vo.spec starts its line: put `#` in the first column.
+  21 |   # a comment that does not start the line
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  fix: replace with `# a comment that does not start the line`
+vo.spec:22:1: error[E0123]: This line of vo.spec holds only spaces: leave it empty.
+  22 |    
+     | ^^^
+  fix: remove `   `
+vo.spec:23:1: error[E0123]: A requirement line is its ID, one space and its sentence, with no other spacing around them.
+  23 |   FR-011 Spaces in front.
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^
+  fix: replace with `FR-011 Spaces in front.`
+vo.spec:24:1: error[E0123]: A line of vo.spec is at most 1,024 bytes.
+  24 | FR-012 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+17 errors, 0 warnings

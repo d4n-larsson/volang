@@ -1,0 +1,8 @@
+# Spec 064 US2: a vo.spec with no requirement.
+fn inc(n: int) -> int {
+    return n + 1;
+}
+
+test "runs under vo test only" {
+    expect_eq(inc(1), 2);
+}

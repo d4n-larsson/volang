@@ -1,0 +1,7 @@
+$ vo check main.vo
+vo.spec:1:1: error[E0123]: vo.spec is larger than 1 MiB or cannot be read: nothing of it is used.
+   1 | 
+     | ^
+1 error, 0 warnings
+--- stderr
+--- exit 65

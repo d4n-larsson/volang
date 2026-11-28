@@ -1,0 +1,2 @@
+{"v":1,"kind":"diagnostic","code":"E0514","name":"outside_budget","severity":"error","file":"main.vo","start":{"line":7,"col":4},"end":{"line":7,"col":10},"text":"charge","message":"`charge` is outside the budget of FR-010 (`uses net(\"api.stripe.com\")`): it also uses file.write(\"log/\").","fixes":[],"related":[{"file":"main.vo","start":{"line":8,"col":9},"end":{"line":8,"col":38},"message":"`charge` calls `log`, which uses file.write(\"log/\")."}]}
+{"v":1,"kind":"summary","command":"check","errors":1,"warnings":0,"truncated":0,"files":1}

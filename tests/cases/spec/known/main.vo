@@ -1,0 +1,14 @@
+# Spec 064: every ID the tests name is defined in vo.spec, so the check says nothing.
+fn next_id(last: int) -> int {
+    return last + 1;
+}
+
+@spec("FR-001")
+test "a new id" {
+    expect_eq(next_id(1), 2);
+}
+
+@spec("FR-002", "US1/AC1")
+test "newest first" {
+    expect_eq(next_id(2), 3);
+}

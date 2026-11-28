@@ -1,0 +1,5 @@
+vo.spec:3:1: error[E0124]: `FR-001` is defined twice in vo.spec: a requirement has one line.
+   3 | FR-001 A note is saved again.
+     | ^^^^^^
+  note: vo.spec:1:1: `FR-001` is first defined here.
+1 error, 0 warnings

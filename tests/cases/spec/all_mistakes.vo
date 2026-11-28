@@ -11,7 +11,7 @@ test "c" {
 }
 
 @spec("FR-003")
-fn f() {
+record F {
 }
 
 @spec("X")

@@ -1,0 +1,52 @@
+# Spec 064 SC-001: ten requirements; two with a hole, two with no test, one failing.
+fn inc(n: int) -> int {
+    return n + 1;
+}
+
+@spec("FR-001")
+test "requirement 1" {
+    expect_eq(inc(1), 2);
+}
+
+fn part2() -> int {
+    return todo("FR-002", "part 2");
+}
+
+@spec("FR-002")
+test "requirement 2" {
+    expect_eq(inc(2), 3);
+}
+
+@spec("FR-004")
+test "requirement 4" {
+    expect_eq(inc(4), 5);
+}
+
+fn part5() -> int {
+    return todo("FR-005", "part 5");
+}
+
+@spec("FR-005")
+test "requirement 5" {
+    expect_eq(inc(5), 6);
+}
+
+@spec("FR-006")
+test "requirement 6" {
+    expect_eq(inc(6), 7);
+}
+
+@spec("FR-007")
+test "requirement 7" {
+    expect_eq(inc(7), 8);
+}
+
+@spec("FR-009")
+test "requirement 9" {
+    expect_eq(inc(9), 11);
+}
+
+@spec("FR-010")
+test "requirement 10" {
+    expect_eq(inc(10), 11);
+}

@@ -1,0 +1,7 @@
+main.vo:3:4: error[E0514]: `list_notes` is outside the budget of FR-020 (`uses file.read("data/")`): it also uses console.
+   3 | fn list_notes() -> result[void] uses console, file.read("data/") {
+     |    ^^^^^^^^^^
+main.vo:3:4: error[E0514]: `list_notes` is outside the budget of FR-021 (`uses console`): it also uses file.read("data/").
+   3 | fn list_notes() -> result[void] uses console, file.read("data/") {
+     |    ^^^^^^^^^^
+2 errors, 0 warnings

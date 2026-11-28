@@ -20,7 +20,7 @@ unrelated local with the same name never matches, which a text search cannot pro
 | `callers ENTRY NAME` | the call sites, and uses as a value, of a function or builtin |
 | `refs ENTRY TARGET` | the declaration and every use of a target |
 | `type-at ENTRY FILE:LINE:COL` | the type of the name or expression at that position, where the name is declared, and its documentation |
-| `specs ENTRY` | every `@spec` ID and the tests and properties that name it |
+| `specs ENTRY` | every requirement ID and what names it: its line of `vo.spec` when the program has one, then functions, holes, tests and properties |
 
 A `TARGET` is:
 

@@ -1,0 +1,9 @@
+open     US1 A visitor keeps notes.
+proven   US1/AC1 Saving a note shows it.
+open     US1/AC2 Deleting a note hides it.
+    hole main.vo:7:12 in hide: remove the note (bool)
+proven   US2 A visitor finds notes.
+proven   US2/AC1 Search by word.
+proven   US2/AC2 Search by date.
+proven   US3/AC1 A criterion whose story is not written down.
+7 requirements: 2 open, 0 failing, 0 unproven, 5 proven; 0 holes name no requirement

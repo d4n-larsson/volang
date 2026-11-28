@@ -1,0 +1,9 @@
+# Spec 064 US1: the program itself is fine; the diagnostics are for vo.spec.
+fn inc(n: int) -> int {
+    return n + 1;
+}
+
+@spec("FR-001")
+test "saved" {
+    expect_eq(inc(1), 2);
+}

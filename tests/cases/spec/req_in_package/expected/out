@@ -1,0 +1,11 @@
+$ vo package main.vo money shared/money
+added money shared/money sha256:8b953b271cb54efdf7e56b03909a22074389005569e01d554830dbfbaedf9de1
+--- stderr
+--- exit 0
+$ vo check main.vo
+main.vo:1:1: warning[W0504]: This program has no effects record: create vo.effects with `vo effects --update`.
+   1 | # Spec 064 US1: IDs in a package's files are not matched against the program's vo.spec.
+     | ^
+0 errors, 1 warning
+--- stderr
+--- exit 0
