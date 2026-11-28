@@ -1517,7 +1517,7 @@ static void p_hidden_records(Node *variant)
 {
     for (long i = 0; i < variant->b.v->n; i++) {
         Node *m = vec_get(variant->b.v, i);
-        if (m->kind != N_CASE_DECL || !m->c.v) continue;
+        if (m->kind != N_CASE_DECL || !m->c.v || !m->a.n) continue; /* (no name: reported by p_name) */
         Node *r = node_new(N_RECORD, m->start, m->end);
         Node *rn = node_new(N_NAME, m->a.n->start, m->a.n->end);
         rn->a.s = str_concat(str_concat(variant->a.n->a.s, str_from_cstr(".")), m->a.n->a.s);
