@@ -538,6 +538,7 @@ static void cfor(Node *st)
        early when the list shrinks (reference: additions are not visited, removed entries are skipped) */
     int list1 = !pair && !st->c.n && st->b.n->type->kind == TY_LIST;
     long coll = pair || list1 ? c_new_temp() : 0; /* the map, or the list a range loop indexes */
+    if (pair_map) c_new_temp();                 /* a map: where the next key's entry is expected (coll + 8) */
     long hidden = list1 ? c_new_temp() : 0;     /* list1: the index, then the element (hidden + 8) */
     if (list1) c_new_temp();
     if (pair || list1) {
@@ -547,6 +548,7 @@ static void cfor(Node *st)
                sequence numbers in MapEntry and a search after a compaction would walk the map in place */
             c_emit(OPC_SNAPSHOT, it, coll, 0, st);
             c_emit(OPC_LOADK, it + 8, 0, 0, st);
+            c_emit(OPC_LOADK, coll + 8, 0, 0, st);
             op = OPC_FOR_LIST;
         } else { /* a list (a deque: its elements now): one round per index it has at the start */
             if (st->b.n->type->kind == TY_DEQUE) c_emit(OPC_SNAPSHOT, coll, coll, 0, st);

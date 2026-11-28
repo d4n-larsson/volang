@@ -375,9 +375,20 @@ op_for_value: {
     x = SL(pc->a - 8);
     cur_node = (long)pc->node;
     if (kind == TY_MAP) {
-        long e = map_find((Map *)SL(pc->b), x, pc->node->b.n->type->a.t);
-        if (e < 0) JUMP;
-        STORE(((Map *)SL(pc->b))->entries[e].val.i);
+        /* The keys come in the order of the entries, so the key's entry is mostly the next live one after
+           the last: the slot after the map says where. An int, bool or str key that is the same word is
+           the same key; anything else (a removed key, a rebuilt map, a record key) is looked up. */
+        Map *m = (Map *)SL(pc->b);
+        Type *kt = pc->node->b.n->type->a.t;
+        long e = SL(pc->b + 8);
+        while (e < m->used && !m->entries[e].live) e++;
+        SL(pc->b + 8) = e;
+        if (e >= m->used || m->entries[e].key.i != x || (unsigned long)kt->kind > TY_VOID) {
+            e = map_find(m, x, kt);
+            if (e < 0) JUMP;
+        }
+        SL(pc->b + 8) = e + 1;
+        STORE(m->entries[e].val.i);
     }
     if (kind == TY_OMAP) {
         if (!coll_has((Coll *)SL(pc->b), x)) JUMP;

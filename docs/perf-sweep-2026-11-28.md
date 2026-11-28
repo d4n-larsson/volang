@@ -28,7 +28,7 @@ The three scripts were written for the sweep and are not in the repository.
 |---|---|---|
 | 1 | `make test` wall time | partly done: 282 s to 265 s; see below |
 | 2 | One HTTP request per connection | open |
-| 3 | `for k, v in m` over a map | open |
+| 3 | `for k, v in m` over a map | done: 3 to 5 times faster per element; the first-key loop is still O(n) |
 | 4 | Ordered collections compare through the general path | done: 15 to 30% faster, not the 2 times first estimated |
 | 5 | Memory primitives work a byte at a time | done: `find` 20 times faster, copy and compare 1.8 times |
 | 6 to 8 | Minor | open |
@@ -91,6 +91,23 @@ The loop takes a copy of the keys first (spec 046), then looks each key up.
 
 **Fix**: keep each key's entry index in the copy and read the value by index while the entry is still
 that key. This fixes the cost per element. The first-key loop stays O(n) unless the copy is made lazily.
+
+Done: the loop keeps where it expects the next key's entry (a slot after the map) and reads the value
+there when the next live entry holds the same int, bool or str key. A removed key, a rebuilt map and a
+record key are looked up as before (a record changed while it is a key must stay lost).
+
+| Loop | Before | After |
+|---|---|---|
+| 1,000,000 int keys, 10 times | 654 ms | 139 ms |
+| 200,000 str keys, a third removed, 10 times | 90 ms | 30 ms |
+| 8 entries, 500,000 times | 95 ms | 72 to 83 ms |
+| Inserting and removing in the loop | 45 to 47 ms | 44 to 54 ms |
+
+The output of each is unchanged. `make test`, `make gc-check` and the RISC-V speed comparison (0.965)
+pass.
+
+Left: the copy of the keys at the start, so the first-key loop is still O(n). `deque` and
+`ordered_map` (`first_key`) do that in constant or logarithmic time.
 
 ### 4. Ordered collections compare through the general path
 
