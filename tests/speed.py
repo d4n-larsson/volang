@@ -149,6 +149,14 @@ def baseline(base, max_geo=None, max_one=None):
     for n in sorted(f[:-3] for f in os.listdir(SPEED) if f.endswith(".vo")):
         def run(binary):
             return timed([VO, "run", n + ".vo"], env=vo_env(binary), cwd=SPEED)[0]
+        if timed([VO, "run", n + ".vo"], env=vo_env(base), cwd=SPEED)[3] != 0:
+            # an older baseline may not read today's syntax: its error exit is no time to compare with
+            print(f"{n:20} skipped: the baseline cannot run it")
+            continue
+        if timed([VO, "run", n + ".vo"], env=vo_env(NEW), cwd=SPEED)[3] != 0:
+            print(f"  FAIL {n}: the new build cannot run it")
+            ok = False
+            continue
         for k in (RUNS, 15):
             pairs = [(run(base), run(NEW)) for _ in range(k)]
             a = statistics.median(x for x, _ in pairs)
