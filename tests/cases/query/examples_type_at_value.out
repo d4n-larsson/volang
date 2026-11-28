@@ -1,0 +1,2 @@
+examples/main.vo:26:34 scale: float = 2.0 (declared at examples/main.vo:18:7)
+    const scale: float = 2.0

@@ -1,0 +1,8 @@
+diff --git a/geo.vo b/geo.vo
+--- a/geo.vo
++++ b/geo.vo
+@@ -7,3 +7,3 @@
+ #     dist2(new Point { x: 0.0, y: 0.0 }, new Point { x: 3.0, y: 4.0 }) is 25.0
+-#     dist2(new Point { x: 1.0, y: 1.0 }, new Point { x: 1.0, y: 1.0 }) is 1.0
++#     dist2(new Point { x: 1.0, y: 1.0 }, new Point { x: 1.0, y: 1.0 }) is 0.0
+ fn dist2(a: Point, b: Point) -> float {

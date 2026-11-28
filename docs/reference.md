@@ -1228,7 +1228,7 @@ fn pad_left(s: str, width: int, fill: str) -> str
 
 ## Querying and editing programs
 
-Ask the toolchain instead of searching the text: answers follow the checker, so strings, comments and other same-named things never match. Every command takes the entry file first; only files it imports are searched or changed.
+Ask the toolchain instead of searching text: answers follow the checker, so strings, comments (not examples) and other same-named things never match. Every command takes the entry file first; only files it imports are searched or changed.
 
 ```text
 vo query callers ENTRY NAME              call sites, and uses as a value, of a function or builtin

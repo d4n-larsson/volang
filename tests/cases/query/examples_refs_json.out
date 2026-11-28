@@ -1,0 +1,5 @@
+{"v":1,"kind":"ref","target":"dist2","role":"declaration","file":"examples/main.vo","start":{"line":9,"col":4},"end":{"line":9,"col":9},"text":"dist2"}
+{"v":1,"kind":"ref","target":"dist2","role":"call","file":"examples/main.vo","start":{"line":7,"col":7},"end":{"line":7,"col":12},"text":"dist2","in":"example \"dist2#1\""}
+{"v":1,"kind":"ref","target":"dist2","role":"call","file":"examples/main.vo","start":{"line":8,"col":7},"end":{"line":8,"col":12},"text":"dist2","in":"example \"dist2#2\""}
+{"v":1,"kind":"ref","target":"dist2","role":"call","file":"examples/main.vo","start":{"line":14,"col":15},"end":{"line":14,"col":20},"text":"dist2","in":"main"}
+{"v":1,"kind":"summary","command":"query","errors":0,"warnings":0,"truncated":0,"files":1,"results":4}

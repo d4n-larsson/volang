@@ -1,0 +1,8 @@
+diff --git a/geo.vo b/geo.vo
+--- a/geo.vo
++++ b/geo.vo
+@@ -9,3 +9,3 @@
+ fn dist2(a: Point, b: Point) -> float {
+-    return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + 0.0;
++    return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+ }

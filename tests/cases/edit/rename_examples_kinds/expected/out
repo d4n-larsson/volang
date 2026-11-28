@@ -1,0 +1,63 @@
+$ vo edit rename main.vo Point Place
+main.vo:1:8 Point -> Place
+main.vo:7:17 Point -> Place
+main.vo:7:47 Point -> Place
+main.vo:8:17 Point -> Place
+main.vo:8:47 Point -> Place
+main.vo:9:13 Point -> Place
+main.vo:9:23 Point -> Place
+main.vo:14:25 Point -> Place
+main.vo:14:55 Point -> Place
+main.vo:27:11 Point -> Place
+renamed Point to Place: 10 changes in 1 file
+--- stderr
+--- exit 0
+$ vo edit rename main.vo Place.x across
+main.vo:2:5 x -> across
+main.vo:7:25 x -> across
+main.vo:7:55 x -> across
+main.vo:8:25 x -> across
+main.vo:8:55 x -> across
+main.vo:10:15 x -> across
+main.vo:10:21 x -> across
+main.vo:10:29 x -> across
+main.vo:10:35 x -> across
+main.vo:14:33 x -> across
+main.vo:14:63 x -> across
+main.vo:27:19 x -> across
+main.vo:27:56 x -> across
+renamed x to across: 13 changes in 1 file
+--- stderr
+--- exit 0
+$ vo edit rename main.vo Shape.square quad
+main.vo:21:5 square -> quad
+main.vo:26:18 square -> quad
+main.vo:27:38 square -> quad
+main.vo:30:14 square -> quad
+renamed square to quad: 4 changes in 1 file
+--- stderr
+--- exit 0
+$ vo edit rename main.vo scale factor
+main.vo:18:7 scale -> factor
+main.vo:26:32 scale -> factor
+main.vo:31:28 scale -> factor
+main.vo:34:34 scale -> factor
+renamed scale to factor: 4 changes in 1 file
+--- stderr
+--- exit 0
+$ vo edit rename main.vo area size
+main.vo:15:15 area -> size
+main.vo:26:7 area -> size
+main.vo:27:27 area -> size
+main.vo:28:4 area -> size
+renamed area to size: 4 changes in 1 file
+--- stderr
+--- exit 0
+$ vo test main.vo
+PASS dist2#1 (0ms)
+PASS dist2#2 (0ms)
+PASS size#1 (0ms)
+PASS size#2 (0ms)
+4 passed, 0 failed
+--- stderr
+--- exit 0

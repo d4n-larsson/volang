@@ -159,6 +159,7 @@ Diag *diag_add(char *code, int sev, int file, long start, long end, Str *message
     d->end = end;
     d->msg = message;
     if (diag_mute) return d;
+    if (ex_on == 2 && ex_span_drop(file, start, sev)) return d; /* spec 067: an example read for a query */
     d->seq = diag_n;
     if (diag_n >= diag_cap) { /* grow the pointer array */
         long cap = diag_cap * 2;

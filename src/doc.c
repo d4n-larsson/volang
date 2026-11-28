@@ -65,8 +65,67 @@ long doc_block_top(long file, Vec *items, long index)
 
 /* ---- spec 066: example lines as tests ---- */
 
-long ex_on;  /* `vo test` is checking a program: its own files' examples become tests */
-Str *ex_own; /* the package of the entry file, or 0 */
+long ex_on;  /* 1: `vo test` is checking a program: its own files' examples become tests; 2 (spec 067): a
+                query or an edit is, and they are read quietly: their names go to the reference log, their
+                diagnostics are dropped (ex_span_drop), those with an error are removed (doc_examples_settle) */
+Vec *ex_spans;  /* quiet mode: an ExSpan for every example line of the program being checked */
+Str *ex_own;    /* the package of the entry file, or 0 */
+Vec *ex_unread; /* the ExSpans of the last check whose example did not parse or check (vo edit: W0604) */
+
+/* 1 when a diagnostic at (file, start) lies in an example line that is read quietly: diag_add then
+ * leaves it out. An error marks the line unread. */
+int ex_span_drop(long file, long start, int sev)
+{
+    for (long i = 0; ex_spans && i < ex_spans->n; i++) {
+        ExSpan *s = vec_get(ex_spans, i);
+        if (s->file != file || start < s->start || start > s->end) continue;
+        if (sev == SEV_ERROR) s->unread = 1;
+        return 1;
+    }
+    return 0;
+}
+
+/* 1 when a logged node of the example goes: all of an unread one's, and of a read one the call of
+ * `expect_eq` that stands for the whole line and its name, which nobody wrote. */
+static int ex_goes(ExSpan *s, Node *n, Node *item)
+{
+    if (!n) return 0;
+    if (s->unread || !s->test)
+        return (s->test && item == s->test) ||
+               ((long)n->file == s->file && (long)n->start >= s->start && (long)n->start <= s->end);
+    Node *stmt = vec_get(s->test->b.n->a.v, 0);
+    return n == stmt || n == stmt->a.n || n == stmt->a.n->a.n;
+}
+
+/* After a quiet check: an example that did not parse or check leaves nothing behind. Its entries go
+ * from the reference log and the logged expressions (it may have resolved some names before it failed),
+ * its test from its file's items; ex_unread lists these lines. */
+void doc_examples_settle(void)
+{
+    ex_unread = vec_new();
+    for (long i = 0; ex_spans && i < ex_spans->n; i++) {
+        ExSpan *s = vec_get(ex_spans, i);
+        int unread = s->unread || !s->test;
+        if (unread) vec_push(ex_unread, s);
+        long k = 0;
+        for (long j = 0; q_log && j < q_log->n; j++) {
+            RefLog *r = vec_get(q_log, j);
+            if (!ex_goes(s, r->node, r->item)) q_log->data[k++] = q_log->data[j];
+        }
+        if (q_log) q_log->n = k;
+        k = 0;
+        for (long j = 0; q_exprs && j < q_exprs->n; j++)
+            if (!ex_goes(s, q_exprs->data[j].n, 0)) q_exprs->data[k++] = q_exprs->data[j];
+        if (q_exprs) q_exprs->n = k;
+        if (!unread) continue;
+        Vec *items = file_get((int)s->file)->ast->a.v;
+        k = 0;
+        for (long j = 0; j < items->n; j++)
+            if (vec_get(items, j) != s->test) items->data[k++] = items->data[j];
+        items->n = k;
+    }
+    ex_spans = 0;
+}
 
 /* One test (parse_example_only) per example line of the doc comment of items[index], named NAME#1,
  * NAME#2, ... and pushed on out; uses is the documented function's clause, or 0. */
@@ -79,10 +138,22 @@ static void ex_of_block(long file, Vec *items, long index, Str *name, Node *uses
         n++;
         FileRec *f = file_get((int)file);
         Token *kept = f->tokens; /* lex_range stores its tokens as the file's */
+        ExSpan *span = 0;
+        if (ex_on == 2) { /* spec 067: registered before it is lexed, so that its diagnostics are dropped */
+            span = alloc(sizeof(ExSpan));
+            span->file = file;
+            span->start = (long)c->start + 6;
+            span->end = c->end;
+            span->unread = 0;
+            span->test = 0;
+            if (!ex_spans) ex_spans = vec_new();
+            vec_push(ex_spans, span);
+        }
         Token *toks = lex_range((int)file, (long)c->start + 6, c->end);
         f->tokens = kept;
         Node *t = parse_example_only((int)file, toks, (long)c->start + 6, c->end);
         if (!t) continue;
+        if (span) span->test = t;
         SB *sb = sb_new();
         GC_ROOT(&sb);
         sb_str(sb, name);

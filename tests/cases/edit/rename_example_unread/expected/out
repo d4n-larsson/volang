@@ -1,0 +1,30 @@
+$ vo edit rename --dry-run main.vo broken mended
+main.vo:40:7: warning[W0604]: This example was not read: it does not check, so the edit could not reach it. `vo test` reports why.
+  40 | #     undefined_name(broken(1)) is 1
+     |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+main.vo:41:7: warning[W0604]: This example was not read: it does not check, so the edit could not reach it. `vo test` reports why.
+  41 | #     broken(2) gives 2
+     |       ^^^^^^^^^^^^^^^^^
+main.vo:15:47 broken -> mended
+main.vo:42:4 broken -> mended
+renamed broken to mended: 2 changes in 1 file (dry run, nothing written)
+--- stderr
+--- exit 0
+$ vo edit rename --json main.vo broken mended
+{"v":1,"kind":"diagnostic","code":"W0604","name":"example_not_read","severity":"warning","file":"main.vo","start":{"line":40,"col":7},"end":{"line":40,"col":37},"text":"undefined_name(broken(1)) is 1","message":"This example was not read: it does not check, so the edit could not reach it. `vo test` reports why.","fixes":[],"related":[]}
+{"v":1,"kind":"diagnostic","code":"W0604","name":"example_not_read","severity":"warning","file":"main.vo","start":{"line":41,"col":7},"end":{"line":41,"col":24},"text":"broken(2) gives 2","message":"This example was not read: it does not check, so the edit could not reach it. `vo test` reports why.","fixes":[],"related":[]}
+{"v":1,"kind":"edit","file":"main.vo","start":{"line":15,"col":47},"end":{"line":15,"col":53},"text":"broken","replacement":"mended"}
+{"v":1,"kind":"edit","file":"main.vo","start":{"line":42,"col":4},"end":{"line":42,"col":10},"text":"broken","replacement":"mended"}
+{"v":1,"kind":"summary","command":"edit","errors":0,"warnings":2,"truncated":0,"files":1,"changes":2,"changed":1,"written":true}
+--- stderr
+--- exit 0
+$ vo check main.vo
+0 errors, 0 warnings
+--- stderr
+--- exit 0
+$ vo query refs main.vo mended
+main.vo:42:4 declaration: fn mended(n: int) -> int {
+main.vo:15:47 call in main: print(str(area(Shape.circle(1.0)) + float(mended(1))));
+2 references
+--- stderr
+--- exit 0

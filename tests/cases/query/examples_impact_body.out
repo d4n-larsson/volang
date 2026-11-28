@@ -1,0 +1,5 @@
+changed dist2 (examples/geo.vo:9)
+affected main via dist2 (examples/geo.vo:13)
+example "dist2#1" via dist2 (examples/geo.vo:7)
+example "dist2#2" via dist2 (examples/geo.vo:8)
+1 changed, 0 added, 0 removed, 1 affected, 2 tests

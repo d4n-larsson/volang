@@ -1,0 +1,28 @@
+$ vo edit add-field main.vo Point z: float = 0.0
+main.vo:40:7: warning[W0604]: This example was not read: it does not check, so the edit could not reach it. `vo test` reports why.
+  40 | #     undefined_name(broken(1)) is 1
+     |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+main.vo:41:7: warning[W0604]: This example was not read: it does not check, so the edit could not reach it. `vo test` reports why.
+  41 | #     broken(2) gives 2
+     |       ^^^^^^^^^^^^^^^^^
+main.vo:4:1 +     z: float;\n
+main.vo:7:39 + , z: 0.0
+main.vo:7:69 + , z: 0.0
+main.vo:8:39 + , z: 0.0
+main.vo:8:69 + , z: 0.0
+main.vo:14:47 + , z: 0.0
+main.vo:14:77 + , z: 0.0
+main.vo:27:53 + , z: 0.0
+added field z to Point: 8 changes in 1 file
+--- stderr
+--- exit 0
+$ vo test main.vo
+main.vo:41:7: error[E0201]: `undefined_name` is not defined.
+  41 | #     undefined_name(broken(1)) is 1
+     |       ^^^^^^^^^^^^^^
+main.vo:42:7: error[E0605]: An example is `EXPR is VALUE`: an expression, the word `is`, and the value it gives.
+  42 | #     broken(2) gives 2
+     |       ^^^^^^^^^^^^^^^^^
+2 errors, 0 warnings
+--- stderr
+--- exit 65

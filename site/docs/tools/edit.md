@@ -53,6 +53,12 @@ the source it replaces (empty for an insertion). The `summary` adds `changes`, `
 A refused edit prints the diagnostics it would cause (as `diagnostic` records with `--json`, without
 fixes), then a `toolchain_error` with code T0006 and the reason.
 
+Both edits also change the example lines of the program's doc comments (`#     EXPR is VALUE`): a rename
+reaches the names used in them, and `add-field` the records built in them, so the examples still pass
+under `vo test` afterwards. An example that does not check cannot be read. The edit is then made
+everywhere else, the line is left as it was, and a warning, [W0604](../errors/W0604.md), is printed for
+it before the changes; the exit status stays 0.
+
 ## Exit statuses
 
 | Status | When |

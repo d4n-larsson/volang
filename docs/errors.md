@@ -3782,6 +3782,34 @@ fn double(x: int) -> int {
 }
 ```
 
+## W0604 example_not_read
+
+`vo edit` could not read an example line, so the edit did not reach it.
+
+Fixable: no
+
+`vo edit rename` and `vo edit add-field` also change the example lines of doc comments (`#     EXPR is VALUE`), which they read as `vo test` does. A line that does not have that form, or whose expressions do not check, cannot be read: the edit is made everywhere else and the line is left as it was. Run `vo test` to see what is wrong with the example, correct it, and make the same change in that line by hand if it names what the edit changed. Only `vo edit` reports this; the edit still succeeds.
+
+### Example
+
+```vo
+# Twice x.
+#     dubble(2) is 4
+fn double(x: int) -> int {
+    return x * 2;
+}
+```
+
+### Fixed
+
+```vo
+# Twice x.
+#     double(2) is 4
+fn double(x: int) -> int {
+    return x * 2;
+}
+```
+
 ## W0101 repeated_spec_id
 
 A `@spec` names the same ID twice.

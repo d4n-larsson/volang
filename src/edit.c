@@ -690,6 +690,19 @@ int cmd_edit(void)
     if (errors > 0) ed_refuse_new_errors();
     if (kind == 1) ed_check_refs(); /* rename: the references must be exactly the renamed places */
     if (!opt_dry_run) ed_write_all(); /* accepted: write the files (unless --dry-run), then list the changes */
+    for (long i = 0; ex_unread && i < ex_unread->n; i++) { /* spec 067: example lines the edit could not reach */
+        ExSpan *s = vec_get(ex_unread, i);
+        long file = s->file, start = s->start, end = s->end;
+        ed_map_span_back(&file, &start, &end); /* where the change lines point: the text before the edit */
+        Diag *d = diag_add("W0604", SEV_WARNING, (int)file, start, end,
+                           str_from_cstr("This example was not read: it does not check, so the edit could not reach it. `vo test` reports why."));
+        SB *sb = sb_new();
+        if (opt_json)
+            diag_json(sb, d);
+        else
+            diag_human(sb, d);
+        q_out(sb);
+    }
     for (long i = 0; ed_changes && i < ed_changes->n; i++) ed_print_change(vec_get(ed_changes, i));
     ed_finish(!opt_dry_run);
     return 0;

@@ -1,0 +1,21 @@
+$ vo edit rename main.vo dist2 main
+main.vo:9:4: error[E0409]: `main` must be `fn main()` or `fn main() -> result[void]`.
+   9 | fn dist2(a: Point, b: Point) -> float {
+     |    ^^^^^
+main.vo:13:4: error[E0202]: `main` is already defined.
+  13 | fn main() uses console {
+     |    ^^^^
+  note: main.vo:9:4: `main` is first defined here.
+error[T0006]: Renaming `dist2` to `main` would not check (2 new errors): nothing was written.
+--- stderr
+--- exit 65
+$ vo edit rename main.vo dist2 Dist2
+main.vo:9:4: error[E0207]: `Dist2` should be snake_case: `dist2`.
+   9 | fn dist2(a: Point, b: Point) -> float {
+     |    ^^^^^
+main.vo:14:15: error[E0207]: `Dist2` breaks the naming convention: rename it to `dist2` here too.
+  14 |     print(str(dist2(new Point { x: 0.0, y: 0.0 }, new Point { x: 3.0, y: 4.0 })));
+     |               ^^^^^
+error[T0006]: Renaming `dist2` to `Dist2` would not check (2 new errors): nothing was written.
+--- stderr
+--- exit 65

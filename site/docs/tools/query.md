@@ -15,6 +15,13 @@ vo query [--json] specs ENTRY
 imports, directly or not, are searched. Because answers come from the checker, a string, a comment or an
 unrelated local with the same name never matches, which a text search cannot promise.
 
+One kind of comment line is code: an example in a doc comment, `#     EXPR is VALUE`, which
+[`vo test` runs](../guide/tests.md#examples-in-comments-are-tests). The queries read the examples of the
+program's own files. A use inside one is listed by `refs` and `callers` like any other, and says which
+example it is in where a use in code names its function (`call in example "dist2#1"`, `"in"` in JSON);
+`type-at` answers at a name or an expression inside one. An example that does not check is left out,
+without a message: `vo test` is where it is reported.
+
 | Query | Answers |
 |---|---|
 | `callers ENTRY NAME` | the call sites, and uses as a value, of a function or builtin |

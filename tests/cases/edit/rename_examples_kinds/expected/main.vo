@@ -1,0 +1,42 @@
+record Place {
+    across: float;
+    y: float;
+}
+
+# The squared distance between a and b.
+#     dist2(new Place { across: 0.0, y: 0.0 }, new Place { across: 3.0, y: 4.0 }) is 25.0
+#     dist2(new Place { across: 1.0, y: 1.0 }, new Place { across: 1.0, y: 1.0 }) is 0.0
+fn dist2(a: Place, b: Place) -> float {
+    return (a.across - b.across) * (a.across - b.across) + (a.y - b.y) * (a.y - b.y);
+}
+
+fn main() uses console {
+    print(str(dist2(new Place { across: 0.0, y: 0.0 }, new Place { across: 3.0, y: 4.0 })));
+    print(str(size(Shape.circle(1.0)) + float(broken(1))));
+}
+
+const factor: float = 2.0;
+
+variant Shape {
+    quad(float);
+    circle(float);
+}
+
+# The area of a shape, scaled.
+#     size(Shape.quad(1.0)) is factor
+#     new Place { across: size(Shape.quad(2.0)), y: 0.0 }.across is 8.0
+fn size(s: Shape) -> float {
+    match s {
+        case quad(w) {
+            return w * w * factor;
+        }
+        case circle(r) {
+            return 3.0 * r * r * factor;
+        }
+    }
+}
+
+# Examples that are not read: one does not check, one has another form.
+fn broken(n: int) -> int {
+    return n;
+}

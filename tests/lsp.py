@@ -476,7 +476,8 @@ def reading(work):
                      ("main.vo", "shapes.area", 0, 1), ("main.vo", "import lib.shapes", 0, 13),  # spec 058: a module name
                      ("main.vo", "square(2)", 0, 1), ("main.vo", "label +", 0, 1), ("main.vo", "print(label", 0, 1),
                      ("main.vo", "str(a)", 0, 1), ("main.vo", "a)", 0, 0), ("main.vo", "# ", 0, 0), ("main.vo", "\n\n", 0, 1),
-                     ("lib/shapes.vo", "w * h", 0, 0), ("lib/shapes.vo", "circle(r)", 0, 1), ("lib/shapes.vo", "h: int;", 0, 0)]
+                     ("lib/shapes.vo", "w * h", 0, 0), ("lib/shapes.vo", "circle(r)", 0, 1), ("lib/shapes.vo", "h: int;", 0, 0),
+                     ("lib/shapes.vo", "area(2, 3) is 6", 0, 1)]  # spec 067: a name inside an example line
             for rel, needle, nth, inside in spots:
                 pos = e.position(rel, needle, nth, inside)
                 label = f"{rel} at `{needle.strip()}` {rnd} (utf8 {utf8})"
@@ -487,6 +488,8 @@ def reading(work):
                 want = rec and {"contents": {"kind": "markdown", "value": hover_markdown(rec)}, "range": rng(text, rec, utf8)}
                 if hover != want:
                     fail(f"hover: {label}", f"\n  server:  {hover}\n  command: {want}")
+                if " is 6" in needle and not (hover and "The area of a rectangle." in hover["contents"]["value"]):
+                    fail(f"hover: {label}", f"nothing for a name in an example line: {hover}")
                 decl = rec and rec.get("declaration")
                 decl = decl if decl and decl["file"].startswith("/") else None
                 want = decl and {"uri": e.here(decl["file"]), "range": rng(e.text(os.path.relpath(decl["file"], e.twin)), decl, utf8)}
@@ -504,6 +507,9 @@ def reading(work):
                     got = e.result("textDocument/references", rel, {"position": pos, "context": {"includeDeclaration": with_decl}})
                     if got != want:
                         fail(f"references: {label}", f"\n  server:  {got}\n  command: {want}")
+                    line = e.text("lib/shapes.vo")[:e.text("lib/shapes.vo").index("area(2, 3) is 6")].count("\n")
+                    if " is 6" in needle and not any(g["uri"].endswith("lib/shapes.vo") and g["range"]["start"]["line"] == line for g in got or []):
+                        fail(f"references: {label}", f"the use in the example line is missing: {got}")
         e.close()
 
 
@@ -513,7 +519,8 @@ def changing(work):
         e.set("main.vo", MAIN.replace("# Prints", "# Prints, with an unsaved edit:"))
         e.diagnostics("main.vo")
         for rel, needle, new in (("main.vo", "area(2", "surface"), ("lib/shapes.vo", "circle(r)", "round"),
-                                 ("lib/shapes.vo", "h: int;", "height"), ("main.vo", "label +", "title"), ("lib/shapes.vo", "describe(s", "tell")):
+                                 ("lib/shapes.vo", "h: int;", "height"), ("main.vo", "label +", "title"), ("lib/shapes.vo", "describe(s", "tell"),
+                                 ("lib/shapes.vo", "area(2, 3) is 6", "extent")):  # spec 067: from, and into, an example line
             pos = e.position(rel, needle, 0, 1 if "(" in needle else 0)
             got = e.result("textDocument/rename", rel, {"position": pos, "newName": new})
             before = {f: open(os.path.join(e.twin, f), encoding="utf-8").read() for f in list(FILES) + ["vo.effects"]}
@@ -530,6 +537,19 @@ def changing(work):
                 mine = apply_edits(before[f], edits, utf8)
                 if mine != after[f]:
                     fail(label, f"{f} after the server's edits differs from `vo edit rename`:\n{mine}\n---\n{after[f]}")
+            if " is 6" in needle and "#     extent(2, 3) is 6" not in after["lib/shapes.vo"]:
+                fail(label, "the example line was not renamed")
+        # spec 067: an example line that does not check is left alone, is not a published diagnostic, and
+        # the warning `vo edit` prints for it (W0604) does not stop the rename
+        e.set("lib/shapes.vo", SHAPES.replace("#     area(2, 3) is 6", "#     area(2, 3) is 6\n#     area(nothing, 1) is 1"))
+        if e.diagnostics("lib/shapes.vo") != []:
+            fail(f"an example that does not check (utf8 {utf8})", "it is a published diagnostic")
+        got = e.result("textDocument/rename", "main.vo", {"position": e.position("main.vo", "area(2", 0, 1), "newName": "extent"})
+        mine = apply_edits(e.text("lib/shapes.vo"), (got or {}).get("changes", {}).get(e.uri("lib/shapes.vo"), []), utf8)
+        if "#     extent(2, 3) is 6\n#     area(nothing, 1) is 1" not in mine:
+            fail(f"rename beside an example that does not check (utf8 {utf8})", f"{got}")
+        e.set("lib/shapes.vo", SHAPES)
+        e.diagnostics("lib/shapes.vo")
         for rel, needle, new, why in (("main.vo", "area(2", "describe", "a name in use"), ("main.vo", "area(2", "Area", "a wrong spelling"),
                                       ("main.vo", "str(a)", "text", "a builtin"), ("main.vo", "main()", "start", "the program's start")):
             pos = e.position(rel, needle, 0, 1)

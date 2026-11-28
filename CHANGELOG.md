@@ -12,6 +12,16 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   when there is one, and for a test's recording says `vo test --record DIR` instead of `vo run --record FILE`.
   R0014 for a recording without a `fingerprint` says to correct the file instead of recording again,
   which would replace it.
+- **Queries and edits see the names in examples (spec 067).** `vo query refs` and `callers` list the
+  uses inside the example lines of the program's own doc comments, each naming its example where a use
+  in code names its function (`call in example "dist2#1"`; JSON `"in"`). `vo edit rename` renames them
+  and `vo edit add-field` adds the field to the records built in them, so the examples pass after the
+  edit as before; `--dry-run` lists these changes. `vo query type-at` answers inside an example line,
+  and so do the language server's hover, go-to-definition, references and rename. `vo impact` lists the
+  examples a diff affects, the ones `vo test --diff` runs. An example that does not check is left out
+  of queries and left unchanged by edits, which print the new warning W0604 for it and still succeed.
+  `vo check`, `vo run`, `vo build` and `vo fmt` still do not read examples. The reference stays within
+  15,000 tokens: one sentence reworded.
 - **Richer doc comments, with no new syntax (spec 066).** `vo test` now runs every example line
   (`#     EXPR is VALUE`) in the doc comments of the program's own functions, records, variants, fields
   and cases as a test: `FILE::ITEM#N`, kind `example` in `--list`, reported like a failing `expect_eq`

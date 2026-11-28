@@ -1,0 +1,5 @@
+examples/main.vo:9:4 declaration: fn dist2(a: Point, b: Point) -> float {
+examples/main.vo:7:7 call in example "dist2#1": #     dist2(new Point { x: 0.0, y: 0.0 }, new Point { x: 3.0, y: 4.0 }) is 25.0
+examples/main.vo:8:7 call in example "dist2#2": #     dist2(new Point { x: 1.0, y: 1.0 }, new Point { x: 1.0, y: 1.0 }) is 0.0
+examples/main.vo:14:15 call in main: print(str(dist2(new Point { x: 0.0, y: 0.0 }, new Point { x: 3.0, y: 4.0 })));
+4 references

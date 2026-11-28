@@ -55,7 +55,7 @@ cases() {
     http) echo "http https https_steps serve serve_concurrent replay security" ;;
     fs) echo "fs fs_steps process process_steps security" ;;
     front) echo "lex parse check effects func generic multi fmt hole contract prop spec" ;;
-    query) echo "query edit" ;;
+    query) echo "query edit doc_examples" ;; # spec 067
     testing) echo "test test_steps coverage mutate spec" ;;
     tasks) echo "tasks tasks_steps" ;;
     trace) echo "trace replay" ;;
@@ -108,6 +108,7 @@ scripts() { # one per line, with arguments
     front) printf '%s\n' apply_fixes.py catalog.py fmt_corpus.py "fuzz.py --iterations 50 --seed 1" ;;
     packages) printf '%s\n' packages_check.py catalog.py ref_examples.py package_fetch.py package_git.py package_graphs.py ;;
     docs) printf '%s\n' ref_examples.py site_examples.py doc_conformance.py catalog.py ;;
+    query) printf '%s\n' lsp.py example_quiet.py catalog.py ;; # spec 067
     esac
 }
 # extra make targets

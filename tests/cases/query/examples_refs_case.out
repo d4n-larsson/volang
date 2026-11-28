@@ -1,0 +1,5 @@
+examples/main.vo:21:5 declaration: square(float);
+examples/main.vo:26:18 use in example "area#1": #     area(Shape.square(1.0)) is scale
+examples/main.vo:27:33 use in example "area#2": #     new Point { x: area(Shape.square(2.0)), y: 0.0 }.x is 8.0
+examples/main.vo:30:14 use in area: case square(w) {
+4 references

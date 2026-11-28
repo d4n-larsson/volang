@@ -950,7 +950,8 @@ void im_items(void)
             long l1 = pos_line((int)file, it->start); /* its lines */
             long l2 = pos_line((int)file, (long)it->end - 1);
             long added = df_count_in(df_plus, file, l1, l2, 0); /* added lines inside */
-            if (it->kind == N_CONST && df_count_in(df_minus, file, l1, l2, 0)) { /* spec 031: a value edited in place */
+            int one_line = it->kind == N_CONST || (it->kind == N_TEST && (it->flags & NF_EXAMPLE)); /* spec 067 */
+            if (one_line && df_count_in(df_minus, file, l1, l2, 0)) { /* spec 031: a value edited in place */
                 im_add(it, r_changed, 0);
                 continue;
             }

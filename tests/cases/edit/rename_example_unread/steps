@@ -1,0 +1,5 @@
+vo edit rename --dry-run main.vo broken mended
+vo edit rename --json main.vo broken mended
+vo check main.vo
+vo query refs main.vo mended
+keep main.vo

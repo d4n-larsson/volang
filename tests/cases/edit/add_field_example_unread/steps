@@ -1,0 +1,3 @@
+vo edit add-field main.vo Point z: float = 0.0
+vo test main.vo
+keep main.vo

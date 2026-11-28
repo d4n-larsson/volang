@@ -1,0 +1,3 @@
+vo edit rename main.vo dist2 main
+vo edit rename main.vo dist2 Dist2
+keep main.vo

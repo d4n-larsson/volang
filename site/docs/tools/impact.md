@@ -54,6 +54,10 @@ program is `ignored`. With `--json`, each line is an `impact` record (`name`, `r
 
 A removed function has no `file` or `start`; an ignored file has only its path as `name`.
 
+The examples in doc comments that `vo test` runs count as tests: one that uses a changed function is
+listed as `example "tax#1" via tax`, and a diff that edits an example line lists it as changed. They
+are the examples `vo test --diff` runs for the same diff.
+
 ## Exit statuses
 
 | Status | When |

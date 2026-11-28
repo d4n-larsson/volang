@@ -1741,6 +1741,16 @@ extern void doc_desc_text(SB *sb, Str *desc, long full);
 extern long doc_block_top(long file, Vec *items, long index);
 extern void doc_examples_add(long file);
 extern long ex_on;
+/* spec 067: one example line read quietly (ex_on 2): the span of its text, the test it became (0 when it
+ * did not parse), and whether an error was reported in it */
+typedef struct ExSpan {
+    long file, start, end, unread;
+    Node *test;
+} ExSpan;
+extern Vec *ex_spans;
+extern Vec *ex_unread;
+extern int ex_span_drop(long file, long start, int sev);
+extern void doc_examples_settle(void);
 extern Str *ex_own;
 extern void doc_comments(long file, Vec *items, long index, Str **out);
 extern void doc_out(SB *sb);

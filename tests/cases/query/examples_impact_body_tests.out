@@ -1,0 +1,5 @@
+examples/geo.vo::dist2#1 (example, examples/geo.vo:7:7)
+  dist2(new Point { x: 0.0, y: 0.0 }, new Point { x: 3.0, y: 4.0 }) is 25.0
+examples/geo.vo::dist2#2 (example, examples/geo.vo:8:7)
+  dist2(new Point { x: 1.0, y: 1.0 }, new Point { x: 1.0, y: 1.0 }) is 0.0
+2 tests

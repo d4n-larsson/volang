@@ -1,0 +1,2 @@
+{"v":1,"kind":"impact","name":"example \"dist2#2\"","role":"changed","file":"examples/geo.vo","start":{"line":8,"col":7}}
+{"v":1,"kind":"summary","command":"impact","errors":0,"warnings":0,"truncated":0,"files":1,"changed":1,"added":0,"removed":0,"affected":0,"tests":0}

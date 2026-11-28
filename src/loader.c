@@ -626,7 +626,8 @@ void check_program(int file, int mode)
     ck_init();
     fx_program_begin();
     FileRec *f = file_get(file);
-    ex_on = mode == 2 && !opt_status; /* spec 066 */
+    ex_on = mode == 2 ? !opt_status : q_collect ? 2 : 0; /* spec 066; spec 067: quietly for queries and edits */
+    ex_spans = 0;
     ex_own = ex_on ? pkg_of_path(f->path) : 0;
     if (f->state == FS_CHECKED) return; /* already checked as another file's import */
     if (!f->ast) {
@@ -653,6 +654,7 @@ void check_program(int file, int mode)
         check_items(id, id == file ? mode : 0);
     }
     check_web_headers(ld_order);
+    if (ex_on == 2) doc_examples_settle(); /* spec 067: examples that did not check leave nothing behind */
     ty_name_file = -1; /* spec 058: later reports (runtime frames, docs) print declared names */
 }
 

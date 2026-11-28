@@ -1,0 +1,28 @@
+$ vo edit add-field --dry-run main.vo Point z: float = 0.0
+main.vo:4:1 +     z: float;\n
+main.vo:7:39 + , z: 0.0
+main.vo:7:69 + , z: 0.0
+main.vo:8:39 + , z: 0.0
+main.vo:8:69 + , z: 0.0
+main.vo:14:47 + , z: 0.0
+main.vo:14:77 + , z: 0.0
+added field z to Point: 7 changes in 1 file (dry run, nothing written)
+--- stderr
+--- exit 0
+$ vo edit add-field main.vo Point z: float = 0.0
+main.vo:4:1 +     z: float;\n
+main.vo:7:39 + , z: 0.0
+main.vo:7:69 + , z: 0.0
+main.vo:8:39 + , z: 0.0
+main.vo:8:69 + , z: 0.0
+main.vo:14:47 + , z: 0.0
+main.vo:14:77 + , z: 0.0
+added field z to Point: 7 changes in 1 file
+--- stderr
+--- exit 0
+$ vo test main.vo
+PASS dist2#1 (0ms)
+PASS dist2#2 (0ms)
+2 passed, 0 failed
+--- stderr
+--- exit 0

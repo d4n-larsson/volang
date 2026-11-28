@@ -1,0 +1,28 @@
+$ vo test main.vo
+PASS dist2#1 (0ms)
+PASS dist2#2 (0ms)
+2 passed, 0 failed
+--- stderr
+--- exit 0
+$ vo edit rename --dry-run main.vo dist2 distance2
+main.vo:7:7 dist2 -> distance2
+main.vo:8:7 dist2 -> distance2
+main.vo:9:4 dist2 -> distance2
+main.vo:14:15 dist2 -> distance2
+renamed dist2 to distance2: 4 changes in 1 file (dry run, nothing written)
+--- stderr
+--- exit 0
+$ vo edit rename --json main.vo dist2 distance2
+{"v":1,"kind":"edit","file":"main.vo","start":{"line":7,"col":7},"end":{"line":7,"col":12},"text":"dist2","replacement":"distance2"}
+{"v":1,"kind":"edit","file":"main.vo","start":{"line":8,"col":7},"end":{"line":8,"col":12},"text":"dist2","replacement":"distance2"}
+{"v":1,"kind":"edit","file":"main.vo","start":{"line":9,"col":4},"end":{"line":9,"col":9},"text":"dist2","replacement":"distance2"}
+{"v":1,"kind":"edit","file":"main.vo","start":{"line":14,"col":15},"end":{"line":14,"col":20},"text":"dist2","replacement":"distance2"}
+{"v":1,"kind":"summary","command":"edit","errors":0,"warnings":0,"truncated":0,"files":1,"changes":4,"changed":1,"written":true}
+--- stderr
+--- exit 0
+$ vo test main.vo
+PASS distance2#1 (0ms)
+PASS distance2#2 (0ms)
+2 passed, 0 failed
+--- stderr
+--- exit 0

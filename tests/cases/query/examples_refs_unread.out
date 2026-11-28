@@ -1,0 +1,3 @@
+examples/main.vo:42:4 declaration: fn broken(n: int) -> int {
+examples/main.vo:15:47 call in main: print(str(area(Shape.circle(1.0)) + float(broken(1))));
+2 references

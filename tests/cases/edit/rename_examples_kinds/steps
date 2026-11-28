@@ -1,0 +1,7 @@
+vo edit rename main.vo Point Place
+vo edit rename main.vo Place.x across
+vo edit rename main.vo Shape.square quad
+vo edit rename main.vo scale factor
+vo edit rename main.vo area size
+vo test main.vo
+keep main.vo

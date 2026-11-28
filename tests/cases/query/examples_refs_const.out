@@ -1,0 +1,5 @@
+examples/main.vo:18:7 declaration: const scale: float = 2.0;
+examples/main.vo:26:34 use in example "area#1": #     area(Shape.square(1.0)) is scale
+examples/main.vo:31:28 use in area: return w * w * scale;
+examples/main.vo:34:34 use in area: return 3.0 * r * r * scale;
+4 references

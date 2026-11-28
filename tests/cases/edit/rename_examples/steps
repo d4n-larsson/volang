@@ -1,0 +1,5 @@
+vo test main.vo
+vo edit rename --dry-run main.vo dist2 distance2
+vo edit rename --json main.vo dist2 distance2
+vo test main.vo
+keep main.vo
