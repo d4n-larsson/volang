@@ -1,0 +1,3 @@
+{"kind":"recording","program":"main.vo","note":"written by hand"}
+{"kind":"http","host":"rates.example","port":80,"request":"GET /sek","result":"err","value":"timed out"}
+{"kind":"end"}

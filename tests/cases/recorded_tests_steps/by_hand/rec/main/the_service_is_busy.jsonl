@@ -1,0 +1,3 @@
+{"kind":"recording","program":"main.vo","note":"written by hand"}
+{"kind":"http","host":"rates.example","port":80,"request":"GET /sek","result":"ok","value":"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 4\r\n\r\nbusy"}
+{"kind":"end"}

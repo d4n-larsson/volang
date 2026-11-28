@@ -6,6 +6,10 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **Recordings written by hand.** `vo test --replay` has always run a test on any well-formed
+  recording; the guide now shows how to write one for an answer a real service rarely gives (a 503, a
+  timeout, a body cut short). T0008 names the recording file instead of the program, the line at fault
+  when there is one, and for a test's recording says `vo test --record DIR` instead of `vo run --record FILE`.
 - **Checked requirements (spec 064).** A program may have a `vo.spec` beside its entry file (or above
   it): one requirement per line, `ID sentence`, and optionally a budget line under it (`    pure` or
   `    uses ...`). With the file, every ID in `@spec` and `todo` must be defined in it (E0125, with a

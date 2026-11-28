@@ -957,11 +957,18 @@ static Str **const rf_slots[] = {&rf_kind, &rf_program, &rf_fprint, 0, 0, 0, &rf
                                  &rf_value, 0, &rf_name, 0, &rf_request, &rf_name, &rf_request, &rf_scheme,
                                  &rf_op, &rf_sql, 0, &rf_sent, 0, 0, &rf_dir};
 
-/* T0008 invalid_recording, exit 64. */
+static Str *rt_path;  /* the current test's recording file (0 in `vo replay`) */
+static long rp_lineno; /* the line rp_read is on (0 outside it) */
+
+/* T0008 invalid_recording, exit 64: the file, the line when one is at fault, and the command that
+ * makes the file again. */
 void rp_bad(void)
 {
-    Str *path = str_from_cstr(((char **)pos_args)[0]);
-    Str *m = msg("`$1` is not a complete recording: record the run again with `vo run --record FILE`.", path, 0, 0);
+    Str *path = rt_path ? rt_path : str_from_cstr(((char **)pos_args)[0]);
+    Str *line = rp_lineno ? msg(" (line $1)", int_to_str(rp_lineno), 0, 0) : str_from_cstr("");
+    Str *m = msg(rt_path ? "`$1` is not a complete recording$2: correct the file, or record the test again with `vo test --record DIR`."
+                         : "`$1` is not a complete recording$2: record the run again with `vo run --record FILE`.",
+                 path, line, 0);
     toolchain_error((int)opt_json, (int)report_fd, "T0008", m, 0);
     vo_exit(EXIT_USAGE);
 }
@@ -1179,9 +1186,11 @@ void rp_read(char *text, long len)
     char *p = text, *end = text + len;
     long records = 0;
     rp_events = vec_new();
+    rp_lineno = 0;
     while (p < end) {
         char *le = p; /* the end of the line */
         while (le < end && *le != '\n') le++;
+        rp_lineno++;
         if (le != p) { /* (not an empty line) */
             if (rp_saw_end) rp_bad(); /* nothing after `end` */
             rp_line(p, le);
@@ -1227,6 +1236,7 @@ void rp_read(char *text, long len)
         }
         p = le + 1;
     }
+    rp_lineno = 0; /* from here on no single line is at fault */
     if (!records || !rp_saw_end) rp_bad();
 }
 
@@ -1558,7 +1568,6 @@ void rp_set_position(long next)
  * everything here lives on that heap or in globals (which the collector scans). */
 Str *rt_mode;          /* "recorded", "replayed" or 0 (live): the current test's word for its report */
 Vec *rt_notes;         /* Str: the current test's notes (unused recorded inputs, a changed program) */
-static Str *rt_path;   /* the current test's recording file */
 static Str *rt_tmp;    /* ... and the file being written (renamed to rt_path when the test ends) */
 static FBuf *rt_fb;    /* one buffer for every test's recording */
 

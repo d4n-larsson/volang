@@ -5732,11 +5732,11 @@ vo impact main.vo --diff change.diff
 
 ## T0008 invalid_recording
 
-`vo replay` was given a file that is not a complete recording.
+`vo replay` or `vo test --replay` was given a file that is not a complete recording.
 
 Fixable: no
 
-A recording is the JSON-lines file written by `vo run --record FILE`: a `recording` header, the inputs, and an `end` record. A file that was cut short (for example when the run was killed), edited by hand, or is something else cannot be replayed. Record the run again.
+A recording is a JSON-lines file: a `recording` header that names the program, the inputs, and an `end` record. `vo run --record FILE` and `vo test --record DIR` write them. A file that was cut short (for example when the run was killed), holds a line that is not a record, or is something else cannot be replayed. The message names the file and, when one line is at fault, the line. Record again, or, for a test's recording written by hand, correct that line.
 
 ### Example
 

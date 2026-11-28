@@ -1,0 +1,19 @@
+$ vo test --replay rec main.vo
+PASS the service is busy (0ms, replayed)
+PASS the service does not answer (0ms, replayed)
+PASS the answer is cut short (0ms, replayed)
+3 passed, 0 failed
+--- stderr
+--- exit 0
+$ vo test --replay rec main.vo
+error[T0008]: `rec/main/the_service_is_busy.jsonl` is not a complete recording (line 2): correct the file, or record the test again with `vo test --record DIR`.
+--- stderr
+--- exit 64
+$ vo test --replay rec --json main.vo
+{"v":1,"kind":"toolchain_error","code":"T0008","name":"invalid_recording","message":"`rec/main/the_service_is_busy.jsonl` is not a complete recording (line 2): correct the file, or record the test again with `vo test --record DIR`."}
+--- stderr
+--- exit 64
+$ vo test --replay rec main.vo
+error[T0008]: `rec/main/the_service_is_busy.jsonl` is not a complete recording: correct the file, or record the test again with `vo test --record DIR`.
+--- stderr
+--- exit 64

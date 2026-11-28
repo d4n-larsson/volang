@@ -1,14 +1,14 @@
 $ vo replay nul.jsonl
 --- stderr
-error[T0008]: `nul.jsonl` is not a complete recording: record the run again with `vo run --record FILE`.
+error[T0008]: `nul.jsonl` is not a complete recording (line 1): record the run again with `vo run --record FILE`.
 --- exit 64
 $ vo replay tru.jsonl
 --- stderr
-error[T0008]: `tru.jsonl` is not a complete recording: record the run again with `vo run --record FILE`.
+error[T0008]: `tru.jsonl` is not a complete recording (line 1): record the run again with `vo run --record FILE`.
 --- exit 64
 $ vo replay big.jsonl
 --- stderr
-error[T0008]: `big.jsonl` is not a complete recording: record the run again with `vo run --record FILE`.
+error[T0008]: `big.jsonl` is not a complete recording (line 1): record the run again with `vo run --record FILE`.
 --- exit 64
 $ vo replay max.jsonl
 ran

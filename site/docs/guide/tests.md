@@ -350,6 +350,38 @@ Recordings are meant to be committed, so credentials are left out: the values of
 query parameters and environment variables named with `--redact NAME`. Replay matches everything else.
 A secret in a request body or a URL path is not found: use test credentials for recording.
 
+### Answers that are hard to get: a recording written by hand
+
+A real service is rarely busy, slow or broken at the moment a test is recorded. For those cases, write
+the test's file yourself. Replay does not ask where a recording came from: it needs a `recording` line
+that names the program, the inputs in the order the test asks for them, and an `end` line.
+
+```text
+{"kind":"recording","program":"main.vo","note":"written by hand: the service is busy"}
+{"kind":"http","host":"rates.example","port":80,"request":"GET /sek","result":"ok","value":"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 4\r\n\r\nbusy"}
+{"kind":"end"}
+```
+
+Saved as `recordings/tests/main/the_service_is_busy.jsonl`, this gives the test named "the service is
+busy" a 503 when it calls `http.get("http://rates.example/sek")` under `--replay`. The other failures
+are one line each:
+
+| The `http` line has | The call returns |
+|---|---|
+| `"result":"ok"` and a whole response in `value` | that response: any status, headers and body |
+| `"result":"err","value":"timed out"` | `err("timed out")` |
+| a `Content-Length` larger than the body | `err("malformed response: body shorter than Content-Length")` |
+
+The host, port, method and path must be the ones the test asks for, or the test fails with R0014 as
+for any recording. Keys that replay does not know, such as `note` above, are ignored: use one to say why the file
+exists. A file without a `fingerprint` gets no "program changed" note. A line that cannot be read is
+[T0008](../errors/T0008.md), with the file and the line. The easiest start is a copy of a file that
+`--record` wrote, with the answer changed.
+
+`vo test --record` writes every recorded test's file again from what the real service answers, and a
+file written by hand is replaced like any other. Once a directory holds such files, record with
+`--test`.
+
 `--coverage` and `--mutate` work with `--replay`, so mutation testing of code that calls services runs
 offline. The [rates](../examples/rates.md) example records its call to a public exchange-rate API.
 
