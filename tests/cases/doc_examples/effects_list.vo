@@ -1,0 +1,5 @@
+# The time now, in seconds.
+#     now_s() is 0
+fn now_s() -> int uses clock {
+    return now_ms() / 1000;
+}

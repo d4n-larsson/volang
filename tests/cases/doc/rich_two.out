@@ -1,0 +1,6 @@
+fn two() -> int
+    First.
+
+    Second, after two empty comment lines.
+    example: two() is 2
+    example: two() + 0 is 2

@@ -1,0 +1,6 @@
+PASS Point#1 (0ms)
+PASS Point.x#1 (0ms)
+PASS Shape#1 (0ms)
+PASS Shape.square#1 (0ms)
+PASS Shape.square#2 (0ms)
+5 passed, 0 failed

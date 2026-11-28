@@ -59,17 +59,21 @@ lists only `call` and `value`. Then a count: `6 references`.
 case, library item or builtin, two indented lines follow: its declared signature and its description.
 
 The description comes from the comment lines directly above the declaration, the same convention the
-standard library uses; a line `#     EXPR is VALUE` is its example. This is what an editor shows on hover:
+standard library uses: a `#` line alone separates paragraphs, and each line `#     EXPR is VALUE` is an
+example ([`vo test` runs them](../guide/tests.md#examples-in-comments-are-tests)). This is what an editor
+shows on hover:
 
 ```text
-# The squared distance between a and b,
-# cheaper than the distance.
+# The squared distance between a and b.
+#
+# Cheaper than the distance: use it to compare distances, not to show them.
 #     dist2(new Point { x: 0.0, y: 0.0 }, new Point { x: 3.0, y: 4.0 }) is 25.0
+#     dist2(new Point { x: 1.0, y: 1.0 }, new Point { x: 1.0, y: 1.0 }) is 0.0
 export fn dist2(a: Point, b: Point) -> float {
 ```
 
 In JSON the answer gains `"doc"`, the record `vo doc --json` prints for the item (`signature`,
-`description`, `example`, `effects`, …; fields get `"item":"field"` and `"owner"`, cases `"item":"case"`).
+`description` and its first paragraph as `summary`, `example` and all of them as `examples`, `effects`, …; fields get `"item":"field"` and `"owner"`, cases `"item":"case"`).
 Locals and parameters have no `doc`. `vo doc ENTRY NAME` prints the same for an item of the program. `specs` prints `ID  FILE:LINE:COL test "name"` per pair,
 IDs sorted, then a count of IDs.
 

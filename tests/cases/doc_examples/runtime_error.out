@@ -1,0 +1,7 @@
+ERROR div#1 (0ms)
+  runtime_error.vo:5:12: runtime error[R0002]: Division by zero.
+    at div (runtime_error.vo:5:12)
+        a: int = 1, b: int = 0
+    at test "div#1" (runtime_error.vo:2:7)
+PASS div#2 (0ms)
+1 passed, 0 failed, 1 errored

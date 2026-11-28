@@ -1,0 +1,11 @@
+import money.format;
+
+# Twice an amount, formatted.
+#     twice(617) is "12.34"
+fn twice(n: int) -> str {
+    return format.cents(n * 2);
+}
+
+fn main() uses console {
+    print(twice(617));
+}

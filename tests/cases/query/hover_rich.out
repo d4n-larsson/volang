@@ -1,0 +1,5 @@
+../doc/rich.vo:46:13 dist2: float (declared at ../doc/rich.vo:13:4)
+    fn dist2(a: Point, b: Point) -> float
+    The squared distance between a and b.
+
+    Cheaper than the distance: use it to compare distances, not to show them.

@@ -1,0 +1,2 @@
+{"v":1,"kind":"doc","module":"rich","name":"three","item":"fn","signature":"fn three() -> int","tparams":[],"params":[],"returns":"int","effects":[],"description":"One line and one example, as before.","summary":"One line and one example, as before.","example":"three() is 3","examples":["three() is 3"]}
+{"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":1}

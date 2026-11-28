@@ -1,0 +1,2 @@
+{"v":1,"kind":"doc","module":"rich","name":"two","item":"fn","signature":"fn two() -> int","tparams":[],"params":[],"returns":"int","effects":[],"description":"First.\n\nSecond, after two empty comment lines.","summary":"First.","example":"two() is 2","examples":["two() is 2","two() + 0 is 2"]}
+{"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":1}

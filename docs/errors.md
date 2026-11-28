@@ -3754,6 +3754,34 @@ prop "halves" (n: int) {
 }
 ```
 
+## E0605 example_form
+
+An example line in a doc comment is not `EXPR is VALUE`.
+
+Fixable: no
+
+A comment line that starts with `#` and five spaces, directly above a function, record, variant, field or case, is an example: an expression, the word `is`, and the value the expression gives. `vo test` runs every example of the program as a test, so each must have this form. Write the example in full, or indent the line differently if it is not meant as one. Only `vo test` reports this.
+
+### Example
+
+```vo
+# Twice x.
+#     double gives 4
+fn double(x: int) -> int {
+    return x * 2;
+}
+```
+
+### Fixed
+
+```vo
+# Twice x.
+#     double(2) is 4
+fn double(x: int) -> int {
+    return x * 2;
+}
+```
+
 ## W0101 repeated_spec_id
 
 A `@spec` names the same ID twice.

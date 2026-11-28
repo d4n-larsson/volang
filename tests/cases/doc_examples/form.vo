@@ -1,0 +1,8 @@
+# Twice x.
+#     double gives 4
+#     double(2) is
+#     double(2) is 4 5
+#     double(2) is 4
+fn double(x: int) -> int {
+    return x * 2;
+}

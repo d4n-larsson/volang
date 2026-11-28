@@ -1748,6 +1748,62 @@ Node *parse_uses_only(int file, Token *toks)
     return n;
 }
 
+/* Spec 066: the example `EXPR is VALUE` that tokens (lex_range over the text of an example line,
+ * [start, end)) hold, as a test whose body is `expect_eq(EXPR, VALUE);` with every node positioned in
+ * the comment; 0 after a diagnostic (E0605 when the line has another form and nothing else was
+ * reported). The parser's state is left as it was. */
+Node *parse_example_only(int file, Token *toks, long start, long end)
+{
+    long file0 = cur_file, pos0 = p_pos, err0 = p_err, hard0 = p_hard;
+    Token *toks0 = p_toks;
+    char *text0 = p_text;
+    cur_file = file;
+    p_toks = toks;
+    p_text = file_get(file)->text;
+    p_pos = 0;
+    p_err = 0;
+    p_hard = 0;
+    Node *n = 0;
+    Node *expr = parse_expr();
+    Node *value = 0;
+    int form = !p_failed() && p_kind() == T_IDENT && str_eq_cstr(p_tok_str(&p_toks[p_pos]), "is");
+    if (form) {
+        p_next();
+        form = p_kind() != 0;
+    }
+    if (form) {
+        value = parse_expr();
+        form = !p_failed() && !p_kind();
+    }
+    if (form) {
+        Node *name = node_new(N_NAME, start, end);
+        name->a.s = str_from_cstr("expect_eq");
+        Node *call = node_new(N_CALL, start, end);
+        call->a.n = name;
+        call->b.v = vec_new();
+        vec_push(call->b.v, expr);
+        vec_push(call->b.v, value);
+        Node *stmt = node_new(N_EXPR_STMT, start, end);
+        stmt->a.n = call;
+        Node *block = node_new(N_BLOCK, start, end);
+        block->a.v = vec_new();
+        vec_push(block->a.v, stmt);
+        n = node_new(N_TEST, start, end);
+        n->flags |= NF_EXAMPLE;
+        n->b.n = block;
+    } else if (!p_failed()) {
+        diag_add("E0605", SEV_ERROR, file, start, end,
+                 str_from_cstr("An example is `EXPR is VALUE`: an expression, the word `is`, and the value it gives."));
+    }
+    cur_file = file0;
+    p_toks = toks0;
+    p_text = text0;
+    p_pos = pos0;
+    p_err = err0;
+    p_hard = hard0;
+    return n;
+}
+
 Node *parse_file(int file)
 {
     cur_file = file;

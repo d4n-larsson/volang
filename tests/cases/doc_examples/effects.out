@@ -1,0 +1,5 @@
+effects.vo:8:7: error[E0501]: `example "twice#1"` does not declare clock, which it needs.
+   8 | #     twice(now_s()) is 0
+     |       ^^^^
+  note: effects.vo:3:19: `now_s` declares clock here.
+1 error, 0 warnings

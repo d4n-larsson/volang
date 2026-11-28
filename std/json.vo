@@ -23,7 +23,7 @@ export variant Json {
 
 # Parses JSON text (RFC 8259); err("invalid json at line L, column C: DETAIL") when it is not valid.
 #     parse_json("[1, true]") == ok(Json.array([Json.integer(1), Json.boolean(true)])) is true
-#     parse_json("[1,") == err("invalid json at line 1, column 4: expected a value, found the end") is true
+#     parse_json("[1,") == err("invalid json at line 1, column 4: expected a value, found the end of the text") is true
 export fn parse_json(s: str) -> result[Json] {
     let parsed: result[Json] = __json_parse(s);
     match parsed {

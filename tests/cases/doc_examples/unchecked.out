@@ -1,0 +1,13 @@
+unchecked.vo:2:7: error[E0201]: `dubble` is not defined.
+   2 | #     dubble(2) is 4
+     |       ^^^^^^
+  fix: replace with `double`
+  note: unchecked.vo:4:4: `double` is defined here.
+unchecked.vo:3:20: error[E0301]: Expected `int`, found `str`.
+   3 | #     double(2) is "4"
+     |                    ^^^
+  expected `int`, found `str`
+unchecked.vo:9:12: error[E0201]: `missing` is not defined.
+   9 |     return missing;
+     |            ^^^^^^^
+3 errors, 0 warnings

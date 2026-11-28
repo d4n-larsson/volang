@@ -1,0 +1,2 @@
+{"v":1,"kind":"doc","module":"rich","name":"bare","item":"fn","signature":"fn bare() -> int","tparams":[],"params":[],"returns":"int","effects":[]}
+{"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":1}

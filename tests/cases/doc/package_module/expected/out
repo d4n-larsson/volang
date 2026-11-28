@@ -17,8 +17,8 @@ fn cents(n: int) -> str
 --- stderr
 --- exit 0
 $ vo doc --json money.format
-{"v":1,"kind":"doc","module":"money.format","name":"cents","item":"fn","signature":"fn cents(n: int) -> str","tparams":[],"params":[{"name":"n","type":"int"}],"returns":"str","effects":[],"description":"Formats an amount in cents as units and two decimals.","example":"cents(1234) is \"12.34\""}
-{"v":1,"kind":"doc","module":"money.format","name":"Amount","item":"record","signature":"record Amount { cents: int; currency: str; }","tparams":[],"fields":[{"name":"cents","type":"int"},{"name":"currency","type":"str"}],"description":"An amount with its currency code."}
+{"v":1,"kind":"doc","module":"money.format","name":"cents","item":"fn","signature":"fn cents(n: int) -> str","tparams":[],"params":[{"name":"n","type":"int"}],"returns":"str","effects":[],"description":"Formats an amount in cents as units and two decimals.","summary":"Formats an amount in cents as units and two decimals.","example":"cents(1234) is \"12.34\"","examples":["cents(1234) is \"12.34\""]}
+{"v":1,"kind":"doc","module":"money.format","name":"Amount","item":"record","signature":"record Amount { cents: int; currency: str; }","tparams":[],"fields":[{"name":"cents","type":"int"},{"name":"currency","type":"str"}],"description":"An amount with its currency code.","summary":"An amount with its currency code."}
 {"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":2}
 --- stderr
 --- exit 0

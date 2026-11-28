@@ -1,0 +1,23 @@
+# money.format: Formats amounts of money.
+
+# Formats an amount in cents as units and two decimals.
+#
+# Negative amounts are not handled: format the sign yourself.
+#     cents(1234) is "12.34"
+#     cents(5) is "0.05"
+export fn cents(n: int) -> str {
+    return str(n / 100) + "." + two(n % 100);
+}
+
+fn two(n: int) -> str {
+    if n < 10 {
+        return "0" + str(n);
+    }
+    return str(n);
+}
+
+# An amount with its currency code.
+export record Amount {
+    cents: int;
+    currency: str;
+}

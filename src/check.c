@@ -1687,6 +1687,7 @@ void check_items(int file, int mode)
     ck_scope = f->scope;
     scope_top_begin();
     bind_imports(file); /* imported items first (dependencies are already checked) */
+    doc_examples_add(file); /* spec 066: under `vo test`, the example lines of its doc comments */
     Vec *items = f->ast->a.v;
     for (long i = 0; i < items->n; i++) define_item(vec_get(items, i));
     define_hidden_records(items); /* spec 060 */

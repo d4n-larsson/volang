@@ -1240,7 +1240,7 @@ vo edit rename [--dry-run] ENTRY TARGET NEW_NAME
 vo edit add-field [--dry-run] ENTRY RECORD FIELD: TYPE = DEFAULT
 ```
 
-Comment lines directly above a function, record, variant, field or case document it (a line `#     EXPR is VALUE` is its example): `type-at` adds the declared signature and that text (`doc` in JSON, as `vo doc --json` prints it), and `vo doc ENTRY NAME` prints it for the program's own items.
+Comment lines directly above a function, record, variant, field or case document it (`#` alone: new paragraph; `#     EXPR is VALUE`: an example, which `vo test` runs): `type-at` adds the signature and that text (`doc` in JSON, as `vo doc --json`), and `vo doc ENTRY NAME` prints the program's own items.
 
 A TARGET is `name` (a function, record or variant), `Record.field`, `Variant.case`, or `FILE:LINE:COL` (anything at that position: also parameters, locals and type parameters). A name declared in two files is T0005; a missing one T0004. Answers list `FILE:LINE:COL ROLE in FUNCTION: line`, with ROLE `declaration`, `call`, `value`, `type`, `import` or `use`.
 

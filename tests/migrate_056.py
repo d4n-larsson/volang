@@ -190,6 +190,17 @@ def verify(quick):
             if left:
                 problems.append(f"{name}: not clean after the fixes: {left[:3]}")
                 continue
+            # spec 066: `vo test` runs the example lines of doc comments. The baseline's toolchain did not,
+            # and the fixes of `vo check` do not reach into comments, so the comparison is of the tests the
+            # programs had: example lines become plain comment lines (four spaces).
+            for dirpath, _, names in [w for top in (where, where + "-host") for w in os.walk(top)]:  # (the package's copy in its host)
+                for n in names:
+                    if n.endswith(".vo"):
+                        p = os.path.join(dirpath, n)
+                        src = open(p, encoding="utf-8").read()
+                        plain = re.sub(r"^( *)#     (?=\S)", r"\1#    ", src, flags=re.M)
+                        if plain != src:
+                            open(p, "w", encoding="utf-8").write(plain)
             now = observe(VO, where, kind)
             for what, want in base[name].items():
                 want = {"out": norm(want["out"]), "code": want["code"]}

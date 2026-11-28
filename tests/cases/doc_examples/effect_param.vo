@@ -1,0 +1,11 @@
+# The result of f, whatever f needs.
+#     apply(fn() => 2) is 2
+fn apply[E: effects](f: fn() -> int uses E) -> int uses E {
+    return f();
+}
+
+# A function the example does not call.
+#     1 + 1 is 2
+fn tick() -> int uses clock {
+    return now_ms();
+}

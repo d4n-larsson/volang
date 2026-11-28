@@ -10,6 +10,19 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   recording; the guide now shows how to write one for an answer a real service rarely gives (a 503, a
   timeout, a body cut short). T0008 names the recording file instead of the program, the line at fault
   when there is one, and for a test's recording says `vo test --record DIR` instead of `vo run --record FILE`.
+- **Richer doc comments, with no new syntax (spec 066).** `vo test` now runs every example line
+  (`#     EXPR is VALUE`) in the doc comments of the program's own functions, records, variants, fields
+  and cases as a test: `FILE::ITEM#N`, kind `example` in `--list`, reported like a failing `expect_eq`
+  at the comment's line. An example of a function may use that function's effects. A doc comment may
+  have several example lines (only the first was kept before): `vo doc`, hover and the site show all
+  of them, and the doc record gains `examples` beside `example`. A `#` line alone separates
+  paragraphs: `description` keeps them apart with an empty line, the new `summary` is the first, lists
+  show the summary and `vo doc NAME` and `type-at` every paragraph. **Changed behaviour:** `vo test`
+  fails on a program whose example lines are false, and reports a line with five spaces that is not
+  `EXPR is VALUE` (new code E0605) or that does not check; `vo check`, `vo run` and `vo build` do not
+  read examples. The standard library's own second examples are now run too, which found one that was
+  out of date (`std.json.parse_json`). The reference stays at about 14,999 tokens: the sentence on doc
+  comments was reworded within its own length.
 - **Checked requirements (spec 064).** A program may have a `vo.spec` beside its entry file (or above
   it): one requirement per line, `ID sentence`, and optionally a budget line under it (`    pure` or
   `    uses ...`). With the file, every ID in `@spec` and `todo` must be defined in it (E0125, with a

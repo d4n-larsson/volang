@@ -1,0 +1,3 @@
+effects_list.vo::now_s#1 (example, effects_list.vo:2:7) uses clock
+  now_s() is 0
+1 test

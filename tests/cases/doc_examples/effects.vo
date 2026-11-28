@@ -1,0 +1,11 @@
+# The time now, in seconds.
+#     now_s() is 0
+fn now_s() -> int uses clock {
+    return now_ms() / 1000;
+}
+
+# Not allowed: the example needs the clock, the function does not.
+#     twice(now_s()) is 0
+fn twice(x: int) -> int {
+    return x * 2;
+}

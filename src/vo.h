@@ -365,6 +365,7 @@
 #define NF_FNVAL (32) /* N_IDENT naming a function used as a value (N_D: the declaration) */
 #define NF_PROP (64) /* N_TEST that is a property (parameters in FX_PARAMS) */
 #define NF_EMPTY_ARM (128) /* spec 009: N_ARM written `case NAME()` */
+#define NF_EXAMPLE (128) /* spec 066: N_TEST made from an example line of a doc comment (the value of NF_EMPTY_ARM) */
 #define NF_EXPORT (512) /* spec 010: item declared with `export` */
 #define NF_EXPECT_OPS (1024) /* spec 018: an `expect` call compiled with the comparison's operands */
 #define NF_EXPECT_NEG (2048) /* spec 018: ... of `not (comparison)` */
@@ -1734,6 +1735,13 @@ extern Diag *diag_last(void);
 /* src/doc.c */
 extern Str *doc_line_text(long file, Node *node, long skip);
 extern long doc_is_example(long file, Node *node);
+extern long doc_is_blank(long file, Node *node);
+extern void doc_desc_json(SB *sb, Str *desc, Str *examples);
+extern void doc_desc_text(SB *sb, Str *desc, long full);
+extern long doc_block_top(long file, Vec *items, long index);
+extern void doc_examples_add(long file);
+extern long ex_on;
+extern Str *ex_own;
 extern void doc_comments(long file, Vec *items, long index, Str **out);
 extern void doc_out(SB *sb);
 extern void doc_tparams(SB *sb, Node *decl);
@@ -2111,6 +2119,7 @@ extern int keyword_kind(char *p, long n);
 extern Token *lex(int file);
 extern Token *lex_range(int file, long first, long len);
 extern Node *parse_uses_only(int file, Token *toks);
+extern Node *parse_example_only(int file, Token *toks, long start, long end);
 
 /* src/loader.c */
 extern long ld_hard;

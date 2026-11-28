@@ -35,15 +35,21 @@ long doc_is_example(long file, Node *node)
     return 1;
 }
 
-/* The description (out[0], the first comment line) and example (out[1]) of the item at index:
- * the comments on the lines right above it, or right above its annotations (spec 027: `@allow` stands
- * between a function's documentation and the function). Both 0 when it has none (an internal item). */
-void doc_comments(long file, Vec *items, long index, Str **out)
+/* 1 when the comment is `#` and nothing else but spaces (spec 066: it ends a paragraph). */
+long doc_is_blank(long file, Node *node)
 {
-    out[0] = 0;
-    out[1] = 0;
+    char *p = file_get((int)file)->text;
+    for (long i = (long)node->start + 1; i < node->end; i++)
+        if (p[i] != ' ' && p[i] != '\t' && p[i] != '\r') return 0;
+    return 1;
+}
+
+/* The index of the topmost node of the doc comment of items[index]: the comments on the lines right
+ * above it, or right above its annotations; index when it has none. */
+long doc_block_top(long file, Vec *items, long index)
+{
     long next = pos_line((int)file, ((Node *)vec_get(items, index))->start); /* the line below a comment */
-    long top = index; /* the topmost comment of the block */
+    long top = index;
     int comments = 0;
     while (top > 0) {
         Node *c = vec_get(items, top - 1);
@@ -54,21 +60,156 @@ void doc_comments(long file, Vec *items, long index, Str **out)
         comments |= c->kind == N_COMMENT;
         top--;
     }
-    SB *desc = 0; /* spec 023: every description line, joined by spaces (std uses one line) */
+    return top;
+}
+
+/* ---- spec 066: example lines as tests ---- */
+
+long ex_on;  /* `vo test` is checking a program: its own files' examples become tests */
+Str *ex_own; /* the package of the entry file, or 0 */
+
+/* One test (parse_example_only) per example line of the doc comment of items[index], named NAME#1,
+ * NAME#2, ... and pushed on out; uses is the documented function's clause, or 0. */
+static void ex_of_block(long file, Vec *items, long index, Str *name, Node *uses, Vec *out)
+{
+    long n = 0;
+    for (long i = doc_block_top(file, items, index); i < index; i++) {
+        Node *c = vec_get(items, i);
+        if (c->kind != N_COMMENT || !doc_is_example(file, c)) continue;
+        n++;
+        FileRec *f = file_get((int)file);
+        Token *kept = f->tokens; /* lex_range stores its tokens as the file's */
+        Token *toks = lex_range((int)file, (long)c->start + 6, c->end);
+        f->tokens = kept;
+        Node *t = parse_example_only((int)file, toks, (long)c->start + 6, c->end);
+        if (!t) continue;
+        SB *sb = sb_new();
+        GC_ROOT(&sb);
+        sb_str(sb, name);
+        sb_byte(sb, '#');
+        int_to_dec(sb, n);
+        GC_UNROOT(1);
+        t->a.s = sb_finish(sb);
+        t->c.n = uses;
+        vec_push(out, t);
+    }
+}
+
+/* Appends to the file's items a test for every example line in the doc comments of its functions,
+ * records, variants, fields and cases (research R1). Only for the program's own files under `vo test`. */
+void doc_examples_add(long file)
+{
+    FileRec *f = file_get((int)file);
+    if (!ex_on || f->std) return;
+    Str *pkg = pkg_of_path(f->path);
+    if (pkg && !(ex_own && str_eq(pkg, ex_own))) return;
+    Vec *items = f->ast->a.v;
+    Vec *out = vec_new();
+    long n = items->n;
+    for (long i = 0; i < n; i++) {
+        Node *it = vec_get(items, i);
+        if ((it->kind != N_FN && it->kind != N_RECORD && it->kind != N_VARIANT) || !it->a.n) continue;
+        Node *uses = it->kind == N_FN && it->a.n->b.fx ? it->a.n->b.fx->uses : 0;
+        Vec *tps = uses ? it->a.n->b.fx->tparams : 0; /* a clause naming an effect parameter cannot be a test's */
+        for (long j = 0; tps && j < tps->n; j++)
+            if (((Node *)vec_get(tps, j))->b.i == TPC_EFFECTS) uses = 0;
+        ex_of_block(file, items, i, it->a.n->a.s, uses, out);
+        if (it->kind == N_FN || !it->b.v) continue;
+        for (long j = 0; j < it->b.v->n; j++) {
+            Node *m = vec_get(it->b.v, j);
+            if (m->kind != N_FIELD_DECL && m->kind != N_CASE_DECL) continue;
+            if (!m->a.n) continue;
+            ex_of_block(file, it->b.v, j, msg("$1.$2", it->a.n->a.s, m->a.n->a.s, 0), 0, out);
+        }
+    }
+    for (long i = 0; i < out->n; i++) vec_push(items, vec_get(out, i));
+}
+
+/* The description (out[0]) and examples (out[1]) of the item at index:
+ * the comments on the lines right above it, or right above its annotations (spec 027: `@allow` stands
+ * between a function's documentation and the function). Both 0 when it has none (an internal item). */
+void doc_comments(long file, Vec *items, long index, Str **out)
+{
+    out[0] = 0;
+    out[1] = 0;
+    long top = doc_block_top(file, items, index);
+    SB *desc = 0; /* spec 023: every description line, joined by spaces (std uses one line); spec 066:
+                     an empty comment line starts a new paragraph (an empty line in the text) */
+    SB *ex = 0;   /* spec 066: every example line, in order, joined by newlines */
+    int brk = 0;  /* an empty comment line stands between the last description line and this one */
     GC_ROOT(&desc);
+    GC_ROOT(&ex);
     for (long i = top; i < index; i++) {
         Node *c = vec_get(items, i);
         if (c->kind != N_COMMENT) continue; /* an annotation */
         if (doc_is_example(file, c)) {
-            if (!out[1]) out[1] = doc_line_text(file, c, 5); /* the topmost example line wins */
+            if (!ex) ex = sb_new();
+            else sb_byte(ex, '\n');
+            sb_str(ex, doc_line_text(file, c, 5));
+            continue;
+        }
+        if (doc_is_blank(file, c)) {
+            brk = 1;
             continue;
         }
         if (!desc) desc = sb_new();
-        else sb_byte(desc, ' ');
+        else sb_cstr(desc, brk ? "\n\n" : " ");
+        brk = 0;
         sb_str(desc, doc_line_text(file, c, 1));
     }
     if (desc) out[0] = sb_finish(desc);
-    GC_UNROOT(1);
+    if (ex) out[1] = sb_finish(ex);
+    GC_UNROOT(2);
+}
+
+/* The end of the first line of s (its length when it has one line): the summary of a description, the
+ * first of the examples. */
+static long doc_first_len(Str *s)
+{
+    long n = 0;
+    while (n < s->len && s->data[n] != '\n') n++;
+    return n;
+}
+
+/* spec 066: `,"description":…,"summary":…` (the first paragraph) and `,"example":…,"examples":[…]`
+ * (the first, then all) of a doc record; each pair only when there is one. */
+void doc_desc_json(SB *sb, Str *desc, Str *examples)
+{
+    if (desc) {
+        sb_cstr(sb, J_DESC);
+        json_str_into(sb, desc);
+        sb_cstr(sb, ",\"summary\":");
+        json_str_into(sb, str_new(desc->data, doc_first_len(desc)));
+    }
+    if (!examples) return;
+    sb_cstr(sb, ",\"example\":");
+    json_str_into(sb, str_new(examples->data, doc_first_len(examples)));
+    sb_cstr(sb, ",\"examples\":[");
+    for (long i = 0; i <= examples->len; i++) {
+        long j = i;
+        while (j < examples->len && examples->data[j] != '\n') j++;
+        if (i) sb_byte(sb, ',');
+        json_str_into(sb, str_new(examples->data + i, j - i));
+        i = j;
+    }
+    sb_byte(sb, ']');
+}
+
+/* spec 066: a description as text, indented by four spaces: every paragraph with an empty line between
+ * (full), or the summary. */
+void doc_desc_text(SB *sb, Str *desc, long full)
+{
+    long end = full ? desc->len : doc_first_len(desc);
+    sb_cstr(sb, "    ");
+    for (long i = 0; i < end; i++) {
+        if (desc->data[i] == '\n') { /* a paragraph break is two newlines */
+            sb_cstr(sb, "\n\n    ");
+            i++;
+        } else {
+            sb_byte(sb, desc->data[i]);
+        }
+    }
+    sb_byte(sb, '\n');
 }
 
 /* spec 018: a test's documentation: every comment line directly above items[index] (above its
@@ -350,14 +491,7 @@ void doc_item_fields(SB *sb, Str *module, Node *item, Str *desc, Str *example)
     sb_cstr(sb, J_SIG);
     json_str_into(sb, sb_finish(sig));
     doc_json_shape(sb, item);
-    if (desc) {
-        sb_cstr(sb, J_DESC);
-        json_str_into(sb, desc);
-    }
-    if (example) {
-        sb_cstr(sb, ",\"example\":");
-        json_str_into(sb, example);
-    }
+    doc_desc_json(sb, desc, example);
 }
 
 void doc_print_item(Str *module, Node *item, Str *desc, Str *example, long full)
@@ -382,11 +516,8 @@ void doc_print_item(Str *module, Node *item, Str *desc, Str *example, long full)
     } else {
         sb_bytes(sb, sig->ptr, sig->len);
         sb_byte(sb, '\n');
-        if (desc && desc->len) { /* none for an exported package item without a doc comment */
-            sb_cstr(sb, "    ");
-            sb_str(sb, desc);
-            sb_byte(sb, '\n');
-        }
+        if (desc && desc->len) /* none for an exported package item without a doc comment */
+            doc_desc_text(sb, desc, full);
         if (use) {
             sb_cstr(sb, "    use: import ");
             sb_str(sb, module);
@@ -394,10 +525,13 @@ void doc_print_item(Str *module, Node *item, Str *desc, Str *example, long full)
             sb_str(sb, use);
             sb_byte(sb, '\n');
         }
-        if (full && example) {
+        for (long i = 0; full && example && i <= example->len; i++) { /* spec 066: one line each */
+            long j = i;
+            while (j < example->len && example->data[j] != '\n') j++;
             sb_cstr(sb, "    example: ");
-            sb_str(sb, example);
+            sb_bytes(sb, example->data + i, j - i);
             sb_byte(sb, '\n');
+            i = j;
         }
     }
     doc_out(sb);
@@ -998,9 +1132,6 @@ int doc_record_for(SB *sb, long key_a, long key_b, Str **sig, Str **desc)
     json_str_into(sb, decl->a.n->a.s);
     sb_cstr(sb, ",\"signature\":");
     json_str_into(sb, *sig);
-    if (found[0]) {
-        sb_cstr(sb, J_DESC);
-        json_str_into(sb, found[0]);
-    }
+    doc_desc_json(sb, found[0], found[1]);
     return 1;
 }

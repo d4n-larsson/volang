@@ -1,0 +1,10 @@
+form.vo:2:7: error[E0605]: An example is `EXPR is VALUE`: an expression, the word `is`, and the value it gives.
+   2 | #     double gives 4
+     |       ^^^^^^^^^^^^^^
+form.vo:3:7: error[E0605]: An example is `EXPR is VALUE`: an expression, the word `is`, and the value it gives.
+   3 | #     double(2) is
+     |       ^^^^^^^^^^^^
+form.vo:4:7: error[E0605]: An example is `EXPR is VALUE`: an expression, the word `is`, and the value it gives.
+   4 | #     double(2) is 4 5
+     |       ^^^^^^^^^^^^^^^^
+3 errors, 0 warnings

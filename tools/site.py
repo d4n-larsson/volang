@@ -165,8 +165,9 @@ def stdlib():
                  f"`vo doc {name}.NAME` prints the same entry.\n"]
         for r in items:
             parts.append(f"\n## {r['name']}\n\n```text\n{r['signature']}\n```\n\n{r.get('description', '')}\n")
-            if r.get("example"):
-                parts.append(f"\nExample (`EXPR is VALUE`):\n\n```text\n{r['example']}\n```\n")
+            if r.get("examples"):  # spec 066: every example line
+                many = "Examples" if len(r["examples"]) > 1 else "Example"
+                parts.append(f"\n{many} (`EXPR is VALUE`):\n\n```text\n" + "\n".join(r["examples"]) + "\n```\n")
         write(f"std/{short}.md", "".join(parts), f"std/{short}.vo")
         nav.append({name: f"std/{short}.md"})
         rows.append(f"| [{name}]({short}.md) | {m.get('description', '')} |")

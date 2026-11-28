@@ -142,6 +142,45 @@ FAIL clamps (0ms)
 0 passed, 1 failed
 ```
 
+## Examples in comments are tests
+
+The comment lines directly above a function, record, variant, field or case document it: `vo doc` and an
+editor's hover show them. A line that starts with `#` and five spaces is an example, written
+`EXPR is VALUE`, and `vo test` runs every example of the program as a test, so an example that stopped
+being true fails like any other check. An item can have several, for the usual case and for the edge:
+
+```vo-test
+# Cents as units with two decimals.
+#
+# Negative amounts are not handled: format the sign yourself.
+#     money(1250) is "12.50"
+#     money(1205) is "12.05"
+fn money(cents: int) -> str {
+    return str(cents / 100) + "." + str(cents % 100);
+}
+```
+
+```output
+PASS money#1 (0ms)
+FAIL money#2 (0ms)
+  main.vo:5:7: `expect_eq` failed: the values differ.
+    expected: "12.05"
+    actual:   "12.5"
+1 passed, 1 failed
+```
+
+An example is named after its item and its place among the item's examples (`main.vo::money#2` for
+`--test`), and `vo test --list` shows it with the kind `example`. It can name everything its file can
+name, exported or not. An example of a function may use the effects that function declares, and no
+others. A line with five spaces that is not `EXPR is VALUE` is
+[E0605](../errors/E0605.md), and a name or type error inside an example is reported at its place in the
+comment; only `vo test` reads examples, so a comment never stops `vo check`, `vo run` or `vo build`.
+Examples above a `test` are not run, and neither are those of packages and the standard library a
+program imports.
+
+A `#` line with nothing after it separates paragraphs. Lists of items show the first paragraph, and
+`vo doc NAME` and hover show them all.
+
 ## Effects in tests
 
 A test has its own effect clause, written like a function's: `test "name" uses console { ... }`. It

@@ -1,0 +1,3 @@
+fn three() -> int
+    One line and one example, as before.
+    example: three() is 3

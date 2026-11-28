@@ -1442,11 +1442,7 @@ int q_type_at(long file, long off)
             sb_cstr(sb, "    ");
             sb_str(sb, doc_sig);
             sb_byte(sb, '\n');
-            if (doc_desc) {
-                sb_cstr(sb, "    ");
-                sb_str(sb, doc_desc);
-                sb_byte(sb, '\n');
-            }
+            if (doc_desc) doc_desc_text(sb, doc_desc, 1); /* spec 066: every paragraph */
         }
     }
     q_out(sb);

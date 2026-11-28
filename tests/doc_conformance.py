@@ -339,38 +339,38 @@ def main():
                 params = [(p["name"], p["type"]) for p in r["params"]]
                 probe(label, [label], [e for e in r["effects"] if not re.fullmatch(r"[A-Z]", e)], params,
                       r["returns"], tvars, name=r["name"])
-            ex = r.get("example")
-            if not ex or " is " not in ex:
-                failures.append(f"{label}: no example `EXPR is VALUE`")
-                continue
-            expr, value = ex.rsplit(" is ", 1)
-            setup = ""
-            if expr.startswith("let ") and "; " in expr:  # spec 014: statements first (`let s = ...; push(s, 1); EXPR`)
-                setup, expr = expr.rsplit("; ", 1)
-                setup += ";\n    "
-            examples += 1
-            if value.startswith('"'):
-                show, want = expr, json.loads(value)
-            else:
-                show, want = f"str({expr})", value
-            eff = sorted(set(["console"] + [e for e in r.get("effects", []) if not re.fullmatch(r"[A-Z]", e)]),
-                         key=["console", "input", "file.read", "file.write", "file.delete", "net", "clock", "random",
-                              "env", "serve", "process", "entropy", "log"].index)  # effect parameters (E) are not effects to declare
-            # spec 021: an example in another module may make its bytes with std.bytes functions
-            extra = [f"std.bytes.{r2['name']}" for r2 in items.get("std.bytes", [])
-                     if module != "std.bytes" and re.search(r"\b" + r2["name"] + r"\(", ex)]
-            # spec 045: std.security is used with std.web's and std.option's functions
-            if module == "std.security":
-                extra += [f"{m2}.{r2['name']}" for m2 in ("std.web", "std.option") for r2 in items.get(m2, [])
-                          if r2["item"] == "fn" and re.search(r"\b" + r2["name"] + r"\(", ex)]
-            # spec 029: an example may name another module's types (std.web's use std.http's Request, Response)
-            extra += [q for n, q in TYPE_PATHS.items()
-                      if q not in every and q not in extra and n[0].isupper() and re.search(rf"\b{n}\b", ex)]
-            head, (setup, show) = module_form(every + extra, setup, show)
-            src = head + f"\nfn main() uses {', '.join(map(scoped, eff))} {{\n    {setup}print({show});\n}}\n"
-            code, out, err = run(src)
-            if code != 0 or out != want + "\n":
-                failures.append(f"{label}: example `{ex}` printed {out!r} (exit {code})\n{err}")
+            for ex in r.get("examples") or [None]:  # spec 066: every example line of the item
+                if not ex or " is " not in ex:
+                    failures.append(f"{label}: no example `EXPR is VALUE`")
+                    continue
+                expr, value = ex.rsplit(" is ", 1)
+                setup = ""
+                if expr.startswith("let ") and "; " in expr:  # spec 014: statements first (`let s = ...; push(s, 1); EXPR`)
+                    setup, expr = expr.rsplit("; ", 1)
+                    setup += ";\n    "
+                examples += 1
+                if value.startswith('"'):
+                    show, want = expr, json.loads(value)
+                else:
+                    show, want = f"str({expr})", value
+                eff = sorted(set(["console"] + [e for e in r.get("effects", []) if not re.fullmatch(r"[A-Z]", e)]),
+                             key=["console", "input", "file.read", "file.write", "file.delete", "net", "clock", "random",
+                                  "env", "serve", "process", "entropy", "log"].index)  # effect parameters (E) are not effects to declare
+                # spec 021: an example in another module may make its bytes with std.bytes functions
+                extra = [f"std.bytes.{r2['name']}" for r2 in items.get("std.bytes", [])
+                         if module != "std.bytes" and re.search(r"\b" + r2["name"] + r"\(", ex)]
+                # spec 045: std.security is used with std.web's and std.option's functions
+                if module == "std.security":
+                    extra += [f"{m2}.{r2['name']}" for m2 in ("std.web", "std.option") for r2 in items.get(m2, [])
+                              if r2["item"] == "fn" and re.search(r"\b" + r2["name"] + r"\(", ex)]
+                # spec 029: an example may name another module's types (std.web's use std.http's Request, Response)
+                extra += [q for n, q in TYPE_PATHS.items()
+                          if q not in every and q not in extra and n[0].isupper() and re.search(rf"\b{n}\b", ex)]
+                head, (setup, show) = module_form(every + extra, setup, show)
+                src = head + f"\nfn main() uses {', '.join(map(scoped, eff))} {{\n    {setup}print({show});\n}}\n"
+                code, out, err = run(src)
+                if code != 0 or out != want + "\n":
+                    failures.append(f"{label}: example `{ex}` printed {out!r} (exit {code})\n{err}")
 
     for f in failures:
         print("FAIL", f)

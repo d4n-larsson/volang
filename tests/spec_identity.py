@@ -21,7 +21,8 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NEW = os.path.join(ROOT, "build", "vo")
 OLD = os.environ.get("VO_BEFORE", os.path.join(ROOT, "build-base", "vo-before-064"))
-NEW_SYNTAX = re.compile(r'@spec\([^)]*\)\n(?:@[^\n]*\n)*(?:export )?fn |todo\(\s*"[^"]*"\s*,')
+# (spec 066: and a doc comment's example line, which `vo test` now runs as a test)
+NEW_SYNTAX = re.compile(r'@spec\([^)]*\)\n(?:@[^\n]*\n)*(?:export )?fn |todo\(\s*"[^"]*"\s*,|^ *#     \S', re.M)
 COMMANDS = (["check"], ["check", "--json"], ["test"], ["test", "--json"], ["query", "specs"], ["query", "--json", "specs"])
 
 

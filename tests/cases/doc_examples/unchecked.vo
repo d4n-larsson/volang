@@ -1,0 +1,10 @@
+# Twice x.
+#     dubble(2) is 4
+#     double(2) is "4"
+fn double(x: int) -> int {
+    return x * 2;
+}
+
+fn other() -> int {
+    return missing;
+}

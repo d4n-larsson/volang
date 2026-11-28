@@ -28,17 +28,19 @@ the reference's [Standard library and packages](../reference/standard-library-an
 
 ## Output
 
-Text, on stdout: one signature per line, its description indented below it, and for a single item an
-`example:` line written `EXPR is VALUE`. A function's effects are part of its signature
+Text, on stdout: one signature per line, its description indented below it (in a list, its first
+paragraph; for a single item, every paragraph), and for a single item an `example:` line written
+`EXPR is VALUE` for each of its examples. A function's effects are part of its signature
 (`fn get(url: str) -> result[Response] uses net`).
 
 With `--json`, each item is a `doc` record: `module`, `name`, `item` (`fn`, `record`, `variant`, `builtin`
-or `module`), `signature`, `description` and, when there is one, `example`. Functions add `tparams`,
+or `module`), `signature`, `description` with its first paragraph as `summary`, and, when there is one,
+`example` with every example as `examples`. Functions add `tparams`,
 `params` (`{name, type}`), `returns` and `effects`; records add `fields`, variants `cases`. A `summary`
 with `"command":"doc"` and `items` ends the output:
 
 ```json
-{"v":1,"kind":"doc","module":"std.text","name":"pad_left","item":"fn","signature":"fn pad_left(s: str, width: int, fill: str) -> str","tparams":[],"params":[{"name":"s","type":"str"},{"name":"width","type":"int"},{"name":"fill","type":"str"}],"returns":"str","effects":[],"description":"s padded on the left with fill (one character) to width characters.","example":"pad_left(\"7\", 3, \"0\") is \"007\"","use":"text.pad_left"}
+{"v":1,"kind":"doc","module":"std.text","name":"pad_left","item":"fn","signature":"fn pad_left(s: str, width: int, fill: str) -> str","tparams":[],"params":[{"name":"s","type":"str"},{"name":"width","type":"int"},{"name":"fill","type":"str"}],"returns":"str","effects":[],"description":"s padded on the left with fill (one character) to width characters.","summary":"s padded on the left with fill (one character) to width characters.","example":"pad_left(\"7\", 3, \"0\") is \"007\"","examples":["pad_left(\"7\", 3, \"0\") is \"007\""],"use":"text.pad_left"}
 {"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":1}
 ```
 
@@ -72,7 +74,7 @@ fn pad_left(s: str, width: int, fill: str) -> str
     use: import std.text; then text.pad_left
     example: pad_left("7", 3, "0") is "007"
 $ vo doc --json std.text.pad_left
-{"v":1,"kind":"doc","module":"std.text","name":"pad_left","item":"fn","signature":"fn pad_left(s: str, width: int, fill: str) -> str","tparams":[],"params":[{"name":"s","type":"str"},{"name":"width","type":"int"},{"name":"fill","type":"str"}],"returns":"str","effects":[],"description":"s padded on the left with fill (one character) to width characters.","example":"pad_left(\"7\", 3, \"0\") is \"007\"","use":"text.pad_left"}
+{"v":1,"kind":"doc","module":"std.text","name":"pad_left","item":"fn","signature":"fn pad_left(s: str, width: int, fill: str) -> str","tparams":[],"params":[{"name":"s","type":"str"},{"name":"width","type":"int"},{"name":"fill","type":"str"}],"returns":"str","effects":[],"description":"s padded on the left with fill (one character) to width characters.","summary":"s padded on the left with fill (one character) to width characters.","example":"pad_left(\"7\", 3, \"0\") is \"007\"","examples":["pad_left(\"7\", 3, \"0\") is \"007\""],"use":"text.pad_left"}
 {"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":1}
 $ vo doc print
 print (s: str)

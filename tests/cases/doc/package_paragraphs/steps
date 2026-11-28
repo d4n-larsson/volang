@@ -1,0 +1,6 @@
+vo package main.vo money shared/money
+vo doc money.format
+vo doc money.format.cents
+vo doc --json money.format.cents
+vo test main.vo
+vo test --list main.vo

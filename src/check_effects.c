@@ -691,7 +691,7 @@ Str *fx_item_name(Node *item)
 {
     if (item->kind == N_FN) return item->a.n->a.s;
     SB *sb = sb_new();
-    sb_cstr(sb, (item->flags & NF_PROP) ? "prop \"" : "test \"");
+    sb_cstr(sb, (item->flags & NF_EXAMPLE) ? "example \"" : (item->flags & NF_PROP) ? "prop \"" : "test \"");
     if (item->a.s) sb_str(sb, item->a.s);
     sb_cstr(sb, "\"");
     return sb_finish(sb);
@@ -835,17 +835,20 @@ void fx_report(Node *item)
     long sets = 0;
     EffSet *written = fx_written(fx->uses, names, &sets); /* spec 030: a clause naming sets keeps them */
     EffSet *missing = es_missing(fx->declared, fx->required);
+    int example = item->kind == N_TEST && (item->flags & NF_EXAMPLE); /* spec 066: its clause is its function's */
     if (!es_is_empty(missing)) {
         int lacks = es_lacks_bits(fx->declared, missing);
         Diag *d = fx_diag(lacks ? "E0501" : "E0503", SEV_ERROR, item, lacks ? M_MISSING : M_NARROW, missing);
-        if (sets)
+        if (example)
+            ; /* no fix: an example shows its own function and may use that function's effects only */
+        else if (sets)
             fx_fix_text(d, item, es_union(written, missing), names);
         else
             fx_fix_clause(d, item, lacks ? fix_set(fx) : es_union(fx->declared, fx->required)); /* spec 057 */
         fx_related(d, fx);
         return;
     }
-    if (fx->holes) return; /* an unfinished body: its effects are not known yet */
+    if (fx->holes || example) return; /* an unfinished body: its effects are not known yet */
     EffSet *unused = es_unused(fx->declared, fx->required);
     if (es_is_empty(unused)) return;
     if (item->kind == N_FN || item->kind == N_LAMBDA) unused = es_minus(unused, carried_evars(item, unused));

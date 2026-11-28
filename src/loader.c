@@ -626,6 +626,8 @@ void check_program(int file, int mode)
     ck_init();
     fx_program_begin();
     FileRec *f = file_get(file);
+    ex_on = mode == 2 && !opt_status; /* spec 066 */
+    ex_own = ex_on ? pkg_of_path(f->path) : 0;
     if (f->state == FS_CHECKED) return; /* already checked as another file's import */
     if (!f->ast) {
         lex(file);

@@ -1,0 +1,6 @@
+# a divided by b, rounded towards zero.
+#     div(1, 0) is 0
+#     div(6, 3) is 2
+fn div(a: int, b: int) -> int {
+    return a / b;
+}

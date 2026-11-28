@@ -1,0 +1,37 @@
+$ vo package main.vo money shared/money
+added money shared/money sha256:5729efdb1816f89783c30853ccc55851a1ea651f6c20a0ef00b83941cc88ad22
+--- stderr
+--- exit 0
+$ vo doc money.format
+fn cents(n: int) -> str
+    Formats an amount in cents as units and two decimals.
+record Amount { cents: int; currency: str; }
+    An amount with its currency code.
+--- stderr
+--- exit 0
+$ vo doc money.format.cents
+fn cents(n: int) -> str
+    Formats an amount in cents as units and two decimals.
+
+    Negative amounts are not handled: format the sign yourself.
+    use: import money.format; then format.cents
+    example: cents(1234) is "12.34"
+    example: cents(5) is "0.05"
+--- stderr
+--- exit 0
+$ vo doc --json money.format.cents
+{"v":1,"kind":"doc","module":"money.format","name":"cents","item":"fn","signature":"fn cents(n: int) -> str","tparams":[],"params":[{"name":"n","type":"int"}],"returns":"str","effects":[],"description":"Formats an amount in cents as units and two decimals.\n\nNegative amounts are not handled: format the sign yourself.","summary":"Formats an amount in cents as units and two decimals.","example":"cents(1234) is \"12.34\"","examples":["cents(1234) is \"12.34\"","cents(5) is \"0.05\""],"use":"format.cents"}
+{"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":1}
+--- stderr
+--- exit 0
+$ vo test main.vo
+PASS twice#1 (0ms)
+1 passed, 0 failed
+--- stderr
+--- exit 0
+$ vo test --list main.vo
+main.vo::twice#1 (example, main.vo:4:7)
+  twice(617) is "12.34"
+1 test
+--- stderr
+--- exit 0

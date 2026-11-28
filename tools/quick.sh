@@ -60,7 +60,7 @@ cases() {
     tasks) echo "tasks tasks_steps" ;;
     trace) echo "trace replay" ;;
     packages) echo "packages multi" ;;
-    docs) echo "doc" ;;
+    docs) echo "doc doc_examples test query" ;; # spec 066
     cli) echo "cli run" ;;
     esac
 }

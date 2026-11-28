@@ -299,7 +299,9 @@ static long t_listed;
 static void list_entry(SB *sb, Node *test, Vec *items, long index)
 {
     long file = test->file;
-    Str *doc = doc_block(file, items, index);
+    int example = test->flags & NF_EXAMPLE; /* spec 066: its documentation is its own text */
+    Str *doc = example ? str_new(file_get((int)file)->text + test->start, (long)test->end - (long)test->start)
+                       : doc_block(file, items, index);
     GC_ROOT(&doc);
     Str *uses = 0;
     Fx *fx = test->d.fx;
@@ -313,7 +315,7 @@ static void list_entry(SB *sb, Node *test, Vec *items, long index)
         json_test_id_into(sb, test);
         sb_cstr(sb, ",\"name\":");
         json_str_into(sb, test->a.s);
-        sb_cstr(sb, (test->flags & NF_PROP) ? ",\"test_kind\":\"property\"" : ",\"test_kind\":\"test\"");
+        sb_cstr(sb, example ? ",\"test_kind\":\"example\"" : (test->flags & NF_PROP) ? ",\"test_kind\":\"property\"" : ",\"test_kind\":\"test\"");
         sb_cstr(sb, ",\"file\":");
         json_str_into(sb, file_get((int)file)->path);
         sb_cstr(sb, ",\"start\":");
@@ -337,7 +339,7 @@ static void list_entry(SB *sb, Node *test, Vec *items, long index)
         sb_str(sb, file_get((int)file)->path);
         sb_cstr(sb, "::");
         sb_str(sb, test->a.s);
-        sb_cstr(sb, (test->flags & NF_PROP) ? " (property, " : " (test, ");
+        sb_cstr(sb, example ? " (example, " : (test->flags & NF_PROP) ? " (property, " : " (test, ");
         human_loc(sb, (int)file, test->start);
         sb_byte(sb, ')');
         for (long i = 0; i < nspec; i++) {

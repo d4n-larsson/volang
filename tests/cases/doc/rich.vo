@@ -1,0 +1,49 @@
+record Point {
+    x: float;
+    y: float;
+}
+
+# The squared distance between a and b.
+#
+# Cheaper than the distance: use it to compare distances, not to
+# show them.
+#     dist2(new Point { x: 0.0, y: 0.0 }, new Point { x: 3.0, y: 4.0 }) is 25.0
+#     dist2(new Point { x: 1.0, y: 1.0 }, new Point { x: 1.0, y: 1.0 }) is 0.0
+#     dist2(new Point { x: 0.0, y: 0.0 }, new Point { x: 1.0, y: 1.0 }) is 2.0
+fn dist2(a: Point, b: Point) -> float {
+    return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+}
+
+#
+# One paragraph, with an empty comment line above and below.
+#
+fn one() -> int {
+    return 1;
+}
+
+# First.
+#
+#
+# Second, after two empty comment lines.
+#     two() is 2
+#
+#     two() + 0 is 2
+fn two() -> int {
+    return 2;
+}
+
+# One line and one example, as before.
+#     three() is 3
+fn three() -> int {
+    return 3;
+}
+
+fn bare() -> int {
+    return 0;
+}
+
+fn main() uses console {
+    let d = dist2(new Point { x: 0.0, y: 0.0 }, new Point { x: 3.0, y: 4.0 });
+    print(str(d));
+    print(str(one() + two() + three() + bare()));
+}

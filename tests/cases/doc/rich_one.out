@@ -1,0 +1,2 @@
+fn one() -> int
+    One paragraph, with an empty comment line above and below.
