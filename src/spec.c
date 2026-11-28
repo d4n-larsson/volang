@@ -39,12 +39,18 @@ long req_file(void)
 /* The requirement with this ID, or 0. */
 SpecReq *req_find(Str *id)
 {
+    static long last; /* the index found last: a program mostly names an ID again, or the next one */
     long lo = 0, hi = reqs_sorted ? reqs_sorted->n : 0;
+    for (long i = last; i < hi && i <= last + 1; i++)
+        if (str_eq(((SpecReq *)vec_get(reqs_sorted, i))->id, id)) return vec_get(reqs_sorted, last = i);
     while (lo < hi) {
         long mid = (lo + hi) / 2;
         SpecReq *r = vec_get(reqs_sorted, mid);
         int c = str_cmp(r->id, id);
-        if (!c) return r;
+        if (!c) {
+            last = mid;
+            return r;
+        }
         if (c < 0)
             lo = mid + 1;
         else
@@ -75,7 +81,8 @@ static void spec_line(char *text, long s, long e, SpecReq **prev, int *budgeted)
     while (t < b && text[t] != ' ' && text[t] != '\t') t++;
     long rest = t; /* what follows it */
     while (rest < b && (text[rest] == ' ' || text[rest] == '\t')) rest++;
-    SB *fixed = sb_new(); /* the line as it must be written */
+    /* the line is written as it must be: nothing around it, one space after the first token */
+    int exact = b == e && (rest == b || (rest == t + 1 && text[t] == ' '));
     int is_uses = t - a == 4 && mem_eq(text + a, "uses", 4), is_pure = t - a == 4 && mem_eq(text + a, "pure", 4);
     if (a == b) { /* only spacing */
         diag_add_fix(spec_err(s, e, "This line of vo.spec holds only spaces: leave it empty."), (int)req_file_id, s, e,
@@ -110,14 +117,15 @@ static void spec_line(char *text, long s, long e, SpecReq **prev, int *budgeted)
             return;
         }
         *budgeted = 1;
-        sb_cstr(fixed, "    ");
-        sb_bytes(fixed, text + a, t - a);
-        if (is_uses) {
-            sb_byte(fixed, ' ');
-            sb_bytes(fixed, text + rest, b - rest);
-        }
         above->budget_line = s;
-        if (!str_eq_bytes(sb_finish(fixed), text + s, e - s)) {
+        if (!exact || a != s + 4 || !mem_eq(text + s, "    ", 4)) {
+            SB *fixed = sb_new(); /* the line as it must be written */
+            sb_cstr(fixed, "    ");
+            sb_bytes(fixed, text + a, t - a);
+            if (is_uses) {
+                sb_byte(fixed, ' ');
+                sb_bytes(fixed, text + rest, b - rest);
+            }
             diag_add_fix(spec_err(s, e, "A budget line is four spaces, then `pure` or `uses` and its effects, with no other "
                                         "spacing around it."),
                          (int)req_file_id, s, e, sb_finish(fixed));
@@ -145,13 +153,15 @@ static void spec_line(char *text, long s, long e, SpecReq **prev, int *budgeted)
         spec_err(rest, b, "The sentence of a requirement is UTF-8 text.");
         return;
     }
-    sb_str(fixed, id);
-    sb_byte(fixed, ' ');
-    sb_bytes(fixed, text + rest, b - rest);
-    if (!str_eq_bytes(sb_finish(fixed), text + s, e - s))
+    if (!exact || a != s) {
+        SB *fixed = sb_new(); /* the line as it must be written */
+        sb_str(fixed, id);
+        sb_byte(fixed, ' ');
+        sb_bytes(fixed, text + rest, b - rest);
         diag_add_fix(spec_err(s, e, "A requirement line is its ID, one space and its sentence, with no other spacing around "
                                     "them."),
                      (int)req_file_id, s, e, sb_finish(fixed));
+    }
     SpecReq *r = alloc(sizeof(SpecReq));
     r->id = id;
     r->sentence = str_new(text + rest, b - rest);
@@ -240,9 +250,16 @@ void req_load(int entry)
     /* the index by ID (a stable sort: of two equal IDs the first in the file comes first), then
        E0124 for an ID defined again; that definition is dropped */
     long n = reqs->n;
-    W *from = alloc((n + 1) * 8), *to = alloc((n + 1) * 8);
-    for (long i = 0; i < n; i++) from[i] = reqs->data[i];
-    for (long width = 1; width < n; width *= 2) {
+    int in_order = 1; /* a file written in ID order (the usual one) needs no sort */
+    for (long i = 1; in_order && i < n; i++)
+        in_order = str_cmp(((SpecReq *)vec_get(reqs, i - 1))->id, ((SpecReq *)vec_get(reqs, i))->id) <= 0;
+    W *from = reqs->data, *to = 0;
+    if (!in_order) {
+        from = alloc((n + 1) * 8);
+        to = alloc((n + 1) * 8);
+        for (long i = 0; i < n; i++) from[i] = reqs->data[i];
+    }
+    for (long width = 1; !in_order && width < n; width *= 2) {
         for (long lo = 0; lo < n; lo += 2 * width) {
             long mid = lo + width < n ? lo + width : n, hi = lo + 2 * width < n ? lo + 2 * width : n;
             long i = lo, j = mid, k = lo;
@@ -408,11 +425,8 @@ Vec *req_links(Vec *files)
 {
     Vec *out = reqs ? reqs : vec_new();
     for (long i = 0; reqs && i < reqs->n; i++) {
-        SpecReq *r = vec_get(reqs, i);
-        r->fns = vec_new();
-        r->tests = vec_new();
-        r->holes = vec_new();
-        r->results = vec_new();
+        SpecReq *r = vec_get(reqs, i); /* (its lists are its own: emptied, not made again) */
+        r->fns->n = r->tests->n = r->holes->n = r->results->n = 0;
         r->effects = 0;
     }
     for (long f = 0; f < files->n; f++) {

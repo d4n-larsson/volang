@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Spec 064 FR-016: a `vo.spec` makes `vo check` at most 10% slower. A generated program with 1,000
 requirements, 1,000 annotated functions (100 of them under a budget) and 1,000 annotated tests is checked
-with its `vo.spec` and with the file moved away (IDs are then checked by shape only); 31 pairs of runs,
-the slowdown is the median over the pairs (the method of tests/structure_speed.py). Needs an idle
-machine: in `make gate`, not `make test`.
+with its `vo.spec` and with the file moved away (IDs are then checked by shape only); 101 pairs of runs.
+The slowdown compares the fifth fastest run of each kind: the two differ by about a millisecond, less
+than the machine's load and clock speed move a single run, and those only add time. Measured over ten
+batches for one build: the fifth fastest gave +3.0% to +6.8%, the fastest -1.1% to +7.6%, and the
+median over the pairs (the method of tests/structure_speed.py, used here before) -5.9% to +17.2%.
+Needs an idle machine: in `make gate`, not `make test`.
 """
 import os
-import statistics
 import subprocess
 import sys
 import tempfile
@@ -49,17 +51,17 @@ def main():
                 os.remove(path)
             return once(d)
         a, b = [], []
-        for i in range(31):
+        for i in range(101):
             if i % 2:
                 b.append(run(True))
                 a.append(run(False))
             else:
                 a.append(run(False))
                 b.append(run(True))
-    slow = statistics.median(y / x for x, y in zip(a, b))
+    slow = sorted(b)[4] / sorted(a)[4]
     ok = slow <= 1.10
     print(f"spec_speed: {N} requirements, without vo.spec {min(a) * 1000:.0f} ms, with {min(b) * 1000:.0f} ms, "
-          f"median slowdown {(slow - 1) * 100:+.1f}% (limit +10%): {'ok' if ok else 'FAIL'}")
+          f"slowdown {(slow - 1) * 100:+.1f}% (limit +10%): {'ok' if ok else 'FAIL'}")
     return 0 if ok else 1
 
 
