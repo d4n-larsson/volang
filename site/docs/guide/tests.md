@@ -412,8 +412,9 @@ are one line each:
 | a `Content-Length` larger than the body | `err("malformed response: body shorter than Content-Length")` |
 
 The host, port, method and path must be the ones the test asks for, or the test fails with R0014 as
-for any recording. Keys that replay does not know, such as `note` above, are ignored: use one to say why the file
-exists. A file without a `fingerprint` gets no "program changed" note. A line that cannot be read is
+for any recording; for a file without a `fingerprint` the message says to correct the file, not to
+record again. Keys that replay does not know, such as `note` above, are ignored: use one to say why the file
+exists. A file without a `fingerprint` also gets no "program changed" note. A line that cannot be read is
 [T0008](../errors/T0008.md), with the file and the line. The easiest start is a copy of a file that
 `--record` wrote, with the answer changed.
 

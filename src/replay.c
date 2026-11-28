@@ -46,6 +46,7 @@ static Str *rt_id;     /* spec 054: the replayed test's FILE::NAME (0 outside te
 static long rt_missing;
 static Str *rp_has(Event *e);
 static Str *rt_record_cmd(void);
+static Str *rt_advice(void);
 static const char hexd[] = "0123456789abcdef";
 
 /* What the program asked for (d_) and what the recording has (n_), by event kind. */
@@ -785,9 +786,9 @@ void rp_mismatch(long kind, Str *name, Event *event)
             m = msg("The test $1, but it has no recording in `$2`: record it with `$3`.", asked,
                     str_from_cstr((char *)opt_replay_dir), cmd);
         else if (event)
-            m = msg("The test $1, but its recording has $2 next: re-record it with `$3`.", asked, rp_has(event), cmd);
+            m = msg("The test $1, but its recording has $2 next: $3.", asked, rp_has(event), rt_advice());
         else
-            m = msg("The test $1, but its recording has no more inputs: re-record it with `$2`.", asked, cmd, 0);
+            m = msg("The test $1, but its recording has no more inputs: $2.", asked, rt_advice(), 0);
         GC_UNROOT(2);
         rt_raise("R0014", m, (void *)cur_node);
     }
@@ -1709,6 +1710,14 @@ static Str *rt_record_cmd(void)
     return sb_finish(sb);
 }
 
+/* What to do about a recording that does not fit its test. One without a fingerprint was written by
+ * hand (`--record` always writes one): recording again would replace it with the real answer. */
+static Str *rt_advice(void)
+{
+    if (!rp_fprint) return msg("correct `$1`, which was written by hand (it has no `fingerprint`)", rt_path, 0, 0);
+    return msg("re-record it with `$1`", rt_record_cmd(), 0, 0);
+}
+
 /* After a test's body, however it ended: failed when it did not pass; timed_out keeps an older
  * recording (what it received is cut short). Replay adds the test's notes. */
 void rt_end(long failed, long timed_out)
@@ -1779,10 +1788,10 @@ long rt_testing(void)
  * another body, than recorded. */
 void rp_mismatch_sent(Str *name, int http)
 {
-    Str *cmd = rt_record_cmd();
+    Str *cmd = rt_advice();
     GC_ROOT(&cmd);
-    Str *m = http ? msg("The test makes an HTTP request $1 with another body than its recording has: re-record it with `$2`.", name, cmd, 0)
-                  : msg("The test sends other bytes to `$1` than its recording has: re-record it with `$2`.", name, cmd, 0);
+    Str *m = http ? msg("The test makes an HTTP request $1 with another body than its recording has: $2.", name, cmd, 0)
+                  : msg("The test sends other bytes to `$1` than its recording has: $2.", name, cmd, 0);
     GC_UNROOT(1);
     rt_raise("R0014", m, (void *)cur_node);
 }

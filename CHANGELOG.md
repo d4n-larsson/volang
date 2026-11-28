@@ -10,6 +10,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   recording; the guide now shows how to write one for an answer a real service rarely gives (a 503, a
   timeout, a body cut short). T0008 names the recording file instead of the program, the line at fault
   when there is one, and for a test's recording says `vo test --record DIR` instead of `vo run --record FILE`.
+  R0014 for a recording without a `fingerprint` says to correct the file instead of recording again,
+  which would replace it.
 - **Richer doc comments, with no new syntax (spec 066).** `vo test` now runs every example line
   (`#     EXPR is VALUE`) in the doc comments of the program's own functions, records, variants, fields
   and cases as a test: `FILE::ITEM#N`, kind `example` in `--list`, reported like a failing `expect_eq`

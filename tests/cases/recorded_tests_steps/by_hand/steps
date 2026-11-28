@@ -4,3 +4,7 @@ vo test --replay rec main.vo
 vo test --replay rec --json main.vo
 write rec/main/the_service_is_busy.jsonl {"kind":"recording","program":"main.vo"}\n
 vo test --replay rec main.vo
+write rec/main/the_service_is_busy.jsonl {"kind":"recording","program":"main.vo"}\n{"kind":"http","host":"other.example","port":80,"request":"GET /sek","result":"err","value":"x"}\n{"kind":"end"}\n
+vo test --replay rec --filter busy main.vo
+write rec/main/the_service_is_busy.jsonl {"kind":"recording","program":"main.vo"}\n{"kind":"end"}\n
+vo test --replay rec --filter busy main.vo
