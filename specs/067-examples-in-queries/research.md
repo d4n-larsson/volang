@@ -40,16 +40,19 @@ file (E0501). All of them go through `diag_add` with a position inside the line 
 uses the test's own start). One test at the door covers them all, and `vo check`, where nothing is
 registered, runs the same instructions as before plus one comparison with zero.
 
-**To verify in the first task**: that no diagnostic caused by an example is positioned outside its
-line. Candidates: E0202 (reported at the example node: inside), generic instantiation errors, contract
-checks. A corpus check compares `vo check --json` with the diagnostics a query run produced, on every
-program under `tests/cases/doc_examples` and `tests/cases/doc`: they must be equal (FR-002, FR-003).
+**Verified**: no diagnostic caused by an example was found outside its line. `tests/example_quiet.py`
+holds it: on every program with example lines under `tests/cases/doc_examples`, `tests/cases/doc` and
+`tests/cases/query/examples`, each diagnostic that `vo test --json` reports and `vo check --json` does
+not must be in an example line, and `vo check` must report nothing in one (FR-002, FR-003). Queries
+print no diagnostics, so the comparison is made where the examples' diagnostics are visible.
 
 ## R3. Unread examples are removed after the check
 
 **Decision**: at the end of `check_program` in quiet mode, for every span marked unread: the log
 entries and logged expressions inside the span are removed, and the example's test node is removed
-from its file's items. The unread spans are kept in a list for R6.
+from its file's items. The unread spans are kept in a list for R6. For a read example, the call of
+`expect_eq` that stands for the whole line, and its name, are removed from the log too: nobody wrote
+them, and with them `type-at` on the word `is` answered `expect_eq`.
 
 **Rationale**: a line that failed half-way has logged the names it resolved before failing. Leaving
 them would make `rename` change part of a line it could not check. Removing by span needs no
@@ -90,8 +93,8 @@ them. Queries do not report it (spec, Assumptions). Exit status unchanged.
 a warning record is the form that already has them and that every client already parses. The second
 check's spans are positions in the text as it will be written, which is where the caller will look.
 
-**To verify**: how `cmd_edit` treats warnings today (it prints none); that the language server's rename
-ignores a `diagnostic` record in the edit's output. `tests/catalog.py` cannot produce the code from a
+**Verified**: `cmd_edit` printed no warnings before; W0604 is written by itself, in the coordinates of
+the change lines (the text before the edit). The language server's rename ignores the record. `tests/catalog.py` cannot produce the code from a
 short program (it needs `vo edit`), so W0604 joins `NO_SHORT_EXAMPLE` with its golden case named.
 
 ## R7. Edits verify themselves as before
@@ -109,11 +112,11 @@ edit that made an example unread would make the two differ and is refused, with 
 **Decision**: none. Golden cases only.
 
 - `type-at`: `q_expr_at` finds the innermost logged expression at an offset; with R1 the expressions
-  of an example are logged. **To verify**: that nothing before it rejects an offset inside a comment
-  token.
+  of an example are logged. Verified: nothing before it rejects an offset inside a comment.
 - `impact`: the examples are items of kind test in the log; a diff line inside an example line must
   map to the example's node, which stands at the end of its file's items, out of position order.
-  **To verify**: that the diff-to-item mapping does not assume items are sorted by position.
+  Verified: the mapping does not assume order. An edited example line was reported as `added`
+  (every line of a one-line item is new); it is `changed` now, by the rule constants have.
 - The language server: hover, definition, references and rename run `query type-at`, `query refs` and
   `edit rename --dry-run` through `vo_main`; `tests/lsp.py` gets requests at positions in example lines.
 

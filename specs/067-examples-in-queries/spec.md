@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-28
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Names inside doc comment examples are seen by the query and edit commands
 (follow-up to spec 066). Today only `vo test` reads example lines (`#     EXPR is VALUE`), so

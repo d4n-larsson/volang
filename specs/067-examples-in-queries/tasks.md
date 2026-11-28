@@ -46,35 +46,35 @@ quickstart.md
 
 ## Phase 1: Setup
 
-- [ ] T001 Create the shared program `tests/cases/query/examples/main.vo`: `main.vo` of
+- [X] T001 Create the shared program `tests/cases/query/examples/main.vo`: `main.vo` of
   contracts/cli.md (no line numbers) extended with a constant used in an example, a variant with a
   case used in an example of another function, a field read in an example (`p.x`), and one function
   whose only example does not check (`#     undefined_name(1) is 1`). Keep the first 15 lines as the
   contract prints them so its positions hold.
-- [ ] T002 [P] Make `tools/quick.sh` run `tests/cases/query`, `tests/cases/edit`,
+- [X] T002 [P] Make `tools/quick.sh` run `tests/cases/query`, `tests/cases/edit`,
   `tests/cases/doc_examples` and the scripts `lsp.py` and `example_quiet.py` for the area `query`.
 
 ---
 
 ## Phase 2: Foundational (quiet reading)
 
-- [ ] T003 Write `tests/example_quiet.py` (about 40 lines; add it to the script list of `make test`
+- [X] T003 Write `tests/example_quiet.py` (about 40 lines; add it to the script list of `make test`
   in `Makefile`): for every `.vo` under `tests/cases/doc_examples`, `tests/cases/doc` and
   `tests/cases/query/examples`, the diagnostics of `vo check --json FILE` must equal the diagnostic
   records `vo query --json refs FILE main` prints (a query on a name that may not exist: compare the
   diagnostic records only), and `vo check` must print no record positioned in an example line. It
   fails today only if a query prints example diagnostics; it is the guard for T004 to T006.
-- [ ] T004 In `src/loader.c` `check_program`: set `ex_on` to 1 when `mode == 2 && !opt_status`, to 2
+- [X] T004 In `src/loader.c` `check_program`: set `ex_on` to 1 when `mode == 2 && !opt_status`, to 2
   when `q_collect` is on otherwise, else 0. In `src/doc.c` `ex_of_block`, when `ex_on == 2`, register
   the span (file, start + 6, end) of each example line in a list before `lex_range`, and keep the
   span's index on the test node it yields.
-- [ ] T005 In `src/diag.c` `diag_add`: when `ex_on == 2` and (file, start) lies in a registered span,
+- [X] T005 In `src/diag.c` `diag_add`: when `ex_on == 2` and (file, start) lies in a registered span,
   return the record unlisted (as under `diag_mute`: no entry in `diag_arr`, no counter moved) and, when
   the severity is an error, mark the span unread. First do research R2's verification: with
   T003's script and a temporary trace, confirm that every diagnostic an example causes is positioned in
   its line (E0605, lex and parse errors, E0201, E0301, E0501, E0202); if one is not, stop and record it
   in research.md before going on.
-- [ ] T006 In `src/doc.c`, `doc_examples_settle()`, called at the end of `check_program` when
+- [X] T006 In `src/doc.c`, `doc_examples_settle()`, called at the end of `check_program` when
   `ex_on == 2`: for each span marked unread, remove from `q_log` and `q_exprs` every entry whose node
   lies in the span, and remove the example's test node from its file's items; keep the unread spans in
   a list (`ex_unread`, with file, start, end) for T011; clear the registered spans. A span whose
@@ -94,25 +94,25 @@ quickstart.md
 
 ### Tests for User Story 1 (write first, see them fail)
 
-- [ ] T007 [P] [US1] Step case `tests/cases/edit/rename_examples/` (copy of contracts/cli.md's
+- [X] T007 [P] [US1] Step case `tests/cases/edit/rename_examples/` (copy of contracts/cli.md's
   `main.vo`; steps: `vo test main.vo`, `vo edit rename --dry-run main.vo dist2 distance2`,
   `vo edit rename main.vo dist2 distance2`, `vo test main.vo`, `keep main.vo`): 4 changes, two at
   `main.vo:7:7` and `main.vo:8:7`; the second `vo test` prints `PASS distance2#1` and `#2`.
-- [ ] T008 [P] [US1] Step case `tests/cases/edit/rename_examples_kinds/` on a copy of T001's program:
+- [X] T008 [P] [US1] Step case `tests/cases/edit/rename_examples_kinds/` on a copy of T001's program:
   rename the record, the field, the variant's case and the constant one after the other, `vo test`
   after each; every use in an example follows and every example still passes.
-- [ ] T009 [P] [US1] Step case `tests/cases/edit/rename_example_unread/` (+ a `--json` step): the
+- [X] T009 [P] [US1] Step case `tests/cases/edit/rename_example_unread/` (+ a `--json` step): the
   program has one example that does not check and one that is not `EXPR is VALUE`, both naming the
   target; the rename succeeds with exit 0, changes the other places, leaves those two lines as they
   are, and prints one W0604 for each before the change lines; `vo check main.vo` afterwards prints no
   diagnostic.
-- [ ] T010 [P] [US1] Cases `rename_examples_refused` in `tests/cases/edit/`: a rename to a name that is
+- [X] T010 [P] [US1] Cases `rename_examples_refused` in `tests/cases/edit/`: a rename to a name that is
   taken is refused with today's message and exit status, and `keep main.vo` shows no example line
   changed.
 
 ### Implementation for User Story 1
 
-- [ ] T011 [US1] In `src/edit.c` `cmd_edit`, after the verification and before the change lines: for
+- [X] T011 [US1] In `src/edit.c` `cmd_edit`, after the verification and before the change lines: for
   each entry of `ex_unread` left by the second check (`ed_recheck`) in a file of the program, add the
   diagnostic W0604 `example_not_read`, a warning at the span, "This example was not read: it does not
   check, so the edit could not reach it. `vo test` reports why." (with `ex_on` back to 0 so it is not
@@ -130,14 +130,14 @@ quickstart.md
 
 **Independent Test**: golden cases, text and JSON.
 
-- [ ] T012 [P] [US2] Cases `examples_refs` (+ `_json`) and `examples_callers` (+ `_json`) in
+- [X] T012 [P] [US2] Cases `examples_refs` (+ `_json`) and `examples_callers` (+ `_json`) in
   `tests/cases/query/` on T001's program for `dist2`: the output of contracts/cli.md (4 references,
   3 callers; `in example "dist2#1"`, JSON `"in":"example \"dist2#1\""`).
-- [ ] T013 [P] [US2] Cases `examples_refs_record`, `examples_refs_field`, `examples_refs_case`,
+- [X] T013 [P] [US2] Cases `examples_refs_record`, `examples_refs_field`, `examples_refs_case`,
   `examples_refs_const` in `tests/cases/query/`: each lists its uses in example lines; and
   `examples_refs_unread`: the function whose example does not check has only its declaration, and
   nothing about the example is printed on either stream.
-- [ ] T014 [US2] Accept T012 and T013 and review them. Then check SC-002 by hand on T001's program:
+- [X] T014 [US2] Accept T012 and T013 and review them. Then check SC-002 by hand on T001's program:
   for `dist2`, `Point` and the field, the positions of `vo query refs` equal the positions of
   `vo edit rename --dry-run`; record the comparison in
   `specs/067-examples-in-queries/results.md`. Code only if an output differs from the contract.
@@ -152,13 +152,13 @@ quickstart.md
 
 **Independent Test**: a step case that adds a field and runs `vo test`.
 
-- [ ] T015 [P] [US3] Step case `tests/cases/edit/add_field_examples/` (contracts/cli.md's `main.vo`;
+- [X] T015 [P] [US3] Step case `tests/cases/edit/add_field_examples/` (contracts/cli.md's `main.vo`;
   steps: `vo edit add-field --dry-run main.vo Point z: float = 0.0`, the same without `--dry-run`,
   `vo test main.vo`, `keep main.vo`): 7 changes (the declaration and six literals, four in example
   lines); both examples pass.
-- [ ] T016 [P] [US3] Step case `tests/cases/edit/add_field_example_unread/`: one example builds the
+- [X] T016 [P] [US3] Step case `tests/cases/edit/add_field_example_unread/`: one example builds the
   record but does not check; the edit succeeds, leaves that line, and prints W0604 for it.
-- [ ] T017 [US3] Accept T015 and T016 and review them; code only if an output differs from the
+- [X] T017 [US3] Accept T015 and T016 and review them; code only if an output differs from the
   contract (the literals come from the reference log, which T006 fills).
 
 **Checkpoint**: quickstart step 3 passes.
@@ -171,16 +171,16 @@ quickstart.md
 
 **Independent Test**: golden cases of `type-at`; requests in `tests/lsp.py`.
 
-- [ ] T018 [P] [US4] Cases `examples_type_at` (+ `_json`), `examples_type_at_expr`,
+- [X] T018 [P] [US4] Cases `examples_type_at` (+ `_json`), `examples_type_at_expr`,
   `examples_type_at_is`, `examples_type_at_unread`, `examples_type_at_text` in `tests/cases/query/`:
   at `main.vo:8:7` the answer for `dist2` with its `doc`; at a `new Point { ... }` its type; on the
   word `is`, inside the unread example and in a description line T0004 as today.
-- [ ] T019 [P] [US4] In `tests/lsp.py`: with T001's program open, hover, definition, references and
+- [X] T019 [P] [US4] In `tests/lsp.py`: with T001's program open, hover, definition, references and
   rename at line 8 column 7 give what the same requests give at the call in `main`; references and the
   rename's edit include lines 7 and 8; the published diagnostics of the file contain nothing from the
   unread example; a rename on a program with an unread example still returns its edit (research R6's
   second verification).
-- [ ] T020 [US4] Accept T018, run T019. If `type-at` rejects an offset inside a comment before
+- [X] T020 [US4] Accept T018, run T019. If `type-at` rejects an offset inside a comment before
   `q_expr_at` (research R8), let offsets inside a read example's span through in `src/query.c`; if the
   language server chokes on the warning record, make its rename skip `diagnostic` records in
   `src/lsp.c`. Record what was needed in results.md.
@@ -195,12 +195,12 @@ quickstart.md
 
 **Independent Test**: one program and two diffs through both commands.
 
-- [ ] T021 [P] [US5] Step case `tests/cases/query/impact_examples/` (contracts/cli.md's `main.vo`, a
+- [X] T021 [P] [US5] Step case `tests/cases/query/impact_examples/` (contracts/cli.md's `main.vo`, a
   diff file changing the body of `dist2`, a second diff changing only line 8; steps: `vo impact main.vo
   --diff body.diff`, the same with `--json`, `vo test --list --diff body.diff main.vo`, then both
   commands with `line8.diff`): impact lists `example "dist2#1"` and `"dist2#2"` with role test for the
   first diff and `example "dist2#2"` for the second, and in each pair the tests listed are the same.
-- [ ] T022 [US5] Accept T021 and review it. If a diff line inside an example line is not mapped to its
+- [X] T022 [US5] Accept T021 and review it. If a diff line inside an example line is not mapped to its
   example (research R8: the example's node stands at the end of the items, out of position order), fix
   the mapping in `src/query.c` so it does not assume order. Record what was needed in results.md.
 
@@ -210,19 +210,19 @@ quickstart.md
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T023 `docs/reference.md`, the section on queries: reword "strings, comments and other same-named
+- [X] T023 `docs/reference.md`, the section on queries: reword "strings, comments and other same-named
   things never match" within its own length so that it says comment text never matches and example
   lines do. `python3 tests/ref_examples.py` must report at most 15,000 tokens and 0 problems.
-- [ ] T024 [P] `docs/errors.md`: the entry W0604 `example_not_read` (meaning, an example, the fix: make
+- [X] T024 [P] `docs/errors.md`: the entry W0604 `example_not_read` (meaning, an example, the fix: make
   the example check, then repeat the edit or correct the line by hand); add `specs/067-examples-in-queries/contracts/codes.md`
   with its row and list the spec in `tests/catalog.py`; add W0604 to `NO_SHORT_EXAMPLE` there with the
   note that it needs `vo edit` (golden case: `edit/rename_example_unread`).
-- [ ] T025 [P] `site/docs/tools/query.md`, `site/docs/tools/edit.md`, `site/docs/tools/impact.md`: one
+- [X] T025 [P] `site/docs/tools/query.md`, `site/docs/tools/edit.md`, `site/docs/tools/impact.md`: one
   short paragraph each, saying that example lines of the program's own doc comments are read, how a
   use in an example is named, and (edit) W0604. No development content on the site.
-- [ ] T026 [P] `CHANGELOG.md`: the change, the value of `in`, W0604, and that `vo check`, `vo run` and
+- [X] T026 [P] `CHANGELOG.md`: the change, the value of `in`, W0604, and that `vo check`, `vo run` and
   `vo build` still do not read examples.
-- [ ] T027 `make test` once, then `tests/run.sh --stress 1` on `tests/cases/query`, `tests/cases/edit`
+- [X] T027 `make test` once, then `tests/run.sh --stress 1` on `tests/cases/query`, `tests/cases/edit`
   and `tests/cases/doc_examples`. Measure SC-005 (`type-at` on a generated 2,000-line program with 200
   examples, native build) and SC-004 (`vo check` on a program with 1,000 example lines, before and
   after). Write the outcomes, the reference's token count and any existing case that changed to
