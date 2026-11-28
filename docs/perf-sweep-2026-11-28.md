@@ -30,7 +30,7 @@ The three scripts were written for the sweep and are not in the repository.
 | 2 | One HTTP request per connection | open |
 | 3 | `for k, v in m` over a map | open |
 | 4 | Ordered collections compare through the general path | done: 15 to 30% faster, not the 2 times first estimated |
-| 5 | Memory primitives work a byte at a time | open |
+| 5 | Memory primitives work a byte at a time | done: `find` 20 times faster, copy and compare 1.8 times |
 | 6 to 8 | Minor | open |
 | 9 to 11 | Scaling limits | open, not needed yet |
 
@@ -133,6 +133,29 @@ branches on random keys; a larger gain needs another structure (a B-tree), not a
 **Fix**: loops over 8-byte words in C. In `str_find_from`, look for the first byte before comparing the
 rest.
 
+Done, measured against a build of the commit before, runs alternated:
+
+| Operation | Before | After |
+|---|---|---|
+| `find` without a match, 32 MB, 20 times | 1371 ms | 60 ms |
+| Concatenating 32 MB strings, 20 times | 220 ms | 125 ms |
+| `==` and `<` on equal 4 MB strings | 323 ms | 179 ms |
+| `slice` of one byte, 800,000 times | 35 ms | 25 ms |
+| `tests/speed` programs | | 0.90 to 1.03 of before |
+
+- `mem_copy`, `mem_eq`, `str_cmp`, `memcpy`, `memmove`, `memset` and `memcmp` work on 8-byte words
+  (`LD8`, `ST8` in `src/vo.h`), then on the bytes left. `mem_copy` keeps the result of a byte-by-byte
+  forward copy for overlapping ranges.
+- `str_find_from` skips to the next occurrence of the first byte, 8 bytes at a time.
+- A text whose every byte is the first byte of what is looked for gains nothing (the worst case is
+  still the length of one times the other).
+- `tests/cases/run/timeout_in_sort` relied on slow comparisons: its sort now finished in 1.5 s, before
+  the 4 s limit. It sorts 2,097,152 references to strings with an 8 KiB prefix (10 s natively); the
+  x86-64, ARM64 and RISC-V builds all stop within 0.2 s of the limit.
+- RISC-V: `make gate`'s comparison with the assembly release, both under qemu, gives a geometric mean
+  of 0.968 (limit 1.10); `str_build` 0.908. ARM64 was not compared with its earlier speed.
+- SHA-256 is unchanged (200 ms for 32 MB): its time is in the vendored hash, not in copying.
+
 ### Minor
 
 6. **Reused pages**: `new_small_page` links every slot of a page into a free list each time the page is
@@ -151,6 +174,24 @@ a real program so far has 493 lines.
    `own_find` is a linear search: 20,000 functions take 511 ms.
 10. **Test names**: `check_tests_unique` compares every pair: 12,000 tests take 413 ms.
 11. **Locals**: `scope_find` is linear: 20,000 locals in one function take 1.8 s.
+
+## Found by `make gate`
+
+The gate was run for finding 5. Five things that were there before the sweep stopped it; each is fixed.
+
+| What | Cause | Fix |
+|---|---|---|
+| `vo check` crashed on a variant case with fields and no name | `p_hidden_records` read the missing name | it skips the case (E0110 is reported); `parse/case_fields_without_name` |
+| `vo check` crashed on an unknown effect with a scope in a type argument | `scoped_effect_arg_error` read a set without scopes | it allows none; `check/effect_arg_unknown_scoped` |
+| R0014 in a replayed test read reclaimed memory (stress build: "64.1 GiB of live data") | `rp_mismatch` did not root one text while the next was allocated | rooted, and the same in `rp_mismatch_sent`; `recorded_tests_steps/mismatch` covers it |
+| `spec_speed.py` failed about one run in four | the median over 31 pairs of ratios moved from -6% to +17% for one build, and `vo.spec` cost 11 to 15% of the binary's own time | the fifth fastest of 101 runs each (+5.0% to +6.6% over 12 runs); `src/spec.c` does less per requirement |
+| The RISC-V speed comparison failed (ratio 26 for `closures_generics`) | the assembly release cannot read `fn(x) => ...` (spec 059), so its error exit was timed | `speed.py --baseline` skips a program the baseline cannot run, and says so |
+
+The first two were found by the stress fuzzer; the second appeared only once the first one's new case
+changed the fuzzer's inputs.
+
+With these, every step of `make gate` passes (not in one run: `gate-step` in one, then `make test`,
+`gc-check` and the three speed steps after the last fix).
 
 ## Checked, nothing found
 
