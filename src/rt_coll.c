@@ -82,9 +82,14 @@ long record_cmp(long a, long b, Type *t)
 
 /* The collection's order: its comparison function (a negative, zero or positive int), else the
  * built-in order of its key or element type. */
-static long ccmp(Coll *c, long a, long b)
+static inline __attribute__((always_inline)) long ccmp(Coll *c, long a, long b)
 {
-    if (!c->cmp) return value_cmp(a, b, c->type->a.t);
+    if (!c->cmp) {
+        long k = c->type->a.t->kind; /* int, bool and str keys: compared here, as value_cmp would */
+        if (k == TY_INT || k == TY_BOOL) return a < b ? -1 : a > b;
+        if (k == TY_STR) return str_cmp((Str *)a, (Str *)b);
+        return value_cmp(a, b, c->type->a.t);
+    }
     if (coll_nactive >= 32) rt_stack_full((Node *)cur_node); /* every level is guarded, or none run */
     coll_active[coll_nactive++] = c;
     long vals[2] = {a, b};

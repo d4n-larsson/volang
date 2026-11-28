@@ -29,7 +29,7 @@ The three scripts were written for the sweep and are not in the repository.
 | 1 | `make test` wall time | partly done: 282 s to 265 s; see below |
 | 2 | One HTTP request per connection | open |
 | 3 | `for k, v in m` over a map | open |
-| 4 | Ordered collections compare through the general path | open |
+| 4 | Ordered collections compare through the general path | done: 15 to 30% faster, not the 2 times first estimated |
 | 5 | Memory primitives work a byte at a time | open |
 | 6 to 8 | Minor | open |
 | 9 to 11 | Scaling limits | open, not needed yet |
@@ -102,7 +102,20 @@ that key. This fixes the cost per element. The first-key loop stays O(n) unless 
 More than half the time is `ccmp`, `value_cmp` and `rt_concrete`, called for every comparison.
 
 **Fix**: in `ccmp` (`src/rt_coll.c`), compare int and str keys directly when the collection has no
-comparison function. About twice as fast.
+comparison function.
+
+Done: `ccmp` compares int, bool and str keys itself and is inlined into its callers.
+
+| Operation | Before | After |
+|---|---|---|
+| `ordered_map` insert, 200,000 random keys | 116 ms | about 90 ms |
+| `ordered_map` insert, 800,000 | 805 ms | about 695 ms |
+| `ordered_map` insert then remove, 400,000 | 121 ms | 81 ms |
+| `priority_queue` push and pop, 200,000 | 63 ms | 53 ms |
+
+The first estimate (twice as fast) was wrong: the profile's time moved from the comparison functions to
+the tree walk and the heap's sift itself. What is left is reading nodes that are not in the cache and
+branches on random keys; a larger gain needs another structure (a B-tree), not a faster comparison.
 
 ### 5. Memory primitives work a byte at a time
 
