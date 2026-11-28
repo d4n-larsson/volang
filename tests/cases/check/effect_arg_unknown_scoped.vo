@@ -1,0 +1,10 @@
+record Conn[E: effects] {
+    id: int;
+}
+
+record Holder {
+    conn: Conn[uses console, fifile.write("b/")];
+}
+
+fn main() {
+}

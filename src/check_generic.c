@@ -377,7 +377,8 @@ Type *scoped_effect_arg_error(Node *an, EffSet *es)
 {
     EffSet *plain = es_new((long)es->mask);
     plain->evars = es->evars;
-    for (long i = 0; i < es->scopes->n; i++) plain->mask |= (unsigned long)((EffScope *)vec_get(es->scopes, i))->bit;
+    for (long i = 0; es->scopes && i < es->scopes->n; i++) /* (none when the scoped effect is unknown: E0509) */
+        plain->mask |= (unsigned long)((EffScope *)vec_get(es->scopes, i))->bit;
     Str *fixed = ty_name(ty_make(TY_EFFSET, 0, 0, plain));
     Diag *d = ck_err("E0327", an,
                      msg("A type names effects without scopes: `$1`. The scopes are the grant's, checked where the value "
