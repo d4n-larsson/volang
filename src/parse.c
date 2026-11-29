@@ -1763,6 +1763,17 @@ Node *parse_example_only(int file, Token *toks, long start, long end)
     p_pos = 0;
     p_err = 0;
     p_hard = 0;
+    Vec *modules0 = p_modules, *imports0 = p_module_imports; /* the file's modules, as when it was parsed: */
+    p_modules = vec_new();                                   /* `bytes.from_ints(...)` names std.bytes */
+    p_module_imports = vec_new();
+    Node *ast = file_get(file)->ast;
+    for (long i = 0; ast && i < ast->a.v->n; i++) {
+        Node *im = vec_get(ast->a.v, i);
+        Str *last = im->kind == N_IMPORT && im->b.n ? im->b.n->a.s : 0;
+        if (!last || !last->len || last->data[0] < 'a' || last->data[0] > 'z') continue;
+        vec_push(p_modules, last);
+        vec_push(p_module_imports, im);
+    }
     Node *n = 0;
     Node *expr = parse_expr();
     Node *value = 0;
@@ -1795,6 +1806,8 @@ Node *parse_example_only(int file, Token *toks, long start, long end)
         diag_add("E0605", SEV_ERROR, file, start, end,
                  str_from_cstr("An example is `EXPR is VALUE`: an expression, the word `is`, and the value it gives."));
     }
+    p_modules = modules0;
+    p_module_imports = imports0;
     cur_file = file0;
     p_toks = toks0;
     p_text = text0;

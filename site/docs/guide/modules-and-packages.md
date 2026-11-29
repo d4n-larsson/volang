@@ -107,8 +107,8 @@ The same applies to the fields of an exported record and the cases of an exporte
 ## Directories
 
 A path with more parts names a file in a directory, relative to the directory of the file that imports:
-`import shop.cart.subtotal;` in `main.vo` loads `shop/cart.vo` next to `main.vo`. A file in `shop/`
-importing `tax.rate` loads `shop/tax.vo`, next to itself.
+`import shop.cart;` in `main.vo` loads `shop/cart.vo` next to `main.vo`. A file in `shop/`
+importing `tax` loads `shop/tax.vo`, next to itself.
 
 ```vo
 # file: shop/cart.vo
@@ -376,8 +376,8 @@ imports it fails with [E0701](../errors/E0701.md) (hashes shortened here):
 
 ```text
 main.vo:1:1: error[E0701]: Package money changed: the manifest pins sha256:6764...d486, its files hash to sha256:76cd...b270. Review the change, then run `vo package main.vo money vendor/money`.
-   1 | import money.format.money;
-     | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   1 | import money.format;
+     | ^^^^^^^^^^^^^^^^^^^^
 ```
 
 This is deliberate. Updating a package is two steps: change its files (copy in the new version), then

@@ -103,7 +103,8 @@ the server gives one: `error: 42703 column "nope" does not exist (at position 8)
 
 A program written against `std.sqlite` moves to PostgreSQL by changing:
 
-1. the imports, from `std.sqlite.NAME` to `postgres.client.NAME`;
+1. the import, from `std.sqlite` to `postgres.client`, and with it the module's name before each item
+   (`sqlite.sql` becomes `client.sql`);
 2. the code that opens the database: `connect(options)` in place of `open(path)`, and a test server in
    place of `open_memory()`;
 3. the effects: `net("host:port"), entropy` in place of `file.read`, `file.write`;

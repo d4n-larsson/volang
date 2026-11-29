@@ -1,0 +1,13 @@
+# An example names an imported module as the code does, also `bytes`, the module whose name is a keyword.
+import std.bytes;
+import std.text;
+
+# The first byte twice.
+#     twice(bytes.from_ints([7])) == bytes.from_ints([7, 7]) is true
+#     text.repeat(bytes.to_hex(twice(bytes.from_ints([255]))), 2) is "ffffffff"
+fn twice(b: bytes) -> bytes {
+    return bytes.from_ints([b[0], b[0]]);
+}
+
+fn main() {
+}
