@@ -417,46 +417,5 @@ void tls_close(void *session, int notify)
  * the server's certificate is verified. */
 Variant *tls_exchange(Str *host, long port, Str *request)
 {
-    GC_ROOT(&host);
-    GC_ROOT(&request);
-    Variant *result = 0;
-    GC_ROOT(&result);
-    long fd = net_open(host, port, &result);
-    if (fd < 0) {
-        GC_UNROOT(3);
-        return result;
-    }
-    void *s = tls_open(fd, host, port, 1, &result, 0);
-    if (!s) {
-        sys_close((int)fd);
-        GC_UNROOT(3);
-        return result;
-    }
-    long r = tls_write(s, request->data, request->len);
-    if (r == TLS_TAMPERED) result = net_err("the connection to $1 was tampered with", host, port);
-    if (r == TLS_FAILED) result = net_err("the connection to $1 failed while sending", host, port);
-    SB *sb = sb_new();
-    GC_ROOT(&sb);
-    char buf[16384];
-    while (!r) { /* the response, until the server closes */
-        r = tls_read(s, buf, sizeof buf);
-        if (r == 0) break;
-        if (r == TLS_TAMPERED) result = net_err("the connection to $1 was tampered with", host, port);
-        if (r == TLS_FAILED) result = net_err("the connection to $1 failed while reading", host, port);
-        if (r < 0) break;
-        if (sb->len + r > (16L << 20)) {
-            r = TLS_FAILED;
-            result = net_err("the response from $1 is larger than 16 MiB", host, port);
-            break;
-        }
-        sb_bytes(sb, buf, r);
-        r = 0;
-    }
-    tls_close(s, r == 0);
-    sys_close((int)fd);
-    if (r == TLS_DEADLINE) rt_timeout((Node *)cur_node); /* R0009, after everything was freed */
-    if (net_capped) result = net_timed_out(host, port);
-    if (!result) result = make_result(0, (long)sb_finish(sb));
-    GC_UNROOT(4);
-    return result;
+    return net_exchange(host, port, request, 1);
 }

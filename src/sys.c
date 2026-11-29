@@ -465,7 +465,10 @@ long sys_pid_cache; /* spec 055: this process's id once asked (rt_metrics.c), cl
 long sys_fork(void)
 {
     long r = vo_syscall5(SYS_clone, SIGCHLD, 0, 0, 0, 0);
-    if (r == 0) sys_pid_cache = 0;
+    if (r == 0) {
+        sys_pid_cache = 0;
+        net_kept_forget(); /* the kept connections are the parent's */
+    }
     return r;
 }
 

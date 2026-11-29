@@ -505,6 +505,15 @@ ready
 `send` sets `Host`, `Connection` and `Content-Length` itself and refuses them, and refuses a header
 name or value that could start another line, so text from outside cannot add headers to a request.
 
+A connection is kept for up to 4 seconds and used again for the next request to the same host and
+port, so a run of requests to one HTTPS service pays for one handshake. A `GET` uses any kept
+connection, and is sent once more on a new one when the server had closed it. Another method uses a
+kept connection only when the server has shown that it keeps connections (it answered
+`Connection: keep-alive`, or the connection has carried two requests); when that connection ends
+without an answer the request is sent again only if it did not reach the server's program, and is an
+`err` otherwise, as any failed request. `HEAD` always uses a connection of its own. A recording shows
+every request with `Connection: close`, kept connection or not.
+
 An `https://` URL works the same way, on port 443 unless the URL names another. The request is sent
 only after the server proves it is the host in the URL: its certificate must lead to an authority in
 the machine's trust store, be valid now, and name the host. TLS 1.3 and 1.2 are accepted, with modern

@@ -27,7 +27,7 @@ The three scripts were written for the sweep and are not in the repository.
 | # | Finding | Status |
 |---|---|---|
 | 1 | `make test` wall time | done as far as it goes: 282 s to 222 s; see below |
-| 2 | One HTTP request per connection | server done: 2.3 times the requests per second; client open |
+| 2 | One HTTP request per connection | done: server 2.3 times the requests per second; an HTTPS request on a kept connection 0.3 ms, not 49 ms |
 | 3 | `for k, v in m` over a map | done: 3 to 5 times faster per element; the first-key loop is still O(n) |
 | 4 | Ordered collections compare through the general path | done: 15 to 30% faster, not the 2 times first estimated |
 | 5 | Memory primitives work a byte at a time | done: `find` 20 times faster, copy and compare 1.8 times |
@@ -106,10 +106,34 @@ answered in order.
   nothing else. Three test clients read until the server closed without ending their side; they now do
   (`web_fuzz.py`, `serve_workers.py`, `events.py`).
 
-Left, the client (`std/http.vo`, `src/net.c`, `src/tls.c`): every request still opens a connection,
-and an HTTPS request pays a full handshake. It needs a pool of open connections, responses read by
-their length (today: until the server closes), and a rule for a kept connection the server closed
-meanwhile.
+Done, the client (`src/net.c`, one exchange function for HTTP and HTTPS): a connection is kept for
+up to 4 s and used for the next request to the same host and port; up to 4 are kept. Responses are
+read to their end by length or chunks (before: until the server closed).
+
+| 300 requests to a local server | A connection each | Kept |
+|---|---|---|
+| HTTP | 0.24 ms per request | 0.07 ms |
+| HTTPS | 49 ms (a handshake each; the run hit the 10 s limit after 205) | 0.30 ms |
+
+- The request text keeps its `Connection: close` line (recordings and fingerprints unchanged); it is
+  left out on the wire. `std/http.vo` is not changed.
+- A kept connection can have been closed by its server. A `GET` is then sent once more on a new
+  connection. Another method is sent again only when the request did not reach the server's program:
+  the connection was reset, or it ended before the server's TCP acknowledged the request
+  (`TCP_INFO`). When the server took the request and closed without answering, it is an `err`.
+- Servers that close after every response without saying so (the test servers do) made the first
+  version fail 2 runs of 6 under load: a `POST` right after another request met the closing
+  connection, and TCP cannot tell that case from a request that was read. So a method other than
+  `GET` uses a kept connection only once it is proven: the server answered `Connection: keep-alive`,
+  or the connection has carried two requests. 0 failures in 15 runs under the same load.
+- Not kept: `HEAD`, a response without a length, `Connection: close` or HTTP/1.0 from the server,
+  anything after an error. A forked worker or task starts without kept connections.
+- Package fetches use the same function and keep their connections too.
+- `tests/http_keep.py` (HTTP and HTTPS) checks each rule. Two step cases lost `connection: close`
+  from a request echoed by the test server.
+
+Left: a client that only sends `POST` to a server that does not answer `Connection: keep-alive`
+(Go's `net/http`, for one) never proves a connection and gains nothing.
 
 ### 3. `for k, v in m` over a map
 

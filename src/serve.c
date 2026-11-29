@@ -419,19 +419,26 @@ static void conn_read(Conn *c, int buffered) /* buffered: only what a kept conne
     c->seq = ++sv_seq;
 }
 
+/* 1 when a head (a request's or a response's) has a `Connection` header with token (in lower case). */
+int http_head_connection(char *head, long n, char *token)
+{
+    long tn = cstr_len(token);
+    char *end = head + n, *le = head;
+    for (char *p = head; p < end; p = le + 1) {
+        for (le = p; le < end && *le != '\n'; le++) {}
+        if (!sv_lower_prefix(p, le, "connection:")) continue;
+        for (char *q = p + 11; q + tn <= le; q++)
+            if (sv_lower_prefix(q, le, token)) return 1;
+    }
+    return 0;
+}
+
 /* 1 when the request head allows another request on its connection: HTTP/1.1 and no `Connection: close`. */
 static int conn_keep(char *head, long n)
 {
-    char *end = head + n, *le = head;
-    while (le < end && *le != '\n') le++;
-    if (le - head < 10 || !mem_eq(le - 9, "HTTP/1.1\r", 9)) return 0;
-    for (char *p = le + 1; p < end; p = le + 1) {
-        for (le = p; le < end && *le != '\n'; le++) {}
-        if (!sv_lower_prefix(p, le, "connection:")) continue;
-        for (char *q = p + 11; q + 5 <= le; q++)
-            if (sv_lower_prefix(q, le, "close")) return 0;
-    }
-    return 1;
+    char *le = head;
+    while (le < head + n && *le != '\n') le++;
+    return le - head >= 10 && mem_eq(le - 9, "HTTP/1.1\r", 9) && !http_head_connection(head, n, "close");
 }
 
 /* The stop signal: queued responses are finished (each within its time), the rest closed. */

@@ -2756,6 +2756,9 @@ extern int parse_ipv4(char *s, long n, uint8_t *out);
 extern Variant *net_err(char *tmpl, Str *host, long port);
 extern Variant *net_timed_out(Str *host, long port);
 extern Variant *tls_exchange(Str *host, long port, Str *request);
+extern Variant *net_exchange(Str *host, long port, Str *request, int tls);
+extern void net_kept_forget(void);
+extern int http_head_connection(char *head, long n, char *token);
 /* spec 039: a kept TLS session (std.tcp) */
 #define TLS_CAPPED (-1)
 #define TLS_DEADLINE (-2)

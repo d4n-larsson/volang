@@ -2,8 +2,8 @@
  * resolves the host (an IPv4 literal, /etc/hosts, then one DNS query), connects, sends the request
  * and reads the response until the server closes, every wait bounded by the --timeout deadline
  * (R0009). Recording and replay wrap it (io_http_exchange, src/replay.c).
- * ponytail: IPv4 and the first nameserver of /etc/resolv.conf only, one request per connection;
- * IPv6, search domains and several servers when someone needs them. */
+ * ponytail: IPv4 and the first nameserver of /etc/resolv.conf only; IPv6, search domains and several
+ * servers when someone needs them. Connections are kept between requests (net_exchange). */
 #include "vo.h"
 
 #define AF_INET 2
@@ -378,58 +378,241 @@ long net_open(Str *host, long port, Variant **err)
     return fd;
 }
 
-/* result[str]: the raw response, or err with the reason. The host is not checked here: the
- * caller (io_http_exchange) checks it against the running grant first. */
-Variant *rt_http_exchange(Str *host, long port, Str *request)
+/* ---- one exchange, on a connection of its own or a kept one ----
+ * A request text ends its second header with `Connection: close` (std/http.vo, fetch.c), and that is
+ * what a recording holds. On the wire the line is left out, the response is read to its end by its
+ * length or chunks, and the connection is kept for the next request to the same host and port, for at
+ * most KEEP_MS (servers close idle connections after 5 s or more).
+ * Some servers close after every response without saying so. A kept connection therefore carries a
+ * request other than GET only once it is proven: its server answered `Connection: keep-alive`, or it
+ * has carried two requests already.
+ * A kept connection the server closed meanwhile shows as a failure before the first response byte.
+ * The request is then sent once more on a new connection when it is a GET, or when it did not reach
+ * the server's program: the connection was reset, or it ended before the server acknowledged the
+ * request (net_unacked). Otherwise (the server took the request and closed without an answer) any
+ * other method gives the err: it may have been carried out.
+ * ponytail: KEEP_MAX connections, the oldest gives way; HEAD is never kept (its response has a length
+ * and no body); a chunked body is decoded here only to find its end, and again by the caller. */
+#define KEEP_MAX 4
+#define KEEP_MS 4000
+typedef struct Kept {
+    Str *host; /* 0: free (a global: a collector root) */
+    long port, fd, since;
+    void *tls;  /* the TLS session, 0 for plain HTTP */
+    int proven; /* its server keeps connections: any method may use it */
+} Kept;
+static Kept kept[KEEP_MAX];
+
+static void kept_close(Kept *k)
 {
-    GC_ROOT(&host);
-    GC_ROOT(&request);
-    Variant *result = 0;
-    long fd = net_open(host, port, &result);
-    if (fd < 0) {
-        GC_UNROOT(2);
-        return result;
+    if (k->tls) tls_close(k->tls, 0);
+    sys_close((int)k->fd);
+    *k = (Kept){0};
+}
+
+/* In a forked child. */
+void net_kept_forget(void)
+{
+    for (int i = 0; i < KEEP_MAX; i++)
+        if (kept[i].host) kept_close(&kept[i]);
+}
+
+/* A kept connection to host:port (any: also one not proven), taken out of the table: 1 with *fd and
+ * *session. Those kept too long, closed by their server or with unexpected bytes waiting are closed
+ * on the way. */
+static int kept_take(Str *host, long port, int tls, int any, long *fd, void **session)
+{
+    long now = sys_clock_ms();
+    int found = 0;
+    for (int i = 0; i < KEEP_MAX; i++) {
+        Kept *k = &kept[i];
+        if (!k->host) continue;
+        if (now - k->since > KEEP_MS || sys_wait_fd(k->fd, POLLIN, 0)) {
+            kept_close(k);
+        } else if (!found && (any || k->proven) && !k->tls == !tls && k->port == port && str_eq(k->host, host)) {
+            *fd = k->fd;
+            *session = k->tls;
+            *k = (Kept){0};
+            found = 1;
+        }
     }
-    for (long sent = 0; sent < request->len;) {
-        long w = vo_syscall6(SYS_sendto, fd, (long)request->data + sent, request->len - sent, MSG_NOSIGNAL, 0, 0);
+    return found;
+}
+
+static void kept_put(Str *host, long port, long fd, void *session, int proven)
+{
+    Kept *k = &kept[0];
+    for (int i = 0; i < KEEP_MAX && k->host; i++)
+        if (!kept[i].host || kept[i].since < k->since) k = &kept[i];
+    if (k->host) kept_close(k);
+    *k = (Kept){host, port, fd, sys_clock_ms(), session, proven};
+}
+
+/* 0 when all n bytes are sent, or TLS_CAPPED, TLS_DEADLINE, TLS_TAMPERED, TLS_FAILED. */
+static long ex_write(long fd, void *session, char *data, long n)
+{
+    if (session) return tls_write(session, data, n);
+    for (long sent = 0; sent < n;) {
+        long w = vo_syscall6(SYS_sendto, fd, (long)data + sent, n - sent, MSG_NOSIGNAL, 0, 0);
         if (w == -E_AGAIN) {
             net_wait_own(fd, POLLOUT, -1);
-            if (!net_capped) continue;
-            sys_close((int)fd);
-            GC_UNROOT(2);
-            return net_timed_out(host, port);
+            if (net_capped) return TLS_CAPPED;
+            continue;
         }
-        if (w <= 0) {
-            sys_close((int)fd);
-            GC_UNROOT(2);
-            return net_err("the connection to $1 failed while sending", host, port);
-        }
+        if (w <= 0) return TLS_FAILED;
         sent += w;
     }
+    return 0;
+}
+
+/* The bytes read (up to n), 0 when the server closed, or a code as ex_write. */
+static long ex_read(long fd, void *session, char *buf, long n)
+{
+    if (session) return tls_read(session, buf, n);
+    for (;;) {
+        long got = vo_syscall6(SYS_recvfrom, fd, (long)buf, n, 0, 0, 0);
+        if (got != -E_AGAIN) return got < 0 ? TLS_FAILED : got;
+        net_wait_own(fd, POLLIN, -1);
+        if (net_capped) return TLS_CAPPED;
+    }
+}
+
+/* 1 when sb holds a whole response (after any 1xx responses, from *off on) or one that is malformed
+ * (the caller's framing says how); *reuse: the connection can carry another request (2: the server
+ * said it keeps it). 0: read on. */
+static int response_whole(HttpFrame *f, SB *sb, long *off, int *reuse)
+{
+    *reuse = 0;
+    for (;;) {
+        char *p = sb->ptr + *off;
+        long n = sb->len - *off;
+        int plain = f->head && !f->chunked && f->length >= 0; /* its end is known: no framing call (it copies) */
+        if (plain && n < f->head + f->length) return 0;
+        if (!plain) {
+            long st = http_frame(f, p, n, 0, 1);
+            if (st == -413) return 0; /* too large: read on, to the cap and its err (the frame stays as it is) */
+            if (st < 0) return 1;
+            if (st == 0) return 0;
+        }
+        long end = f->chunked ? f->at : f->head + f->length;
+        if (n >= 12 && p[9] == '1' && !mem_eq(p + 9, "101", 3)) { /* 100 Continue, 103: the response follows */
+            *off += end;
+            *f = (HttpFrame){0};
+            continue;
+        }
+        *reuse = n == end && mem_eq(p, "HTTP/1.1 ", 9) && !http_head_connection(p, f->head, "close");
+        if (*reuse) *reuse += http_head_connection(p, f->head, "keep-alive");
+        return 1;
+    }
+}
+
+/* 1 when the peer has not acknowledged everything sent on fd. Asked when a kept connection ended
+ * without a response: the server's end was closed before the request arrived (a closed end
+ * acknowledges nothing; the end-of-stream it sent earlier does not cover the request). */
+static int net_unacked(long fd)
+{
+    uint32_t info[26] = {0}; /* struct tcp_info up to tcpi_total_retrans; [6] is tcpi_unacked */
+    int len = sizeof info;
+    if (vo_syscall5(SYS_getsockopt, fd, 6 /* SOL_TCP */, 11 /* TCP_INFO */, (long)info, (long)&len) < 0) return 0;
+    return info[6] != 0;
+}
+
+/* The exchange on the connected socket fd (session: its TLS session). keep: the connection may be
+ * kept; reused: it was. *stale: it failed before any response byte on a reused connection (2: and the
+ * request did not reach the server's program). */
+static Variant *exchange_on(long fd, void *session, Str *host, long port, Str *wire, int keep, int reused, int *stale)
+{
+    GC_ROOT(&host);
+    GC_ROOT(&wire);
+    Variant *result = 0;
+    GC_ROOT(&result);
     SB *sb = sb_new();
     GC_ROOT(&sb);
-    char buf[65536];
-    for (;;) {
-        long got = vo_syscall6(SYS_recvfrom, fd, (long)buf, sizeof buf, 0, 0, 0);
-        if (got == -E_AGAIN) {
-            net_wait_own(fd, POLLIN, -1);
-            if (!net_capped) continue;
-            result = net_timed_out(host, port);
-            break;
-        }
-        if (got < 0) {
-            result = net_err("the connection to $1 failed while reading", host, port);
-            break;
-        }
-        if (got == 0) break; /* the server closed: the whole response */
-        if (sb->len + got > MAX_RESPONSE) {
+    HttpFrame f = {0};
+    GC_ROOT(&f.body);
+    GC_ROOT(&f.out);
+    long off = 0;
+    int whole = 0, reuse = 0;
+    char buf[16384];
+    long r = ex_write(fd, session, wire->data, wire->len);
+    if (r == TLS_TAMPERED) result = net_err("the connection to $1 was tampered with", host, port);
+    if (r == TLS_FAILED) result = net_err("the connection to $1 failed while sending", host, port);
+    while (!r) { /* the response: to its end when the connection may be kept, else until the server closes */
+        r = ex_read(fd, session, buf, sizeof buf);
+        if (r == 0) break;
+        if (r == TLS_TAMPERED) result = net_err("the connection to $1 was tampered with", host, port);
+        if (r == TLS_FAILED) result = net_err("the connection to $1 failed while reading", host, port);
+        if (r < 0) break;
+        if (sb->len + r > MAX_RESPONSE) {
+            r = TLS_FAILED;
             result = net_err("the response from $1 is larger than 16 MiB", host, port);
             break;
         }
-        sb_bytes(sb, buf, got);
+        sb_bytes(sb, buf, r);
+        r = 0;
+        if (keep && (whole = response_whole(&f, sb, &off, &reuse))) break;
     }
-    sys_close((int)fd);
+    *stale = reused && !sb->len && (r == 0 || r == TLS_FAILED) ? 1 + (r == TLS_FAILED || net_unacked(fd)) : 0;
+    if (*stale && !result) result = net_err("the connection to $1 failed while reading", host, port);
+    if (whole && reuse) {
+        kept_put(host, port, fd, session, reuse == 2 || reused);
+    } else {
+        if (session) tls_close(session, r == 0);
+        sys_close((int)fd);
+    }
+    if (r == TLS_DEADLINE) rt_timeout((Node *)cur_node); /* R0009, after everything was freed */
+    if (net_capped) result = net_timed_out(host, port);
     if (!result) result = make_result(0, (long)sb_finish(sb));
-    GC_UNROOT(3);
+    GC_UNROOT(6);
     return result;
+}
+
+/* result[str]: the raw response of request (over a verified TLS connection when tls), or err with the
+ * reason. The host is not checked here: the caller (io_exchange) checks it against the running grant
+ * first; with TLS no request byte is sent before the server's certificate is verified. */
+Variant *net_exchange(Str *host, long port, Str *request, int tls)
+{
+    static const char close_line[] = "\r\nConnection: close\r\n";
+    long cl = sizeof close_line - 1;
+    GC_ROOT(&host);
+    GC_ROOT(&request);
+    Str *wire = request; /* what is sent: the request without its `Connection: close` line, when there */
+    GC_ROOT(&wire);
+    Variant *result = 0;
+    GC_ROOT(&result);
+    int keep = 0, get = request->len > 4 && mem_eq(request->data, "GET ", 4);
+    for (long i = 0; i + cl <= request->len && !mem_eq(request->data + i, "\r\n\r\n", 4); i++) {
+        if (!mem_eq(request->data + i, (char *)close_line, cl)) continue;
+        if (request->len > 5 && mem_eq(request->data, "HEAD ", 5)) break;
+        SB *sb = sb_new();
+        GC_ROOT(&sb);
+        sb_bytes(sb, request->data, i + 2);
+        sb_bytes(sb, request->data + i + cl, request->len - i - cl);
+        wire = sb_finish(sb);
+        GC_UNROOT(1);
+        keep = 1;
+        break;
+    }
+    for (int again = 0;; again = 1) {
+        long fd = -1;
+        void *session = 0;
+        int reused = keep && !again && kept_take(host, port, tls, get, &fd, &session), stale = 0;
+        if (!reused) {
+            fd = net_open(host, port, &result);
+            if (fd >= 0 && tls && !(session = tls_open(fd, host, port, 1, &result, 0))) {
+                sys_close((int)fd);
+                fd = -1;
+            }
+            if (fd < 0) break;
+        }
+        result = exchange_on(fd, session, host, port, wire, keep, reused, &stale);
+        if (!stale || (stale == 1 && !get)) break;
+    }
+    GC_UNROOT(4);
+    return result;
+}
+
+Variant *rt_http_exchange(Str *host, long port, Str *request)
+{
+    return net_exchange(host, port, request, 0);
 }
