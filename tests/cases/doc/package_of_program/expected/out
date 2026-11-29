@@ -1,0 +1,30 @@
+$ vo package app/main.vo money shared/money
+added money ../shared/money sha256:dfdee8f43616a41002118e08feb5aa2c51d6e2c4cf540422d4e4445b5f7b55d2
+--- stderr
+--- exit 0
+$ vo doc app/main.vo money.format.cents
+fn cents(n: int) -> str
+    Formats an amount in cents as units and two decimals.
+    use: import money.format; then format.cents
+    example: cents(1234) is "12.34"
+--- stderr
+--- exit 0
+$ vo doc app/main.vo std.text.pad_left
+fn pad_left(s: str, width: int, fill: str) -> str
+    s padded on the left with fill (one character) to width characters.
+    use: import std.text; then text.pad_left
+    example: pad_left("7", 3, "0") is "007"
+--- stderr
+--- exit 0
+$ vo doc money.format
+error[T0010]: Nothing is documented as `money.format`; `vo doc` lists the builtins and modules. No `vo.packages` is in this directory or above it: for a package of a program, run `vo doc ENTRY.vo money.format`.
+--- stderr
+--- exit 64
+$ vo doc app/main.vo money.formt
+error[T0010]: Nothing is documented as `money.formt`; `vo doc` lists the builtins and modules. Did you mean `money.format`?
+--- stderr
+--- exit 64
+$ vo doc main.vo money.format
+error[T0010]: Nothing is documented as `money.format`; `vo doc` lists the builtins and modules. No `vo.packages` is in the program's directory or above it.
+--- stderr
+--- exit 64

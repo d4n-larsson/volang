@@ -949,6 +949,8 @@ void doc_print_module(Str *name, void *unused, Str *description)
 
 /* ---- the command ---- */
 
+static int doc_of_program; /* vo doc ENTRY.vo MODULE[.ITEM]: the manifest was looked up from ENTRY */
+
 /* T0010 doc_not_found, exit 64, with the closest documented name when one is within two edits. */
 void doc_not_found(Str *name)
 {
@@ -972,6 +974,13 @@ void doc_not_found(Str *name)
     }
     Str *m = msg("Nothing is documented as `$1`; `vo doc` lists the builtins and modules.", name, 0, 0);
     if (dist != 3) m = msg("$1 Did you mean `$2`?", m, best, 0);
+    /* a package's name, and no manifest from here up: say where packages come from */
+    long dot = 0;
+    while (dot < name->len && name->data[dot] != '.') dot++;
+    if (pkg_manifest < 0 && dot > 0 && dot < name->len && !(dot == 3 && mem_eq(name->data, "std", 3)))
+        m = doc_of_program ? msg("$1 No `vo.packages` is in the program's directory or above it.", m, 0, 0)
+                           : msg("$1 No `vo.packages` is in this directory or above it: for a package of a "
+                                 "program, run `vo doc ENTRY.vo $2`.", m, name, 0);
     toolchain_error((int)opt_json, (int)report_fd, "T0010", m, 0);
     vo_exit(EXIT_USAGE);
 }
@@ -1044,13 +1053,20 @@ int cmd_doc(void)
     if (pos_n == 2) { /* spec 023: vo doc ENTRY.vo NAME, an item of the program */
         char *entry = ((char **)pos_args)[0];
         long n = cstr_len(entry);
-        if (n > 3 && entry[n - 3] == '.' && entry[n - 2] == 'v' && entry[n - 1] == 'o')
-            return doc_program(entry, str_from_cstr(((char **)pos_args)[1]));
+        if (n > 3 && entry[n - 3] == '.' && entry[n - 2] == 'v' && entry[n - 1] == 'o') {
+            if (cstr_index_doc(((char **)pos_args)[1], '.') < 0)
+                return doc_program(entry, str_from_cstr(((char **)pos_args)[1]));
+            long slash = n; /* the manifest is looked up from the entry's directory, as a check of it does */
+            while (slash > 0 && entry[slash - 1] != '/') slash--;
+            Str *dir = rt_resolve(slash ? str_new(entry, slash) : str_from_cstr("."));
+            if (dir) pkg_load(dir);
+            doc_of_program = 1; /* a library name, the packages those of ENTRY's manifest */
+        }
     }
-    if (pos_n != 1)
+    if (pos_n != 1 && !doc_of_program)
         usage_error(str_from_cstr("`doc` takes one name (`vo doc std.json`, `vo doc std.json.parse_json`) or a "
                                   "program and a name (`vo doc main.vo NAME`)."));
-    char *name = ((char **)pos_args)[0];
+    char *name = ((char **)pos_args)[doc_of_program];
     Str *written = str_from_cstr(name); /* NAME as written, for the message */
     if (doc_starts(name, "std.")) { /* std.MODULE[.ITEM] */
         char *module = name + 4;

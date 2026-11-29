@@ -5833,7 +5833,7 @@ vo run --trace t.jsonl main.vo
 
 Fixable: no
 
-`vo doc` takes a builtin (`print`), a module (`std.json`) or an item of a module (`std.json.parse_json`). Items without a description in their module are internal and are not listed. The message gives the closest documented name when there is one. Run `vo doc` with no name for the list of builtins and modules.
+`vo doc` takes a builtin (`print`), a module (`std.json`) or an item of a module (`std.json.parse_json`). Items without a description in their module are internal and are not listed. The message gives the closest documented name when there is one. Run `vo doc` with no name for the list of builtins and modules. A package's modules are those of the `vo.packages` in the working directory or above it; from elsewhere, name the program: `vo doc src/main.vo money.format`.
 
 ### Example
 

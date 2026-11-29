@@ -1,0 +1,8 @@
+# The manifest is next to the entry file, below the working directory: a package is documented through
+# the entry (as is a standard module), and the plain form says that no manifest is here.
+vo package app/main.vo money shared/money
+vo doc app/main.vo money.format.cents
+vo doc app/main.vo std.text.pad_left
+vo doc money.format
+vo doc app/main.vo money.formt
+vo doc main.vo money.format
