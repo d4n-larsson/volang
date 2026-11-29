@@ -1865,6 +1865,7 @@ extern Node *ck_use_call; /* check.c */
 extern void check_web_routes(Node *list);
 extern Vec *web_inputs;
 extern void check_web_headers(Vec *files);
+extern Node *ck_open_binding; /* check_generic.c */
 extern Node *ck_infer_owner; /* check_generic.c (spec 029) */      /* check_regex.c: 1 when the literal is a valid pattern */
 extern int rp_block_ended(void);
 extern void rt_seed_mark(void);

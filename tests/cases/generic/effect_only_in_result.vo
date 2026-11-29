@@ -1,0 +1,33 @@
+# An effect parameter that only the result mentions, with no expected type: E0310 at the call, not a
+# pure binding that fails at a later use. With the variable's type given, or when a parameter mentions
+# it (pure for a pure argument), the call checks.
+record Box[D: effects] {
+    f: fn() uses D;
+}
+
+fn empty[D: effects]() -> list[Box[uses D]] {
+    return new list[Box[uses D]];
+}
+
+fn one[D: effects](f: fn() uses D) -> list[Box[uses D]] {
+    return [new Box { f: f }];
+}
+
+fn quiet() {
+}
+
+fn open[D: effects]() -> list[Box[uses D]] {
+    let boxes = empty();
+    return boxes;
+}
+
+fn given[D: effects]() -> list[Box[uses D]] {
+    let boxes: list[Box[uses D]] = empty();
+    return boxes;
+}
+
+fn main() uses console {
+    let pure = one(quiet);
+    let none: list[Box[uses console]] = given();
+    print(str(len(pure) + len(none) + len(open())));
+}

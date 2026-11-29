@@ -613,7 +613,11 @@ static void check_let(Node *st)
 {
     Type *declared = 0;
     if (st->b.n) declared = resolve_type(st->b.n);
+    Node *init = st->c.n->kind == N_TRY ? st->c.n->a.n : st->c.n;
+    Node *outer = ck_open_binding;
+    ck_open_binding = declared || (st->flags & NF_DISCARD) ? 0 : init; /* its call may not leave effects open */
     Type *t = check_expr(st->c.n, declared);
+    ck_open_binding = outer;
     if (declared) {
         expect_type(st->c.n, declared, t);
         t = declared;

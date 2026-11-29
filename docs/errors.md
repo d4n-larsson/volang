@@ -1548,7 +1548,7 @@ The type argument of a generic function or variant cannot be worked out.
 
 Fixable: sometimes
 
-Type arguments are never written at calls: they come from the arguments and from the expected type. `let s = empty_stack();` gives neither. Annotate the variable (`let s: Stack[int] = empty_stack();`); when a later call with the variable shows its type, the fix adds that annotation.
+Type arguments are never written at calls: they come from the arguments and from the expected type. `let s = empty_stack();` gives neither. Annotate the variable (`let s: Stack[int] = empty_stack();`); when a later call with the variable shows its type, the fix adds that annotation. The same holds for an effect parameter that only the function's result mentions (`fn routes[D: effects]() -> list[Route[uses D]]`): `let r = routes();` does not say which effects, so the variable needs its type.
 
 ### Example
 

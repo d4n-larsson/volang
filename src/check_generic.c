@@ -566,6 +566,7 @@ int needs_context(Node *v)
            (v->kind == N_CALL && v->b.v && !v->b.v->n);
 }
 
+Node *ck_open_binding; /* the initializer of the `let` without a type being checked (its call, under `try`), or 0 */
 Node *ck_infer_owner; /* spec 029: the generic call whose deferred argument is being checked, or 0 */
 
 /* Spec 059: the first type parameter of owner that t mentions (unbound), or 0. */
@@ -608,6 +609,16 @@ static Type *lambda_expected_in(Type *known, Node *owner, Node *fnode, Str *what
     }
     Type *ret = ty_mentions_owner(known->b.t, owner) ? t_collect : known->b.t;
     return ty_func(known->a.v, ret, es_new(0));
+}
+
+/* 1 when t mentions parameter i of owner (also as a function's effects): binding it alone changes t. */
+static int mentions_param(Type *t, Node *owner, long i)
+{
+    long n = ty_tparams_of(owner)->n;
+    Type **one = alloc(n * 8);
+    Node *tp = vec_get(ty_tparams_of(owner), i);
+    one[i] = tp->b.i == TPC_EFFECTS ? ty_make(TY_EFFSET, 0, 0, es_new(0)) : t_error;
+    return !str_eq(ty_name(t), ty_name(ty_subst_bindings(t, owner, one)));
 }
 
 /* A call of a generic function: arguments, inference, constraints, effects; the return type. */
@@ -680,6 +691,17 @@ Type *check_generic_call(Node *call, Node *decl, Type *expected)
             ck_mismatch(an, known, at);
         }
     }
+    int open_effects = 0; /* an effect parameter only the result mentions, in `let x = f();` without a type:
+                             E0310, not a pure binding that fails where x is used (elsewhere it stays pure) */
+    for (long i = 0; i < tparams->n; i++) {
+        Node *tp = vec_get(tparams, i);
+        if (call != ck_open_binding || expected || b[i] || tp->b.i != TPC_EFFECTS || !mentions_param(decl->type, decl, i)) continue;
+        int in_params = 0;
+        for (long k = 0; k < decl->b.v->n; k++) in_params |= mentions_param(((Node *)vec_get(decl->b.v, k))->type, decl, i);
+        if (in_params) continue; /* the arguments decide it: pure when they are */
+        ck_err("E0310", call, msg("Cannot infer `$1` for `$2`: give the variable a type.", tp->a.n->a.s, call->a.n->a.s, 0));
+        open_effects = 1;
+    }
     if (!bind_rest(call, tparams, b, call->a.n->a.s))     /* what stayed unbound */
         infer_fix(call, diag_last()); /* E0310: an annotation fix when a later use shows the type */
     for (long i = 0; i < tparams->n; i++) { /* `ordered` parameters */
@@ -708,7 +730,7 @@ Type *check_generic_call(Node *call, Node *decl, Type *expected)
         params->evars = declared->evars;
         fx_mark_param(call, es_subst(params, decl, targs), 0);
     }
-    return ty_subst(decl->type, decl, targs);
+    return open_effects ? t_error : ty_subst(decl->type, decl, targs);
 }
 
 /* ty_subst with a bindings array (as many as owner's type parameters). */

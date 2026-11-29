@@ -1,0 +1,4 @@
+effect_only_in_result.vo:20:17: error[E0310]: Cannot infer `D` for `empty`: give the variable a type.
+  20 |     let boxes = empty();
+     |                 ^^^^^^^
+1 error, 0 warnings
