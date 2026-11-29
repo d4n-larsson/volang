@@ -7,7 +7,7 @@
 
 ///// html | div.vo-hero__text
 
-# A language for programs that are easy to inspect
+# A language where you can see what every function can reach
 
 A small, statically typed language designed for AI coding agents and the people who review what they
 write.

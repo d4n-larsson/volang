@@ -108,9 +108,9 @@ Suggested content hierarchy:
 VO                                               0.4.0
 LANGUAGE / TOOLCHAIN / REFERENCE
 
-A language for              [code example or terminal panel]
-programs that
-are easy to inspect.
+A language where            [code example or terminal panel]
+you can see what every
+function can reach.
 
 A small, statically typed language designed for
 AI coding agents and the people who review what they write.
