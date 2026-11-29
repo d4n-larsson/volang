@@ -1,0 +1,6 @@
+photo_4000x3000_rot90_gps.jpg as jpeg: input has [Exif, ICC_PROFILE, PLANTED], result has []
+photo_4000x3000_rot90_gps.jpg as png: input has [Exif, ICC_PROFILE, PLANTED], result has []
+png_text_trailer.png as jpeg: input has [tEXt, PLANTED], result has []
+png_text_trailer.png as png: input has [tEXt, PLANTED], result has []
+png_exif_6.png as jpeg: input has [eXIf], result has []
+png_exif_6.png as png: input has [eXIf], result has []

@@ -1,0 +1,38 @@
+# Spec 068 US1: the size of the result. Proportions are kept, the picture is never made larger, each
+# side is at least 1, and the box applies to the picture as shown (the photo is stored on its side).
+import std.fs;
+import std.image;
+
+fn size(path: str, max_w: int, max_h: int) -> result[str] uses file.read {
+    let i = try image.image_info(try image.fit(try fs.read_bytes(path), max_w, max_h, "png"));
+    return ok(format("{} by {} -> {} by {}", max_w, max_h, i.width, i.height));
+}
+
+fn main() -> result[void] uses console, file.read {
+    let good = args()[0] + "/good/";
+    print("photo, 3000 by 4000 as shown:");
+    print(try size(good + "photo_4000x3000_rot90_gps.jpg", 512, 512));
+    print(try size(good + "photo_4000x3000_rot90_gps.jpg", 1024, 100));
+    print(try size(good + "photo_4000x3000_rot90_gps.jpg", 100000, 1500));
+    print("64 by 48:");
+    for box in [[512, 512], [64, 48], [63, 48], [64, 47], [32, 32], [1, 1], [10, 1000], [1000, 10], [3, 2]] {
+        print(try size(good + "png_rgb.png", box[0], box[1]));
+    }
+    print("10000 by 3:");
+    print(try size(good + "png_tall_10000x3.png", 100, 100));
+    print(try size(good + "png_tall_10000x3.png", 9999, 3));
+    print("1 by 1:");
+    print(try size(good + "jpeg_1x1.jpg", 1, 1));
+    print("wrong arguments:");
+    for r in [image.fit(try fs.read_bytes(good + "png_rgb.png"), 0, 5, "png"), image.fit(try fs.read_bytes(good + "png_rgb.png"), 5, -1, "jpeg"), image.fit(try fs.read_bytes(good + "png_rgb.png"), 5, 5, "webp")] {
+        match r {
+            case ok(_) {
+                print("a result");
+            }
+            case err(why) {
+                print(why);
+            }
+        }
+    }
+    return ok();
+}

@@ -1,0 +1,156 @@
+# Avatars: a service that takes pictures from its users and stores only pictures it made itself.
+#   vo run src/main.vo        serve on http://localhost:8080 until Ctrl-C (pictures in data/avatars.db)
+#   vo test src/main.vo       the routes without a network
+# PUT /users/{id}/avatar takes the file as the request body (at most 5 MB, checked by the route).
+# std.image.fit reads it as a JPEG or a PNG and writes a new JPEG of at most 512 by 512: upright,
+# without the phone's position or any other metadata. What was sent is never stored.
+# GET /users/{id}/avatar answers with the stored picture.
+import std.bytes;
+import std.http;
+import std.image;
+import std.sqlite;
+import std.web;
+
+# What every operation gets: the database (a file when served, in memory in the tests).
+record Store[E: effects] {
+    db: sqlite.Database[uses E];
+}
+
+fn put_avatar[E: effects](
+    s: Store[uses E],
+    r: http.BytesRequest,
+    vars: map[str, str]
+) -> result[http.Response] uses E {
+    let sent = try image.image_info(r.body);
+    if sent.width > 4096 or sent.height > 4096 {
+        return err(
+            "unprocessable: a picture of at most 4096 pixels a side, not " + str(sent.width) + " by " + str(sent.height)
+        );
+    }
+    let picture = try image.fit(r.body, 512, 512, "jpeg");
+    let kept = try image.image_info(picture);
+    let _ = try sqlite.exec(
+        s.db,
+        sqlite.sql(
+            "insert or replace into avatars (user, width, height, jpeg) values (?, ?, ?, ?)"
+        ),
+        [
+            sqlite.Value.text(vars["id"]),
+            sqlite.Value.integer(kept.width),
+            sqlite.Value.integer(kept.height),
+            sqlite.Value.blob(picture)
+        ]
+    );
+    return ok(web.json_reply(200, kept));
+}
+
+fn get_avatar[E: effects](
+    s: Store[uses E],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses E {
+    let rows = try sqlite.query(s.db, sqlite.sql("select jpeg from avatars where user = ?"), [
+        sqlite.Value.text(vars["id"])
+    ]);
+    if len(rows) == 0 {
+        return err("not_found: no avatar for " + vars["id"]);
+    }
+    return ok(web.bytes_reply(
+        200,
+        try image.content_type("jpeg"),
+        try sqlite.bytes_column(rows[0], "jpeg")
+    ));
+}
+
+fn avatars_app[E: effects]() -> web.App[Store[uses E], uses E] {
+    let routes: list[web.Route[Store[uses E], uses E]] = [
+        web.on_upload("PUT", "/users/{id}/avatar", 5000000, put_avatar),
+        web.on_request("GET", "/users/{id}/avatar", get_avatar)
+    ];
+    return web.web_app(routes);
+}
+
+fn with_table[E: effects](db: sqlite.Database[uses E]) -> result[Store[uses E]] uses E {
+    let _ = try sqlite.exec(
+        db,
+        sqlite.sql(
+            "create table if not exists avatars (user text primary key, width integer not null, height integer not null, jpeg blob not null)"
+        ),
+        new list[sqlite.Value]
+    );
+    return ok(new Store { db: db });
+}
+
+fn open_store() -> result[Store[uses file.read, file.write]]
+    uses file.read("data/"), file.write("data/") {
+    return with_table(try sqlite.open("data/avatars.db"));
+}
+
+fn main() -> result[void] uses console, file.read("data/"), file.write("data/"), serve("8080") {
+    print("avatars on http://localhost:8080 (Ctrl-C stops)");
+    try web.serve_app("8080", 2, open_store, avatars_app());
+    print("stopped");
+    return ok();
+}
+
+# ---- tests ----
+
+# A PNG of one blue pixel.
+fn pixel() -> bytes {
+    match bytes.from_base64(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQsLkDAAHQAUFdWjC0AAAAAElFTkSuQmCC"
+    ) {
+        case ok(b) {
+            return b;
+        }
+        case err(_) {
+            return bytes.from_text("");
+        }
+    }
+}
+
+fn call(s: Store, method: str, path: str, body: bytes) -> http.BytesResponse {
+    return web.handle_bytes(avatars_app(), s, web.bytes_request(
+        web.request(method, path, ""),
+        body
+    ));
+}
+
+fn memory_store() -> Store {
+    let db = sqlite.open_memory();
+    match with_table(db) {
+        case ok(s) {
+            return s;
+        }
+        case err(_) {
+            return new Store { db: db };
+        }
+    }
+}
+
+fn content_type(r: http.BytesResponse) -> str {
+    for h in r.headers {
+        if h.name == "Content-Type" {
+            return h.value;
+        }
+    }
+    return "";
+}
+
+test "a PNG is stored as a JPEG and served as one" {
+    let s = memory_store();
+    let put = call(s, "PUT", "/users/ada/avatar", pixel());
+    expect_eq(put.status, 200);
+    expect_eq(bytes.to_text(put.body), ok("{\"format\":\"jpeg\",\"width\":1,\"height\":1}"));
+    let got = call(s, "GET", "/users/ada/avatar", bytes.from_text(""));
+    expect_eq(got.status, 200);
+    expect_eq(content_type(got), "image/jpeg");
+    expect_eq(image.image_info(got.body), ok(new image.ImageInfo { format: "jpeg", width: 1, height: 1 }));
+}
+
+test "what is not a JPEG or a PNG is refused with 415, a damaged picture with 422" {
+    let s = memory_store();
+    expect_eq(call(s, "PUT", "/users/ada/avatar", bytes.from_text("GIF89a")).status, 415);
+    expect_eq(call(s, "PUT", "/users/ada/avatar", slice(pixel(), 0, 40)).status, 422);
+    expect_eq(call(s, "GET", "/users/ada/avatar", bytes.from_text("")).status, 404);
+}

@@ -1142,17 +1142,18 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.http | clients `get`, `post`, `send`, `send_stream` (net); servers `serve`, `serve_workers` (serve); `*_bytes` forms |
 | std.collections | neighbors (an `Option`) and ranges of the ordered collections, set algebra, deque fronts, `_by(cmp)` orders |
 | std.fs | `info`, `list_dir`, `walk`, `read_bytes`, `each_line` (file.read); `append_file`, `write_bytes`, `make_dir` (file.write); `delete`, `rename` (file.delete) |
-| std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms): a program run to its end, no shell (process) |
+| std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms): a program run, no shell (process) |
 | std.bytes | text, ints, hex and base64 to and from `bytes`; `read_stdin`, `write_stdout` |
 | std.decimal | exact amounts: `parse_decimal`, arithmetic, `round_to`, `split_evenly`, ... |
 | std.bits | `bit_and`, `shift_left`, `parse_hex`, ... on the 64-bit form of an `int` |
 | std.math | `sqrt`, `pow`, `exp`, `log`, trigonometry; `floor`, `ceil`, `round` to `int` |
-| std.regex | `regex("...")` (checked by `vo check`), `parse_regex`, matching, `replace_matches` (`$1`), `split_on`: linear time |
-| std.sqlite | `open`, `open_readonly`, `open_memory` give a `Database[E]` with the file effects used (none in memory); `exec`, `query` (need `E`) with `sql("...")` (checked) and `?` parameters; `transaction`; `int_column` and other readers |
+| std.regex | `regex("...")` (checked), `parse_regex`, matching, `replace_matches` (`$1`), `split_on`: linear time |
+| std.sqlite | `open`, `open_readonly`, `open_memory` give a `Database[E]` (`E`: its file effects); `exec`, `query` with `sql("...")` (checked) and `?` parameters; `transaction`; `int_column`, ... |
 | std.crypto | `sha256`, `hmac_sha256`, `same_bytes` (constant time); `random_bytes(n)`, `hash_password` (entropy); `verify_password` |
-| std.tcp | TCP as `bytes`: `connect`, `connect_tls`, `start_tls` (net), `listen`, `accept` (serve); `write_all`, `read`, `read_until`, `close_conn` on a `Conn[E]` (need `E`); `timeout_ms` on every wait; `TcpError` |
+| std.tcp | TCP as `bytes`: `connect`, `connect_tls`, `start_tls` (net), `listen`, `accept` (serve); `write_all`, `read`, `read_until`, `close_conn` on a `Conn[E]`; `timeout_ms` per wait; `TcpError` |
 | std.option | `Option[T]` (`some`, `none`) for absence, `or_else`, `is_some`, `to_result` |
-| std.web | APIs over `serve_workers`: `web_app`, `on_get` (and other methods), `serve_app`, steps (`request_logs`, `request_metrics`), `metrics_route`, `health_routes`, `load_settings` |
+| std.web | APIs over `serve_workers`: `web_app`, `on_get` (etc.), `on_upload`, `bytes_reply`, `serve_app`, steps (`request_logs`, `request_metrics`), `metrics_route`, `health_routes`, `load_settings` |
+| std.image | `image_info`, `fit(b, max_w, max_h, "jpeg")`: uploads made small, upright, metadata-free |
 | std.log | JSON log records (`log`): `log_info(message, [field(name, v)])`, `log_warn`, `logged()` in tests; secret-like names redacted |
 | std.metrics | `counter`, `gauge`, `histogram`; `add_to`, `set_to`, `observe` (`log`); `metrics_text` |
 | std.security | access control for `std.web`: `policy(rules, ways, now)`, `rule(path, Access.signed_in)`, `secure`, ways `tokens`, `basic`, `browser(b)` (session cookie); `require_user` |

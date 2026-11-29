@@ -1,0 +1,22 @@
+# Spec 068 US3 and US4, served: a file sent as the request body to an on_upload route with a limit of
+# 5,000,000 bytes, kept on disk, and answered again with bytes_reply.
+import std.fs;
+import std.http;
+import std.web;
+
+fn put_file(n: int, r: http.BytesRequest, vars: map[str, str]) -> result[http.Response] uses file.write("data/") {
+    try fs.write_bytes("data/" + vars["id"], r.body);
+    return ok(web.json_reply(200, len(r.body)));
+}
+
+fn get_file(n: int, r: http.Request, vars: map[str, str]) -> result[http.Response] uses file.read("data/") {
+    return ok(web.bytes_reply(200, "application/octet-stream", try fs.read_bytes("data/" + vars["id"])));
+}
+
+fn main() -> result[void] uses console, file.read("data/"), file.write("data/"), serve("{vport}") {
+    let routes: list[web.Route[int, uses file.read, file.write]] = [web.on_upload("PUT", "/files/{id}", 5000000, put_file), web.on_request("GET", "/files/{id}", get_file)];
+    let setup: fn() -> result[int] = fn() => ok(0);
+    print("serving");
+    try web.serve_app("{vport}", 1, setup, web.web_app(routes));
+    return ok();
+}

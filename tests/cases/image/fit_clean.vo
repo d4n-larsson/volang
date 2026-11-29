@@ -1,0 +1,42 @@
+# Spec 068 US1 (SC-002): a result holds nothing of its input but the pixels. The photo carries a
+# position, a maker, a comment and a color profile; the PNG a text chunk and bytes after its end.
+# Fitted without scaling (a box larger than the picture), neither result contains any of the markers.
+import std.bytes;
+import std.fs;
+import std.image;
+
+fn found(hay: bytes, needle: str) -> bool {
+    let n = bytes.from_text(needle);
+    for i in 0..len(hay) - len(n) + 1 {
+        if hay[i] == n[0] and slice(hay, i, i + len(n)) == n {
+            return true;
+        }
+    }
+    return false;
+}
+
+fn main() -> result[void] uses console, file.read {
+    let markers = ["Exif", "ICC_PROFILE", "iCCP", "eXIf", "tEXt", "PLANTED"];
+    for name in ["photo_4000x3000_rot90_gps.jpg", "png_text_trailer.png", "png_exif_6.png"] {
+        let b = try fs.read_bytes(args()[0] + "/good/" + name);
+        var box = 16384;
+        if len(b) > 100000 {
+            set box = 600;
+        }
+        for output in ["jpeg", "png"] {
+            let r = try image.fit(b, box, box, output);
+            var inside = new list[str];
+            var before = new list[str];
+            for m in markers {
+                if found(b, m) {
+                    push(before, m);
+                }
+                if found(r, m) {
+                    push(inside, m);
+                }
+            }
+            print(format("{} as {}: input has [{}], result has [{}]", name, output, join(before, ", "), join(inside, ", ")));
+        }
+    }
+    return ok();
+}

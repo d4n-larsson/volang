@@ -345,6 +345,60 @@ posted and the cookies: keep it as secret as the database. Cookies of the applic
 `with_cookie(answer, cookie(name, value))`, with the same safe flags. The
 [secure-notes](../examples/secure-notes.md) example signs in programs and browsers under one table.
 
+## Files
+
+An operation's input is JSON or a form. A file is sent as the request body itself, to a route made by
+`on_upload`, which states the largest body it takes; the operation gets the request with the body as
+`bytes`. `bytes_reply` answers with bytes:
+
+```vo
+import std.bytes;
+import std.http;
+import std.web;
+
+fn put_file(n: int, r: http.BytesRequest, vars: map[str, str]) -> result[http.Response] {
+    return ok(web.json_reply(200, len(r.body)));
+}
+
+fn get_file(n: int, r: http.Request, vars: map[str, str]) -> result[http.Response] {
+    return ok(web.bytes_reply(200, "application/octet-stream", bytes.from_ints([0, 255, 254])));
+}
+
+fn main() uses console {
+    let app: web.App[int] = web.web_app([web.on_upload("PUT", "/files/{id}", 4, put_file), web.on_request("GET", "/files/{id}", get_file)]);
+    let put = web.request("PUT", "/files/7", "");
+    let stored = web.handle_bytes(app, 0, web.bytes_request(put, bytes.from_ints([255, 216, 255])));
+    print(str(stored.status));
+    let refused = web.handle_bytes(app, 0, web.bytes_request(put, bytes.from_ints([1, 2, 3, 4, 5])));
+    print(str(refused.status));
+    let got = web.handle_bytes(app, 0, web.bytes_request(web.request("GET", "/files/7", ""), bytes.from_text("")));
+    print(str(got.status) + " " + bytes.to_hex(got.body) + " " + got.headers[0].value);
+}
+```
+
+```output
+200
+413
+200 00fffe application/octet-stream
+```
+
+- The limit is 1 to 16,777,216 bytes, the server's cap on any request. A longer body is answered 413
+  and the operation does not run. Choose the limit for what the route stores; there is no default.
+- No content type is asked for or trusted. What the bytes are is for the operation to find out: for a
+  picture, `image.fit` ([std.image](standard-library.md#stdimage-pictures-from-users)) reads them and
+  returns a picture the service made itself, or an `err` that is answered 415 or 422.
+- Steps run around these routes as around the others, so access control and the request log apply.
+  A step sees the body as text when it is UTF-8 and as `""` otherwise. A body that is not UTF-8 sent
+  to any other route is answered 400.
+- `bytes_reply` adds `X-Content-Type-Options: nosniff`, so a browser shows the bytes as the type the
+  service states or not at all.
+- Tests call these routes with `handle_bytes` and `bytes_request`; `handle_request` is for text.
+- A browser sends a file with `fetch(url, { method: "PUT", body: file })`. Forms that post
+  `multipart/form-data` are not read.
+
+The [avatars](../examples/avatars.md) example takes a picture, keeps a 512-pixel JPEG of it in SQLite
+and serves it.
+
 ## Serving and testing
 
 `serve_app("8080", 4, open_db, app)` serves the application with four worker processes, each with the

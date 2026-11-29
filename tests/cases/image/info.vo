@@ -1,0 +1,21 @@
+# Spec 068 US2: what the header of each file of the set says, or why it is refused. The size is the
+# picture as shown: orientations 5 to 8 swap the sides of the stored 64 by 48 (or 48 by 64) picture.
+import std.fs;
+import std.image;
+
+fn main() -> result[void] uses console, file.read {
+    for kind in ["good", "bad"] {
+        let dir = args()[0] + "/" + kind;
+        for e in try fs.list_dir(dir) {
+            match image.image_info(try fs.read_bytes(dir + "/" + e.name)) {
+                case ok(i) {
+                    print(format("{} {} {} by {}", e.name, i.format, i.width, i.height));
+                }
+                case err(why) {
+                    print(e.name + " " + why);
+                }
+            }
+        }
+    }
+    return ok();
+}

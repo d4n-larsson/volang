@@ -1,0 +1,33 @@
+$ request POST /echo '"text"'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: 6
+
+"text"
+--- end
+$ request-raw POST /echo HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n\xff\xfe
+HTTP/1.1 400 Bad Request
+Content-Length: 0
+
+
+--- end
+$ request-raw POST /nowhere HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n\xff\xfe
+HTTP/1.1 400 Bad Request
+Content-Length: 0
+
+
+--- end
+$ request POST /echo '"again"'
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: 7
+
+"again"
+--- end
+$ signal TERM
+serving
+--- stderr
+POST /echo 200 0ms
+POST /echo 200 0ms
+{"time":"{time}","level":"info","message":"stopped","drain_s":30,"drained":0,"cut_off":0}
+--- exit 0

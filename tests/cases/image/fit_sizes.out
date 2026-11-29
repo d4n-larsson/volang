@@ -1,0 +1,23 @@
+photo, 3000 by 4000 as shown:
+512 by 512 -> 384 by 512
+1024 by 100 -> 75 by 100
+100000 by 1500 -> 1125 by 1500
+64 by 48:
+512 by 512 -> 64 by 48
+64 by 48 -> 64 by 48
+63 by 48 -> 63 by 47
+64 by 47 -> 63 by 47
+32 by 32 -> 32 by 24
+1 by 1 -> 1 by 1
+10 by 1000 -> 10 by 8
+1000 by 10 -> 13 by 10
+3 by 2 -> 3 by 2
+10000 by 3:
+100 by 100 -> 100 by 1
+9999 by 3 -> 9999 by 3
+1 by 1:
+1 by 1 -> 1 by 1
+wrong arguments:
+invalid: max_w and max_h must be at least 1
+invalid: max_w and max_h must be at least 1
+invalid: format `webp` is not `jpeg` or `png`

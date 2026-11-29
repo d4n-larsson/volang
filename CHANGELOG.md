@@ -6,6 +6,22 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **Pictures from users (spec 068).** New module `std.image`: `fit(b, max_w, max_h, "jpeg")` reads a
+  JPEG or a PNG and returns a new JPEG or PNG that fits the box: scaled down (never up), upright, and
+  with nothing of the upload but its pixels (no EXIF, position, comment, thumbnail or color profile);
+  `image_info(b)` gives the format and size from the header. Limits are fixed and checked before a
+  pixel is read (16,384 a side, 25,000,000 pixels, 256 MiB of working memory, outside `--max-memory`);
+  failures are `err`s of the kinds `unsupported_media`, `bad_image`, `image_too_large` and `invalid`.
+  Equal arguments give byte-identical results on every platform. `std.web` gets `on_upload(method,
+  pattern, max_bytes, op)`, a route whose body is bytes with a stated limit (413 above it),
+  `bytes_reply(status, content_type, body)`, and `handle_bytes` with `bytes_request` for tests; the
+  three image kinds answer 415, 422 and 422. `serve_app` behaves as before for every existing route,
+  including the 400 for a body that is not UTF-8. `Route` has a new field, `max_body` (0 unless made by
+  `on_upload`): a program that writes `new Route { ... }` itself adds `max_body: 0`
+  (`vo edit add-field`). Two libraries are built into the toolchain for this: Wuffs (the decoders;
+  Apache-2.0 or MIT) and stb_image_write (the encoders; public domain); the executable grows by about
+  210 KB. The reference stays within 15,000 tokens: two rows added to, five shortened (3 words fewer).
+  New example: `examples/avatars`.
 - **Recordings written by hand.** `vo test --replay` has always run a test on any well-formed
   recording; the guide now shows how to write one for an answer a real service rarely gives (a 503, a
   timeout, a body cut short). T0008 names the recording file instead of the program, the line at fault

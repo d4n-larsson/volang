@@ -1,0 +1,16 @@
+# The client: fetches a stored file as bytes and says what came back.
+import std.bytes;
+import std.http;
+
+fn main() -> result[void] uses console, net {
+    let r = try http.get_bytes("http://127.0.0.1:" + args()[0] + "/files/" + args()[1]);
+    var hs = "";
+    for h in r.headers {
+        if h.name != "Connection" {
+            set hs = hs + " [" + h.name + ": " + h.value + "]";
+        }
+    }
+    print(str(r.status) + hs);
+    print(str(len(r.body)) + " bytes, starting " + bytes.to_hex(slice(r.body, 0, min(8, len(r.body)))));
+    return ok();
+}

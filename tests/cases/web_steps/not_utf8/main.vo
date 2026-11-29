@@ -1,0 +1,20 @@
+# Spec 068 FR-016: a body that is not UTF-8, sent to a route whose body is text, is answered with the
+# bare 400 it always was, and no step runs for it (the log step writes one line per request it sees).
+import std.http;
+import std.web;
+
+record Text {
+    body: str;
+}
+
+fn echo(n: int, input: Text) -> result[http.Response] {
+    return ok(web.json_reply(200, input.body));
+}
+
+fn main() -> result[void] uses console, serve("{vport}") {
+    let routes: list[web.Route[int, uses console]] = [web.on_post("/echo", echo)];
+    let setup: fn() -> result[int] = fn() => ok(0);
+    print("serving");
+    try web.serve_app("{vport}", 1, setup, new web.App { routes: routes, steps: [web.log_requests(fn() => 0, web.to_stderr)], errors: new list[web.ErrorStatus] });
+    return ok();
+}

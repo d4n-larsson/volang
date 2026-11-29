@@ -1,0 +1,102 @@
+jpeg_1x1.jpg -> jpeg 1 by 1, 617 bytes, d5bb246c971409bf
+jpeg_1x1.jpg -> png 1 by 1, 69 bytes, 40f6b324affbf5bb
+jpeg_444.jpg -> jpeg 32 by 24, 735 bytes, c631af40a2808a1c
+jpeg_444.jpg -> png 32 by 24, 124 bytes, da40b3b9eb1080be
+jpeg_baseline.jpg -> jpeg 32 by 24, 732 bytes, 6909324c4bbd87e9
+jpeg_baseline.jpg -> png 32 by 24, 229 bytes, e68146045697bb8a
+jpeg_cmyk.jpg -> jpeg 32 by 24, 735 bytes, b9bf27a467963a99
+jpeg_cmyk.jpg -> png 32 by 24, 124 bytes, 1457adef90a51cbf
+jpeg_gray.jpg -> jpeg 32 by 24, 678 bytes, 454b52e246e43b4c
+jpeg_gray.jpg -> png 32 by 24, 124 bytes, 4f9bad2e1bd70ff6
+jpeg_progressive.jpg -> jpeg 32 by 24, 732 bytes, 6909324c4bbd87e9
+jpeg_progressive.jpg -> png 32 by 24, 229 bytes, e68146045697bb8a
+orient_1.jpg -> jpeg 32 by 24, 732 bytes, 6909324c4bbd87e9
+orient_1.jpg -> png 32 by 24, 229 bytes, e68146045697bb8a
+orient_2.jpg -> jpeg 32 by 24, 732 bytes, 9cb11b376ec73615
+orient_2.jpg -> png 32 by 24, 239 bytes, ca5e7fed03a02d32
+orient_3.jpg -> jpeg 32 by 24, 732 bytes, 9cb11b376ec73615
+orient_3.jpg -> png 32 by 24, 239 bytes, ca5e7fed03a02d32
+orient_4.jpg -> jpeg 32 by 24, 732 bytes, 6909324c4bbd87e9
+orient_4.jpg -> png 32 by 24, 229 bytes, e68146045697bb8a
+orient_5.jpg -> jpeg 32 by 24, 732 bytes, bca92face23e7b1e
+orient_5.jpg -> png 32 by 24, 242 bytes, fb033beaff2e62f9
+orient_6.jpg -> jpeg 32 by 24, 732 bytes, bca92face23e7b1e
+orient_6.jpg -> png 32 by 24, 242 bytes, fb033beaff2e62f9
+orient_7.jpg -> jpeg 32 by 24, 732 bytes, bca92face23e7b1e
+orient_7.jpg -> png 32 by 24, 245 bytes, 336f989428c7882d
+orient_8.jpg -> jpeg 32 by 24, 732 bytes, bca92face23e7b1e
+orient_8.jpg -> png 32 by 24, 245 bytes, 336f989428c7882d
+photo_4000x3000_rot90_gps.jpg -> jpeg 24 by 32, 717 bytes, 9de5b83abe3bf3d5
+photo_4000x3000_rot90_gps.jpg -> png 24 by 32, 135 bytes, 4fe4703ff8b20f19
+png_16bit_rgba.png -> jpeg 32 by 24, 723 bytes, 0dbacb7e4f148ee0
+png_16bit_rgba.png -> png 32 by 24, 123 bytes, 9b3c80be59cdce16
+png_1x1.png -> jpeg 1 by 1, 618 bytes, 7bcd320378fe2edf
+png_1x1.png -> png 1 by 1, 69 bytes, cf76030142ab347d
+png_animated.png -> jpeg 32 by 24, 735 bytes, b9bf27a467963a99
+png_animated.png -> png 32 by 24, 124 bytes, 1457adef90a51cbf
+png_exif_6.png -> jpeg 32 by 24, 735 bytes, b9bf27a467963a99
+png_exif_6.png -> png 32 by 24, 124 bytes, 1457adef90a51cbf
+png_gray.png -> jpeg 32 by 24, 678 bytes, 454b52e246e43b4c
+png_gray.png -> png 32 by 24, 124 bytes, 4f9bad2e1bd70ff6
+png_gray_alpha.png -> jpeg 32 by 24, 682 bytes, 8165dc2e151429b6
+png_gray_alpha.png -> png 32 by 24, 123 bytes, 226e56428e501b86
+png_interlaced.png -> jpeg 32 by 24, 735 bytes, b9bf27a467963a99
+png_interlaced.png -> png 32 by 24, 124 bytes, 1457adef90a51cbf
+png_palette.png -> jpeg 32 by 24, 735 bytes, b9bf27a467963a99
+png_palette.png -> png 32 by 24, 124 bytes, 1457adef90a51cbf
+png_palette_trns.png -> jpeg 32 by 24, 731 bytes, 49e7eeb9a61b827f
+png_palette_trns.png -> png 32 by 24, 126 bytes, 2c7c987c020a39b2
+png_rgb.png -> jpeg 32 by 24, 735 bytes, b9bf27a467963a99
+png_rgb.png -> png 32 by 24, 124 bytes, 1457adef90a51cbf
+png_rgba.png -> jpeg 32 by 24, 723 bytes, 0dbacb7e4f148ee0
+png_rgba.png -> png 32 by 24, 123 bytes, 9b3c80be59cdce16
+png_tall_10000x3.png -> jpeg 32 by 1, 625 bytes, 43042f0a5d607464
+png_tall_10000x3.png -> png 32 by 1, 77 bytes, 84deb584f698c308
+png_text_trailer.png -> jpeg 32 by 24, 735 bytes, b9bf27a467963a99
+png_text_trailer.png -> png 32 by 24, 124 bytes, 1457adef90a51cbf
+jpeg_12bit.jpg -> jpeg: unsupported_media: a JPEG of a kind that is not read (unsupported precision (12 bits)); send an ordinary JPEG or PNG
+jpeg_12bit.jpg -> png: unsupported_media: a JPEG of a kind that is not read (unsupported precision (12 bits)); send an ordinary JPEG or PNG
+jpeg_16385x10.jpg -> jpeg: image_too_large: 16385 by 10 pixels; at most 25000000 pixels and 16384 a side
+jpeg_16385x10.jpg -> png: image_too_large: 16385 by 10 pixels; at most 25000000 pixels and 16384 a side
+jpeg_60000x60000.jpg -> jpeg: image_too_large: 60000 by 60000 pixels; at most 25000000 pixels and 16384 a side
+jpeg_60000x60000.jpg -> png: image_too_large: 60000 by 60000 pixels; at most 25000000 pixels and 16384 a side
+jpeg_arithmetic.jpg -> jpeg: unsupported_media: a JPEG of a kind that is not read (unsupported arithmetic coding); send an ordinary JPEG or PNG
+jpeg_arithmetic.jpg -> png: unsupported_media: a JPEG of a kind that is not read (unsupported arithmetic coding); send an ordinary JPEG or PNG
+jpeg_byte_changed.jpg -> jpeg 32 by 24, 737 bytes, 303771ba204a8407
+jpeg_byte_changed.jpg -> png 32 by 24, 505 bytes, 9f7e6676c8b373bd
+jpeg_cut_at_half.jpg -> jpeg: bad_image: the JPEG is cut off or damaged (truncated input)
+jpeg_cut_at_half.jpg -> png: bad_image: the JPEG is cut off or damaged (truncated input)
+jpeg_cut_in_header.jpg -> jpeg: bad_image: the JPEG is cut off or damaged (truncated input)
+jpeg_cut_in_header.jpg -> png: bad_image: the JPEG is cut off or damaged (truncated input)
+other.avif -> jpeg: unsupported_media: the bytes are an AVIF image; send JPEG or PNG
+other.avif -> png: unsupported_media: the bytes are an AVIF image; send JPEG or PNG
+other.bmp -> jpeg: unsupported_media: the bytes are a BMP image; send JPEG or PNG
+other.bmp -> png: unsupported_media: the bytes are a BMP image; send JPEG or PNG
+other.gif -> jpeg: unsupported_media: the bytes are a GIF image; send JPEG or PNG
+other.gif -> png: unsupported_media: the bytes are a GIF image; send JPEG or PNG
+other.heic -> jpeg: unsupported_media: the bytes are a HEIC image; send JPEG or PNG
+other.heic -> png: unsupported_media: the bytes are a HEIC image; send JPEG or PNG
+other.pdf -> jpeg: unsupported_media: the bytes are a PDF document; send JPEG or PNG
+other.pdf -> png: unsupported_media: the bytes are a PDF document; send JPEG or PNG
+other.svg -> jpeg: unsupported_media: the bytes are an SVG or XML document; send JPEG or PNG
+other.svg -> png: unsupported_media: the bytes are an SVG or XML document; send JPEG or PNG
+other.tiff -> jpeg: unsupported_media: the bytes are a TIFF image; send JPEG or PNG
+other.tiff -> png: unsupported_media: the bytes are a TIFF image; send JPEG or PNG
+other.txt -> jpeg: unsupported_media: the bytes are not an image; send JPEG or PNG
+other.txt -> png: unsupported_media: the bytes are not an image; send JPEG or PNG
+other.webp -> jpeg: unsupported_media: the bytes are a WebP image; send JPEG or PNG
+other.webp -> png: unsupported_media: the bytes are a WebP image; send JPEG or PNG
+other_empty.bin -> jpeg: unsupported_media: the bytes are not an image; send JPEG or PNG
+other_empty.bin -> png: unsupported_media: the bytes are not an image; send JPEG or PNG
+png_5001x5000.png -> jpeg: image_too_large: 5001 by 5000 pixels; at most 25000000 pixels and 16384 a side
+png_5001x5000.png -> png: image_too_large: 5001 by 5000 pixels; at most 25000000 pixels and 16384 a side
+png_60000x60000.png -> jpeg: image_too_large: 60000 by 60000 pixels; at most 25000000 pixels and 16384 a side
+png_60000x60000.png -> png: image_too_large: 60000 by 60000 pixels; at most 25000000 pixels and 16384 a side
+png_6000x4000_16bit.png -> jpeg: image_too_large: 6000 by 4000 pixels need 275 MiB to read; at most 256 MiB
+png_6000x4000_16bit.png -> png: image_too_large: 6000 by 4000 pixels need 275 MiB to read; at most 256 MiB
+png_byte_changed.png -> jpeg: bad_image: the PNG is cut off or damaged (bad Huffman code length count)
+png_byte_changed.png -> png: bad_image: the PNG is cut off or damaged (bad Huffman code length count)
+png_cut_at_half.png -> jpeg: bad_image: the PNG is cut off or damaged (truncated input)
+png_cut_at_half.png -> png: bad_image: the PNG is cut off or damaged (truncated input)
+png_cut_in_header.png -> jpeg: bad_image: the PNG is cut off or damaged (truncated input)
+png_cut_in_header.png -> png: bad_image: the PNG is cut off or damaged (truncated input)

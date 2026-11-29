@@ -1,0 +1,25 @@
+upload:
+no bytes -> 200 [Content-Type: application/json] [Cache-Control: max-age=60] "0 bytes for 7 from nobody"
+999 bytes that are not text -> 200 [Content-Type: application/json] [Cache-Control: max-age=60] "999 bytes for 7 from nobody"
+1000 bytes -> 200 [Content-Type: application/json] [Cache-Control: max-age=60] "1000 bytes for 7 from nobody"
+1001 bytes -> 413 [Content-Type: application/problem+json] [Cache-Control: max-age=60] {"type":"about:blank","title":"Content Too Large","status":413,"detail":"the body is 1001 bytes; at most 1000"}
+text -> 200 [Content-Type: application/json] [Cache-Control: max-age=60] "5 bytes for 7 from nobody"
+a client's X-Identity -> 200 [Content-Type: application/json] [Cache-Control: max-age=60] "4 bytes for 7 from nobody"
+steps:
+no token -> 401 [Content-Type: application/problem+json] [WWW-Authenticate: Bearer] {"type":"about:blank","title":"Unauthorized","status":401,"detail":"missing credentials in Authorization"}
+token -> 200 [Content-Type: application/json] "4 bytes for 7 from ada"
+error kinds:
+unsupported_media -> 415 [Content-Type: application/problem+json] [Cache-Control: max-age=60] {"type":"about:blank","title":"Unsupported Media Type","status":415,"detail":"the bytes are a GIF image; send JPEG or PNG"}
+bad_image -> 422 [Content-Type: application/problem+json] [Cache-Control: max-age=60] {"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"the PNG is cut off or damaged"}
+image_too_large -> 422 [Content-Type: application/problem+json] [Cache-Control: max-age=60] {"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"9000 by 9000 pixels"}
+other routes:
+bytes to a text route -> 400 
+bytes to no route -> 400 
+text to a text route -> 200 [Content-Type: application/json] "hi"
+bytes answers:
+GET -> 200 [Content-Type: image/png] [X-Content-Type-Options: nosniff] [Cache-Control: max-age=60] bytes 89504e4700fffe
+HEAD -> 200 [Content-Type: image/png] [X-Content-Type-Options: nosniff] [Cache-Control: max-age=60] 
+a client's Vo-Body -> 200 [Content-Type: application/json] "aGk="
+through handle_request:
+200 plain text
+500 {"type":"about:blank","title":"Internal Server Error","status":500,"detail":"the answer is bytes: call handle_bytes"}

@@ -1,0 +1,57 @@
+$ request-raw PUT /files/small HTTP/1.1\r\nHost: x\r\nContent-Length: 8\r\n\r\n\xff\xd8\xff\x00\x01\x02\xfe\xfd
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: 1
+
+8
+--- end
+$ vo run get.vo -- {vport} small
+200 [Content-Type: application/octet-stream] [X-Content-Type-Options: nosniff] [Content-Length: 8]
+8 bytes, starting ffd8ff000102fefd
+--- stderr
+--- exit 0
+$ request-raw PUT /files/two HTTP/1.1\r\nHost: x\r\nContent-Length: 2000002\r\n\r\n\xff\xd8{bytes:2000000}
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: 7
+
+2000002
+--- end
+$ vo run get.vo -- {vport} two
+200 [Content-Type: application/octet-stream] [X-Content-Type-Options: nosniff] [Content-Length: 2000002]
+2000002 bytes, starting ffd8616161616161
+--- stderr
+--- exit 0
+$ request-raw PUT /files/six HTTP/1.1\r\nHost: x\r\nContent-Length: 6000002\r\n\r\n\xff\xd8{bytes:6000000}
+HTTP/1.1 413 Content Too Large
+Content-Type: application/problem+json
+Content-Length: 117
+
+{"type":"about:blank","title":"Content Too Large","status":413,"detail":"the body is 6000002 bytes; at most 5000000"}
+--- end
+$ request-raw PUT /files/huge HTTP/1.1\r\nHost: x\r\nContent-Length: 100000000\r\n\r\n\xff\xd8{bytes:1000}
+HTTP/1.1 413 Content Too Large
+Content-Length: 0
+Connection: close
+
+
+--- end
+$ request GET /files/six
+HTTP/1.1 500 Internal Server Error
+Content-Type: application/problem+json
+Content-Length: 67
+
+{"type":"about:blank","title":"Internal Server Error","status":500}
+--- end
+$ request-raw PUT /files/again HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\n\r\n\xff\xd8\xff
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: 1
+
+3
+--- end
+$ signal TERM
+serving
+--- stderr
+{"time":"{time}","level":"info","message":"stopped","drain_s":30,"drained":0,"cut_off":0}
+--- exit 0

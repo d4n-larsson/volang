@@ -54,7 +54,7 @@ def main():
             sibling = os.path.join(d, mod.replace(".", "/") + ".vo")
             if os.path.exists(sibling):
                 text += open(sibling, encoding="utf-8", errors="replace").read()
-        if NEW_SYNTAX.search(text):
+        if NEW_SYNTAX.search(text) or "import std.image;" in text:  # (spec 068: a module the old build lacks)
             skipped += 1
             continue
         with tempfile.TemporaryDirectory() as tmp:

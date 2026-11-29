@@ -1,0 +1,13 @@
+# vo effects record: update with `vo effects --update`
+main.vo:avatars_app pure
+main.vo:call pure
+main.vo:content_type pure
+main.vo:get_avatar uses E
+main.vo:main uses console, file.read("data/"), file.write("data/"), serve("8080")
+main.vo:memory_store pure
+main.vo:open_store uses file.read("data/"), file.write("data/")
+main.vo:pixel pure
+main.vo:put_avatar uses E
+main.vo:test "a PNG is stored as a JPEG and served as one" pure
+main.vo:test "what is not a JPEG or a PNG is refused with 415, a damaged picture with 422" pure
+main.vo:with_table uses E

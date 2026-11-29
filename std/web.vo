@@ -7,9 +7,12 @@
 # header (`@header("Name")`) or else the query parameter of their name; input that does not fit (types,
 # missing fields, field limits) is answered 400 or 422 and the operation does not run.
 # Errors are `err("kind: detail")`: bad_request 400, unauthorized 401, forbidden 403, not_found 404,
-# conflict 409, gone 410, unprocessable 422, and the kinds in App.errors; any other err is 500. An operation
+# conflict 409, gone 410, unprocessable 422, std.image's unsupported_media 415, bad_image 422 and
+# image_too_large 422, and the kinds in App.errors; any other err is 500. An operation
 # that fails with its own error type (a variant) is wrapped with typed(op, answer), answer mapping each
 # error to a Problem: one function with a match, so the checker sees every case has a status.
+# Files: a route made by on_upload gets the request body as bytes, up to the size it states, and
+# bytes_reply answers with bytes; tests call such routes with handle_bytes and bytes_request.
 import std.bytes;
 import std.fs;
 import std.http;
@@ -47,6 +50,8 @@ export record Route[C, E: effects] {
     segments: list[str];
     # The operation with its input binding: the context, the request, the path variables.
     run: fn(C, http.Request, map[str, str]) -> result[http.Response] uses E;
+    # 0: the body is text. Otherwise the route was made by on_upload: the body is bytes, at most this many.
+    max_body: int;
 }
 
 # A step around requests: run(ctx, request, next) answers, calling next(request) for the rest of the chain or not.
@@ -149,7 +154,8 @@ fn route[C, I: json, E: effects](
         method: method,
         pattern: pattern,
         segments: split(slice(pattern, 1, len(pattern)), "/"),
-        run: run
+        run: run,
+        max_body: 0
     };
 }
 
@@ -177,6 +183,25 @@ export fn created[T: json](location: str, v: T) -> http.Response {
 #     no_content().status is 204
 export fn no_content() -> http.Response {
     return new http.Response { status: 204, headers: new list[http.Header], body: "" };
+}
+
+# An answer whose body is these bytes, with their Content-Type and `X-Content-Type-Options: nosniff`
+# (a browser shows them as that type or not at all). Until it is sent the Response holds the bytes as
+# base64 text, marked by the header `Vo-Body: base64`, which is never sent: a step may change the
+# status and the headers and leaves the body. Tests read the bytes with handle_bytes.
+#     bytes_reply(200, "image/png", bytes.from_ints([137, 80])).body is "iVA="
+export fn bytes_reply(status: int, content_type: str, body: bytes) -> http.Response {
+    # ponytail: base64 between the operation and handle_bytes, so that no step sees a str that is not
+    # UTF-8; a bytes body in Response itself if services serve large files through steps
+    return new http.Response {
+        status: status,
+        headers: [
+            new http.Header { name: "Content-Type", value: content_type },
+            new http.Header { name: "X-Content-Type-Options", value: "nosniff" },
+            new http.Header { name: "Vo-Body", value: "base64" }
+        ],
+        body: bytes.to_base64(body)
+    };
 }
 
 # What a typed operation's error is answered with (typed): the status and the problem's detail.
@@ -218,26 +243,105 @@ export fn error_status(kind: str, status: int) -> ErrorStatus {
 # The application's answer to one request (steps, routing, input, the operation, errors): what serve_app sends, and what tests check.
 #     handle_request(new App[int] { routes: new list[Route[int]], steps: new list[Step[int]], errors: new list[ErrorStatus] }, 0, request("GET", "/", "")).status is 404
 export fn handle_request[C, E: effects](app: App[C, uses E], ctx: C, r: http.Request) -> http.Response uses E {
-    let whole: fn(http.Request) -> http.Response uses E = fn(req) => chain(app, ctx, 0, req);
-    match __serve_call(whole, without_header(r, "X-Identity")) {
-        case ok(resp) {
-            return without_route(resp);
+    let out = handle_bytes(app, ctx, bytes_request(r, bytes.from_text(r.body)));
+    match bytes.to_text(out.body) {
+        case ok(text) {
+            return new http.Response { status: out.status, headers: out.headers, body: text };
         }
         case err(_) {
-            return problem(500, "", new list[json.Json]);
+            return problem(500, "the answer is bytes: call handle_bytes", new list[json.Json]);
         }
     }
 }
 
-fn chain[C, E: effects](app: App[C, uses E], ctx: C, i: int, r: http.Request) -> http.Response uses E {
+# The application's answer to one request whose body may be any bytes, with the answer's body as bytes:
+# handle_request for routes made by on_upload and answers made by bytes_reply, and what serve_app sends.
+# A body that is not UTF-8 reaches only an on_upload route (steps see "" as the body then); for any
+# other route it is answered 400 and no step runs.
+#     handle_bytes(new App[int] { routes: new list[Route[int]], steps: new list[Step[int]], errors: new list[ErrorStatus] }, 0, bytes_request(request("GET", "/", ""), bytes.from_ints([255]))).status is 400
+export fn handle_bytes[C, E: effects](app: App[C, uses E], ctx: C, r: http.BytesRequest) -> http.BytesResponse uses E {
+    var body = "";
+    var text = true;
+    match bytes.to_text(r.body) {
+        case ok(t) {
+            set body = t;
+        }
+        case err(_) {
+            set text = false;
+        }
+    }
+    if not text and not upload_at(app.routes, r.method, r.path) {
+        return new http.BytesResponse { status: 400, headers: new list[http.Header], body: bytes.from_text("") };
+    }
+    let req = new http.Request { method: r.method, path: r.path, query: r.query, headers: r.headers, body: body };
+    let is_text = text;
+    let whole: fn(http.Request) -> http.Response uses E = fn(q) => chain(app, ctx, 0, q, r.body, is_text);
+    match __serve_call(whole, without_header(without_header(req, "X-Identity"), "Vo-Body")) {
+        case ok(resp) {
+            return sent(without_route(resp));
+        }
+        case err(_) {
+            return sent(problem(500, "", new list[json.Json]));
+        }
+    }
+}
+
+fn sent(r: http.Response) -> http.BytesResponse {
+    # The answer as it leaves: a bytes_reply's body decoded and its mark removed.
+    var marked = false;
+    let headers = new list[http.Header];
+    for h in r.headers {
+        if lower(h.name) == "vo-body" {
+            set marked = true;
+        } else {
+            push(headers, h);
+        }
+    }
+    if not marked {
+        return new http.BytesResponse { status: r.status, headers: headers, body: bytes.from_text(r.body) };
+    }
+    match bytes.from_base64(r.body) {
+        case ok(b) {
+            return new http.BytesResponse { status: r.status, headers: headers, body: b };
+        }
+        case err(_) {
+            # a step replaced the body of a bytes_reply and left its mark
+            return sent(problem(500, "", new list[json.Json]));
+        }
+    }
+}
+
+fn upload_at[C, E: effects](routes: list[Route[C, uses E]], method: str, path: str) -> bool {
+    # Whether the route dispatch would choose for this method and path is one made by on_upload.
+    let segs = split(slice(path, 1, len(path)), "/");
+    var best = -1;
+    for i, rt in routes {
+        if rt.method != if_head(method) {
+            continue;
+        }
+        match match_path(rt.segments, segs) {
+            case ok(_) {
+                if best < 0 or more_specific(rt.segments, routes[best].segments) {
+                    set best = i;
+                }
+            }
+            case err(_) {
+            }
+        }
+    }
+    return best >= 0 and routes[best].max_body != 0;
+}
+
+fn chain[C, E: effects](app: App[C, uses E], ctx: C, i: int, r: http.Request, upload: bytes, text: bool) -> http.Response uses E {
+    # upload: the request's body as it arrived; text: whether it is UTF-8 (then r.body is it)
     if i == len(app.steps) {
-        return dispatch(app, ctx, r);
+        return dispatch(app, ctx, r, upload, text);
     }
     let s = app.steps[i];
     if not under(r.path, s.prefix) {
-        return chain(app, ctx, i + 1, r);
+        return chain(app, ctx, i + 1, r, upload, text);
     }
-    return s.run(ctx, r, fn(next) => chain(app, ctx, i + 1, next));
+    return s.run(ctx, r, fn(next) => chain(app, ctx, i + 1, next, upload, text));
 }
 
 fn under(path: str, prefix: str) -> bool {
@@ -247,7 +351,7 @@ fn under(path: str, prefix: str) -> bool {
     return path == prefix or (len(path) > len(prefix) and slice(path, 0, len(prefix)) == prefix and slice(path, len(prefix), len(prefix) + 1) == "/");
 }
 
-fn dispatch[C, E: effects](app: App[C, uses E], ctx: C, r: http.Request) -> http.Response uses E {
+fn dispatch[C, E: effects](app: App[C, uses E], ctx: C, r: http.Request, upload: bytes, text: bool) -> http.Response uses E {
     let segs = split(slice(r.path, 1, len(r.path)), "/");
     let method = if_head(r.method);
     var best = -1;
@@ -291,7 +395,22 @@ fn dispatch[C, E: effects](app: App[C, uses E], ctx: C, r: http.Request) -> http
         push(resp.headers, new http.Header { name: "Allow", value: allow });
         return resp;
     }
-    let answered = answer_of(app, app.routes[best].run(ctx, r, best_vars));
+    let rt = app.routes[best];
+    var given = r;
+    if rt.max_body != 0 {
+        if rt.max_body < 0 or rt.max_body > 16777216 {
+            return error_answer(app.errors, "route `" + rt.method + " " + rt.pattern + "`: the largest body must be 1 to 16777216 bytes");
+        }
+        if len(upload) > rt.max_body {
+            return problem(413, "the body is " + str(len(upload)) + " bytes; at most " + str(rt.max_body), new list[json.Json]);
+        }
+        # (the bytes as they are, for on_upload's wrapper only: it makes them bytes again)
+        set given = new http.Request { method: r.method, path: r.path, query: r.query, headers: r.headers, body: __raw_text(upload) };
+    } else if not text {
+        # a step moved the request to a route whose body is text
+        return new http.Response { status: 400, headers: new list[http.Header], body: "" };
+    }
+    let answered = answer_of(app, rt.run(ctx, given, best_vars));
     # spec 055: steps see the pattern that answered (Vo-Route; serve_app does not send it)
     let headers = slice(answered.headers, 0, len(answered.headers));
     push(headers, new http.Header { name: "Vo-Route", value: app.routes[best].pattern });
@@ -393,9 +512,12 @@ fn error_answer(errors: list[ErrorStatus], e: str) -> http.Response {
             "not_found",
             "conflict",
             "gone",
-            "unprocessable"
+            "unprocessable",
+            "unsupported_media",
+            "bad_image",
+            "image_too_large"
         ];
-        let statuses = [400, 401, 403, 404, 409, 410, 422];
+        let statuses = [400, 401, 403, 404, 409, 410, 422, 415, 422, 422];
         for i in 0..len(kinds) {
             if kinds[i] == kind {
                 return problem(statuses[i], detail, new list[json.Json]);
@@ -779,7 +901,7 @@ export fn serve_app[C, E: effects, F: effects](
     app: App[C, uses E]
 ) -> result[void] uses serve, E, F {
     try check_routes(app.routes);
-    return http.serve_workers(address, workers, setup, fn(ctx, r) => without_vo_error(handle_request(app, ctx, r)));
+    return http.serve_workers_bytes(address, workers, setup, fn(ctx, r) => without_vo_error(handle_bytes(app, ctx, r)));
 }
 
 fn check_routes[C, E: effects](routes: list[Route[C, uses E]]) -> result[void] {
@@ -787,6 +909,9 @@ fn check_routes[C, E: effects](routes: list[Route[C, uses E]]) -> result[void] {
     for i, a in routes {
         if len(a.pattern) == 0 or slice(a.pattern, 0, 1) != "/" {
             return err("route `" + a.pattern + "` does not start with /");
+        }
+        if a.max_body < 0 or a.max_body > 16777216 {
+            return err("route `" + a.method + " " + a.pattern + "`: the largest body must be 1 to 16777216 bytes");
         }
         for j in 0..i {
             let b = routes[j];
@@ -832,14 +957,14 @@ fn without_route(r: http.Response) -> http.Response {
     return new http.Response { status: r.status, headers: headers, body: r.body };
 }
 
-fn without_vo_error(r: http.Response) -> http.Response {
+fn without_vo_error(r: http.BytesResponse) -> http.BytesResponse {
     let headers = new list[http.Header];
     for h in r.headers {
         if h.name != "Vo-Error" {
             push(headers, h);
         }
     }
-    return new http.Response { status: r.status, headers: headers, body: r.body };
+    return new http.BytesResponse { status: r.status, headers: headers, body: r.body };
 }
 
 # Settings of type T: the JSON object in file (when there is one), then for each field the environment variable PREFIX_FIELD (upper case) instead; checked as from_json checks: defaults from @default, limits, every problem in one err.
@@ -1296,6 +1421,12 @@ export fn request(method: str, path: str, body: str) -> http.Request {
     return new http.Request { method: method, path: p, query: q, headers: headers, body: body };
 }
 
+# The request r with these bytes as its body, for handle_bytes: a file sent to an on_upload route.
+#     bytes_request(request("PUT", "/users/7/avatar", ""), bytes.from_ints([255, 216])).body[0] is 255
+export fn bytes_request(r: http.Request, body: bytes) -> http.BytesRequest {
+    return new http.BytesRequest { method: r.method, path: r.path, query: r.query, headers: r.headers, body: body };
+}
+
 # The request with one more header.
 #     len(with_header(request("GET", "/", ""), "X-Api-Key", "k").headers) is 1
 export fn with_header(r: http.Request, name: str, value: str) -> http.Request {
@@ -1325,6 +1456,44 @@ export fn on_request[C, E: effects](
         method: method,
         pattern: pattern,
         segments: split(slice(pattern, 1, len(pattern)), "/"),
-        run: op
+        run: op,
+        max_body: 0
+    };
+}
+
+# A route that receives a file: the request body as bytes, whatever they are, at most max_bytes of them
+# (1 to 16777216; a longer body is answered 413 and op does not run). op gets the request as the steps
+# left it, with the bytes as its body, and the path variables. No content type is asked for or trusted:
+# what the bytes are is for op to find out (std.image.fit for a picture).
+#     let op: fn(int, BytesRequest, map[str, str]) -> result[Response] = fn(n, r, vars) => ok(new Response { status: 204, headers: new list[Header], body: "" }); on_upload("PUT", "/users/{id}/avatar", 5000000, op).max_body is 5000000
+export fn on_upload[C, E: effects](
+    method: str,
+    pattern: str,
+    max_bytes: int,
+    op: fn(C, http.BytesRequest, map[str, str]) -> result[http.Response] uses E
+) -> Route[C, uses E] {
+    # dispatch hands the bytes over in the request's body, unchecked; they are bytes again before op sees them
+    let run: fn(C, http.Request, map[str, str]) -> result[http.Response] uses E = fn(ctx, r, vars) => op(
+        ctx,
+        new http.BytesRequest {
+            method: r.method,
+            path: r.path,
+            query: r.query,
+            headers: r.headers,
+            body: __bytes_of_text(r.body)
+        },
+        vars
+    );
+    var limit = max_bytes;
+    if limit < 1 {
+        # (0 would read as a text route: kept as a limit that check_routes and dispatch refuse)
+        set limit = -1;
+    }
+    return new Route {
+        method: method,
+        pattern: pattern,
+        segments: split(slice(pattern, 1, len(pattern)), "/"),
+        run: run,
+        max_body: limit
     };
 }

@@ -1,0 +1,6 @@
+start vo run main.vo
+request POST /echo '"text"'
+request-raw POST /echo HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n\xff\xfe
+request-raw POST /nowhere HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n\xff\xfe
+request POST /echo '"again"'
+signal TERM

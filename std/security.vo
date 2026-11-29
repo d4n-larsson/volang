@@ -862,7 +862,7 @@ export fn sign_in_route[C, E: effects](
         });
         return ok(web.json_reply(200, new SignedIn { token: token, expires: now / 1000 + lifetime_s }));
     };
-    return new web.Route { method: "POST", pattern: pattern, segments: segments(pattern), run: run };
+    return new web.Route { method: "POST", pattern: pattern, segments: segments(pattern), run: run, max_body: 0 };
 }
 
 # ---- browsers ----
@@ -1043,7 +1043,7 @@ export fn browser_routes[C, E: effects](b: Browser[C, uses E], p: Policy[C, uses
 }
 
 fn at_path[C, E: effects](rt: web.Route[C, uses E], path: str) -> web.Route[C, uses E] {
-    return new web.Route { method: rt.method, pattern: path, segments: segments(path), run: rt.run };
+    return new web.Route { method: rt.method, pattern: path, segments: segments(path), run: rt.run, max_body: rt.max_body };
 }
 
 fn sign_in_form[C, E: effects](b: Browser[C, uses E], p: Policy[C, uses E], ctx: C, f: SignInForm) -> result[http.Response] uses E {

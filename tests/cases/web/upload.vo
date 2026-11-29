@@ -1,0 +1,118 @@
+# Spec 068 US3 and US4: a route made by on_upload gets the request body as bytes, up to its limit,
+# inside the application's steps and error kinds; bytes_reply answers with bytes. All through
+# handle_bytes, without a network.
+import std.bytes;
+import std.http;
+import std.web;
+
+fn put_file(n: int, r: http.BytesRequest, vars: map[str, str]) -> result[http.Response] {
+    var who = "nobody";
+    for h in r.headers {
+        if h.name == "X-Identity" {
+            set who = h.value;
+        }
+    }
+    if len(r.body) > 0 and r.body[0] == 1 {
+        return err("unsupported_media: the bytes are a GIF image; send JPEG or PNG");
+    }
+    if len(r.body) > 0 and r.body[0] == 2 {
+        return err("bad_image: the PNG is cut off or damaged");
+    }
+    if len(r.body) > 0 and r.body[0] == 3 {
+        return err("image_too_large: 9000 by 9000 pixels");
+    }
+    return ok(web.json_reply(200, format("{} bytes for {} from {}", len(r.body), vars["id"], who)));
+}
+
+fn get_file(n: int, r: http.Request, vars: map[str, str]) -> result[http.Response] {
+    if vars["id"] == "text" {
+        return ok(web.bytes_reply(200, "text/plain", bytes.from_text("plain text")));
+    }
+    return ok(web.bytes_reply(200, "image/png", bytes.from_ints([137, 80, 78, 71, 0, 255, 254])));
+}
+
+record Text {
+    body: str;
+}
+
+fn echo(n: int, input: Text) -> result[http.Response] {
+    return ok(web.json_reply(200, input.body));
+}
+
+fn token_ok(n: int, token: str) -> result[str] {
+    if token == "secret" {
+        return ok("ada");
+    }
+    return err("unknown token");
+}
+
+fn cached(n: int, r: http.Request, next: fn(http.Request) -> http.Response uses console) -> http.Response uses console {
+    let resp = next(r);
+    push(resp.headers, new http.Header { name: "Cache-Control", value: "max-age=60" });
+    return resp;
+}
+
+fn app() -> web.App[int, uses console] {
+    let routes: list[web.Route[int, uses console]] = [web.on_upload("PUT", "/files/{id}", 1000, put_file), web.on_upload("PUT", "/private/{id}", 1000, put_file), web.on_request("GET", "/files/{id}", get_file), web.on_post("/echo", echo)];
+    return new web.App { routes: routes, steps: [web.log_requests(fn() => 0, web.to_stderr), new web.Step { prefix: "/files", run: cached }, web.bearer_auth("/private", token_ok)], errors: new list[web.ErrorStatus] };
+}
+
+fn filled(n: int, b: int) -> bytes {
+    let xs = new list[int];
+    for _ in 0..n {
+        push(xs, b);
+    }
+    return bytes.from_ints(xs);
+}
+
+fn show(label: str, r: http.BytesRequest) uses console {
+    let resp = web.handle_bytes(app(), 0, r);
+    var hs = "";
+    for h in resp.headers {
+        set hs = hs + " [" + h.name + ": " + h.value + "]";
+    }
+    var body = "";
+    match bytes.to_text(resp.body) {
+        case ok(t) {
+            set body = t;
+        }
+        case err(_) {
+            set body = "bytes " + bytes.to_hex(resp.body);
+        }
+    }
+    print(label + " -> " + str(resp.status) + hs + " " + body);
+}
+
+fn put(path: str, body: bytes) -> http.BytesRequest {
+    return web.bytes_request(web.request("PUT", path, ""), body);
+}
+
+fn main() uses console {
+    print("upload:");
+    show("no bytes", put("/files/7", filled(0, 255)));
+    show("999 bytes that are not text", put("/files/7", filled(999, 255)));
+    show("1000 bytes", put("/files/7", filled(1000, 255)));
+    show("1001 bytes", put("/files/7", filled(1001, 255)));
+    show("text", put("/files/7", bytes.from_text("hello")));
+    show("a client's X-Identity", web.bytes_request(web.with_header(web.request("PUT", "/files/7", ""), "X-Identity", "root"), filled(4, 255)));
+    print("steps:");
+    show("no token", put("/private/7", filled(4, 255)));
+    show("token", web.bytes_request(web.with_header(web.request("PUT", "/private/7", ""), "Authorization", "Bearer secret"), filled(4, 255)));
+    print("error kinds:");
+    show("unsupported_media", put("/files/7", filled(4, 1)));
+    show("bad_image", put("/files/7", filled(4, 2)));
+    show("image_too_large", put("/files/7", filled(4, 3)));
+    print("other routes:");
+    show("bytes to a text route", web.bytes_request(web.request("POST", "/echo", ""), filled(4, 255)));
+    show("bytes to no route", web.bytes_request(web.request("POST", "/nowhere", ""), filled(4, 255)));
+    show("text to a text route", web.bytes_request(web.request("POST", "/echo", "\"hi\""), bytes.from_text("\"hi\"")));
+    print("bytes answers:");
+    show("GET", web.bytes_request(web.request("GET", "/files/7", ""), filled(0, 0)));
+    show("HEAD", web.bytes_request(web.request("HEAD", "/files/7", ""), filled(0, 0)));
+    show("a client's Vo-Body", web.bytes_request(web.with_header(web.request("POST", "/echo", "\"aGk=\""), "Vo-Body", "base64"), bytes.from_text("\"aGk=\"")));
+    print("through handle_request:");
+    let text = web.handle_request(app(), 0, web.request("GET", "/files/text", ""));
+    print(str(text.status) + " " + text.body);
+    let png = web.handle_request(app(), 0, web.request("GET", "/files/7", ""));
+    print(str(png.status) + " " + png.body);
+}

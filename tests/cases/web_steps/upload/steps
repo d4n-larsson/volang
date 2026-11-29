@@ -1,0 +1,11 @@
+mkdir data
+start vo run main.vo
+request-raw PUT /files/small HTTP/1.1\r\nHost: x\r\nContent-Length: 8\r\n\r\n\xff\xd8\xff\x00\x01\x02\xfe\xfd
+vo run get.vo -- {vport} small
+request-raw PUT /files/two HTTP/1.1\r\nHost: x\r\nContent-Length: 2000002\r\n\r\n\xff\xd8{bytes:2000000}
+vo run get.vo -- {vport} two
+request-raw PUT /files/six HTTP/1.1\r\nHost: x\r\nContent-Length: 6000002\r\n\r\n\xff\xd8{bytes:6000000}
+request-raw PUT /files/huge HTTP/1.1\r\nHost: x\r\nContent-Length: 100000000\r\n\r\n\xff\xd8{bytes:1000}
+request GET /files/six
+request-raw PUT /files/again HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\n\r\n\xff\xd8\xff
+signal TERM

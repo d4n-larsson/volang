@@ -26,6 +26,7 @@ cases() {
     map_keys) echo "map_keys check bytes generic prop tasks test fmt doc" ;; # spec 033
     build) echo "build cli run replay packages" ;; # spec 034
     crypto) echo "crypto effects effect_sets replay tasks doc" ;; # spec 035
+    image) echo "image doc" ;; # spec 068
     mcp) echo "cli query" ;; # spec 036
     grammars) echo "lex" ;; # spec 037
     lsp) echo "cli query edit fmt" ;; # spec 038
@@ -80,6 +81,7 @@ scripts() { # one per line, with arguments
     map_keys) printf '%s\n' catalog.py apply_fixes.py ref_examples.py doc_conformance.py ;; # spec 033
     build) printf '%s\n' catalog.py ref_examples.py build_examples.py ;; # spec 034
     crypto) printf '%s\n' catalog.py ref_examples.py doc_conformance.py crypto_vectors.py ;; # spec 035
+    image) printf '%s\n' doc_conformance.py std_names.py image_check.py "image_fuzz.py --count 2000" ;; # spec 068
     mcp) printf '%s\n' catalog.py ref_examples.py mcp.py ;; # spec 036
     grammars) echo grammars.py ;; # spec 037
     lsp) printf '%s\n' lsp.py mcp.py ;; # spec 038
@@ -139,6 +141,7 @@ area_of() {
     src/rt_map.c|tests/map_keys_bench.py) echo map_keys ;; # spec 033
     src/build.c|tests/build_examples.py) echo build ;; # spec 034
     src/crypto.c|src/sha256.c|std/crypto.vo|tests/crypto_vectors.py) echo crypto ;; # spec 035
+    src/image.c|src/image.h|src/image_wuffs.c|src/image_stbw.c|std/image.vo|third_party/wuffs/*|third_party/stb/*|tests/image_*.py|tools/make_test_images.py) echo image ;; # spec 068
     src/mcp.c|tests/mcp.py) echo mcp lsp ;; # spec 036 (the JSON reader is shared with vo lsp)
     src/lsp.c|src/jsonrpc.c|tests/lsp.py) echo lsp ;; # spec 038
     src/tcp.c|src/tls.c|src/net.c|std/tcp.vo|tests/tcp.py|tests/tcp_server.py) echo tcp ;; # spec 039
@@ -203,7 +206,7 @@ for a in $areas; do
     dir:*) dirs="$dirs ${a#dir:}"; continue ;;
     esac
     c=$(cases "$a")
-    if [ -z "$c" ]; then echo "quick: unknown area $a (known: imports lambdas match math format regex sqlite structure serve_workers web effects const typed_errors map_keys build crypto bytes float json text time random collections http fs front query testing tasks trace packages docs cli tcp stream bits decimal web_security iteration workers zones recorded spec)"; exit 2; fi
+    if [ -z "$c" ]; then echo "quick: unknown area $a (known: imports lambdas match math format regex sqlite structure serve_workers web effects const typed_errors map_keys build crypto image bytes float json text time random collections http fs front query testing tasks trace packages docs cli tcp stream bits decimal web_security iteration workers zones recorded spec)"; exit 2; fi
     dirs="$dirs $c"; scr="$scr
 $(scripts "$a")"; tgt="$tgt $(targets "$a")"
 done

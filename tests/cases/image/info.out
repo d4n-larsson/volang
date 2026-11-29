@@ -1,0 +1,51 @@
+jpeg_1x1.jpg jpeg 1 by 1
+jpeg_444.jpg jpeg 64 by 48
+jpeg_baseline.jpg jpeg 64 by 48
+jpeg_cmyk.jpg jpeg 64 by 48
+jpeg_gray.jpg jpeg 64 by 48
+jpeg_progressive.jpg jpeg 64 by 48
+orient_1.jpg jpeg 64 by 48
+orient_2.jpg jpeg 64 by 48
+orient_3.jpg jpeg 64 by 48
+orient_4.jpg jpeg 64 by 48
+orient_5.jpg jpeg 64 by 48
+orient_6.jpg jpeg 64 by 48
+orient_7.jpg jpeg 64 by 48
+orient_8.jpg jpeg 64 by 48
+photo_4000x3000_rot90_gps.jpg jpeg 3000 by 4000
+png_16bit_rgba.png png 64 by 48
+png_1x1.png png 1 by 1
+png_animated.png png 64 by 48
+png_exif_6.png png 64 by 48
+png_gray.png png 64 by 48
+png_gray_alpha.png png 64 by 48
+png_interlaced.png png 64 by 48
+png_palette.png png 64 by 48
+png_palette_trns.png png 64 by 48
+png_rgb.png png 64 by 48
+png_rgba.png png 64 by 48
+png_tall_10000x3.png png 10000 by 3
+png_text_trailer.png png 64 by 48
+jpeg_12bit.jpg unsupported_media: a JPEG of a kind that is not read (unsupported precision (12 bits)); send an ordinary JPEG or PNG
+jpeg_16385x10.jpg image_too_large: 16385 by 10 pixels; at most 25000000 pixels and 16384 a side
+jpeg_60000x60000.jpg image_too_large: 60000 by 60000 pixels; at most 25000000 pixels and 16384 a side
+jpeg_arithmetic.jpg unsupported_media: a JPEG of a kind that is not read (unsupported arithmetic coding); send an ordinary JPEG or PNG
+jpeg_byte_changed.jpg jpeg 64 by 48
+jpeg_cut_at_half.jpg jpeg 64 by 48
+jpeg_cut_in_header.jpg bad_image: the JPEG is cut off or damaged (truncated input)
+other.avif unsupported_media: the bytes are an AVIF image; send JPEG or PNG
+other.bmp unsupported_media: the bytes are a BMP image; send JPEG or PNG
+other.gif unsupported_media: the bytes are a GIF image; send JPEG or PNG
+other.heic unsupported_media: the bytes are a HEIC image; send JPEG or PNG
+other.pdf unsupported_media: the bytes are a PDF document; send JPEG or PNG
+other.svg unsupported_media: the bytes are an SVG or XML document; send JPEG or PNG
+other.tiff unsupported_media: the bytes are a TIFF image; send JPEG or PNG
+other.txt unsupported_media: the bytes are not an image; send JPEG or PNG
+other.webp unsupported_media: the bytes are a WebP image; send JPEG or PNG
+other_empty.bin unsupported_media: the bytes are not an image; send JPEG or PNG
+png_5001x5000.png image_too_large: 5001 by 5000 pixels; at most 25000000 pixels and 16384 a side
+png_60000x60000.png image_too_large: 60000 by 60000 pixels; at most 25000000 pixels and 16384 a side
+png_6000x4000_16bit.png image_too_large: 6000 by 4000 pixels need 275 MiB to read; at most 256 MiB
+png_byte_changed.png png 64 by 48
+png_cut_at_half.png png 64 by 48
+png_cut_in_header.png bad_image: the PNG is cut off or damaged (truncated input)

@@ -1203,6 +1203,65 @@ SQL that reads the clock or randomness (`CURRENT_TIMESTAMP`, `random()`) is refu
 same on every run and platform; compute those values in vo and pass them. `vo run --record` records each
 call's results, and `vo replay` answers from them without the file. Details: [std.sqlite](../std/sqlite.md).
 
+## std.image: pictures from users
+
+A service that lets its users send pictures must not store what they send: the file may be far larger
+than it looks, may not be a picture, and a phone's photo carries the place it was taken. `fit` reads
+a JPEG or a PNG and writes the picture again as a new JPEG or PNG that fits a box, so what the service
+stores holds nothing of the upload but its pixels:
+
+```vo
+import std.bytes;
+import std.image;
+
+fn main() -> result[void] uses console {
+    let upload = try bytes.from_base64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQsLkDAAHQAUFdWjC0AAAAAElFTkSuQmCC");
+    let sent = try image.image_info(upload);
+    print(format("{} {} by {}", sent.format, sent.width, sent.height));
+    let avatar = try image.fit(upload, 512, 512, "jpeg");
+    let kept = try image.image_info(avatar);
+    print(format("{} {} by {}", kept.format, kept.width, kept.height));
+    match image.fit(bytes.from_text("GIF89a"), 512, 512, "jpeg") {
+        case ok(_) {
+            print("a picture");
+        }
+        case err(why) {
+            print(why);
+        }
+    }
+    return ok();
+}
+```
+
+```output
+png 1 by 1
+jpeg 1 by 1
+unsupported_media: the bytes are a GIF image; send JPEG or PNG
+```
+
+- **`fit(b, max_w, max_h, output)`** scales the picture down, proportions kept, until it fits `max_w`
+  by `max_h` (4000 by 3000 into 512 by 512 is 512 by 384), and never up. The result stands upright: the
+  orientation a camera stores beside the pixels is applied and then dropped, with the position, the
+  comment, the thumbnail and the color profile. `output` is `"jpeg"` (quality 85, transparent areas
+  white) or `"png"` (transparency kept). A picture that already fits is encoded again all the same.
+- **`image_info(b)`** reads only the header: the format and the size as the picture is shown. Use it
+  to refuse a picture by its size before doing any work, and to keep the size beside the stored bytes.
+- **Errors** are `KIND: detail`: `unsupported_media` for anything but a JPEG or a PNG (the detail names
+  a GIF, WebP, HEIC, AVIF, BMP, TIFF, PDF or SVG), `bad_image` for a cut-off or damaged file,
+  `image_too_large`, and `invalid` for a wrong argument. `std.web` answers the first three with 415,
+  422 and 422, so an operation passes them on with `try`.
+- **Limits** are fixed and checked from the header, before a pixel is read: 16,384 pixels a side,
+  25,000,000 pixels, and 256 MiB of working memory. A small file that declares an enormous picture is
+  refused at once. The working memory (about 4.5 bytes a pixel for a photo, so 54 MB for 12 megapixels)
+  is outside `--max-memory` and is given back after each call; count it per worker.
+- **The same bytes everywhere**: equal arguments give byte-identical results on every platform, so a
+  result can be compared or hashed in a test.
+- Not read: WebP, AVIF, HEIC, GIF, and JPEGs with arithmetic coding or 12 bits. Colors are kept as
+  they are and the profile is dropped, so a wide-gamut photo may look slightly less saturated.
+  There is no cropping and no access to pixels.
+
+Receiving the file and serving the result are in [APIs](apis.md#files).
+
 ## What is not in the library
 
 There is no serving over HTTPS (run a vo server behind a proxy for that), no threads, no long-running or interactive child

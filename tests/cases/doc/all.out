@@ -129,3 +129,4 @@ modules:
   std.metrics Counters, gauges and histograms an operator reads in the text exposition format 0.0.4 (Prometheus).
   std.sse Server-sent events: reading an event stream (needs net) and answering a request with one (needs serve).
   std.websocket WebSocket conversations (RFC 6455): connecting to ws:// and wss:// addresses (needs net) and accepting them in a handler (needs serve).
+  std.image Pictures from users: what the bytes are, and a smaller, upright copy without metadata.

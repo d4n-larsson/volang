@@ -450,7 +450,8 @@
 #define B_METRIC (119) /* spec 055: __metric(op, key, x) -> str, std.metrics only (src/rt_metrics.c) */
 #define B_WS (120) /* spec 063: __ws(op, a, b) -> bytes, std.websocket only (src/ws.c) */
 #define B_SERVE_TAKE (121) /* __serve_take(kind, max_open) -> result[int], serve: the request's connection */
-#define B_LAST (121) /* the last builtin id with a btab entry */
+#define B_IMAGE (122) /* spec 068: __image(op, b, box) -> result[bytes], std.image only (src/image.c) */
+#define B_LAST (122) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -2587,6 +2588,7 @@ extern void hmac_sha256(Hmac *h, char *msg, long mlen, char *out);
 extern void pbkdf2_sha256(char *pw, long pwlen, char *salt, long saltlen, long iterations, char *out);
 extern int bytes_same(char *a, long alen, char *b, long blen);
 extern Str *crypto_sha256(Str *b);
+extern Variant *image_op(long op, Str *b, long box, Node *call); /* spec 068 */
 extern Str *crypto_hmac(Str *key, Str *msg);
 extern Str *crypto_pbkdf2(Str *pw, Str *salt, long iterations, Node *call);
 extern Str *rt_entropy(long n, Node *call);

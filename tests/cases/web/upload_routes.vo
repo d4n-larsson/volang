@@ -1,0 +1,36 @@
+# Spec 068 US3: an upload route's limit is 1 to 16777216 bytes (the server's cap on a message);
+# serve_app refuses another before it serves, and so does a call in a test. An upload route and a
+# text route of one method and pattern collide like any two routes.
+import std.bytes;
+import std.http;
+import std.web;
+
+fn put_file(n: int, r: http.BytesRequest, vars: map[str, str]) -> result[http.Response] {
+    return ok(web.no_content());
+}
+
+fn get_file(n: int, r: http.Request, vars: map[str, str]) -> result[http.Response] {
+    return ok(web.no_content());
+}
+
+fn served(routes: list[web.Route[int]]) -> str uses serve {
+    let setup: fn() -> result[int] = fn() => ok(0);
+    match web.serve_app("0", 1, setup, web.web_app(routes)) {
+        case ok(_) {
+            return "served";
+        }
+        case err(why) {
+            return why;
+        }
+    }
+}
+
+fn main() uses console, serve {
+    print(served([web.on_upload("PUT", "/a", 0, put_file)]));
+    print(served([web.on_upload("PUT", "/a", -5, put_file)]));
+    print(served([web.on_upload("PUT", "/a", 16777217, put_file)]));
+    print(served([web.on_upload("PUT", "/a", 16777216, put_file)]));
+    print(served([web.on_upload("PUT", "/a/{id}", 10, put_file), web.on_request("PUT", "/a/{name}", get_file)]));
+    let resp = web.handle_bytes(web.web_app([web.on_upload("PUT", "/a", 0, put_file)]), 0, web.bytes_request(web.request("PUT", "/a", ""), bytes.from_text("")));
+    print(str(resp.status));
+}

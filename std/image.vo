@@ -1,0 +1,66 @@
+# std.image: Pictures from users: what the bytes are, and a smaller, upright copy without metadata.
+# Part of the vo standard library (spec 068). Import the module, `import std.image;`, and write its items as `image.NAME`.
+# A service stores what fit returns, never what was sent: fit reads a JPEG or a PNG and encodes the
+# picture again, so the result holds nothing of the upload but its pixels. Equal arguments give equal
+# bytes on every machine. Nothing here needs an effect.
+#
+# Limits, checked from the header before a pixel is read: 16384 pixels a side, 25000000 pixels, and
+# 256 MiB of working memory (about 4.5 bytes a pixel for a photo; outside --max-memory, given back
+# after each call). Errors are `KIND: detail` with the kinds unsupported_media (not a JPEG or PNG),
+# bad_image (cut off or damaged), image_too_large (over a limit) and invalid (a wrong argument);
+# std.web answers the first three with 415, 422 and 422.
+import std.bytes;
+
+# What the header of an image says.
+#     new ImageInfo { format: "png", width: 64, height: 48 }.width is 64
+export record ImageInfo {
+    # "jpeg" or "png".
+    format: str;
+    # The width in pixels as the picture is shown (after the orientation stored in the file).
+    width: int;
+    # The height in pixels as the picture is shown.
+    height: int;
+}
+
+# The format and size of the JPEG or PNG in b, from its header only; an err for anything else.
+#     image_info(bytes.from_text("hello")) == err("unsupported_media: the bytes are not an image; send JPEG or PNG") is true
+#     image_info(bytes.from_text("GIF89a")) == err("unsupported_media: the bytes are a GIF image; send JPEG or PNG") is true
+export fn image_info(b: bytes) -> result[ImageInfo] {
+    let h = bytes.to_ints(try __image(0, b, 0));
+    var name = "jpeg";
+    if h[0] == 2 {
+        set name = "png";
+    }
+    return ok(new ImageInfo { format: name, width: h[1] * 256 + h[2], height: h[3] * 256 + h[4] });
+}
+
+# The picture in b (a JPEG or a PNG) as a new image, output "jpeg" or "png": upright, scaled down
+# with its proportions kept to fit max_w by max_h (never scaled up), 8 bits a channel, with no EXIF,
+# comment, thumbnail or color profile. JPEG is written at quality 85, with transparent areas white;
+# PNG keeps transparency. A picture that already fits is encoded again all the same.
+#     fit(bytes.from_text(""), 0, 512, "jpeg") == err("invalid: max_w and max_h must be at least 1") is true
+#     fit(bytes.from_text(""), 512, 512, "webp") == err("invalid: format `webp` is not `jpeg` or `png`") is true
+#     fit(bytes.from_text("%PDF-1.7"), 512, 512, "png") == err("unsupported_media: the bytes are a PDF document; send JPEG or PNG") is true
+export fn fit(b: bytes, max_w: int, max_h: int, output: str) -> result[bytes] {
+    if max_w < 1 or max_h < 1 {
+        return err("invalid: max_w and max_h must be at least 1");
+    }
+    var op = 1;
+    if output == "png" {
+        set op = 2;
+    } else if output != "jpeg" {
+        return err("invalid: format `" + output + "` is not `jpeg` or `png`");
+    }
+    # (no picture has a side above 16384, so a larger box is the same box)
+    return __image(op, b, min(max_w, 16384) * 65536 + min(max_h, 16384));
+}
+
+# The Content-Type of a format: "image/jpeg" for "jpeg", "image/png" for "png".
+#     content_type("png") == ok("image/png") is true
+#     content_type("gif") == err("invalid: format `gif` is not `jpeg` or `png`") is true
+export fn content_type(name: str) -> result[str] {
+    if name == "jpeg" or name == "png" {
+        return ok("image/" + name);
+    }
+    return err("invalid: format `" + name + "` is not `jpeg` or `png`");
+}
