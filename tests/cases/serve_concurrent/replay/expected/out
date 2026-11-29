@@ -1,14 +1,12 @@
 $ request GET /x
 HTTP/1.1 200 OK
 Content-Length: 1
-Connection: close
 
 1
 --- end
 $ request GET /x
 HTTP/1.1 200 OK
 Content-Length: 1
-Connection: close
 
 2
 --- end

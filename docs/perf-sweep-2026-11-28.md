@@ -27,7 +27,7 @@ The three scripts were written for the sweep and are not in the repository.
 | # | Finding | Status |
 |---|---|---|
 | 1 | `make test` wall time | done as far as it goes: 282 s to 222 s; see below |
-| 2 | One HTTP request per connection | open |
+| 2 | One HTTP request per connection | server done: 2.3 times the requests per second; client open |
 | 3 | `for k, v in m` over a map | done: 3 to 5 times faster per element; the first-key loop is still O(n) |
 | 4 | Ordered collections compare through the general path | done: 15 to 30% faster, not the 2 times first estimated |
 | 5 | Memory primitives work a byte at a time | done: `find` 20 times faster, copy and compare 1.8 times |
@@ -85,6 +85,31 @@ gives 29,000 requests per second, each paying `accept4` and `close`. An HTTPS cl
 handshake per request. Both are recorded as `ponytail:` in `src/serve.c` and `std/http.vo`.
 
 **Fix**: keep-alive on both sides. The largest gain for servers and for clients of HTTPS APIs.
+
+Done, the server (`src/serve.c`): a connection whose request is HTTP/1.1 without `Connection: close`
+is kept for the next request, for up to 10 s between requests. Requests sent ahead (pipelined) are
+answered in order.
+
+| 16 connections, fixed body | Requests per second |
+|---|---|
+| a connection per request | 44,000 to 53,000 |
+| kept connections | 113,000 |
+
+- The response text still ends its head with `Connection: close`: that is what the handler layer
+  builds and what a recording holds, so recordings and their fingerprints do not change. The line is
+  left out on the wire when the connection is kept.
+- The server holds 64 connections. A kept connection waiting for its next request gives way when a
+  new one arrives and all are taken (the one that waited longest).
+- Closed as before: HTTP/1.0 clients, a chunked request, a refused request (400, 408, 413, 431, 503),
+  a stopping server.
+- Case `serve/keep_alive`. 31 step cases lost the `Connection: close` line from their wire output and
+  nothing else. Three test clients read until the server closed without ending their side; they now do
+  (`web_fuzz.py`, `serve_workers.py`, `events.py`).
+
+Left, the client (`std/http.vo`, `src/net.c`, `src/tls.c`): every request still opens a connection,
+and an HTTPS request pays a full handshake. It needs a pool of open connections, responses read by
+their length (today: until the server closes), and a rule for a kept connection the server closed
+meanwhile.
 
 ### 3. `for k, v in m` over a map
 

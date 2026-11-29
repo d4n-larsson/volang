@@ -2,7 +2,6 @@ $ request GET /hello
 HTTP/1.1 200 OK
 Content-Type: text/plain
 Content-Length: 6
-Connection: close
 
 hello
 
@@ -11,7 +10,6 @@ $ request GET /nope
 HTTP/1.1 404 Not Found
 Content-Type: text/plain
 Content-Length: 17
-Connection: close
 
 not found: /nope
 
@@ -20,7 +18,6 @@ $ request POST /echo?a=1&b=two "a body with spaces"
 HTTP/1.1 200 OK
 Content-Type: text/plain
 Content-Length: 105
-Connection: close
 
 POST /echo query=a=1&b=two type=none headers=Host=localhost;Content-Length=18; body=[a body with spaces]
 
@@ -29,7 +26,6 @@ $ request-raw POST /echo HTTP/1.1\r\nContent-Type: application/json\r\nX-Trace: 
 HTTP/1.1 200 OK
 Content-Type: text/plain
 Content-Length: 123
-Connection: close
 
 POST /echo query= type=application/json headers=Content-Type=application/json;X-Trace=7;Content-Length=9; body=[{"x": 1}
 ]
@@ -39,7 +35,6 @@ $ request HEAD /hello
 HTTP/1.1 200 OK
 Content-Type: text/plain
 Content-Length: 6
-Connection: close
 
 
 --- end
@@ -47,7 +42,6 @@ $ request GET /created
 HTTP/1.1 201 Created
 Location: /items/1
 Content-Length: 0
-Connection: close
 
 
 --- end

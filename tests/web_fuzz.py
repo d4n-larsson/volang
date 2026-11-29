@@ -183,6 +183,7 @@ def send(port, method, path, headers, body):
         head += f"Content-Length: {len(data)}\r\n"
     with socket.create_connection(("127.0.0.1", port), timeout=30) as s:
         s.sendall(head.encode() + b"\r\n" + data)
+        s.shutdown(socket.SHUT_WR)  # (the server keeps a connection for a next request: none follows)
         out = b""
         while True:
             b = s.recv(65536)

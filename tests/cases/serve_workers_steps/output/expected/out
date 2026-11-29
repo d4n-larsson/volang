@@ -1,21 +1,18 @@
 $ read-open a
 HTTP/1.1 200 OK
 Content-Length: 2
-Connection: close
 
 /a
 --- end
 $ read-open b
 HTTP/1.1 200 OK
 Content-Length: 2
-Connection: close
 
 /b
 --- end
 $ request GET /crash
 HTTP/1.1 500 Internal Server Error
 Content-Length: 0
-Connection: close
 
 
 --- end

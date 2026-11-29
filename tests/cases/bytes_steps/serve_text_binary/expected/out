@@ -1,14 +1,12 @@
 $ request-raw POST /up HTTP/1.1\r\nContent-Length: 3\r\n\r\nabc
 HTTP/1.1 200 OK
 Content-Length: 7
-Connection: close
 
 got abc
 --- end
 $ request-raw POST /up HTTP/1.1\r\nContent-Length: 3\r\n\r\na\xffb
 HTTP/1.1 400 Bad Request
 Content-Length: 0
-Connection: close
 
 
 --- end

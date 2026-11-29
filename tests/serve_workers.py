@@ -40,6 +40,7 @@ def get(port, path, timeout=30):
     try:
         with socket.create_connection(("127.0.0.1", port), timeout=timeout) as s:
             s.sendall(("GET %s HTTP/1.1\r\nHost: localhost\r\n\r\n" % path).encode())
+            s.shutdown(socket.SHUT_WR)  # (the server keeps a connection for a next request: none follows)
             out = b""
             while True:
                 b = s.recv(65536)

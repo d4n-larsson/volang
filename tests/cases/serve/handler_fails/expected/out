@@ -1,28 +1,24 @@
 $ request GET /div
 HTTP/1.1 500 Internal Server Error
 Content-Length: 0
-Connection: close
 
 
 --- end
 $ request GET /callback
 HTTP/1.1 500 Internal Server Error
 Content-Length: 0
-Connection: close
 
 
 --- end
 $ request GET /index
 HTTP/1.1 500 Internal Server Error
 Content-Length: 0
-Connection: close
 
 
 --- end
 $ request GET /ok
 HTTP/1.1 200 OK
 Content-Length: 5
-Connection: close
 
 fine
 

@@ -15,7 +15,6 @@ Connection: close
 $ request-raw POST / HTTP/1.1\r\nContent-Length: 1\r\n\r\n\x80
 HTTP/1.1 400 Bad Request
 Content-Length: 0
-Connection: close
 
 
 --- end
@@ -72,7 +71,6 @@ Connection: close
 $ request GET /fine
 HTTP/1.1 200 OK
 Content-Length: 25
-Connection: close
 
 GET /fine query=0 body=0
 

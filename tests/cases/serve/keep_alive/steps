@@ -1,0 +1,5 @@
+start vo run service.vo
+request-raw GET /hello HTTP/1.1\r\nHost: a\r\n\r\nGET /nope HTTP/1.1\r\nHost: a\r\n\r\nPOST /echo HTTP/1.1\r\nHost: a\r\nContent-Length: 3\r\n\r\nabcGET /hello HTTP/1.1\r\nHost: a\r\nconnection: Close\r\n\r\nGET /never HTTP/1.1\r\nHost: a\r\n\r\n
+request-raw GET /hello HTTP/1.0\r\n\r\nGET /never HTTP/1.0\r\n\r\n
+request-raw GET /hello HTTP/1.1\r\nHost: a\r\n\r\nnot a request\r\n\r\n
+signal TERM

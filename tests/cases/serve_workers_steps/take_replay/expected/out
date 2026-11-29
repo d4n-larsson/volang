@@ -23,7 +23,6 @@ data: 3
 $ request GET /after
 HTTP/1.1 200 OK
 Content-Length: 12
-Connection: close
 
 plain /after
 --- end

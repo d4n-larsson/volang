@@ -2,8 +2,8 @@
  * within the limits, replying, and calling the handler under a recovery point. The protocol itself
  * (request parsing, response text) is vo code in std/http.vo; recording and replay wrap these
  * functions (io_serve_*, src/replay.c).
- * ponytail: IPv4 only, Connection: close; many connections are read at once (spec 016) but the handler
- * is called for one request at a time; IPv6 when needed. */
+ * ponytail: IPv4 only; many connections are read at once (spec 016) but the handler is called for one
+ * request at a time; IPv6 when needed. A connection is kept for the next request (see conn_reply). */
 #include "vo.h"
 
 #define AF_INET 2
@@ -19,6 +19,7 @@
 #define POLLIN 1
 #define POLLOUT 4
 #define MSG_NOSIGNAL 0x4000
+#define MSG_MORE 0x8000
 #define E_AGAIN 11
 #define E_ACCES 13
 #define E_ADDRINUSE 98
@@ -38,6 +39,7 @@ static long sv_sig = -1;          /* signalfd for SIGINT and SIGTERM while servi
 static long sv_conn = -1;         /* the index in sv_conns of the request being handled */
 static unsigned long sv_old_mask; /* the signal mask before serving */
 long serve_guard;                 /* 1 while a handler runs: rt_raise reports, then jumps here */
+static long sv_no_keep;           /* the server is stopping: connections close after their response */
 long sv_listener = -1;            /* the last listening socket (spec 028: serve_workers serves on it) */
 
 static Variant *sv_err(char *tmpl, Str *a)
@@ -71,6 +73,7 @@ Variant *rt_serve_listen(Str *address)
     vo_syscall4(SYS_rt_sigprocmask, SIG_BLOCK, (long)&mask, (long)&sv_old_mask, 8);
     sv_sig = vo_syscall4(SYS_signalfd4, -1, (long)&mask, 8, SOCK_NONBLOCK | SOCK_CLOEXEC);
     serve_deadline(0);
+    sv_no_keep = 0;
     sv_listener = fd;
     return make_result(0, fd);
 }
@@ -279,10 +282,15 @@ typedef struct Conn {
     Str *out;      /* the response being written */
     long sent;
     long extra;    /* spec 063: bytes received after the request (a taken connection must have none) */
+    long keep;     /* the request allows another on this connection (HTTP/1.1 without Connection: close) */
+    long cut;      /* writing: where the response's `Connection: close` line is left out, or -1 */
+    long idle;     /* a kept connection that has sent nothing of its next request yet */
 } Conn;
 
 static Conn sv_conns[CONN_MAX]; /* (globals are collector roots) */
 static long sv_seq;
+static const char sv_close_line[] = "Connection: close\r\n";
+static void conn_read(Conn *c, int buffered);
 
 static void conn_close(Conn *c)
 {
@@ -290,25 +298,50 @@ static void conn_close(Conn *c)
     *c = (Conn){.fd = -1, .state = C_FREE};
 }
 
-/* Writes what the socket takes now; closes the connection when all is sent or the client left. */
+/* Writes what the socket takes now. When all is sent the connection is closed, or kept for its next
+ * request (within READ_MS, as a new connection's first); it is closed when the client left. */
 static void conn_write(Conn *c)
 {
     while (c->sent < c->out->len) {
-        long w = vo_syscall6(SYS_sendto, c->fd, (long)c->out->data + c->sent, c->out->len - c->sent, MSG_NOSIGNAL, 0, 0);
+        long end = c->sent < c->cut ? c->cut : c->out->len; /* (MSG_MORE: the two parts leave as one) */
+        long w = vo_syscall6(SYS_sendto, c->fd, (long)c->out->data + c->sent, end - c->sent,
+                             MSG_NOSIGNAL | (end < c->out->len ? MSG_MORE : 0), 0, 0);
         if (w == -E_AGAIN) return;
-        if (w <= 0) break; /* the client went away */
+        if (w <= 0) { /* the client went away */
+            conn_close(c);
+            return;
+        }
         c->sent += w;
+        if (c->sent == c->cut) c->sent += sizeof sv_close_line - 1;
     }
-    conn_close(c);
+    if (c->cut < 0 || sv_no_keep) {
+        conn_close(c);
+        return;
+    }
+    long deadline = c->deadline; /* (set when the response was queued: no second clock read) */
+    SB *rest = c->in;            /* what came after the request answered */
+    *c = (Conn){.fd = c->fd, .state = C_READING, .deadline = deadline, .idle = 1};
+    c->in = rest ? rest : sb_new();
+    if (c->in->len) conn_read(c, 1);
 }
 
-/* Queues text on c (a response or a refusal). */
+/* Queues text on c (a response or a refusal). The text ends its head with `Connection: close`, and
+ * that is what a recording holds; when the request allows another one on the connection, the line is
+ * left out on the wire and the connection kept.
+ * ponytail: not for HTTP/1.0 clients asking for keep-alive, nor after a chunked request. */
 static void conn_reply(Conn *c, Str *text)
 {
     c->state = C_WRITING;
     c->out = text;
     c->sent = 0;
+    c->cut = -1;
     c->deadline = sys_clock_ms() + READ_MS;
+    long n = sizeof sv_close_line - 1;
+    for (long i = 2; c->keep && !sv_no_keep && i + 2 <= text->len; i++)
+        if (mem_eq(text->data + i - 2, "\r\n\r\n", 4)) { /* the head's end */
+            if (i >= n && mem_eq(text->data + i - n, (char *)sv_close_line, n)) c->cut = i - n;
+            break;
+        }
     conn_write(c);
 }
 
@@ -336,11 +369,15 @@ static long conns_buffered(void)
 
 /* Reads what c has (the limits of sv_read before spec 016, unchanged): it becomes ready, is refused, is
  * closed (the client left without sending anything: not a request), or keeps reading. */
-static void conn_read(Conn *c)
+static void conn_read(Conn *c, int buffered) /* buffered: only what a kept connection already holds */
 {
     char buf[65536];
-    long got = vo_syscall6(SYS_recvfrom, c->fd, (long)buf, sizeof buf, 0, 0, 0);
+    long got = buffered ? c->in->len : vo_syscall6(SYS_recvfrom, c->fd, (long)buf, sizeof buf, 0, 0, 0);
     if (got == -E_AGAIN) return;
+    if (got > 0 && c->idle) { /* a kept connection's next request starts: its time starts here */
+        c->idle = 0;
+        if (!buffered) c->deadline = sys_clock_ms() + READ_MS;
+    }
     long r;
     if (got <= 0) { /* closed */
         if (!c->in->len) {
@@ -353,7 +390,7 @@ static void conn_read(Conn *c)
             return;
         }
     } else {
-        sb_bytes(c->in, buf, got);
+        if (!buffered) sb_bytes(c->in, buf, got);
         r = http_frame(&c->f, c->in->ptr, c->in->len, 0, 0);
         if (r < 0) {
             conn_refuse(c, -r);
@@ -382,6 +419,21 @@ static void conn_read(Conn *c)
     c->seq = ++sv_seq;
 }
 
+/* 1 when the request head allows another request on its connection: HTTP/1.1 and no `Connection: close`. */
+static int conn_keep(char *head, long n)
+{
+    char *end = head + n, *le = head;
+    while (le < end && *le != '\n') le++;
+    if (le - head < 10 || !mem_eq(le - 9, "HTTP/1.1\r", 9)) return 0;
+    for (char *p = le + 1; p < end; p = le + 1) {
+        for (le = p; le < end && *le != '\n'; le++) {}
+        if (!sv_lower_prefix(p, le, "connection:")) continue;
+        for (char *q = p + 11; q + 5 <= le; q++)
+            if (sv_lower_prefix(q, le, "close")) return 0;
+    }
+    return 1;
+}
+
 /* The stop signal: queued responses are finished (each within its time), the rest closed. */
 static void conns_stop(void)
 {
@@ -408,9 +460,21 @@ long sv_take_ready(Str **req)
     }
     if (!best) return -1;
     best->state = C_HANDLING;
-    best->extra = !best->f.chunked && best->f.length >= 0 && best->in ? best->in->len - (best->f.head + best->f.length) : 0;
+    int whole = !best->f.chunked && best->f.length >= 0 && best->in; /* where the request ends is known */
+    long used = best->f.head + best->f.length;
+    best->extra = whole ? best->in->len - used : 0;
+    SB *rest = 0; /* a kept connection holds on to what came after the request */
+    GC_ROOT(&rest);
+    if (whole && conn_keep(best->in->ptr, best->f.head)) {
+        best->keep = 1;
+        if (best->extra > 0) {
+            rest = sb_new();
+            sb_bytes(rest, best->in->ptr + used, best->extra);
+        }
+    }
+    GC_UNROOT(1);
     *req = best->f.out;
-    best->in = 0; /* the request is the handler's now */
+    best->in = rest; /* the request is the handler's now */
     best->f.out = 0;
     best->f.body = 0;
     return best - sv_conns;
@@ -427,7 +491,7 @@ int sv_round(long listener, int accepting, SvPoll *extra, long nextra)
     } p[CONN_MAX + 2 + SV_EXTRA_MAX];
     Conn *who[CONN_MAX + 2 + SV_EXTRA_MAX];
     long np = 0, now = sys_clock_ms(), wait = -1, open = 0;
-    for (int i = 0; i < CONN_MAX; i++) open += sv_conns[i].state != C_FREE;
+    for (int i = 0; i < CONN_MAX; i++) open += sv_conns[i].state != C_FREE && !sv_conns[i].idle; /* (idle: gives way) */
     p[np].fd = (int)sv_sig;
     p[np].events = POLLIN;
     p[np].revents = 0;
@@ -481,19 +545,24 @@ int sv_round(long listener, int accepting, SvPoll *extra, long nextra)
         Conn *c = who[i];
         if (i == lst) { /* the listener: every waiting connection, while there is room */
             for (;;) {
-                Conn *f = 0;
-                for (int k = 0; k < CONN_MAX && !f; k++)
-                    if (sv_conns[k].state == C_FREE) f = &sv_conns[k];
+                Conn *f = 0, *kept = 0; /* a free place, else the kept connection that waited longest */
+                for (int k = 0; k < CONN_MAX && !f; k++) {
+                    Conn *x = &sv_conns[k];
+                    if (x->state == C_FREE) f = x;
+                    else if (x->idle && x->state == C_READING && (!kept || x->deadline < kept->deadline)) kept = x;
+                }
+                if (!f) f = kept;
                 if (!f) break;
                 long fd = vo_syscall4(SYS_accept4, listener, 0, 0, SOCK_NONBLOCK | SOCK_CLOEXEC);
                 if (fd < 0) break;
+                conn_close(f); /* (a kept one makes room) */
                 f->fd = fd;
                 f->state = C_READING;
                 f->deadline = sys_clock_ms() + READ_MS;
                 f->in = sb_new();
             }
         } else if (c && c->state == C_READING) {
-            conn_read(c);
+            conn_read(c, 0);
         } else if (c && c->state == C_WRITING) {
             conn_write(c);
         }
@@ -556,6 +625,7 @@ long sv_pending(void)
  * are answered). */
 void sv_drop_partial(void)
 {
+    sv_no_keep = 1;
     for (int i = 0; i < CONN_MAX; i++)
         if (sv_conns[i].state == C_READING) conn_close(&sv_conns[i]);
 }

@@ -24,7 +24,6 @@ within 1 s: yes
 $ request GET /count
 HTTP/1.1 200 OK
 Content-Length: 2
-Connection: close
 
 20
 --- end

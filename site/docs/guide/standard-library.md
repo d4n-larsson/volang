@@ -561,6 +561,11 @@ main.vo:main uses serve("8000")
 The handler here is pure: it can only compute a response from the request. A handler that stops with a
 runtime error answers 500 and the server goes on; `--timeout` limits each handler call, not the server.
 
+A client that speaks HTTP/1.1 and does not send `Connection: close` keeps its connection for the next
+request, for up to 10 seconds between requests. The server holds 64 connections; when a new one
+arrives and all are taken, the one that has waited longest for its next request is closed. A
+recording shows every response with `Connection: close`, kept connection or not.
+
 `serve_workers(address, workers, setup, handle)` answers up to `workers` requests at once, so a slow
 request (a large query, a call to another service) no longer delays the others. Each worker is a
 separate process: it runs `setup` once, keeps its result (a database connection, say), and calls

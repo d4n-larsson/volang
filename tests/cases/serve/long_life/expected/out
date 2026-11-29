@@ -1,7 +1,6 @@
 $ request GET /ok
 HTTP/1.1 200 OK
 Content-Length: 5
-Connection: close
 
 fine
 
@@ -9,7 +8,6 @@ fine
 $ request GET /ok
 HTTP/1.1 200 OK
 Content-Length: 5
-Connection: close
 
 fine
 

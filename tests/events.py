@@ -1143,7 +1143,7 @@ class VoServer:
 def raw_get(port, path, headers="", read_for=None, method="GET", body=b""):
     """(head, body bytes, [arrival times of body pieces]) of one request on a fresh connection."""
     s = socket.create_connection(("127.0.0.1", port), timeout=30)
-    req = f"{method} {path} HTTP/1.1\r\nHost: x\r\n{headers}"
+    req = f"{method} {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n{headers}"  # (or the server keeps it for 10 s)
     if body:
         req += f"Content-Length: {len(body)}\r\n"
     s.sendall(req.encode() + b"\r\n" + body)
