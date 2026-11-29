@@ -1080,7 +1080,9 @@ long case_index(Type *scrutinee, Str *name)
 
 int str_eq_cstr(Str *str, char *s)
 {
-    return str_eq_bytes(str, s, cstr_len(s));
+    for (long i = 0; i < str->len; i++) /* (no pass over s for its length first: most calls differ early) */
+        if (s[i] != str->data[i] || !s[i]) return 0;
+    return !s[str->len];
 }
 
 /* Spec 009: `case ok()` is the success pattern of a `result[void]` (as `ok()` builds it). Elsewhere
@@ -1414,16 +1416,17 @@ void check_test(Node *test)
 /* E0202 when two tests in a file share a name. */
 void check_tests_unique(Vec *items)
 {
+    Map *seen = map_new();
+    GC_ROOT(&seen);
     for (long i = 0; i < items->n; i++) {
         Node *t = vec_get(items, i);
-        if (t->kind != N_TEST) continue;
-        for (long j = 0; j < i; j++) {
-            Node *o = vec_get(items, j);
-            if (o->kind != N_TEST || !o->a.s || !t->a.s || !str_eq(o->a.s, t->a.s)) continue;
+        if (t->kind != N_TEST || !t->a.s) continue;
+        if (map_find(seen, (long)t->a.s, t_str) >= 0)
             ck_err1("E0202", t, "`test \"$1\"` already exists.", t->a.s);
-            break;
-        }
+        else
+            map_set(seen, (long)t->a.s, 1, t_str);
     }
+    GC_UNROOT(1);
 }
 
 Node *find_main(Vec *items)

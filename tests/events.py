@@ -957,7 +957,11 @@ def client_more(d):
         lines("client/a socket left open is closed when the program ends", (code, out, len(ends)), (0, ["left open"], 1))
         with open(os.path.join(d, "t.vo"), "w") as f:
             f.write(module_form(TEST_LEAVE.replace("{P}", str(srv.port))))
+        # The two events are recorded by two threads of the peer. It answers a handshake 0.3 s late here:
+        # the end of /first, when it comes before /second connects, is recorded before /second's open.
+        srv.handshake["delay"] = 0.3
         code, out, err = vo(d, ["test", "t.vo"])
+        del srv.handshake["delay"]
         time.sleep(0.5)
         ev_ = {(e[1], e[2]): e[0] for e in srv.events}
         case("client/a socket a test left open is closed when that test ends", code == 0 and ("end", "/first") in ev_

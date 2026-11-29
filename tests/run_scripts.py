@@ -16,7 +16,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SLOW = ["workers.py", "package_fetch.py", "package_graphs.py", "spec_identity.py", "steps.py", "doc_conformance.py",
+SLOW = ["workers.py", "events.py", "package_fetch.py", "package_graphs.py", "spec_identity.py", "steps.py", "doc_conformance.py",
         "fmt_corpus.py", "grammars.py", "web_security.py", "migrate.py", "const_equiv.py", "lsp.py",
         "zones.py"]  # ponytail: measured 2026-11-28; reorder if it drifts
 ALONE = ["workers.py", "stream.py", "bits.py", "iteration.py"]  # their speed checks fail under a full machine

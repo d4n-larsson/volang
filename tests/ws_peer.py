@@ -171,8 +171,9 @@ class Server:
             line, headers, rest = read_head(sock)
             self.requests.append((line, headers))
             path = line.split()[1]
-            self.events.append((time.time(), "open", path))
             h = self.handshake
+            time.sleep(h.get("delay", 0))  # (lets another connection's thread record its end first)
+            self.events.append((time.time(), "open", path))
             status = h.get("status", 101)
             if status != 101:
                 sock.sendall(f"HTTP/1.1 {status} No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encode())

@@ -4,7 +4,7 @@ A measured sweep at commit `cf66e79c` on x86-64 (12 cores), native `build/vo`: t
 the HTTP server and `make test`. Vendored code was not profiled on its own.
 
 **Result: 5 findings worth doing, 3 minor, 3 scaling limits that today's programs do not reach.**
-Finding 1 is done in part; see [Status](#status).
+See [Status](#status) for what is done.
 
 The VM core needed nothing: the 10-million-iteration loop takes 38 ms, and the six `tests/speed` programs
 run 2 to 15 times faster than Python.
@@ -26,13 +26,16 @@ The three scripts were written for the sweep and are not in the repository.
 
 | # | Finding | Status |
 |---|---|---|
-| 1 | `make test` wall time | partly done: 282 s to 265 s; see below |
+| 1 | `make test` wall time | done as far as it goes: 282 s to 222 s; see below |
 | 2 | One HTTP request per connection | open |
 | 3 | `for k, v in m` over a map | done: 3 to 5 times faster per element; the first-key loop is still O(n) |
 | 4 | Ordered collections compare through the general path | done: 15 to 30% faster, not the 2 times first estimated |
 | 5 | Memory primitives work a byte at a time | done: `find` 20 times faster, copy and compare 1.8 times |
-| 6 to 8 | Minor | open |
-| 9 to 11 | Scaling limits | open, not needed yet |
+| 6 | Reused pages | tried, not worth it |
+| 7 | `sort` of sorted input | done |
+| 8 | Clock reads | not worth it |
+| 9, 11 | Scaling limits | open, not needed yet |
+| 10 | Test names compared in pairs | done |
 
 ## Findings
 
@@ -61,12 +64,14 @@ Done:
 
 Measured after: 265 s, every check passing.
 
+- **`events.py --quick`** started late and ended 36 s after every other script. It now starts first:
+  222 s. Its case `client/a socket a test left open is closed when that test ends` failed 3 runs of 6
+  on a loaded machine: it compares times recorded by two threads of the test's own peer, and the thread
+  that sees the first socket end could run late. The peer now answers that case's handshakes 0.3 s late,
+  so the end is recorded first: 0 failures in 10 runs under the same load.
+
 Left:
 
-- **`events.py --quick`** (74 s) starts late and ends 36 s after every other script. Starting it first
-  gives 232 s, but one run of three then failed `client/a socket a test left open is closed when that
-  test ends`. That case compares times recorded by two threads of the test's own server, so it is likely
-  the test and not vo; it needs a look before `events.py` moves.
 - **The `fuzz` group of `package_fetch.py`**: its 2000 fetches depend on each other (one project), so it
   cannot be split as it is.
 - **The scripts that run alone** (68 s) time themselves and need an idle machine. `iteration.py` failed
@@ -177,10 +182,17 @@ Done, measured against a build of the commit before, runs alternated:
 
 6. **Reused pages**: `new_small_page` links every slot of a page into a free list each time the page is
    reused: 7 to 9% of programs that allocate a lot (27% of a JSON round trip, which also pays the first
-   touch of new memory). Allocating from a fresh page by moving a pointer would avoid most of it.
-7. **`sort` of sorted input**: no check, so a sorted list of 400,000 ints costs 13 ms. One pass before
-   the sort answers it.
+   touch of new memory).
+   **Tried, not kept**: handing out a never-used page slot by slot, without the list. Programs that
+   allocate a lot ran 0.96 to 1.02 of before, the `tests/speed` programs 0.96 to 1.01: the time in
+   `new_small_page` is mostly the first read of the page's memory, which the allocations then pay
+   instead. Not worth a second way to allocate in the collector.
+7. **`sort` of sorted input**: no check, so a sorted list of 400,000 ints cost 17 ms.
+   **Done**: one pass first; a list already in order is left as it is (under 1 ms). Case
+   `run/sort_sorted`.
 8. **Clock reads are system calls** (a static binary has no vDSO). The server makes three per request.
+   **Not worth it**: one could go, which is well under 1% of a request (34 µs). Reading the vDSO from a
+   freestanding binary is far more code than that pays for.
 
 ### Scaling limits
 
@@ -189,7 +201,11 @@ a real program so far has 493 lines.
 
 9. **Effects**: the fixpoint in `fx_file_end` passes over every call once per level of a call chain, and
    `own_find` is a linear search: 20,000 functions take 511 ms.
-10. **Test names**: `check_tests_unique` compares every pair: 12,000 tests take 413 ms.
+10. **Test names**: `check_tests_unique` compared every pair: 12,000 tests took 413 ms.
+    **Done**: the names go through a map. `vo check` of 12,000 tests: 430 ms to 20 ms. It was also 20% of
+    `vo check` on the 1,000-test program of `tests/spec_speed.py`. On the same program, `str_eq_cstr`
+    measured the C text's length before every comparison (17% of the time, mostly under `builtin_id`);
+    it now compares as it goes. Together: 11 ms to about 7.5 ms.
 11. **Locals**: `scope_find` is linear: 20,000 locals in one function take 1.8 s.
 
 ## Found by `make gate`

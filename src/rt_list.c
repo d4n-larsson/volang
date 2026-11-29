@@ -118,7 +118,12 @@ void list_sort(List *list, int kind)
 {
     long n = list->len;
     W *src = list->data;
-    if (n < 2) return;
+    long sorted = 1; /* already in order (one pass tells): nothing to do */
+    while (sorted < n && !(kind == TY_INT ? src[sorted].i < src[sorted - 1].i : elem_less(src[sorted].i, src[sorted - 1].i, kind))) {
+        POLL(1);
+        sorted++;
+    }
+    if (sorted >= n) return;
     GC_ROOT(&list);
     GC_ROOT(&src);
     W *dst = alloc(n * 8);

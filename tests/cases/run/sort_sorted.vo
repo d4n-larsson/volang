@@ -1,0 +1,17 @@
+# sort leaves a list that is already in order as it is, and still sorts one that is not
+fn main() uses console {
+    let a = [1, 2, 2, 3];
+    sort(a);
+    let b = ["a", "b", "b", "c"];
+    sort(b);
+    let c = [1.5, 1.5, 2.0];
+    sort(c);
+    let d = [1, 2, 3, 0];
+    sort(d);
+    let e = ["a", "c", "b"];
+    sort(e);
+    let f = new list[int];
+    sort(f);
+    print(join(map(a, fn(x) => str(x)), " ") + " | " + join(b, " ") + " | " + join(map(c, fn(x) => str(x)), " "));
+    print(join(map(d, fn(x) => str(x)), " ") + " | " + join(e, " ") + " | " + str(len(f)));
+}
