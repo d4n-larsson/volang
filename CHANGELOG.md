@@ -6,6 +6,10 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **Fixed: an effect argument a call infers is the type it prints as.** `let r = mk(a);` where `mk`
+  returns `R[uses E]` and `E` comes from the function `a` gave a value that was refused wherever
+  `R[uses console, clock]` was written, with `E0301: Expected X, found X` naming the same type twice.
+  The two are now one type; giving the variable a type is no longer needed.
 - **Pictures from users (spec 068).** New module `std.image`: `fit(b, max_w, max_h, "jpeg")` reads a
   JPEG or a PNG and returns a new JPEG or PNG that fits the box: scaled down (never up), upright, and
   with nothing of the upload but its pixels (no EXIF, position, comment, thumbnail or color profile);

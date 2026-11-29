@@ -74,7 +74,9 @@ error[E0301]: Expected `list[web.Route[int, uses net, serve, entropy]]`, found `
 ```
 
 Annotating `routes` with that type compiles. The two types differ in something the message does not
-print. Not fixed here (the spec changes nothing in the toolchain).
+print. Not fixed in this spec (it changes nothing in the toolchain); fixed after it in `src/types.c`,
+with the case `tests/cases/generic/effect_arg_inferred`: an effect argument bound from a function
+value's own set now has the form a written one has.
 
 ## Left for the user
 

@@ -1,0 +1,38 @@
+# An effect argument a call infers from a function value is the same type as the written one:
+# `let r = mk(a)` is an `R[uses console, clock]` wherever one is expected (E0301 with two equal names before).
+record R[E: effects] {
+    run: fn() -> int uses E;
+}
+
+record App[E: effects] {
+    routes: list[R[uses E]];
+}
+
+fn mk[E: effects](f: fn() -> int uses E) -> R[uses E] {
+    return new R { run: f };
+}
+
+fn a() -> int uses console, clock {
+    print("a");
+    return min(now_ms(), 1);
+}
+
+fn b() -> int uses clock {
+    return min(now_ms(), 2);
+}
+
+fn take(r: R[uses console, clock]) -> int uses console, clock {
+    return r.run();
+}
+
+fn main() uses console, clock {
+    let r = mk(a);
+    print(str(take(r)));
+    let routes = [mk(a), mk(a)];
+    let app = new App[uses console, clock] { routes: routes };
+    print(str(len(app.routes)));
+    let kept = new list[R[uses console, clock]];
+    push(kept, r);
+    push(kept, mk(b));
+    print(str(kept[1].run()));
+}
