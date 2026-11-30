@@ -59,7 +59,7 @@
 {"v":1,"kind":"now_ms","value":1795547143450}
 {"v":1,"kind":"now_ms","value":1795547143450}
 {"v":1,"kind":"now_ms","value":1795547143450}
-{"v":1,"kind":"response","value":"HTTP/1.1 400 Bad Request\u000d\u000aContent-Type: application/problem+json\u000d\u000aX-Request-Id: 903534201e30a514\u000d\u000aContent-Length: 145\u000d\u000aConnection: close\u000d\u000a\u000d\u000a{\"type\":\"about:blank\",\"title\":\"Bad Request\",\"status\":400,\"errors\":[{\"field\":\"txt\",\"reason\":\"unknown field\"},{\"field\":\"text\",\"reason\":\"missing\"}]}"}
+{"v":1,"kind":"response","value":"HTTP/1.1 400 Bad Request\u000d\u000aContent-Type: application/problem+json\u000d\u000aX-Request-Id: 903534201e30a514\u000d\u000aContent-Length: 185\u000d\u000aConnection: close\u000d\u000a\u000d\u000a{\"type\":\"about:blank\",\"title\":\"Bad Request\",\"status\":400,\"errors\":[{\"field\":\"txt\",\"reason\":\"unknown field\",\"code\":\"unknown_field\"},{\"field\":\"text\",\"reason\":\"missing\",\"code\":\"missing\"}]}"}
 {"v":1,"kind":"request","value":"GET /nope HTTP/1.1\u000d\u000aHost: localhost:8080\u000d\u000aUser-Agent: curl/8.5.0\u000d\u000aAccept: */*\u000d\u000a\u000d\u000a"}
 {"v":1,"kind":"now_ms","value":1795547143502}
 {"v":1,"kind":"now_ms","value":1795547143502}

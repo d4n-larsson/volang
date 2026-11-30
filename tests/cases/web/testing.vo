@@ -59,7 +59,7 @@ test "the language comes from a header" {
 test "a long name is 422 naming the field" {
     let r = web.handle_request(app(), 1, web.request("POST", "/greetings", "{\"name\": \"abcdefghijk\"}"));
     expect_eq(r.status, 422);
-    expect_eq(r.body, "{\"type\":\"about:blank\",\"title\":\"Unprocessable Content\",\"status\":422,\"errors\":[{\"field\":\"name\",\"reason\":\"at most 10 characters, got 11\"}]}");
+    expect_eq(r.body, "{\"type\":\"about:blank\",\"title\":\"Unprocessable Content\",\"status\":422,\"errors\":[{\"field\":\"name\",\"reason\":\"at most 10 characters, got 11\",\"code\":\"too_long\",\"params\":{\"max\":10,\"unit\":\"character\",\"got\":11}}]}");
 }
 
 test "the same request gives the same answer" {

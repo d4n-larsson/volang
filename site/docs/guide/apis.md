@@ -54,7 +54,7 @@ fn main() uses console {
 ```output
 200 {"id":2,"name":"corner item"}
 404 {"type":"about:blank","title":"Not Found","status":404,"detail":"no item 9"}
-400 {"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"id","reason":"expected integer, got \"x\""}]}
+400 {"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"id","reason":"expected integer, got \"x\"","code":"not_integer","params":{"value":"x"}}]}
 404 {"type":"about:blank","title":"Not Found","status":404,"detail":"no route for /users"}
 ```
 
@@ -103,9 +103,34 @@ fn main() uses console {
 
 ```output
 201 {"name":"cup","count":1}
-422 {"type":"about:blank","title":"Unprocessable Content","status":422,"errors":[{"field":"name","reason":"at least 1 character, got 0"},{"field":"count","reason":"at most 1000"}]}
-400 {"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"nam","reason":"unknown field"},{"field":"name","reason":"missing"}]}
+422 {"type":"about:blank","title":"Unprocessable Content","status":422,"errors":[{"field":"name","reason":"at least 1 character, got 0","code":"too_short","params":{"min":1,"unit":"character","got":0}},{"field":"count","reason":"at most 1000","code":"too_large","params":{"max":1000}}]}
+400 {"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"nam","reason":"unknown field","code":"unknown_field"},{"field":"name","reason":"missing","code":"missing"}]}
 ```
+
+Each of `errors` names the `field` (a path such as `tags[1]`), gives a `reason` in English for a
+developer, and a `code` that stays the same between versions, with the `params` the reason was made
+from when it has any. A page that shows these to its users translates by `code` and fills in
+`params`; the wording of `reason` may change.
+
+| `code` | `params` | when |
+|---|---|---|
+| `missing` | | a field without a default was not given |
+| `unknown_field` | | the input has no such field |
+| `repeated` | | a query parameter or form field for one value was given more than once |
+| `wrong_type` | `expected`, `got` (JSON kinds: `string`, `number`, ...) | a JSON value of another kind |
+| `not_integer`, `not_number`, `not_boolean` | `value`, when it came as text | a path, query, header or form text that is not one; `not_integer` also for a JSON number with a fraction |
+| `out_of_range` | | a JSON number too large for `int` |
+| `not_base64` | | the text for a `bytes` field |
+| `too_short`, `too_long` | `min` or `max`, `unit` (`character` or `item`), `got` | `@size` |
+| `too_small`, `too_large` | `min` or `max` | `@range` |
+| `pattern` | `pattern` | `@pattern` |
+| `unknown_case` | `case`, `expected` (the cases, comma separated) | a name that is no case of the variant |
+| `case_needs_value`, `case_has_no_value` | `case` | a case written without its value, or with one it does not take |
+| `too_deep` | | nested deeper than an input may be |
+| `invalid_json` | | the body is not JSON |
+| `no_body` | | a body sent to an operation that takes none |
+| `unsupported_media` | | a body that is neither JSON nor a form |
+| `form_body` | | a form sent to an operation whose input has a `body` field |
 
 ## Errors and answers
 

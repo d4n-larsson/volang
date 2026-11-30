@@ -31,9 +31,9 @@ Content-Length: 76
 $ request POST /notes '{"txt":"x"}'
 HTTP/1.1 400 Bad Request
 Content-Type: application/problem+json
-Content-Length: 145
+Content-Length: 185
 
-{"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"txt","reason":"unknown field"},{"field":"text","reason":"missing"}]}
+{"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"txt","reason":"unknown field","code":"unknown_field"},{"field":"text","reason":"missing","code":"missing"}]}
 --- end
 $ signal TERM
 serving

@@ -44,7 +44,7 @@ $ curl -X POST localhost:8080/notes/2/done
 {"id":2,"text":"buy bread","done":true}
 $ curl -X DELETE localhost:8080/notes/1                                       # 204
 $ curl -H "$J" -d '{"txt": "typo"}' localhost:8080/notes                      # 400
-{"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"txt","reason":"unknown field"},{"field":"text","reason":"missing"}]}
+{"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"txt","reason":"unknown field","code":"unknown_field"},{"field":"text","reason":"missing","code":"missing"}]}
 $ curl localhost:8080/nope                                                    # 404
 {"type":"about:blank","title":"Not Found","status":404,"detail":"no route for /nope"}
 $ curl localhost:8080/health

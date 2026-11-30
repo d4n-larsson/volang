@@ -77,5 +77,6 @@ fn main() uses console {
     show(app, "GET", "/boards/home/notes?limit=99", "");
     show(app, "GET", "/boards/home/notes?limit=x&done=maybe&sort=random", "");
     show(app, "GET", "/boards/home/notes?limit=1&limit=2", "");
+    show(app, "GET", "/boards/home/notes?limit=a%09b%0Ac", "");
     show(app, "GET", "/boards/h%C3%A9/notes?tag=a%20b", "");
 }

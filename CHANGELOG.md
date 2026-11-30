@@ -6,6 +6,15 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **`std.web`: each problem of an input has a code.** A member of `errors` in a 400, 415 or 422
+  answer was `{"field", "reason"}`, with the reason an English sentence. It now also has `code`, a
+  name that does not change between versions (`missing`, `too_short`, `wrong_type`, ...), and
+  `params`, the values the reason was made from when the code has any
+  (`{"max":10,"unit":"character","got":11}`), so a client can show the problem in its own language.
+  `field` and `reason` are as before; a test that compares a whole body adds the two members. The
+  codes are listed by `vo doc std.web` and in the guide's page on APIs.
+- **Fixed: a problem whose value has a tab or a line break is listed.** `GET /notes?limit=a%09b`
+  answered 422 with no `errors` at all; it now answers 400 naming `limit`.
 - **Fixed: an effect argument a call infers is the type it prints as.** `let r = mk(a);` where `mk`
   returns `R[uses E]` and `E` comes from the function `a` gave a value that was refused wherever
   `R[uses console, clock]` was written, with `E0301: Expected X, found X` naming the same type twice.

@@ -5,7 +5,12 @@
 # `fn(ctx: C, input: I) -> result[Response]`: C is the context every operation gets (a database, settings),
 # I a record whose fields take the path variable of their name, the JSON body (a field named `body`), a
 # header (`@header("Name")`) or else the query parameter of their name; input that does not fit (types,
-# missing fields, field limits) is answered 400 or 422 and the operation does not run.
+# missing fields, field limits) is answered 400 or 422 and the operation does not run. The answer lists
+# each problem in `errors`: its `field`, a `reason` in English, a `code` that does not change between
+# versions (missing, unknown_field, repeated, wrong_type, not_integer, not_number, not_boolean,
+# out_of_range, not_base64, too_short, too_long, too_small, too_large, pattern, unknown_case,
+# case_needs_value, case_has_no_value, too_deep, invalid_json, no_body, unsupported_media, form_body)
+# and, when the code has any, its `params` (such as {"max":10,"unit":"character","got":11}).
 # Errors are `err("kind: detail")`: bad_request 400, unauthorized 401, forbidden 403, not_found 404,
 # conflict 409, gone 410, unprocessable 422, std.image's unsupported_media 415, bad_image 422 and
 # image_too_large 422, and the kinds in App.errors; any other err is 500. An operation
@@ -553,9 +558,12 @@ fn bind[I: json](r: http.Request, vars: map[str, str]) -> result[I] {
         match header_of(r, "Content-Type") {
             case ok(ct) {
                 if not json_type(json.Json.text(ct)) {
-                    return err(
-                        "U\tbody\tthe body must be application/json or application/x-www-form-urlencoded"
-                    );
+                    return err(problem_line(
+                        "U",
+                        "body",
+                        "the body must be application/json or application/x-www-form-urlencoded",
+                        "unsupported_media"
+                    ));
                 }
             }
             case err(_) {
@@ -566,7 +574,7 @@ fn bind[I: json](r: http.Request, vars: map[str, str]) -> result[I] {
                 set parts["body"] = j;
             }
             case err(e) {
-                return err("S\tbody\t" + e);
+                return err(problem_line("S", "body", e, "invalid_json"));
             }
         }
     }
@@ -616,16 +624,19 @@ fn form_into(body: str, fields: list[str], parts: map[str, json.Json]) -> result
     # spec 051: an HTML form's fields go with the query's (a name in both is given twice), after
     # checking that each is a field of the input; the request form is marked so a missing bool is false
     if lists.has_item(fields, "body") {
-        return err(
-            "U\tbody\tthe input has a `body` field, which a form cannot fill: send application/json"
-        );
+        return err(problem_line(
+            "U",
+            "body",
+            "the input has a `body` field, which a form cannot fill: send application/json",
+            "form_body"
+        ));
     }
     let form = try pairs_of(body);
     let query = try json.as_object(parts["query"]);
     var unknown = new list[str];
     for k in keys(form) {
         if not lists.has_item(fields, k) {
-            push(unknown, "S\t" + k + "\tnot a field of the input");
+            push(unknown, problem_line("S", k, "not a field of the input", "unknown_field"));
             continue;
         }
         var whole = form[k];
@@ -695,26 +706,45 @@ fn query_values(query: str) -> result[map[str, json.Json]] {
     return ok(res);
 }
 
+fn problem_line(kind: str, field: str, reason: str, code: str) -> str {
+    # One problem as input_problem reads it: its kind (L: a limit, S: the shape, U: the media type), a
+    # tab, and the member of the answer's `errors`.
+    let m = new map[str, json.Json];
+    set m["field"] = json.Json.text(field);
+    set m["reason"] = json.Json.text(reason);
+    set m["code"] = json.Json.text(code);
+    match json.write_json(json.Json.object(m)) {
+        case ok(text) {
+            return kind + "\t" + text;
+        }
+        case err(_) {
+            return "";
+        }
+    }
+}
+
 fn input_problem(problems: str) -> http.Response {
     # 400 (or 422 when only limits failed, 415 for a body that is not JSON) listing every problem.
     let errors = new list[json.Json];
     var limits_only = true;
     var status = 400;
     for line in split(problems, "\n") {
-        let parts = split(line, "\t");
-        if len(parts) != 3 {
+        if len(line) < 3 {
             continue;
         }
-        if parts[0] == "U" {
+        if slice(line, 0, 1) == "U" {
             set status = 415;
         }
-        if parts[0] != "L" {
+        if slice(line, 0, 1) != "L" {
             set limits_only = false;
         }
-        let e = new map[str, json.Json];
-        set e["field"] = json.Json.text(parts[1]);
-        set e["reason"] = json.Json.text(parts[2]);
-        push(errors, json.Json.object(e));
+        match json.parse_json(slice(line, 2, len(line))) {
+            case ok(e) {
+                push(errors, e);
+            }
+            case err(_) {
+            }
+        }
     }
     if status != 415 and limits_only {
         set status = 422;

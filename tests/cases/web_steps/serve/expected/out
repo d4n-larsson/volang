@@ -9,9 +9,9 @@ Content-Length: 1
 $ request POST /notes '{"text":""}'
 HTTP/1.1 422 Unprocessable Content
 Content-Type: application/problem+json
-Content-Length: 134
+Content-Length: 199
 
-{"type":"about:blank","title":"Unprocessable Content","status":422,"errors":[{"field":"text","reason":"at least 1 character, got 0"}]}
+{"type":"about:blank","title":"Unprocessable Content","status":422,"errors":[{"field":"text","reason":"at least 1 character, got 0","code":"too_short","params":{"min":1,"unit":"character","got":0}}]}
 --- end
 $ request GET /notes/1
 HTTP/1.1 200 OK

@@ -4,7 +4,8 @@
  * record fields' annotations (src/check_annot.c) give limits and defaults.
  * mode bit 1: texts are accepted for scalars (and lists of scalars) in the top-level record's fields
  * other than `body` (std.web's path, query and header values; settings from the environment).
- * mode bit 2: problems come back one per line as `L|S \t path \t reason` (L: a limit, S: the shape),
+ * mode bit 2: problems come back one per line as `L|S \t {"field":path,"reason":...,"code":...}` (L: a
+ * limit, S: the shape; `"params":{...}` too when the code has any), a JSON object without a line break,
  * for std.web's problem bodies; otherwise as `path: reason` joined by `; `.
  * mode bit 4: std.web's request form (research R7): j is {"path": {name: text}, "query": {name: [text]},
  * "headers": {lower-case name: text}, "body": any (when there is one)} and the record's fields take a
@@ -346,19 +347,43 @@ static void path_index(long i)
     jp_push(buf, n, 0);
 }
 
-static void prob(int limit, Str *reason)
+/* One problem at the path being read. reason says it for a person; code names it for a program and,
+ * with mode bit 2, goes along with its parameters: names lists them for a1, a2 and a3 (`#min,unit,#got`:
+ * a # before the name of one that is a number, written without quotes). */
+static void prob_as(int limit, char *code, Str *reason, char *names, Str *a1, Str *a2, Str *a3)
 {
+    Str *args[3] = {a1, a2, a3};
     GC_ROOT(&reason);
+    GC_ROOT(&args[0]);
+    GC_ROOT(&args[1]);
+    GC_ROOT(&args[2]);
     SB *sb = sb_new();
     GC_ROOT(&sb);
     char *p = jd_plen ? jd_path : "(root)";
     long n = jd_plen ? jd_plen : 6;
     if (jd_mode & 2) {
         sb_byte(sb, limit ? 'L' : 'S');
-        sb_byte(sb, '\t');
-        sb_bytes(sb, p, n);
-        sb_byte(sb, '\t');
-        sb_str(sb, reason);
+        sb_cstr(sb, "\t{\"field\":\"");
+        json_escape_into(sb, p, n);
+        sb_cstr(sb, "\",\"reason\":");
+        json_quote(sb, reason);
+        sb_cstr(sb, ",\"code\":\"");
+        sb_cstr(sb, code);
+        sb_byte(sb, '"');
+        for (int k = 0; names && *names && k < 3; k++) {
+            int raw = *names == '#';
+            long len = 0;
+            names += raw;
+            while (names[len] && names[len] != ',') len++;
+            sb_cstr(sb, k ? ",\"" : ",\"params\":{\"");
+            sb_bytes(sb, names, len);
+            sb_cstr(sb, "\":");
+            if (raw) sb_str(sb, args[k]);
+            else json_quote(sb, args[k]);
+            names += len + (names[len] == ',');
+            if (!*names) sb_byte(sb, '}');
+        }
+        sb_byte(sb, '}');
     } else {
         sb_bytes(sb, p, n);
         sb_cstr(sb, ": ");
@@ -366,7 +391,18 @@ static void prob(int limit, Str *reason)
     }
     Str *s = sb_finish(sb);
     list_push(jd_probs, (long)s);
-    GC_UNROOT(2);
+    GC_UNROOT(5);
+}
+
+/* A problem whose reason is tmpl with $1, $2 and $3 from its parameters (see prob_as). */
+static void prob(int limit, char *code, char *tmpl, char *names, Str *a1, Str *a2, Str *a3)
+{
+    GC_ROOT(&a1);
+    GC_ROOT(&a2);
+    GC_ROOT(&a3);
+    Str *reason = msg(tmpl, a1, a2, a3);
+    prob_as(limit, code, reason, names, a1, a2, a3);
+    GC_UNROOT(3);
 }
 
 static char *const json_kinds[] = {"null", "boolean", "number", "number", "string", "array", "object"};
@@ -387,14 +423,27 @@ static char *want_name(Type *t)
 
 static void wrong(Type *t, long tag)
 {
+    Str *want = str_from_cstr(want_name(t));
+    GC_ROOT(&want);
+    Str *got = str_from_cstr(json_kinds[tag]);
+    GC_ROOT(&got);
+    prob(0, "wrong_type", "expected $1, got $2", "expected,got", want, got, 0);
+    GC_UNROOT(2);
+}
+
+/* The problem of a name that is no case of variant t. */
+static void unknown_case(Type *t, Str *name)
+{
+    GC_ROOT(&name);
     SB *sb = sb_new();
     GC_ROOT(&sb);
-    sb_cstr(sb, "expected ");
-    sb_cstr(sb, want_name(t));
-    sb_cstr(sb, ", got ");
-    sb_cstr(sb, json_kinds[tag]);
-    prob(0, sb_finish(sb));
-    GC_UNROOT(1);
+    for (long i = 0; i < pg_nmembers(t); i++) {
+        if (i) sb_cstr(sb, ", ");
+        sb_str(sb, member_name(t, i));
+    }
+    Str *cases = sb_finish(sb);
+    prob(0, "unknown_case", "unknown case \"$1\" (expected one of: $2)", "case,expected", name, cases, 0);
+    GC_UNROOT(2);
 }
 
 /* The value of a field annotation's literal (checked by E0329) for field type ft. */
@@ -450,8 +499,8 @@ static void check_limits(Node *field, Type *ft, long v)
             lim = int_to_str(n < lo ? lo : hi);
             us = str_from_cstr(unit);
             got = int_to_str(n);
-            if (n < lo) prob(1, msg(lo == 1 ? "at least $1 $2, got $3" : "at least $1 $2s, got $3", lim, us, got));
-            else prob(1, msg(hi == 1 ? "at most $1 $2, got $3" : "at most $1 $2s, got $3", lim, us, got));
+            if (n < lo) prob(1, "too_short", lo == 1 ? "at least $1 $2, got $3" : "at least $1 $2s, got $3", "#min,unit,#got", lim, us, got);
+            else prob(1, "too_long", hi == 1 ? "at most $1 $2, got $3" : "at most $1 $2s, got $3", "#max,unit,#got", lim, us, got);
             GC_UNROOT(3);
         }
     }
@@ -459,15 +508,15 @@ static void check_limits(Node *field, Type *ft, long v)
     if (a) {
         double d = ft->kind == TY_FLOAT ? as_dbl(v) : (double)v;
         double lo = annot_num(a, 0, ft), hi = annot_num(a, 1, ft);
-        if (d < lo) prob(1, msg("at least $1", num_text(lo, ft), 0, 0));
-        if (d > hi) prob(1, msg("at most $1", num_text(hi, ft), 0, 0));
+        if (d < lo) prob(1, "too_small", "at least $1", "#min", num_text(lo, ft), 0, 0);
+        if (d > hi) prob(1, "too_large", "at most $1", "#max", num_text(hi, ft), 0, 0);
     }
     a = annot(field, "pattern");
     if (a) {
         Str *p = ((Node *)vec_get(a->b.v, 0))->a.s;
         Str *whole = msg("^(?:$1)$", p, 0, 0);
         List *m = re_prim(1, whole, (Str *)v, jd_call);
-        if (!m->len) prob(1, msg("does not match $1", p, 0, 0));
+        if (!m->len) prob(1, "pattern", "does not match $1", "pattern", p, 0, 0);
     }
 }
 
@@ -481,19 +530,19 @@ static long from_text(Str *s, Type *t, int *ok)
     case TY_INT: {
         long v;
         if (!dec_to_int(s->data, s->len, &v)) return v;
-        prob(0, msg("expected integer, got \"$1\"", s, 0, 0));
+        prob(0, "not_integer", "expected integer, got \"$1\"", "value", s, 0, 0);
         break;
     }
     case TY_FLOAT: {
         Variant *r = rt_parse_float(s);
         if (!r->tag) return r->pay.i;
-        prob(0, msg("expected number, got \"$1\"", s, 0, 0));
+        prob(0, "not_number", "expected number, got \"$1\"", "value", s, 0, 0);
         break;
     }
     case TY_BOOL:
         if (str_eq_cstr(s, "true")) return 1;
         if (str_eq_cstr(s, "false")) return 0;
-        prob(0, msg("expected true or false, got \"$1\"", s, 0, 0));
+        prob(0, "not_boolean", "expected true or false, got \"$1\"", "value", s, 0, 0);
         break;
     default: break;
     }
@@ -517,7 +566,7 @@ static long from_record(Map *obj, Type *t, long depth, int *ok)
         long f = member_index(t->decl.n->b.v, key);
         path_key(key);
         if (f < 0) {
-            prob(0, str_from_cstr("unknown field"));
+            prob(0, "unknown_field", "unknown field", 0, 0, 0, 0);
             *ok = 0;
         } else {
             Node *field = member_at(t->decl.n->b.v, f);
@@ -547,7 +596,7 @@ static long from_record(Map *obj, Type *t, long depth, int *ok)
             continue;
         }
         jp_push(field->a.n->a.s->data, field->a.n->a.s->len, 1);
-        prob(0, str_from_cstr("missing"));
+        prob(0, "missing", "missing", 0, 0, 0, 0);
         jd_plen = base;
         *ok = 0;
     }
@@ -574,24 +623,14 @@ static long from_variant(long j, Type *t, long depth, int *ok)
     }
     long c = member_index(t->decl.n->b.v, name);
     if (c < 0) {
-        SB *sb = sb_new();
-        GC_ROOT(&sb);
-        sb_cstr(sb, "unknown case \"");
-        sb_str(sb, name);
-        sb_cstr(sb, "\" (expected one of: ");
-        for (long i = 0; i < pg_nmembers(t); i++) {
-            if (i) sb_cstr(sb, ", ");
-            sb_str(sb, member_name(t, i));
-        }
-        sb_byte(sb, ')');
-        prob(0, sb_finish(sb));
-        GC_UNROOT(1);
+        unknown_case(t, name);
         *ok = 0;
         return 0;
     }
     Type *pt = pg_member(t, c);
     if (!pt != (tag == J_TEXT)) { /* a case with a value written as text, or one without as an object */
-        prob(0, msg(pt ? "case \"$1\" needs a value: {\"$1\": ...}" : "case \"$1\" has no value: write \"$1\"", name, 0, 0));
+        if (pt) prob(0, "case_needs_value", "case \"$1\" needs a value: {\"$1\": ...}", "case", name, 0, 0);
+        else prob(0, "case_has_no_value", "case \"$1\" has no value: write \"$1\"", "case", name, 0, 0);
         *ok = 0;
         return 0;
     }
@@ -607,7 +646,7 @@ static long from_j(long j, Type *t, long depth, int text_ok, int *ok)
 {
     t = rt_concrete(t);
     if (depth > JD_DEPTH) {
-        prob(0, str_from_cstr("nested too deeply"));
+        prob(0, "too_deep", "nested too deeply", 0, 0, 0, 0);
         *ok = 0;
         return 0;
     }
@@ -629,7 +668,8 @@ static long from_j(long j, Type *t, long depth, int text_ok, int *ok)
         } else if (tag == J_NUM) {
             double d = as_dbl(jj->pay.i);
             if (d == (double)(long)d && d > -9.2e18 && d < 9.2e18) r = (long)d;
-            else prob(0, str_from_cstr(d >= 9.2e18 || d <= -9.2e18 ? "out of range for int" : "not an integer")), *ok = 0;
+            else if (d >= 9.2e18 || d <= -9.2e18) prob(0, "out_of_range", "out of range for int", 0, 0, 0, 0), *ok = 0;
+            else prob(0, "not_integer", "not an integer", 0, 0, 0, 0), *ok = 0;
         } else {
             wrong(t, tag), *ok = 0;
         }
@@ -652,7 +692,7 @@ static long from_j(long j, Type *t, long depth, int text_ok, int *ok)
             wrong(t, tag), *ok = 0;
         } else {
             Variant *b = bytes_from_base64(jj->pay.s);
-            if (b->tag) prob(0, str_from_cstr("not base64")), *ok = 0;
+            if (b->tag) prob(0, "not_base64", "not base64", 0, 0, 0, 0), *ok = 0;
             else r = b->pay.i;
         }
         break;
@@ -716,18 +756,7 @@ static long text_value(Str *s, Type *t, int *ok)
     if (t->kind == TY_VARIANT) {
         long c = member_index(t->decl.n->b.v, s);
         if (c >= 0 && !pg_member(t, c)) return (long)pg_new_variant(c, 0);
-        SB *sb = sb_new();
-        GC_ROOT(&sb);
-        sb_cstr(sb, "unknown case \"");
-        sb_str(sb, s);
-        sb_cstr(sb, "\" (expected one of: ");
-        for (long i = 0; i < pg_nmembers(t); i++) {
-            if (i) sb_cstr(sb, ", ");
-            sb_str(sb, member_name(t, i));
-        }
-        sb_byte(sb, ')');
-        prob(0, sb_finish(sb));
-        GC_UNROOT(1);
+        unknown_case(t, s);
         *ok = 0;
         return 0;
     }
@@ -815,7 +844,7 @@ static long web_record(long j, Type *t, int *ok)
                     v = (long)out;
                     GC_UNROOT(1);
                 } else if (vs->len > 1) {
-                    prob(0, str_from_cstr("given more than once"));
+                    prob(0, "repeated", "given more than once", 0, 0, 0, 0);
                     fok = 0;
                 } else {
                     v = text_value(((Variant *)vs->data[0].p)->pay.s, ft, &fok);
@@ -830,7 +859,7 @@ static long web_record(long j, Type *t, int *ok)
                 rec->fields[f].i = annot_value(vec_get(d->b.v, 0), ft);
             } else {
                 if (!jd_plen) jp_push(name->data, name->len, 1);
-                prob(0, str_from_cstr("missing"));
+                prob(0, "missing", "missing", 0, 0, 0, 0);
                 *ok = 0;
             }
             continue;
@@ -847,7 +876,7 @@ static long web_record(long j, Type *t, int *ok)
     if (body && !has_body_field) {
         jd_plen = 0;
         jp_push("body", 4, 1);
-        prob(0, str_from_cstr("this operation takes no body"));
+        prob(0, "no_body", "this operation takes no body", 0, 0, 0, 0);
         *ok = 0;
     }
     jd_plen = 0;
