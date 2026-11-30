@@ -6,6 +6,12 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+## 0.10.0
+
+- **What may stop or change a program written for 0.9.0**: an operation's error whose kind is a known
+  kind followed by a code in brackets, `err("not_found[x]: ...")`, answered 500 and now answers the
+  kind's status with the code.
+
 - **std.web: an application's errors can carry a stable code.** `err("unprocessable[text_length]:
   a text is 1 to 280 characters")` answers 422 as before, and the problem has `"code":"text_length"`
   beside its `detail`. A client that shows its own (translated) text looks it up by the code, so
