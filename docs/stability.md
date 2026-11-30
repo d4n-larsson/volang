@@ -44,7 +44,9 @@ From 1.0, breaking changes need a new major version.
   the interface.
 - **Files the toolchain writes.** `vo.effects` and `vo.packages` are rewritten by `vo effects --update`
   and `vo package`. A `vo.packages` line may end with `@VERSION` after its source and with the word
-  `indirect` (0.7.0); a toolchain older than the one that wrote a manifest may report lines it does not
+  `indirect` (0.7.0), and the file may have a line `vo MAJOR.MINOR.PATCH` (0.9.0), the toolchain the
+  program was written for (E0712 for an older toolchain, W0707 for one that may have made a breaking
+  change since); a toolchain older than the one that wrote a manifest may report lines it does not
   know as malformed (E0703). A recording (`--record`) replays with the version that made it and with later
   versions of the same schema; a format change that breaks old recordings is listed in the changelog.
   An executable from `vo build` contains its toolchain and keeps working unchanged.

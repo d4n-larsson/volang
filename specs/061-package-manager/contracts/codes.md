@@ -9,6 +9,8 @@ fixable by a text edit: the repair, where there is one, is a command the message
 | E0708 | `package_source_clash` | 65 | no | a selection in which one name has two sources, or one source two names |
 | E0709 | `package_requirement` | 65 | no | `vo check`/`run`/`test`/`build`: a versioned package's own manifest requires a name the program's manifest lacks or has lower; at the requirer's line. `vo package`: a selected package's manifest has a version-less line; `--remove` of a package a listed one requires |
 | E0710 | `package_version_changed` | 65 | no | a selected version's content hash differs from the hash a requirer's manifest pins for that version |
+| E0712 | `toolchain_too_old` | 65 | no | a `vo MAJOR.MINOR.PATCH` line in the program's manifest, or in a versioned package's own, names a newer toolchain than this one (added after the spec, with W0707) |
+| W0707 | `toolchain_newer` | 0 | no | the program's `vo` line names an older toolchain of another major version (below 1.0, another minor) |
 | E0711 | `package_version_unknown` | 65 | no | `vo package` with a source: it has no such version, or no version tags; `--restore`: the pinned version is gone |
 
 ## Messages

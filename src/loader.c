@@ -642,6 +642,7 @@ void check_program(int file, int mode)
     ex_diags = vec_new();
     ld_tree = rt_resolve(f->dir);
     load_imports(file);
+    pkg_program(f); /* the manifest's toolchain line, also when nothing imports a package */
     if (ld_hard) return;
     req_program_begin();
     req_load(file); /* spec 064: the program's vo.spec, before any ID is checked */

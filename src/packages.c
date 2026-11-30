@@ -38,6 +38,23 @@ static Str *pkg_entry;   /* the file whose import made the manifest load: the pr
 static long pkg_command; /* `vo package` runs: what the manifest lacks is its to repair, not an error */
 static void pkg_requirements(void);
 
+/* The toolchain line `vo MAJOR.MINOR.PATCH`: the version a manifest's program or package was written for. */
+static long pkg_line_tool[3]; /* the version of the line pkg_line read last */
+static int pkg_line_is_tool;  /* that line was one */
+static Str *pkg_tool;         /* the program's own, as written: pkg_write keeps it */
+
+/* -1 when this toolchain is older than v, 1 when it may read a program written for v differently (another
+ * major version; below 1.0 another minor), else 0. */
+static int pkg_tool_cmp(long *v)
+{
+    long t[3], n = 3;
+    while (vo_version_text[n] != ' ') n++; /* "vo X.Y.Z schema 1" */
+    git_version_parse((char *)vo_version_text + 3, n - 3, t);
+    for (int k = 0; k < 3; k++)
+        if (t[k] != v[k]) return t[k] < v[k] ? -1 : k == 0 || (k == 1 && !v[0]);
+    return 0;
+}
+
 /* Looks for the nearest vo.packages from dir up, once, and parses it (E0703, E0704). */
 void pkg_load(Str *dir)
 {
@@ -112,9 +129,17 @@ long pkg_hex_decode(char *p, char *out)
 static Pkg *pkg_line(char *line, char *le, int *problem)
 {
     *problem = 0;
+    pkg_line_is_tool = 0;
     char *name = pkg_token(line, le); /* first token: blank or a comment line is nothing */
     if (name == le || *name == '#') return 0;
     char *name_end = pkg_tok_end;
+    if (name_end - name == 2 && mem_eq(name, "vo", 2)) { /* `vo VERSION` and nothing more: the toolchain line */
+        char *v = pkg_token(name_end, le), *v_end = pkg_tok_end;
+        if (v != le && *v != 'v' && pkg_token(v_end, le) == le && git_version_parse(v, v_end - v, pkg_line_tool)) {
+            pkg_line_is_tool = 1;
+            return 0;
+        }
+    }
     *problem = 1;
     for (char *c = name; c < le; c++) /* spec 013 (L3): no control bytes (NUL, escapes) in an entry */
         if (((unsigned char)*c < 0x20 && *c != '\t' && *c != '\r') || *c == 0x7f) return 0;
@@ -179,6 +204,18 @@ static void pkg_parse_line(long file, char *text, char *line, char *le)
     } else if (problem) { /* spec 061 */
         m = str_from_cstr("After the hash, write the URL an archive was fetched from, or a versioned package's source as "
                           "`https://HOST/PATH@MAJOR.MINOR.PATCH`, followed by `indirect` or nothing.");
+    } else if (pkg_line_is_tool) {
+        pkg_tool = pkg_ver_text(pkg_line_tool);
+        int c = ld_app ? 0 : pkg_tool_cmp(pkg_line_tool); /* a built executable is its own toolchain */
+        if (c < 0)
+            diag_add("E0712", SEV_ERROR, (int)file, line - text, le - text,
+                     msg("This program needs vo $1 or newer, and this toolchain is older (`vo version`).", pkg_tool, 0, 0));
+        if (c > 0)
+            diag_add("W0707", SEV_WARNING, (int)file, line - text, le - text,
+                     msg("This program was written for vo $1, and this toolchain may read it differently: see what the "
+                         "changelog says may stop or change a program, then write this toolchain's version here.",
+                         pkg_tool, 0, 0));
+        return;
     } else if (!e) {
         return;
     } else if (pkg_find(e->name)) { /* a second entry of the name: E0704 */
@@ -227,6 +264,10 @@ static void pkg_requirements(void)
             while (le < end && *le != '\n') le++;
             int problem;
             Pkg *r = pkg_line(line, le, &problem), *have = r && r->versioned ? pkg_find(r->name) : 0;
+            if (pkg_line_is_tool && pkg_tool_cmp(pkg_line_tool) < 0)
+                diag_add("E0712", SEV_ERROR, (int)pkg_manifest, e->start, e->end,
+                         msg("Package `$1` needs vo $2 or newer, and this toolchain is older (`vo version`).", e->name,
+                             pkg_ver_text(pkg_line_tool), 0));
             int low = 0;
             for (int k = 0; have && have->versioned && k < 3 && !low; k++) {
                 if (have->ver[k] > r->ver[k]) break;
@@ -423,10 +464,7 @@ static Str *pkg_shown(Pkg *e)
  * hash is checked; -1 when the package failed its check (reported once); 0 when NAME is no package. */
 void *pkg_import_path(Node *import, FileRec *importer)
 {
-    Str *start = rt_resolve(importer->dir); /* the manifest: from the first importer (the entry) up */
-    if (!start) start = rt_start_cwd();
-    if (!pkg_searched) pkg_entry = importer->path;
-    pkg_load(start);
+    pkg_program(importer); /* the manifest: from the first importer (the entry) up */
     Vec *segs = import->a.v; /* NAME.a.b (spec 058), or the 0.3 NAME.a.b.item (N_C 1) */
     long keep = segs->n - (import->c.i ? 1 : 0);
     Pkg *e = pkg_find(vec_get(segs, 0));
@@ -454,13 +492,20 @@ void *pkg_import_path(Node *import, FileRec *importer)
     return sb_finish(path);
 }
 
+/* Loads the manifest of the program whose entry (or first importing file) is f. check_program calls it,
+ * so a manifest's toolchain line counts for a program that imports no package too. */
+void pkg_program(FileRec *f)
+{
+    Str *start = rt_resolve(f->dir);
+    if (!start) start = rt_start_cwd();
+    if (!pkg_searched) pkg_entry = f->path;
+    pkg_load(start);
+}
+
 /* Spec 058: whether NAME is a listed package for files under the importer's manifest. */
 int pkg_is_name(Str *name, FileRec *importer)
 {
-    Str *start = rt_resolve(importer->dir);
-    if (!start) start = rt_start_cwd();
-    if (!pkg_searched) pkg_entry = importer->path;
-    pkg_load(start);
+    pkg_program(importer);
     return pkg_find(name) != 0;
 }
 
@@ -620,6 +665,11 @@ void pkg_write(void)
     pkg_sort();
     SB *sb = sb_new();
     sb_cstr(sb, "# vo packages: update with `vo package ENTRY NAME DIRECTORY`\n");
+    if (pkg_tool) {
+        sb_cstr(sb, "vo ");
+        sb_str(sb, pkg_tool);
+        sb_byte(sb, '\n');
+    }
     for (long i = 0; i < pkg_entries->n; i++) {
         Pkg *e = vec_get(pkg_entries, i);
         sb_str(sb, e->name);

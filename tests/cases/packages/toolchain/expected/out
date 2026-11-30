@@ -1,0 +1,47 @@
+$ vo check alone.vo
+vo.packages:1:1: error[E0712]: This program needs vo 99.0.0 or newer, and this toolchain is older (`vo version`).
+   1 | vo 99.0.0
+     | ^^^^^^^^^
+1 error, 0 warnings
+--- stderr
+--- exit 65
+$ vo run alone.vo
+--- stderr
+vo.packages:1:1: error[E0712]: This program needs vo 99.0.0 or newer, and this toolchain is older (`vo version`).
+   1 | vo 99.0.0
+     | ^^^^^^^^^
+1 error, 0 warnings
+--- exit 65
+$ vo check alone.vo
+vo.packages:1:1: warning[W0707]: This program was written for vo 0.1.0, and this toolchain may read it differently: see what the changelog says may stop or change a program, then write this toolchain's version here.
+   1 | vo 0.1.0
+     | ^^^^^^^^
+0 errors, 1 warning
+--- stderr
+--- exit 0
+$ vo run alone.vo
+alone
+--- stderr
+--- exit 0
+$ vo package main.vo kit packages/kit
+added kit packages/kit sha256:0e9d2276b99db4fe1f54e3b6ac20266ee55749dcc178f38ddb2f53feaea55e16
+--- stderr
+--- exit 0
+$ vo run main.vo
+5
+--- stderr
+--- exit 0
+$ vo check main.vo
+vo.packages:1:1: error[E0712]: Package `kit` needs vo 99.0.0 or newer, and this toolchain is older (`vo version`).
+   1 | kit packages/kit sha256:0e9d2276b99db4fe1f54e3b6ac20266ee55749dcc178f38ddb2f53feaea55e16 https://example.test/kit@1.0.0
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+1 error, 0 warnings
+--- stderr
+--- exit 65
+$ vo check alone.vo
+vo.packages:1:1: error[E0703]: Write a package as `NAME DIRECTORY sha256:HEX` (NAME an identifier other than std, 64 lowercase hex digits), optionally followed by the https:// URL it was fetched from.
+   1 | vo 1
+     | ^^^^
+1 error, 0 warnings
+--- stderr
+--- exit 65

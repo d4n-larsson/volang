@@ -2294,6 +2294,7 @@ extern Str *pkg_hash_text(char *hash);
 extern long pkg_verify(void *entry, Node *node);
 extern void *pkg_import_path(Node *import, FileRec *importer);
 extern int pkg_is_name(Str *name, FileRec *importer);
+extern void pkg_program(FileRec *f);
 extern Str *pkg_relpath(Str *path);
 extern long pkg_absolute;
 extern Str *pkg_of_path(Str *path);

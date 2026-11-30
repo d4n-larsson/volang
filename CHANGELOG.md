@@ -6,6 +6,16 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **A program can say which vo it was written for.** A line `vo MAJOR.MINOR.PATCH` in `vo.packages`
+  (written by hand; `vo package` keeps it; a manifest may hold nothing else) makes an older toolchain
+  refuse the program, **E0712 toolchain_too_old**, and makes `vo check` and `vo test` of a toolchain a
+  minor version newer (from 1.0: a major version) warn, **W0707 toolchain_newer**, until the line is
+  raised: the moment to read the "what may stop or change a program" entry of the versions in between.
+  The line in a versioned package's own manifest says what the package needs (E0712 at its line in the
+  program's manifest). vo 0.8.0 and older report the line as malformed (E0703).
+- `vo.packages` is now read for every program under it, not only one that imports a package: a
+  malformed manifest (E0703) or an incomplete one (E0709) is reported for those programs too.
+
 ## 0.8.0
 
 - **What may stop or change a program written for 0.7.0** (each is explained below): `vo test` runs

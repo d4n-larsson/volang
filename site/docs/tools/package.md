@@ -111,7 +111,15 @@ NAME DIRECTORY sha256:HEX                                   a directory
 NAME DIRECTORY sha256:HEX https://HOST/PATH.tar.gz[#PATH]   an archive
 NAME DIRECTORY sha256:HEX https://HOST/PATH[#FOLDER]@1.4.0  a versioned package, the program's own
 NAME DIRECTORY sha256:HEX https://HOST/PATH@1.0.2 indirect  one that another package requires
+vo 0.8.0                                                    the toolchain the program was written for
 ```
+
+The `vo` line is optional and written by hand; `vo package` keeps it. An older toolchain refuses the
+program ([E0712](../errors/E0712.md)). One that may have made a breaking change since (another major
+version; before 1.0, another minor) warns in `vo check` and `vo test`
+([W0707](../errors/W0707.md)): read what the changelog says may stop or change a program, test, then
+write the new version on the line. A manifest may hold only this line. In a versioned package's own
+manifest the line says what the package needs.
 
 The hash covers the package's `.vo` files and is what decides which code is loaded. A package's own
 `vo.packages` is not covered by it: it can only steer what `vo package` proposes, and every package a

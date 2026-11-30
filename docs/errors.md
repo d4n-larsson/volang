@@ -4823,6 +4823,29 @@ added money 1.8.2 packages/money sha256:1e5b240df8daf715941d8af2629ab6404c7f9d1d
 
 Without `@VERSION` the highest version is taken.
 
+## E0712 toolchain_too_old
+
+The program, or a package it uses, needs a newer vo than this one.
+
+Fixable: no
+
+A line `vo MAJOR.MINOR.PATCH` in `vo.packages` says which toolchain the program was written for. A toolchain older than that stops `vo check`, `vo run`, `vo test` and `vo build` with this code at the line, before the program fails in a less clear way on something the older toolchain lacks. The same line in a versioned package's own `vo.packages` says what the package needs, and is reported at the package's line in the program's manifest. Install the version the line names, or a newer one.
+
+### Example
+
+```text
+$ vo check main.vo
+vo.packages:2:1: error[E0712]: This program needs vo 0.8.0 or newer, and this toolchain is older (`vo version`).
+```
+
+### Fixed
+
+```text
+$ curl -fsSL https://raw.githubusercontent.com/d4n-larsson/volang/main/install.sh | VO_VERSION=v0.8.0 sh
+$ vo check main.vo
+0 errors, 0 warnings
+```
+
 ## W0701 effectful_logic
 
 A function with effects has 15 or more statements that use no effect: its logic belongs in pure functions.
@@ -5118,6 +5141,29 @@ fn double(x: int) -> int {
 fn main() uses console {
     print(str(double(2)));
 }
+```
+
+## W0707 toolchain_newer
+
+The program was written for an older vo, whose programs this toolchain may read differently.
+
+Fixable: no
+
+A line `vo MAJOR.MINOR.PATCH` in `vo.packages` says which toolchain the program was written for. A newer toolchain that may make a breaking change since then (another major version; before 1.0, another minor version) checks and runs the program as usual, and `vo check` and `vo test` report this warning at the line. Each version's section of the changelog opens with what may stop or change a program written for the version before. Read those, check and test the program, then write the new version on the line: the warning is gone, and an older toolchain now refuses the program (E0712). A newer patch version changes nothing a correct program can observe and is not reported.
+
+### Example
+
+```text
+$ vo check main.vo
+vo.packages:2:1: warning[W0707]: This program was written for vo 0.7.0, and this toolchain may read it differently: see what the changelog says may stop or change a program, then write this toolchain's version here.
+```
+
+### Fixed
+
+```text
+# file: vo.packages
+# vo packages: update with `vo package ENTRY NAME DIRECTORY`
+vo 0.8.0
 ```
 
 ## R0001 integer_overflow

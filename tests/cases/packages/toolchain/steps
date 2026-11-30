@@ -1,0 +1,15 @@
+write vo.packages vo 99.0.0\n
+vo check alone.vo
+vo run alone.vo
+write vo.packages vo 0.1.0\n
+vo check alone.vo
+vo run alone.vo
+vo package main.vo kit packages/kit
+vo run main.vo
+cp vo.packages kept
+write vo.packages kit packages/kit sha256:0e9d2276b99db4fe1f54e3b6ac20266ee55749dcc178f38ddb2f53feaea55e16 https://example.test/kit@1.0.0\n
+write packages/kit/vo.packages vo 99.0.0\n
+vo check main.vo
+write vo.packages vo 1\n
+vo check alone.vo
+keep kept
