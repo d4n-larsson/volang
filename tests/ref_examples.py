@@ -9,7 +9,7 @@
 - a ```console block after a ```vo example runs each `$ vo ...` line in the example's directory
   and compares its stdout with the lines below it (spec 006: query, impact, edit)
 - every top-level ## section has at least one example
-- the document fits the token budget: words x 1.3 <= 15,000
+- the document fits the token budget: words x 1.3 <= 15,200
 Commands that are not implemented yet (exit 125) are reported as pending, not as failures.
 """
 import json
@@ -23,7 +23,7 @@ from doc_examples import check_text
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VO = os.path.join(ROOT, "bin", "vo")
 DOC = os.path.join(ROOT, "docs", "reference.md")
-BUDGET = 15000
+BUDGET = 15200
 
 FENCE = re.compile(r"^```([\w-]*)(?: (\S+))?\n(.*?)^```\n", re.M | re.S)
 

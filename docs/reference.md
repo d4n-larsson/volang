@@ -748,6 +748,24 @@ fn main() -> result[void] uses console {
 not a number: x
 ```
 
+**Several steps, one message**: do not nest a `match` per step. Put the steps in a function that uses `try`, and replace its error once with `map_err`:
+
+```vo
+import std.bytes;
+import std.json;
+
+fn claims_iat(b64: str) -> result[int] {
+    let raw = try bytes.from_base64(b64);
+    let text = try bytes.to_text(raw);
+    let claims = try json.parse_json(text);
+    return json.int_field(claims, "iat");
+}
+
+fn issued_at(b64: str) -> result[int] {
+    return map_err(claims_iat(b64), fn(m) => "unauthorized: no time of issue");
+}
+```
+
 `try e + 1` means `(try e) + 1`. A `result` must be handled:
 
 ```vo

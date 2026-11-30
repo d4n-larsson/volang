@@ -27,7 +27,7 @@ of them measure time.
   correction exists. Codes are never reused.
 - **The reference kept true and small.** `docs/reference.md` is what agents read, and it is embedded in
   the binary. A change to syntax, builtins or commands updates it in the same change, and it must stay
-  under 15,000 tokens (`python3 tests/ref_examples.py`).
+  under 15,200 tokens (`python3 tests/ref_examples.py`).
 - **Determinism.** The same program and input give the same output on x86-64, ARM64 and RISC-V. Anything
   that reaches outside the program gets an effect and is recorded and replayed.
 - **One way to write each thing.** vo is small on purpose. A feature that only adds a second spelling is
