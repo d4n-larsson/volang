@@ -11,6 +11,10 @@ conflict -> 423 [Content-Type: application/problem+json] {"type":"about:blank","
 gone -> 410 [Content-Type: application/problem+json] {"type":"about:blank","title":"Gone","status":410,"detail":"the gone detail"}
 unprocessable -> 422 [Content-Type: application/problem+json] {"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"the unprocessable detail"}
 quota -> 429 [Content-Type: application/problem+json] {"type":"about:blank","title":"Too Many Requests","status":429,"detail":"the quota detail"}
+not_found[no_item] -> 404 [Content-Type: application/problem+json] {"type":"about:blank","title":"Not Found","status":404,"detail":"the not_found[no_item] detail","code":"no_item"}
+quota[daily] -> 429 [Content-Type: application/problem+json] {"type":"about:blank","title":"Too Many Requests","status":429,"detail":"the quota[daily] detail","code":"daily"}
+gone[] -> 410 [Content-Type: application/problem+json] {"type":"about:blank","title":"Gone","status":410,"detail":"the gone[] detail"}
+teapot[cold] -> 500 [Content-Type: application/problem+json] [Vo-Error: teapot[cold]: the teapot[cold] detail] {"type":"about:blank","title":"Internal Server Error","status":500}
 teapot -> 500 [Content-Type: application/problem+json] [Vo-Error: teapot: the teapot detail] {"type":"about:blank","title":"Internal Server Error","status":500}
 plain -> 500 [Content-Type: application/problem+json] [Vo-Error: disk full] {"type":"about:blank","title":"Internal Server Error","status":500}
 crash -> 500 [Content-Type: application/problem+json] {"type":"about:blank","title":"Internal Server Error","status":500}

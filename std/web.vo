@@ -13,7 +13,9 @@
 # and, when the code has any, its `params` (such as {"max":10,"unit":"character","got":11}).
 # Errors are `err("kind: detail")`: bad_request 400, unauthorized 401, forbidden 403, not_found 404,
 # conflict 409, gone 410, unprocessable 422, std.image's unsupported_media 415, bad_image 422 and
-# image_too_large 422, and the kinds in App.errors; any other err is 500. An operation
+# image_too_large 422, and the kinds in App.errors; any other err is 500. A kind may carry the
+# application's own stable code, `err("not_found[no_note]: detail")`, which the problem then has as
+# its `code`: what a client shows a translation for, where the detail is one language. An operation
 # that fails with its own error type (a variant) is wrapped with typed(op, answer), answer mapping each
 # error to a Problem: one function with a match, so the checker sees every case has a status.
 # Files: a route made by on_upload gets the request body as bytes, up to the size it states, and
@@ -503,11 +505,17 @@ fn answer_of[C, E: effects](app: App[C, uses E], answered: result[http.Response]
 fn error_answer(errors: list[ErrorStatus], e: str) -> http.Response {
     let at = find(e, ": ");
     if at > 0 {
-        let kind = slice(e, 0, at);
+        var kind = slice(e, 0, at);
+        var code = "";
+        let bracket = find(kind, "[");
+        if bracket > 0 and slice(kind, len(kind) - 1, len(kind)) == "]" {
+            set code = slice(kind, bracket + 1, len(kind) - 1);
+            set kind = slice(kind, 0, bracket);
+        }
         let detail = slice(e, at + 2, len(e));
         for es in errors {
             if es.kind == kind {
-                return problem(es.status, detail, new list[json.Json]);
+                return coded(es.status, detail, code);
             }
         }
         let kinds = [
@@ -525,7 +533,7 @@ fn error_answer(errors: list[ErrorStatus], e: str) -> http.Response {
         let statuses = [400, 401, 403, 404, 409, 410, 422, 415, 422, 422];
         for i in 0..len(kinds) {
             if kinds[i] == kind {
-                return problem(statuses[i], detail, new list[json.Json]);
+                return coded(statuses[i], detail, code);
             }
         }
     }
@@ -755,12 +763,23 @@ fn input_problem(problems: str) -> http.Response {
 # ---- problems (RFC 9457) ----
 
 fn problem(status: int, detail: str, errors: list[json.Json]) -> http.Response {
+    return problem_with(status, detail, "", errors);
+}
+
+fn coded(status: int, detail: str, code: str) -> http.Response {
+    return problem_with(status, detail, code, new list[json.Json]);
+}
+
+fn problem_with(status: int, detail: str, code: str, errors: list[json.Json]) -> http.Response {
     let m = new map[str, json.Json];
     set m["type"] = json.Json.text("about:blank");
     set m["title"] = json.Json.text(title(status));
     set m["status"] = json.Json.integer(status);
     if detail != "" {
         set m["detail"] = json.Json.text(detail);
+    }
+    if code != "" {
+        set m["code"] = json.Json.text(code);
     }
     if len(errors) > 0 {
         set m["errors"] = json.Json.array(errors);

@@ -141,6 +141,20 @@ anywhere below the operation with `try`: `bad_request` 400, `unauthorized` 401, 
 `error_status("quota", 429)` in `App.errors`. Any other error, and a runtime error, answers 500 with no
 details for the client. Every failure is an RFC 9457 problem (`application/problem+json`).
 
+The detail is text in one language. For a client that shows its own text, give the kind a stable
+code of the application's own in brackets:
+
+```text
+return err("unprocessable[text_length]: a text is 1 to 280 characters");
+```
+
+```json
+{"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"a text is 1 to 280 characters","code":"text_length"}
+```
+
+The status is the kind's as before. A client looks its text up by `code` and falls back to `detail`,
+so rewording the detail never changes what a translated page shows.
+
 An operation can instead fail with its own error type. Wrap it with `typed(op, answer)`, where `answer`
 maps each error to a `Problem { status, detail }`. Because `answer` is one function with a `match`, the
 checker sees that every way to fail has a status:

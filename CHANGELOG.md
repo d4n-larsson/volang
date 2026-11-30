@@ -6,6 +6,11 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **std.web: an application's errors can carry a stable code.** `err("unprocessable[text_length]:
+  a text is 1 to 280 characters")` answers 422 as before, and the problem has `"code":"text_length"`
+  beside its `detail`. A client that shows its own (translated) text looks it up by the code, so
+  rewording the detail no longer changes what it shows. A kind without brackets answers as before.
+
 ## 0.9.0
 
 - **What may stop or change a program written for 0.8.0**: `vo.packages` is read for every program

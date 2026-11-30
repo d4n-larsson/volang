@@ -1,5 +1,5 @@
 # Answers and errors in one form (spec 029 US3): helpers for 200/201/204, a hand-built Response passed
-# through, `err("kind: detail")` mapped by the default table and the application's entries, any other
+# through, `err("kind: detail")` mapped by the default table and the application's entries (`kind[code]` gives the problem a code), any other
 # err and a runtime error answered 500 with no detail.
 import std.http;
 import std.web;
@@ -44,7 +44,7 @@ fn routes() -> list[web.Route[int]] {
 
 fn main() uses console {
     let app = new web.App { routes: routes(), steps: new list[web.Step[int]], errors: [web.error_status("quota", 429), web.error_status("conflict", 423)] };
-    for kind in ["ok", "created", "none", "accepted", "raw", "bad_request", "unauthorized", "forbidden", "not_found", "conflict", "gone", "unprocessable", "quota", "teapot", "plain", "crash"] {
+    for kind in ["ok", "created", "none", "accepted", "raw", "bad_request", "unauthorized", "forbidden", "not_found", "conflict", "gone", "unprocessable", "quota", "not_found[no_item]", "quota[daily]", "gone[]", "teapot[cold]", "teapot", "plain", "crash"] {
         let r = web.handle_request(app, 0, web.request("GET", "/" + kind, ""));
         var extra = "";
         for h in r.headers {
