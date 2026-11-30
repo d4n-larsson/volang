@@ -1,0 +1,397 @@
+/* Held event streams (spec 070): connections the serving process keeps after a handler subscribed them
+ * to topics. A publish appends the event to every stream that has the topic. Used by serve and by
+ * serve_workers' parent through the same functions; sv_round (serve.c) calls held_service and held_tick.
+ *
+ * The table is parallel static arrays (research R4: no static buffer over 64 KiB; pointers in arrays of
+ * their own, which the collector scans as globals). A row is free when its descriptor is -1.
+ * ponytail: HELD_MAX streams per server; a table that grows when one process must hold more.
+ * ponytail: a publish scans every row and compares names; an index by topic when a server holds more
+ * streams or publishes more than about 10,000 times a second. */
+#include "vo.h"
+
+#define HELD_MAX 4096
+#define HELD_QUEUE (1L << 20) /* bytes waiting for one stream: over it, the stream is dropped */
+#define COMMENT_MS 25000      /* a stream sent nothing for this long gets a comment line */
+#define WAIT_MS 30000         /* a client that took nothing for this long is dropped */
+#define MSG_DONTWAIT 0x40
+#define MSG_NOSIGNAL 0x4000
+#define E_INTR 4
+#define E_AGAIN 11
+#define EPOLL_CLOEXEC 0x80000
+#define EPOLL_CTL_ADD 1
+#define EPOLL_CTL_DEL 2
+#define EPOLL_CTL_MOD 3
+#define EPOLLIN 1
+#define EPOLLOUT 4
+#define EPOLLERR 8
+#define EPOLLHUP 16
+#define EPOLLRDHUP 0x2000
+
+typedef struct EpollEvent {
+    unsigned int events;
+    unsigned long data;
+}
+#ifdef __x86_64__
+__attribute__((packed))
+#endif
+EpollEvent;
+
+static int h_fd[HELD_MAX];
+static Str *h_topics[HELD_MAX]; /* the names, each followed by "\n" */
+static Str *h_label[HELD_MAX];  /* the subscribing request's id */
+static SB *h_out[HELD_MAX];     /* what waits to be written, or 0 */
+static long h_off[HELD_MAX];    /* how much of h_out is written */
+static long h_started[HELD_MAX], h_written[HELD_MAX], h_events[HELD_MAX];
+static long h_waiting[HELD_MAX]; /* since when h_out waits (EPOLLOUT is asked for), or 0 */
+static long h_hi;                /* rows 0 .. h_hi-1 may be in use */
+static long h_n;                 /* rows in use */
+static long h_limit = HELD_MAX;  /* what the descriptor limit allows (held_init) */
+static int h_ep = -1;
+static int h_ready; /* the table was initialised */
+static long h_ticked;
+
+/* Before the first stream is held. Research R6: held streams need descriptors, so this process's soft
+ * limit goes up to the hard one (the workers, forked before, and what they start keep theirs), and the
+ * table holds no more than that leaves for everything else. */
+static void held_init(void)
+{
+    if (h_ready) return;
+    h_ready = 1;
+    for (long i = 0; i < HELD_MAX; i++) h_fd[i] = -1;
+    unsigned long lim[2] = {0, 0};
+    if (vo_syscall4(SYS_prlimit64, 0, 7 /* RLIMIT_NOFILE */, 0, (long)lim) == 0) {
+        if (lim[0] < lim[1]) {
+            lim[0] = lim[1];
+            vo_syscall4(SYS_prlimit64, 0, 7, (long)lim, 0);
+        }
+        long n = lim[0] > 1UL << 20 ? 1L << 20 : (long)lim[0];
+        h_limit = n - 512 < 16 ? 16 : n - 512 > HELD_MAX ? HELD_MAX : n - 512;
+    }
+}
+
+long held_count(void)
+{
+    return h_n;
+}
+
+/* The descriptor sv_round polls for the held streams, or -1 while none is held. */
+long held_poll_fd(void)
+{
+    return h_n ? h_ep : -1;
+}
+
+static void held_ctl(long op, long i, int out)
+{
+    EpollEvent e = {EPOLLRDHUP | (out ? EPOLLOUT : 0), (unsigned long)i};
+    vo_syscall4(SYS_epoll_ctl, h_ep, op, h_fd[i], (long)&e);
+}
+
+/* The stream of row i ends: one log record (R12), the descriptor closed, the row free. */
+static void held_drop(long i, char *why)
+{
+    long now = sys_clock_ms();
+    Str *label = h_label[i];
+    GC_ROOT(&label);
+    SB *sb = sb_new();
+    GC_ROOT(&sb);
+    sb_cstr(sb, "\"request_id\":");
+    json_str_into(sb, label);
+    sb_cstr(sb, ",\"ms\":");
+    sb_str(sb, int_to_str(now - h_started[i]));
+    sb_cstr(sb, ",\"events\":");
+    sb_str(sb, int_to_str(h_events[i]));
+    sb_cstr(sb, ",\"end\":\"");
+    sb_cstr(sb, why);
+    sb_byte(sb, '"');
+    Str *fields = sb_finish(sb);
+    GC_ROOT(&fields);
+    vo_syscall4(SYS_epoll_ctl, h_ep, EPOLL_CTL_DEL, h_fd[i], 0);
+    sys_close(h_fd[i]);
+    h_fd[i] = -1;
+    h_topics[i] = h_label[i] = 0;
+    h_out[i] = 0;
+    h_off[i] = h_waiting[i] = 0;
+    h_n--;
+    while (h_hi > 0 && h_fd[h_hi - 1] < 0) h_hi--;
+    rt_log_no_request = 1; /* (under `serve` a handler's publish may be running: the id is the stream's) */
+    rt_log_write(1, str_from_cstr("\"stream_ended\""), fields);
+    rt_log_no_request = 0;
+    GC_UNROOT(3);
+    sv_gauge_set();
+}
+
+/* Writes what waits for row i as far as the socket takes it; 0 when the row was dropped. */
+static int held_flush(long i)
+{
+    SB *o = h_out[i];
+    while (o && h_off[i] < o->len) {
+        long w = vo_syscall6(SYS_sendto, h_fd[i], (long)(o->ptr + h_off[i]), o->len - h_off[i], MSG_NOSIGNAL | MSG_DONTWAIT, 0, 0);
+        if (w == -E_INTR) continue;
+        if (w == -E_AGAIN) {
+            if (!h_waiting[i]) {
+                h_waiting[i] = sys_clock_ms();
+                held_ctl(EPOLL_CTL_MOD, i, 1);
+            }
+            return 1;
+        }
+        if (w <= 0) {
+            held_drop(i, "client_gone");
+            return 0;
+        }
+        h_off[i] += w;
+        h_written[i] = sys_clock_ms();
+        h_waiting[i] = h_waiting[i] ? h_written[i] : 0; /* it reads: the 30 s start again */
+    }
+    if (o) {
+        h_out[i] = 0;
+        h_off[i] = 0;
+        if (h_waiting[i]) held_ctl(EPOLL_CTL_MOD, i, 0);
+        h_waiting[i] = 0;
+    }
+    return 1;
+}
+
+/* text[at..] goes to row i: written at once when nothing waits and the socket takes it, else queued.
+ * 0 when the row was dropped (the client has gone, or more than HELD_QUEUE waits). */
+static int held_send(long i, Str *text, long at)
+{
+    long n = text->len - at;
+    if (!h_out[i]) {
+        while (n > 0) {
+            long w = vo_syscall6(SYS_sendto, h_fd[i], (long)(text->data + at), n, MSG_NOSIGNAL | MSG_DONTWAIT, 0, 0);
+            if (w == -E_INTR) continue;
+            if (w == -E_AGAIN) break;
+            if (w <= 0) {
+                held_drop(i, "client_gone");
+                return 0;
+            }
+            at += w;
+            n -= w;
+            h_written[i] = sys_clock_ms();
+        }
+        if (!n) return 1;
+    }
+    long waits = h_out[i] ? h_out[i]->len - h_off[i] : 0;
+    if (waits + n > HELD_QUEUE) {
+        held_drop(i, "not_reading");
+        return 0;
+    }
+    GC_ROOT(&text);
+    SB *o = sb_new(); /* a new buffer with what still waits: the written part is let go */
+    GC_ROOT(&o);
+    if (waits) sb_bytes(o, h_out[i]->ptr + h_off[i], waits);
+    sb_bytes(o, text->data + at, n);
+    h_out[i] = o;
+    h_off[i] = 0;
+    GC_UNROOT(2);
+    return held_flush(i);
+}
+
+/* Holds fd as a stream: topics is the names, each followed by "\n"; first (the head and the first
+ * events, `events` of them) is sent or queued. 0 with *why ("busy") when the bound is reached; then fd
+ * is the caller's still. */
+int held_add(long fd, long bound, Str *label, Str *topics, Str *first, long events, char **why)
+{
+    held_init();
+    if (bound > h_limit) bound = h_limit;
+    if (h_n >= bound) {
+        *why = "busy";
+        return 0;
+    }
+    if (h_ep < 0) h_ep = (int)vo_syscall1(SYS_epoll_create1, EPOLL_CLOEXEC);
+    long i = 0;
+    while (i < HELD_MAX && h_fd[i] >= 0) i++;
+    if (h_ep < 0 || i == HELD_MAX) {
+        *why = "busy";
+        return 0;
+    }
+    h_fd[i] = (int)fd;
+    EpollEvent e = {EPOLLRDHUP, (unsigned long)i};
+    if (vo_syscall4(SYS_epoll_ctl, h_ep, EPOLL_CTL_ADD, fd, (long)&e) < 0) {
+        h_fd[i] = -1;
+        *why = "busy";
+        return 0;
+    }
+    h_topics[i] = topics;
+    h_label[i] = label;
+    h_out[i] = 0;
+    h_off[i] = h_waiting[i] = 0;
+    h_started[i] = h_written[i] = sys_clock_ms();
+    h_events[i] = events;
+    if (i >= h_hi) h_hi = i + 1;
+    h_n++;
+    sv_gauge_set();
+    held_send(i, first, 0);
+    return 1;
+}
+
+/* 1 when topics (names each followed by "\n") has the name t. */
+static int held_has(Str *topics, Str *t)
+{
+    for (long at = 0; at < topics->len;) {
+        long end = at;
+        while (topics->data[end] != '\n') end++;
+        if (end - at == t->len && mem_eq(topics->data + at, t->data, t->len)) return 1;
+        at = end + 1;
+    }
+    return 0;
+}
+
+/* text (one event as the stream carries it) to every stream that holds topic; how many that was. */
+long held_publish(Str *topic, Str *text)
+{
+    long n = 0;
+    GC_ROOT(&topic);
+    GC_ROOT(&text);
+    for (long i = 0; i < h_hi; i++) {
+        if (h_fd[i] < 0 || !held_has(h_topics[i], topic)) continue;
+        n++;
+        h_events[i]++;
+        held_send(i, text, 0);
+    }
+    GC_UNROOT(2);
+    return n;
+}
+
+/* The epoll descriptor is readable: clients that left are dropped, queues are written on. */
+void held_service(void)
+{
+    EpollEvent ev[64];
+    for (;;) {
+        long n = vo_syscall6(SYS_epoll_pwait, h_ep, (long)ev, 64, 0, 0, 8);
+        if (n <= 0) return;
+        for (long k = 0; k < n; k++) {
+            long i = (long)ev[k].data;
+            if (i < 0 || i >= HELD_MAX || h_fd[i] < 0) continue;
+            if (ev[k].events & (EPOLLRDHUP | EPOLLHUP | EPOLLERR)) held_drop(i, "client_gone");
+            else if (ev[k].events & EPOLLOUT) held_flush(i);
+        }
+        if (n < 64) return;
+    }
+}
+
+/* Once a second (R5): a comment for a stream sent nothing for 25 s; a client that took nothing for
+ * 30 s is dropped. */
+void held_tick(long now)
+{
+    if (!h_n || now - h_ticked < 1000) return;
+    h_ticked = now;
+    Str *comment = 0;
+    GC_ROOT(&comment);
+    for (long i = 0; i < h_hi; i++) {
+        if (h_fd[i] < 0) continue;
+        if (h_waiting[i]) {
+            if (now - h_waiting[i] >= WAIT_MS) held_drop(i, "not_reading");
+        } else if (now - h_written[i] >= COMMENT_MS) {
+            if (!comment) comment = str_from_cstr(":\n");
+            held_send(i, comment, 0);
+        }
+    }
+    GC_UNROOT(1);
+}
+
+/* Every stream ends (the server stops). */
+void held_close_all(char *why)
+{
+    for (long i = 0; i < h_hi; i++)
+        if (h_fd[i] >= 0) held_drop(i, why);
+}
+
+/* In a forked child: its copies of the held descriptors are closed, the parent's untouched (R6). */
+void held_child_close(void)
+{
+    for (long i = 0; i < h_hi; i++)
+        if (h_fd[i] >= 0) sys_close(h_fd[i]);
+    if (h_ep >= 0) sys_close(h_ep);
+    h_ep = -1;
+    h_n = h_hi = 0;
+    h_ready = 0;
+}
+
+/* ---- the test registry (R9): under `vo test`, outside a server ---- */
+
+static SB *ht_subs; /* per subscribe: the number of topics, the topics, the length of the first text, the text */
+static SB *ht_pubs; /* per publish: the topic, the length of the text (each a line), the text */
+int held_in_test;   /* 1 from the first test's start on */
+
+void held_test_reset(void)
+{
+    held_in_test = 1;
+    ht_subs = ht_pubs = 0;
+}
+
+static void ht_line(SB *sb, long n)
+{
+    sb_str(sb, int_to_str(n));
+    sb_byte(sb, '\n');
+}
+
+void held_test_add(Str *topics, Str *first)
+{
+    GC_ROOT(&topics);
+    GC_ROOT(&first);
+    if (!ht_subs) ht_subs = sb_new();
+    long count = 0;
+    for (long i = 0; i < topics->len; i++) count += topics->data[i] == '\n';
+    ht_line(ht_subs, count);
+    sb_str(ht_subs, topics);
+    ht_line(ht_subs, first->len);
+    sb_str(ht_subs, first);
+    GC_UNROOT(2);
+}
+
+/* Remembers the publish; how many of the test's subscribes name the topic. */
+long held_test_publish(Str *topic, Str *text)
+{
+    GC_ROOT(&topic);
+    GC_ROOT(&text);
+    if (!ht_pubs) ht_pubs = sb_new();
+    sb_str(ht_pubs, topic);
+    sb_byte(ht_pubs, '\n');
+    ht_line(ht_pubs, text->len);
+    sb_str(ht_pubs, text);
+    long n = 0, at = 0;
+    SB *s = ht_subs;
+    while (s && at < s->len) { /* each subscribe's topic lines */
+        long count = 0, hit = 0, len = 0;
+        for (; s->ptr[at] != '\n'; at++) count = count * 10 + s->ptr[at] - '0';
+        at++;
+        for (long k = 0; k < count; k++) {
+            long end = at;
+            while (s->ptr[end] != '\n') end++;
+            hit |= end - at == topic->len && mem_eq(s->ptr + at, topic->data, topic->len);
+            at = end + 1;
+        }
+        for (; s->ptr[at] != '\n'; at++) len = len * 10 + s->ptr[at] - '0';
+        at += 1 + len;
+        n += hit;
+    }
+    GC_UNROOT(2);
+    return n;
+}
+
+Str *held_test_subscribed(void)
+{
+    return ht_subs ? str_new(ht_subs->ptr, ht_subs->len) : str_new("", 0);
+}
+
+/* The texts published to topic, one after the other. */
+Str *held_test_published(Str *topic)
+{
+    GC_ROOT(&topic);
+    SB *out = sb_new();
+    GC_ROOT(&out);
+    SB *p = ht_pubs;
+    for (long at = 0; p && at < p->len;) {
+        long end = at, len = 0;
+        while (p->ptr[end] != '\n') end++;
+        int hit = end - at == topic->len && mem_eq(p->ptr + at, topic->data, topic->len);
+        for (at = end + 1; p->ptr[at] != '\n'; at++) len = len * 10 + p->ptr[at] - '0';
+        at++;
+        if (hit) sb_bytes(out, p->ptr + at, len);
+        at += len;
+    }
+    Str *r = sb_finish(out);
+    GC_UNROOT(2);
+    return r;
+}

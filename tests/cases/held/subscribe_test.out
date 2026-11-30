@@ -1,0 +1,4 @@
+PASS a subscribe is remembered with its topics and first events (0ms)
+PASS two subscribes are two, in order (0ms)
+PASS each test starts with none (0ms)
+3 passed, 0 failed

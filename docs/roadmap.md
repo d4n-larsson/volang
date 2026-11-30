@@ -724,9 +724,28 @@ and streams; recorded tests redact the handshake's `Authorization`. Found on the
 opened a plain connection before every `https://` one and left it open; `vo test` kept a test's
 `std.tcp` connections open until the end of the run.
 
-- **Not done (on purpose):** broadcast to every connected client (it needs serving processes that
-  exchange messages: "Workers in tasks and servers" below), automatic reconnection, compression,
-  fragments in the program's hands, HTTP/2.
+- **Not done (on purpose):** broadcast to every connected WebSocket (it needs serving processes that
+  exchange messages: "Workers in tasks and servers" below; event streams got it in spec 070),
+  automatic reconnection, compression, fragments in the program's hands, HTTP/2.
+
+### 070: event streams the server holds (implemented)
+
+Spec 063 gave each open stream a serving process, so a server held at most 63 and every open stream
+was a worker ordinary requests could not use. A notification stream needs no handler that waits:
+`sse.subscribe` hands the request's connection to the server process under 1 to 16 topics and returns,
+and `sse.publish`, from any handler, sends an event to every stream on a topic and says how many.
+The server keeps the streams in one epoll descriptor beside its poll loop, sends a comment to a quiet
+one every 25 seconds, drops a client that has gone, took nothing for 30 seconds or has 1 MiB waiting,
+closes them all at the stop, bounds them (`max_held`, 1,000 by default, 4,096 at most), logs each
+once (`stream_ended`) and counts them in `http_conversations_open`. For events from outside the
+server's requests (another instance, through Postgres notifications), `serve_app_background` and
+`http.serve_workers_background` run one function in a process of its own, started again with a
+growing pause when it ends. `vo test` remembers subscribes and publishes (`subscribed`, `published`);
+a recording holds their answers and the background function's output.
+
+- **Not done (on purpose):** stored events for a client that connects again, WebSocket rooms (the
+  same holding, when a user needs it), presence, publishing across hosts, more than one background
+  function. A replay does not run the background function.
 
 ### 064: checked requirements (implemented)
 

@@ -1,0 +1,47 @@
+import std.http;
+import std.sse;
+
+# A handler that subscribes its request: under `vo test` the subscribe is remembered, and the handler
+# gets the response a server that took the stream would give it.
+fn live(r: http.Request) -> http.Response uses serve {
+    let options = new sse.HeldOptions { headers: [new http.Header { name: "Access-Control-Allow-Origin", value: "*" }], max_held: 50 };
+    let first = [
+        new sse.StreamEvent { name: "unread", data: "3", id: "" },
+        new sse.StreamEvent { name: "", data: "two\nlines", id: "9" }
+    ];
+    return sse.subscribe(r, options, ["user:7", "everyone", "user:7"], first);
+}
+
+fn request() -> http.Request {
+    return new http.Request { method: "GET", path: "/live", query: "", headers: new list[http.Header], body: "" };
+}
+
+test "a subscribe is remembered with its topics and first events" uses serve {
+    let resp = live(request());
+    expect_eq(resp.status, 200);
+    expect_eq(resp.headers[0].name, "Vo-End");
+    expect_eq(resp.headers[0].value, "held");
+    let subs = sse.subscribed();
+    expect_eq(len(subs), 1);
+    expect_eq(subs[0].topics, ["user:7", "everyone"]);
+    expect_eq(len(subs[0].first), 2);
+    expect_eq(subs[0].first[0].name, "unread");
+    expect_eq(subs[0].first[0].data, "3");
+    expect_eq(subs[0].first[1].name, "message");
+    expect_eq(subs[0].first[1].data, "two\nlines");
+    expect_eq(subs[0].first[1].id, "9");
+}
+
+test "two subscribes are two, in order" uses serve {
+    let _ = live(request());
+    let options = new sse.HeldOptions { headers: new list[http.Header], max_held: 0 };
+    let _ = sse.subscribe(request(), options, ["b"], new list[sse.StreamEvent]);
+    let subs = sse.subscribed();
+    expect_eq(len(subs), 2);
+    expect_eq(subs[1].topics, ["b"]);
+    expect_eq(len(subs[1].first), 0);
+}
+
+test "each test starts with none" uses serve {
+    expect_eq(len(sse.subscribed()), 0);
+}

@@ -3,7 +3,10 @@
 # An event stream is one long HTTP response of `text/event-stream`: the server sends events while the
 # connection stays open. `read_events` hands each event to a function as it arrives, parsed by the
 # rules of the HTML standard, and says why the stream ended; it never reconnects by itself: read again
-# from `StreamEnd.last_id`. `serve_events`, called in a handler, answers the request with a stream.
+# from `StreamEnd.last_id`. `serve_events`, called in a handler, answers the request with a stream the
+# handler writes itself, and keeps its serving process for as long. `subscribe` hands the stream to the
+# server instead, under topics: the handler returns, and `publish` from any handler sends an event to
+# every stream on a topic. Use it when something else decides what the stream carries (notifications).
 # Everything received is recorded (`vo run --record`), and `vo replay` opens no connection.
 # ponytail: a stream whose body ends when the connection closes (no chunked framing) cannot tell a lost
 # connection from an end, so both are `ended`; chunked streams tell them apart.
@@ -702,4 +705,250 @@ export fn serve_events[E: effects](
     }
     tcp.close_conn(s.conn);
     return new http.Response { status: 200, headers: [new http.Header { name: "Vo-End", value: end_of(s, done) }], body: "" };
+}
+
+# ---- streams the server holds ----
+
+# What subscribe adds to the stream: headers for its head, and the bound on streams the server holds.
+#     new HeldOptions { headers: new list[http.Header], max_held: 0 }.max_held is 0
+export record HeldOptions {
+    # Headers the stream's head carries besides its own, as StreamOptions.headers.
+    headers: list[http.Header];
+    # How many streams the server holds at once (1 to 4096); 0: 1000.
+    max_held: int;
+}
+
+# One subscribe, as a test reads it back with subscribed.
+#     new Subscription { topics: ["a"], first: new list[StreamEvent] }.topics[0] is "a"
+export record Subscription {
+    # The topics, each once.
+    topics: list[str];
+    # The events the stream starts with.
+    first: list[StreamEvent];
+}
+
+fn topic_problem(topic: str) -> option.Option[str] {
+    if len(topic) == 0 or len(topic) > 200 {
+        return option.Option.some("a topic is 1 to 200 bytes");
+    }
+    if find(topic, "\n") >= 0 or find(topic, "\r") >= 0 or find(topic, chr(0)) >= 0 {
+        return option.Option.some("a line break or NUL in a topic");
+    }
+    return option.Option.none;
+}
+
+fn subscribe_problem(options: HeldOptions, topics: list[str], first: list[StreamEvent]) -> option.Option[str] {
+    if options.max_held < 0 or options.max_held > 4096 {
+        return option.Option.some("max_held must be 0 to 4096");
+    }
+    match options_problem(new StreamOptions { headers: options.headers, max_open: 0 }) {
+        case some(why) {
+            return option.Option.some(why);
+        }
+        case none {
+        }
+    }
+    if len(topics) == 0 or len(topics) > 16 {
+        return option.Option.some("a stream holds 1 to 16 topics");
+    }
+    for t in topics {
+        match topic_problem(t) {
+            case some(why) {
+                return option.Option.some(why);
+            }
+            case none {
+            }
+        }
+    }
+    for e in first {
+        match event_problem(e) {
+            case some(why) {
+                return option.Option.some(why);
+            }
+            case none {
+            }
+        }
+    }
+    return option.Option.none;
+}
+
+fn once(names: list[str]) -> list[str] {
+    let out = new list[str];
+    for n in names {
+        var seen = false;
+        for o in out {
+            if o == n {
+                set seen = true;
+            }
+        }
+        if not seen {
+            push(out, n);
+        }
+    }
+    return out;
+}
+
+# Answers request r with an event stream the server holds, in a handler of a running server (needs
+# serve): the client gets the stream's head and the events in `first` (the state at connect), then
+# every event published to one of `topics` (1 to 16, each 1 to 200 bytes). Returns at once, with the
+# response the server's steps and request log see (status 200, `Vo-End: held`); the handler's process
+# is free for the next request. The server sends a comment line to a quiet stream every 25 seconds,
+# drops a client that has gone or takes nothing for 30 seconds, and ends every stream when it stops.
+# When it already holds `max_held` streams the client gets 503 with Retry-After. Nothing is kept for a
+# topic: a client that connects again gets `first`, not what it missed. Under `vo test`, outside a
+# server, the subscribe is remembered for subscribed.
+#     let options = new HeldOptions { headers: new list[http.Header], max_held: 0 }; let r = new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "" }; subscribe(r, options, new list[str], new list[StreamEvent]).status is 500
+export fn subscribe(
+    r: http.Request,
+    options: HeldOptions,
+    topics: list[str],
+    first: list[StreamEvent]
+) -> http.Response uses serve {
+    match subscribe_problem(options, topics, first) {
+        case some(why) {
+            return plain(500, "invalid subscribe: " + why + "\n", new list[http.Header]);
+        }
+        case none {
+        }
+    }
+    var text = stream_head(new StreamOptions { headers: options.headers, max_open: 0 });
+    for e in first {
+        set text = text + event_text(e);
+    }
+    if len(text) > max_event {
+        return plain(500, "invalid subscribe: the first events are larger than 1 MiB\n", new list[http.Header]);
+    }
+    var label = "";
+    match http.request_header(r, "X-Request-Id") {
+        case some(id) {
+            if len(id) <= 200 {
+                set label = id;
+            }
+        }
+        case none {
+        }
+    }
+    var bound = options.max_held;
+    if bound == 0 {
+        set bound = 1000;
+    }
+    let spec = str(bound) + "\n" + str(len(first)) + "\n" + label + "\n" + join(once(topics), "\n") + "\n";
+    match __serve_hold(1, spec, text) {
+        case ok(_) {
+            return new http.Response { status: 200, headers: [new http.Header { name: "Vo-End", value: "held" }], body: "" };
+        }
+        case err(why) {
+            if why == "busy" {
+                return plain(503, "the server holds as many streams as it may: try again later\n", [new http.Header { name: "Retry-After", value: "5" }]);
+            }
+            return refusal(why);
+        }
+    }
+}
+
+# Sends e to every stream the server holds on topic (needs serve), from any handler of that server or
+# its background function; the number of streams. The server has taken the event when this returns; it
+# waits for no client. 0 when no stream holds the topic, when no server runs, or when it is stopping.
+# Events one process publishes to a topic arrive in that order. Under `vo test`, outside a server, the
+# publish is remembered for published, and the number is that of the test's subscribes naming the topic.
+#     publish("user:7", new StreamEvent { name: "", data: "hi", id: "" }) == ok(0) is true
+#     publish("", new StreamEvent { name: "", data: "hi", id: "" }) == err(StreamError.invalid("a topic is 1 to 200 bytes")) is true
+export fn publish(topic: str, e: StreamEvent) -> result[int, StreamError] uses serve {
+    match topic_problem(topic) {
+        case some(why) {
+            return err(StreamError.invalid(why));
+        }
+        case none {
+        }
+    }
+    match event_problem(e) {
+        case some(why) {
+            return err(StreamError.invalid(why));
+        }
+        case none {
+        }
+    }
+    let text = event_text(e);
+    if len(text) > max_event {
+        return err(StreamError.invalid("the event is larger than 1 MiB"));
+    }
+    match __serve_hold(2, topic, text) {
+        case ok(count) {
+            match parse_int(count) {
+                case ok(n) {
+                    return ok(n);
+                }
+                case err(_) {
+                    return ok(0);
+                }
+            }
+        }
+        case err(_) {
+            return ok(0);
+        }
+    }
+}
+
+record Cut {
+    line: str;
+    rest: str;
+}
+
+fn cut_line(text: str) -> Cut {
+    let i = find(text, "\n");
+    if i < 0 {
+        return new Cut { line: text, rest: "" };
+    }
+    return new Cut { line: slice(text, 0, i), rest: slice(text, i + 1, len(text)) };
+}
+
+fn number(text: str) -> int {
+    match parse_int(text) {
+        case ok(n) {
+            return n;
+        }
+        case err(_) {
+            return 0;
+        }
+    }
+}
+
+# Under `vo test`, outside a server: the subscribes of this test so far, in order (none elsewhere).
+#     len(subscribed()) is 0
+export fn subscribed() -> list[Subscription] uses serve {
+    let out = new list[Subscription];
+    var rest = "";
+    match __serve_hold(3, "", "") {
+        case ok(text) {
+            set rest = text;
+        }
+        case err(_) {
+        }
+    }
+    while rest != "" {
+        var c = cut_line(rest);
+        let topics = new list[str];
+        for _ in 0..number(c.line) {
+            set c = cut_line(c.rest);
+            push(topics, c.line);
+        }
+        set c = cut_line(c.rest);
+        let n = number(c.line);
+        push(out, new Subscription { topics: topics, first: parse_events(slice(c.rest, 0, n)) });
+        set rest = slice(c.rest, n, len(c.rest));
+    }
+    return out;
+}
+
+# Under `vo test`, outside a server: the events this test published to topic, in order (none elsewhere).
+#     len(published("user:7")) is 0
+export fn published(topic: str) -> list[StreamEvent] uses serve {
+    match __serve_hold(4, topic, "") {
+        case ok(text) {
+            return parse_events(text);
+        }
+        case err(_) {
+            return new list[StreamEvent];
+        }
+    }
 }

@@ -6,6 +6,24 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **std.sse: event streams the server holds.** A stream answered with `serve_events` keeps one of
+  the server's worker processes for as long as it is open (at most 63 streams). For streams whose
+  events are decided elsewhere (notifications), `subscribe(r, options, topics, first)` hands the
+  stream to the server and returns: the worker is free, and the server holds up to 4,096 streams
+  (`max_held`, 1,000 by default) whatever the number of workers. `publish(topic, event)`, from any
+  handler, sends an event to every stream on a topic and returns how many. The server sends a comment
+  to a quiet stream every 25 seconds, drops a client that has gone or takes nothing for 30 seconds,
+  ends them all when it stops, logs each once (`stream_ended`) and counts them in
+  `http_conversations_open`. Under `vo test`, `subscribed()` and `published(topic)` give what a test
+  subscribed and published. `serve_events` is unchanged.
+- **A server can run one background function.** `web.serve_app_background` and
+  `http.serve_workers_background` take a function that runs in a process of its own for as long as
+  the server runs, for events that come from outside its requests (it calls `publish`); when it
+  returns or fails the server logs `background_ended` and starts it again after 1 to 30 seconds. A
+  replay does not run it and writes its recorded output.
+- A server process that holds streams raises its own soft limit of open files to the hard limit when
+  it holds the first; its workers and the programs they start keep theirs.
+
 ## 0.10.0
 
 - **What may stop or change a program written for 0.9.0**: an operation's error whose kind is a known

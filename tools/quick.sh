@@ -44,6 +44,7 @@ cases() {
     iteration) echo "run check fmt doc" ;; # spec 046
     workers) echo "workers tasks test doc" ;; # spec 047
     events) echo "sse websocket web serve_workers_steps tcp doc" ;; # spec 063
+    held) echo "held sse serve serve_concurrent serve_workers_steps doc" ;; # spec 070
     zones) echo "time sleep_steps run check effects replay cli doc" ;; # spec 048
     bytes) echo "bytes bytes_steps run doc" ;;
     float) echo "math json run text doc" ;;
@@ -99,6 +100,7 @@ scripts() { # one per line, with arguments
     iteration) printf '%s\n' ref_examples.py doc_conformance.py catalog.py apply_fixes.py iteration.py ;; # spec 046
     workers) printf '%s\n' ref_examples.py doc_conformance.py catalog.py workers.py ;; # spec 047
     events) printf '%s\n' doc_conformance.py std_names.py "events.py --quick" ;; # spec 063
+    held) printf '%s\n' doc_conformance.py std_names.py "held.py --quick" ;; # spec 070
     zones) printf '%s\n' ref_examples.py doc_conformance.py time_check.py zones.py ;; # spec 048
     bytes) echo doc_conformance.py ;;
     float) printf '%s\n' math_vectors.py json_corpus.py json_stream.py ref_examples.py doc_conformance.py ;;
@@ -147,6 +149,7 @@ area_of() {
     src/tcp.c|src/tls.c|src/net.c|std/tcp.vo|tests/tcp.py|tests/tcp_server.py) echo tcp ;; # spec 039
     std/bits.vo|tests/bits.py|tests/bits/*) echo bits ;; # spec 043
     src/workers.c|std/workers.vo|tests/workers.py) echo workers ;; # spec 047
+    src/held.c|tests/held.py) echo held ;; # spec 070
     src/ws.c|std/sse.vo|std/websocket.vo|tests/events.py|tests/ws_peer.py) echo events ;; # spec 063
     std/decimal.vo|tests/decimals.py) echo decimal ;; # spec 044
     src/fs.c|src/process.c|std/fs.vo|std/process.vo|tests/stream.py) echo stream fs ;; # spec 040

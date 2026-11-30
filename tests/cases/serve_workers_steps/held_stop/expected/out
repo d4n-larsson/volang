@@ -1,0 +1,49 @@
+$ request GET /after
+HTTP/1.1 200 OK
+Content-Length: 12
+
+plain /after
+--- end
+$ request GET /tell
+HTTP/1.1 200 OK
+Content-Length: 6
+
+told 2
+--- end
+$ signal TERM
+serving
+stopped
+--- stderr
+--- exit 0
+$ read-open a
+HTTP/1.1 200 OK
+Content-Type: text/event-stream
+Cache-Control: no-store
+X-Accel-Buffering: no
+Connection: close
+
+event: hello
+data: 
+
+id: 7
+data: something happened
+
+
+--- end
+$ read-open b
+HTTP/1.1 200 OK
+Content-Type: text/event-stream
+Cache-Control: no-store
+X-Accel-Buffering: no
+Connection: close
+
+event: hello
+data: 
+
+id: 7
+data: something happened
+
+
+--- end
+$ no-children
+left-over processes: 0

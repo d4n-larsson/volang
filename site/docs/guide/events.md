@@ -155,6 +155,96 @@ The application's steps run before the stream opens, so a sign-in step refuses a
 event is sent. A step that adds headers *after* the handler (CORS) comes too late for a stream, whose
 head is already sent: give such headers in `StreamOptions.headers`.
 
+## Streams the server holds
+
+A stream answered with `serve_events` keeps its handler, and so one of the server's processes, for as
+long as it is open. That fits a stream the handler computes itself. A notification stream is
+different: it is quiet nearly always, and what it carries is decided elsewhere, by the request that
+changed something. For those, `subscribe` hands the stream to the server and returns: the handler's
+process answers the next request, and the server holds the stream under the topics the handler named.
+`publish`, from any handler, sends an event to every stream on a topic.
+
+```vo
+import std.http;
+import std.sse;
+import std.web;
+
+fn user_topic(vars: map[str, str]) -> str {
+    return "user:" + vars["user"];
+}
+
+# The bell of one user: its count now, then whatever is published for them.
+fn bell(n: int, r: http.Request, vars: map[str, str]) -> result[http.Response] uses serve {
+    let options = new sse.HeldOptions { headers: new list[http.Header], max_held: 0 };
+    let now = new sse.StreamEvent { name: "unread", data: "3", id: "" };
+    return ok(sse.subscribe(r, options, [user_topic(vars), "everyone"], [now]));
+}
+
+# Something happened for a user: every stream of theirs is told.
+fn mention(n: int, r: http.Request, vars: map[str, str]) -> result[http.Response] uses serve {
+    let e = new sse.StreamEvent { name: "unread", data: "4", id: "" };
+    let told = try map_err(sse.publish(user_topic(vars), e), sse.stream_error_text);
+    return ok(new http.Response { status: 200, headers: new list[http.Header], body: str(told) });
+}
+
+fn routes() -> list[web.Route[int, uses serve]] {
+    return [web.on_request("GET", "/bell/{user}", bell), web.on_request("POST", "/mention/{user}", mention)];
+}
+```
+
+The handler chooses the topics, and that is the whole authorization: a client cannot name a topic
+except through what the handler does with its request. A stream holds 1 to 16 topics, so one
+connection can carry everything a page shows (a browser allows only six connections to a host).
+`publish` returns the number of streams the event went to, 0 when nobody holds the topic; it returns
+when the server has taken the event and waits for no client. Events one process publishes to a topic
+arrive in the order published.
+
+Nothing is kept for a topic. A client that connects again gets the events in `first`, so load the
+state at connect (the count above) and pass it there; it does not get what it missed.
+
+The server looks after the streams it holds: a quiet stream gets a comment line every 25 seconds, a
+client that has gone or takes nothing for 30 seconds is dropped, and every stream ends at once when
+the server stops. It holds at most `max_held` streams (0 means 1,000; at most 4,096) and answers 503
+with `Retry-After` beyond that; the number has nothing to do with the number of workers. Under `serve`,
+which answers one request at a time, held streams are written to between requests.
+
+### Events from outside the server
+
+`publish` reaches the streams of the server it is called in. When events come from elsewhere (another
+instance of the service, a queue, a timer), give the server a background function: it runs in a
+process of its own beside the workers for as long as the server runs, with its own context from
+`setup`, and passes each event on.
+
+```vo
+import std.sse;
+import std.time;
+import std.web;
+
+fn setup() -> result[int] {
+    return ok(0);
+}
+
+# Waits for what happens elsewhere and tells the streams. Here: the time, every ten seconds.
+fn relay(n: int) -> result[void] uses serve, clock {
+    while true {
+        time.sleep(10000);
+        let e = new sse.StreamEvent { name: "time", data: str(now_ms()), id: "" };
+        let _ = try map_err(sse.publish("everyone", e), sse.stream_error_text);
+    }
+}
+
+fn main() -> result[void] uses clock, serve("8090") {
+    let app = web.web_app(new list[web.Route[int, uses serve]]);
+    return web.serve_app_background("8090", 8, setup, app, relay);
+}
+```
+
+A service on Postgres that runs several instances has each one's background function `listen` on a
+channel and loop on `wait_notification` (see [Postgres](postgres.md)): one database connection per
+instance tells every stream, where a stream per handler needs a connection and a process each. When the
+function returns or fails, the server writes a log record (`background_ended`, with the error) and
+starts it again after a pause that grows from 1 to 30 seconds; requests are answered throughout.
+
 ## Accepting a WebSocket
 
 `ws_accept(request, options, f)` checks the request, answers the handshake, calls `f` with the socket,
@@ -215,6 +305,11 @@ With `request_logs` a conversation is logged once, when it ends, with its durati
 (`end`: `done`, `client_gone`, `closed 1000`, ...). The gauge `http_conversations_open` counts the
 conversations being held.
 
+A stream handed over with `subscribe` holds no worker and does not count against `max_open`. Its
+request is logged at once with `end` `held`, and the server writes a record `stream_ended` when it
+ends, with that request's `request_id`, its duration, the events it was sent and why it ended
+(`client_gone`, `not_reading`, `stopping`). The gauge counts it too.
+
 ## Testing
 
 Write the function that talks over any effect, `[E: effects](s: Socket[uses E])` or
@@ -255,6 +350,34 @@ PASS answers in capitals (0ms)
 1 passed, 0 failed
 ```
 
+A handler that subscribes or publishes is tested by calling it. Outside a server, `vo test` remembers
+what a test subscribed and published: `subscribed()` gives the subscribes with their topics and first
+events, `published(topic)` the events sent to a topic, and `publish` answers with the number of the
+test's subscribes that name the topic.
+
+```vo-test
+import std.http;
+import std.sse;
+
+fn bell(r: http.Request, user: str) -> http.Response uses serve {
+    let options = new sse.HeldOptions { headers: new list[http.Header], max_held: 0 };
+    return sse.subscribe(r, options, ["user:" + user], [new sse.StreamEvent { name: "unread", data: "3", id: "" }]);
+}
+
+test "a mention reaches the user's bell" uses serve {
+    let r = new http.Request { method: "GET", path: "/bell/7", query: "", headers: new list[http.Header], body: "" };
+    expect(bell(r, "7").status == 200);
+    expect(sse.subscribed()[0].topics == ["user:7"]);
+    expect(sse.publish("user:7", new sse.StreamEvent { name: "unread", data: "4", id: "" }) == ok(1));
+    expect(sse.published("user:7")[0].data == "4");
+}
+```
+
+```output
+PASS a mention reaches the user's bell (0ms)
+1 passed, 0 failed
+```
+
 The client side is tested on a recording: `vo test --record` keeps what a test received from a stream
 or a WebSocket (and what it sent, with `Authorization` and `Cookie` values as `[redacted]`), and
 `vo test --replay` runs it offline, reporting the first send that differs.
@@ -265,9 +388,12 @@ A recording of a program holds every event and message it received, every time l
 how each conversation ended; `vo replay` gives them back in the same order without a network. For a
 server, the recording holds each conversation with its request, and the handler runs again on it.
 A conversation's part of a recording grows until it ends, so record conversations of bounded length.
+A subscribe and a publish are recorded with their answers, and a replay holds no stream. A replay does
+not run a server's background function; what it wrote is in the recording and is written again.
 
 ## What is left out
 
-No message for every connected client at once (a chat room: handlers run in separate processes that
-share nothing), no automatic reconnection (the program reads again from `last_id`), no compression,
-no fragments in the program's hands (messages are whole, at most 16 MiB), and no HTTP/2.
+No message for every connected WebSocket at once (a chat room; event streams have `subscribe` and
+`publish`), no stored events for a client that connects again, no automatic reconnection (the program
+reads again from `last_id`), no compression, no fragments in the program's hands (messages are whole,
+at most 16 MiB), and no HTTP/2.

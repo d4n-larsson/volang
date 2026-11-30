@@ -650,6 +650,7 @@ long run_one_test(Node *test_in, long index_in)
         rt_err_node = 0;
         rt_err_in_test = 0;
         pr_starved = 0; /* (a property sets it again; a test after a starved property must not see it) */
+        held_test_reset(); /* spec 070: what it subscribes and publishes is its own */
         rt_begin(test); /* spec 054: its recording, started or loaded */
         volatile long start = sys_clock_ms();
         deadline_ms = 0; /* a deadline per test */

@@ -799,6 +799,7 @@ static Variant *w_start(Closure *fn, Node *call)
         long parent = sys_getpid();
         long pid = sys_fork();
         if (pid < 0) w_internal("cannot start a worker (the system refused to create a process)");
+        if (pid == 0) held_child_close(); /* spec 070: a server's held streams are not the child's */
         if (pid == 0) worker_child(a, b, fn, call, parent, s->number, in, out);
         sys_close(a[0]);
         sys_close(b[1]);

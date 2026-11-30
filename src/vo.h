@@ -451,7 +451,9 @@
 #define B_WS (120) /* spec 063: __ws(op, a, b) -> bytes, std.websocket only (src/ws.c) */
 #define B_SERVE_TAKE (121) /* __serve_take(kind, max_open) -> result[int], serve: the request's connection */
 #define B_IMAGE (122) /* spec 068: __image(op, b, box) -> result[bytes], std.image only (src/image.c) */
-#define B_LAST (122) /* the last builtin id with a btab entry */
+#define B_SERVE_HOLD (123) /* spec 070: __serve_hold(op, a, b) -> result[str], serve: held streams (src/held.c) */
+#define B_SERVE_BACKGROUND (124) /* __serve_background(f): the next __serve_workers runs f beside its workers */
+#define B_LAST (124) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -814,7 +816,10 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_WORKER (33) /* spec 047: what an operation on a worker gave the program (name: the operation) */
 #define EVK_LOCAL_TZ (34) /* spec 048: the bytes local_zone was given */
 #define EVK_SERVE_TAKE (35) /* spec 063: a handler took its request's connection (or was refused) */
-#define EVK_LAST (35)
+#define EVK_SERVE_HOLD (36) /* spec 070: a handler's subscribe (granted, or the refusal) */
+#define EVK_SERVE_PUBLISH (37) /* a publish: the topic and how many streams it went to */
+#define EVK_BACKGROUND_OUTPUT (38) /* what the background process wrote (name: "1" stdout, "2" stderr) */
+#define EVK_LAST (38)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)
@@ -1822,6 +1827,7 @@ extern void sv_stopped(long drained, long cut);
 extern long clock_stamp;
 extern int secret_like(char *p, long n, int extra);
 extern void rt_log_write(long level, Str *message, Str *fields);
+extern long rt_log_no_request; /* spec 070: 1 while a record is written that is not the current request's */
 extern void rt_log_reset(void);
 extern Str *rt_log(long op, Str *a, Str *b);
 extern Str *rt_metric(long op, Str *key, long xbits, Node *call);
@@ -1869,13 +1875,14 @@ extern void check_web_headers(Vec *files);
 extern Node *ck_open_binding; /* check_generic.c */
 extern Node *ck_infer_owner; /* check_generic.c (spec 029) */      /* check_regex.c: 1 when the literal is a valid pattern */
 extern int rp_block_ended(void);
+extern void rp_background(void); /* spec 070 */
 extern void rt_seed_mark(void);
 extern void rt_request_seed(long number);
 typedef struct SvPoll { /* spec 028: an extra file descriptor for sv_round */
     int fd;
     short events, revents;
 } SvPoll;
-#define SV_EXTRA_MAX 192 /* 64 workers, three descriptors each */
+#define SV_EXTRA_MAX 195 /* 64 workers and the background process (spec 070), three descriptors each */
 extern long sv_take_ready(Str **req);
 extern int sv_round(long listener, int accepting, SvPoll *extra, long nextra);
 extern void sv_reply_to(long conn, Str *text);
@@ -2781,6 +2788,29 @@ extern Variant *rt_tcp(long op, long a, Str *text);
 extern Variant *rt_tcp_io(long op, long id, Str *data);
 extern Str *rt_ws(long op, Str *a, Str *b, Node *call); /* spec 063: src/ws.c */
 extern Variant *rt_serve_take(long kind, long max_open); /* spec 063: src/serve.c */
+extern Variant *rt_serve_hold(long op, Str *a, Str *b); /* spec 070: src/serve.c */
+extern void rt_serve_background(void *f); /* spec 070: src/serve_workers.c */
+/* spec 070: held event streams (src/held.c) */
+extern long held_count(void);
+extern long held_poll_fd(void);
+extern int held_add(long fd, long bound, Str *label, Str *topics, Str *first, long events, char **why);
+extern long held_publish(Str *topic, Str *text);
+extern void held_service(void);
+extern void held_tick(long now);
+extern void held_close_all(char *why);
+extern void held_child_close(void);
+extern int held_in_test;
+extern void held_test_reset(void);
+extern void held_test_add(Str *topics, Str *first);
+extern long held_test_publish(Str *topic, Str *text);
+extern Str *held_test_subscribed(void);
+extern Str *held_test_published(Str *topic);
+extern void sv_take_back(long conn, long fd);
+extern int sv_hold_fd(long fd, Str *spec, Str *first, char **why); /* serve.c */
+extern int sw_hold_ask(Str *spec, Str *first, char **why); /* serve_workers.c: a worker asks the server */
+extern long sw_publish(Str *topic, Str *text);
+extern void sv_gauge_set(void); /* serve.c: the gauge http_conversations_open, from what is held now */
+extern long sw_talking(void);   /* serve_workers.c: workers holding a conversation */
 extern Event *rp_peek(long kind, Str *name);
 /* spec 041: fetching and unpacking a package archive (fetch.c, inflate.c, untar.c) */
 typedef struct TarFile {

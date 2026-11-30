@@ -17,8 +17,8 @@
 #define TM_EXIT 3
 #define TM_COUNTS 6
 
-enum { TW_READY = 20, TW_SETUP_FAILED, TW_RESPONSE, TW_TAKE };
-enum { W_NONE, W_STARTING, W_READY, W_BUSY };
+enum { TW_READY = 20, TW_SETUP_FAILED, TW_RESPONSE, TW_TAKE, TW_HOLD, TW_PUBLISH, TW_BACK_END }; /* the last three: spec 070 */
+enum { W_NONE, W_STARTING, W_READY, W_BUSY, W_BACK };
 
 typedef struct Worker {
     long pid;
@@ -28,17 +28,23 @@ typedef struct Worker {
     long number; /* that request's arrival number */
     int pair;    /* spec 063: the parent's end of a socket pair: a taken connection goes down it (-1) */
     int talking; /* spec 063: its handler holds the request's connection (it stays W_BUSY) */
+    int held;    /* spec 070: its request's connection became a held stream: the response goes nowhere */
     SB *msgs, *obuf, *ebuf, *events; /* (globals are collector roots) */
 } Worker;
 
-static Worker sw[WORKER_MAX];
+static Worker sw[WORKER_MAX + 1]; /* the last one: the background process (spec 070) */
+#define sw_bg (&sw[WORKER_MAX])
 static long sw_n;
 static Closure *sw_setup, *sw_answer; /* the functions the workers call */
+static Closure *sw_back, *sw_back_next; /* spec 070: the background function of this server; of the next one */
+static long sw_bg_started, sw_bg_again; /* when its run began; when to start it again (0: it runs, or never) */
+static long sw_bg_pause;                /* the next pause, in seconds: 1, doubling to 30 */
 static Node *sw_call;
 static long sw_state; /* in a worker: the setup's result */
 static long sw_answered; /* spec 055: responses relayed (the stop record's count of those drained) */
 static int sw_pair = -1; /* spec 063: in a worker, its end of the socket pair (-1 elsewhere) */
 static void worker_flush_events(void);
+static int read_full(int fd, char *p, long n);
 
 /* ---- spec 063 (research R1, R3): a handler in a worker takes its connection ---- */
 
@@ -82,11 +88,16 @@ int sw_pair_fd(void)
     return sw_pair;
 }
 
-static void sw_gauge(void)
+long sw_talking(void)
 {
     long n = 0;
     for (long i = 0; i < sw_n; i++) n += sw[i].talking;
-    sv_gauge(n);
+    return n;
+}
+
+static void sw_gauge(void)
+{
+    sv_gauge_set();
 }
 
 /* At the first stop signal: every worker holding a conversation is woken (one byte, 9). */
@@ -129,6 +140,57 @@ long sw_take(long kind, long max_open, char **why)
     return -1;
 }
 
+/* ---- spec 070 (research R1, R2): a worker asks the server to hold its request's connection, or to
+ * publish. The answer comes on the socket pair: for a hold one byte (1 granted, 2 busy, 3 bytes after the
+ * request, 4 no connection); for a publish the byte 7 and the count. ---- */
+
+static int sw_stopping; /* in the server: the first stop signal came */
+
+/* The next byte on the pair that is not a stop byte; 0 when the pair is closed. */
+static int sw_answer_byte(void)
+{
+    char what = 9;
+    while (what == 9) {
+        long n = sys_read(sw_pair, &what, 1);
+        if (n == -4) what = 9;
+        else if (n != 1) return 0;
+    }
+    return what;
+}
+
+static void sw_ask(int kind, Str *a, Str *b)
+{
+    GC_ROOT(&a);
+    GC_ROOT(&b);
+    worker_flush_events();
+    SB *sb = sb_new();
+    GC_ROOT(&sb);
+    sb_bytes(sb, (char *)&a->len, 8);
+    sb_str(sb, a);
+    sb_str(sb, b);
+    task_send(kind, sb->ptr, sb->len);
+    GC_UNROOT(3);
+}
+
+/* In a worker: the request's connection becomes a held stream; 0 with *why when refused. */
+int sw_hold_ask(Str *spec, Str *first, char **why)
+{
+    sw_ask(TW_HOLD, spec, first);
+    int what = sw_answer_byte();
+    if (what == 1) return 1;
+    *why = what == 2 ? "busy" : what == 3 ? "bytes after the request" : "no connection";
+    return 0;
+}
+
+/* In a worker: text to the streams on topic; how many (0 when the server is stopping or gone). */
+long sw_publish(Str *topic, Str *text)
+{
+    sw_ask(TW_PUBLISH, topic, text);
+    long n = 0;
+    if (sw_answer_byte() != 7 || !read_full(sw_pair, (char *)&n, 8)) return 0;
+    return n;
+}
+
 static Str *sw_500(void)
 {
     return str_from_cstr("HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
@@ -167,7 +229,7 @@ static void worker_run(Worker *w, int *p, long listener, long parent)
     sys_die_with_parent(parent);
     workers_forget(); /* spec 047: the program's workers are not this process's */
     sv_child_close(listener);
-    for (int i = 0; i < WORKER_MAX; i++) { /* the other workers' pipes */
+    for (int i = 0; i <= WORKER_MAX; i++) { /* the other workers' pipes */
         Worker *o = &sw[i];
         if (o == w || o->state == W_NONE) continue;
         int *fds[5] = {&o->req, &o->ctl, &o->out, &o->err, &o->pair};
@@ -194,6 +256,25 @@ static void worker_run(Worker *w, int *p, long listener, long parent)
     Variant *v = (Variant *)call_value(sw_setup, sw_call, 0);
     deadline_ms = 0;
     worker_flush();
+    if (w == sw_bg) { /* spec 070 (research R7): no requests; the background function, once */
+        int how = 1; /* 0 it returned ok, 1 an error value (its setup's too), 2 a runtime error (its code) */
+        Str *text = v->pay.s;
+        if (!v->tag) {
+            sw_state = v->pay.i;
+            opt_timeout = 0; /* it runs for as long as the server: --timeout is for handlers */
+            Variant *r = rt_serve_call_n(sw_back, &sw_state, 1, sw_call);
+            Variant *inner = r->tag ? 0 : (Variant *)r->pay.p;
+            how = r->tag ? 2 : inner->tag ? 1 : 0;
+            text = r->tag ? r->pay.s : inner->tag ? inner->pay.s : str_new("", 0);
+        }
+        GC_ROOT(&text);
+        worker_flush();
+        SB *sb = sb_new();
+        sb_byte(sb, (char)how);
+        sb_bytes(sb, text->data, text->len);
+        task_send(TW_BACK_END, sb->ptr, sb->len);
+        vo_syscall1(SYS_exit_group, 0);
+    }
     if (v->tag) {
         Str *e = v->pay.s;
         task_send(TW_SETUP_FAILED, e->data, e->len);
@@ -332,7 +413,7 @@ static int sw_spawn(Worker *w, long listener)
     w->err = p[6];
     w->state = W_STARTING;
     w->conn = -1;
-    w->talking = 0;
+    w->talking = w->held = 0;
     if (!w->msgs) w->msgs = sb_new();
     if (!w->obuf) w->obuf = sb_new();
     if (!w->ebuf) w->ebuf = sb_new();
@@ -370,8 +451,11 @@ static void sw_output(Worker *w)
 }
 
 /* Every worker ends: with kill, at once; otherwise its request pipe closes and it returns from its loop. */
+static void sw_bg_end(void);
+
 static void sw_stop_all(int kill)
 {
+    sw_bg_end();
     for (long i = 0; i < sw_n; i++) {
         Worker *w = &sw[i];
         if (w->state == W_NONE) continue;
@@ -419,6 +503,149 @@ static Variant *sw_finish(long listener, int kill, Str *failure)
     sw_pipe_signals(0);
     GC_UNROOT(1);
     return failure ? make_result(1, (long)failure) : make_result(0, 0);
+}
+
+/* A publish from w (its message at p): to the streams, and the count back on its pair. */
+static void sw_published(Worker *w, char *p, long len)
+{
+    long alen, n = 0;
+    mem_copy((char *)&alen, p, 8);
+    if (!sw_stopping && alen >= 0 && alen <= len - 8) {
+        Str *topic = str_new(p + 8, alen);
+        GC_ROOT(&topic);
+        n = held_publish(topic, str_new(p + 8 + alen, len - 8 - alen));
+        GC_UNROOT(1);
+    }
+    char ans[9] = {7};
+    mem_copy(ans + 1, (char *)&n, 8);
+    vo_syscall6(SYS_sendto, w->pair, (long)ans, 9, 0x4000 | 0x40, 0, 0);
+}
+
+/* ---- spec 070 (research R7): the background process ---- */
+
+static void sw_bg_close(void)
+{
+    Worker *w = sw_bg;
+    sw_close(&w->req);
+    sw_close(&w->ctl);
+    sw_close(&w->out);
+    sw_close(&w->err);
+    sw_close(&w->pair);
+    w->state = W_NONE;
+}
+
+/* The server stops, or its end is being handled: the process is ended without being waited for. */
+static void sw_bg_end(void)
+{
+    Worker *w = sw_bg;
+    sw_bg_again = 0;
+    if (w->state == W_NONE) return;
+    int st;
+    sys_kill(w->pid);
+    sys_wait(w->pid, &st);
+    sw_bg_close();
+}
+
+static void sw_bg_start(long listener)
+{
+    sw_bg_again = 0;
+    sw_bg_started = sys_clock_ms();
+    if (sw_spawn(sw_bg, listener)) sw_bg->state = W_BACK;
+    else sw_bg_again = sw_bg_started + 1000; /* no process now: tried again */
+}
+
+/* What it wrote, written through (it has no response to wait for). */
+static void sw_bg_output(void)
+{
+    Worker *w = sw_bg;
+    if (rcd_mode == 1) { /* research R10: a replay writes these bytes instead of running the function */
+        SB *bufs[2] = {w->obuf, w->ebuf};
+        for (int k = 0; k < 2; k++) {
+            if (!bufs[k]->len) continue;
+            Str *name = str_from_cstr(k ? "2" : "1");
+            GC_ROOT(&name);
+            rcd_event(EVK_BACKGROUND_OUTPUT, name, EVR_OK, str_new(bufs[k]->ptr, bufs[k]->len), 0);
+            GC_UNROOT(1);
+        }
+    }
+    sw_output(w);
+}
+
+/* Its messages and its end. When it ended (how: 0 returned ok, 1 an error value, 2 a runtime error, 3 its
+ * process ended), one log record, and it is started again after a pause that grows from 1 s to 30 s (and
+ * is 1 s again after a run of a minute). */
+static void sw_bg_round(long listener, int stopping)
+{
+    Worker *w = sw_bg;
+    if (w->state == W_NONE) {
+        if (sw_bg_again && !stopping && sys_clock_ms() >= sw_bg_again) sw_bg_start(listener);
+        return;
+    }
+    SB *m = w->msgs;
+    long at = 0;
+    int how = -1;
+    Str *text = 0;
+    GC_ROOT(&text);
+    while (how < 0 && m->len - at >= 9) {
+        int kind = (unsigned char)m->ptr[at];
+        long len;
+        mem_copy((char *)&len, m->ptr + at + 1, 8);
+        if (m->len - at - 9 < len) break;
+        char *p = m->ptr + at + 9;
+        at += 9 + len;
+        if (kind == TM_TRACE) {
+            tr_take(p, len, 0);
+        } else if (kind == TW_PUBLISH) {
+            sw_published(w, p, len);
+        } else if (kind == TW_HOLD || kind == TW_TAKE) { /* it has no request */
+            char no = 4;
+            vo_syscall6(SYS_sendto, w->pair, (long)&no, 1, 0x4000 | 0x40, 0, 0);
+        } else if (kind == TW_BACK_END && len >= 1) {
+            how = p[0];
+            text = str_new(p + 1, len - 1);
+        } else if (kind == TM_EXIT) { /* it called exit: its own end, not the server's */
+            how = 1;
+            text = str_from_cstr("the background function ended the process");
+        }
+    }
+    mem_copy(m->ptr, m->ptr + at, m->len - at);
+    m->len -= at;
+    while (w->out >= 0 && sys_wait_fd(w->out, POLLIN, 0)) sw_read(&w->out, w->obuf);
+    while (w->err >= 0 && sys_wait_fd(w->err, POLLIN, 0)) sw_read(&w->err, w->ebuf);
+    if (w->obuf->len || w->ebuf->len) sw_bg_output();
+    if (how < 0 && w->ctl < 0) {
+        how = 3;
+        text = str_from_cstr("the background process ended");
+    }
+    if (how >= 0) {
+        if (!text) text = str_new("", 0);
+        long now = sys_clock_ms(), ran = now - sw_bg_started;
+        sw_bg_end();
+        if (ran >= 60000) sw_bg_pause = 1;
+        long pause = sw_bg_pause;
+        sw_bg_pause = pause * 2 > 30 ? 30 : pause * 2;
+        if (!stopping) sw_bg_again = now + pause * 1000;
+        SB *sb = sb_new();
+        GC_ROOT(&sb);
+        sb_cstr(sb, "\"error\":");
+        json_str_into(sb, text);
+        sb_cstr(sb, ",\"ran_s\":");
+        sb_str(sb, int_to_str(ran / 1000));
+        sb_cstr(sb, ",\"again_s\":");
+        sb_str(sb, int_to_str(pause));
+        Str *fields = sb_finish(sb);
+        GC_ROOT(&fields);
+        rt_log_write(how ? 2 : 1, str_from_cstr("\"background_ended\""), fields);
+        out_flush();
+        GC_UNROOT(2);
+    }
+    GC_UNROOT(1);
+}
+
+/* __serve_background(f): the next server of this program runs f beside its workers. */
+void rt_serve_background(void *f)
+{
+    sw_back_next = f;
 }
 
 /* The worker's complete messages. Returns 0, or what ended the server: 1 a setup failed (*failure),
@@ -481,6 +708,38 @@ static int sw_messages(Worker *w, long index, Str **failure, long *status)
             }
             break;
         }
+        case TW_HOLD: { /* spec 070: the request's connection becomes a held stream */
+            long alen;
+            mem_copy((char *)&alen, p, 8);
+            char *why = "no connection";
+            int ok = 0;
+            if (w->state == W_BUSY && !w->talking && !w->held && !sw_stopping && alen >= 0 && alen <= len - 8) {
+                Str *spec = str_new(p + 8, alen);
+                GC_ROOT(&spec);
+                Str *first = str_new(p + 8 + alen, len - 8 - alen);
+                GC_ROOT(&first);
+                long fd = sv_give(w->conn, &why);
+                if (fd >= 0) {
+                    ok = sv_hold_fd(fd, spec, first, &why);
+                    if (!ok) sv_take_back(w->conn, fd);
+                    else w->held = 1, w->conn = -1; /* the response is not sent */
+                }
+                GC_UNROOT(2);
+            } else if (sw_stopping) {
+                why = "busy";
+            }
+            char ans = ok ? 1 : why[0] == 'b' && why[1] == 'u' ? 2 : why[0] == 'b' ? 3 : 4;
+            vo_syscall6(SYS_sendto, w->pair, (long)&ans, 1, 0x4000 | 0x40, 0, 0);
+            break;
+        }
+        case TW_PUBLISH: { /* spec 070: an event for every stream on the topic */
+            sw_published(w, p, len);
+            if (sw_stopping && w->talking) { /* the stop byte it may have read past */
+                char again = 9;
+                vo_syscall6(SYS_sendto, w->pair, (long)&again, 1, 0x4000 | 0x40, 0, 0);
+            }
+            break;
+        }
         case TW_RESPONSE: {
             sw_answered++;
             if (w->talking) {
@@ -491,7 +750,8 @@ static int sw_messages(Worker *w, long index, Str **failure, long *status)
             Str *text = str_new(p + 1, len - 1);
             GC_ROOT(&text);
             if (rcd_mode == 1) sw_hold(w->number, w->events);
-            sv_reply_to(w->conn, text);
+            if (!w->held) sv_reply_to(w->conn, text);
+            w->held = 0;
             GC_UNROOT(1);
             w->conn = -1;
             w->state = W_READY;
@@ -510,10 +770,12 @@ static int sw_messages(Worker *w, long index, Str **failure, long *status)
  * on its own block (the other setup blocks skipped), responses compared as serve's are. */
 static Variant *sw_replay(void)
 {
+    rp_background(); /* spec 070 */
     rp_take(EVK_SETUP, 0);
     Variant *v = (Variant *)call_value(sw_setup, sw_call, 0);
     GC_ROOT(&v);
     rp_take(EVK_SETUP_END, 0);
+    rp_background();
     if (!v->tag) {
         for (long number = 0; rp_skip_setups(); number++) {
             Variant *req = io_serve_next(0);
@@ -543,17 +805,25 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
     sw_setup = setup;
     sw_answer = answer;
     sw_call = call;
+    sw_back = sw_back_next;
+    sw_back_next = 0;
+    sw_bg->state = W_NONE;
+    sw_bg->req = sw_bg->ctl = sw_bg->out = sw_bg->err = sw_bg->pair = -1;
+    sw_bg_again = 0;
+    sw_bg_pause = 1;
     rt_seed_mark();
     if (rcd_mode == 2) return sw_replay();
     rt_metrics_share(call); /* spec 055: workers forked from here on share one metrics registry */
     sw_n = workers;
     sw_written = 0;
+    sw_stopping = 0;
     sw_pipe_signals(1);
     for (long i = 0; i < sw_n; i++)
         if (!sw_spawn(&sw[i], listener)) {
             sw_n = i;
             return sw_finish(listener, 1, str_from_cstr("cannot start a worker (the system refused a process)"));
         }
+    if (sw_back) sw_bg_start(listener);
     int starting = 1; /* until every first worker is ready */
     int stopping = 0, hard = 0, signalled = 0; /* hard: a second signal */
     long drain_end = 0, answered_before = 0, cut = 0; /* spec 055 */
@@ -604,7 +874,7 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
                              "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n\"}\n";
                 sb_cstr(w->events, line);
                 if (rcd_mode == 1) sw_hold(w->number, w->events);
-                sv_reply_to(w->conn, str_from_cstr("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+                if (!w->held) sv_reply_to(w->conn, str_from_cstr("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
                 sw_close(&w->req);
                 sw_close(&w->ctl);
                 sw_close(&w->out);
@@ -630,6 +900,16 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
                     fds[n++] = f[k];
                 }
         }
+        for (int k = 0; k < 3 && sw_bg->state != W_NONE; k++) { /* spec 070: the background process's descriptors */
+            int *f[3] = {&sw_bg->ctl, &sw_bg->out, &sw_bg->err};
+            SB **b[3] = {&sw_bg->msgs, &sw_bg->obuf, &sw_bg->ebuf};
+            if (*f[k] < 0) continue;
+            ex[n].fd = *f[k];
+            ex[n].events = POLLIN;
+            into[n] = b[k];
+            fds[n++] = f[k];
+        }
+        if (sw_bg_again && !drain_end) sv_wake_at = sw_bg_again; /* (sv_round returns by then) */
         if (sv_round(listener, !stopping, ex, n)) {
             if (stopping) { /* a second signal: stop at once */
                 hard = 1;
@@ -637,11 +917,17 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
                 break;
             }
             stopping = signalled = 1;
+            sw_stopping = 1;
             sv_drop_partial();
             sw_wake_talking(); /* spec 063 */
+            held_close_all("stopping"); /* spec 070: held streams are not drained */
+            sw_bg_end(); /* nor is the background process waited for */
+            sv_wake_at = 0;
         }
         for (long k = 0; k < n; k++)
             if (ex[k].revents) sw_read(fds[k], *into[k]);
+        if (!drain_end) sv_wake_at = 0;
+        if (sw_back) sw_bg_round(listener, stopping);
         for (long i = 0; i < sw_n; i++) {
             Worker *w = &sw[i];
             if (w->state == W_NONE) continue;
@@ -682,7 +968,7 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
                                  "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n\"}\n";
                     sb_cstr(w->events, line);
                     if (rcd_mode == 1) sw_hold(w->number, w->events);
-                    sv_reply_to(w->conn, sw_500());
+                    if (!w->held) sv_reply_to(w->conn, sw_500());
                 }
                 sw_close(&w->req);
                 sw_close(&w->out);

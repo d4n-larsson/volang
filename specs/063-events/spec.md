@@ -440,6 +440,7 @@ These were decided without asking and are listed for review; the first three sha
 - **No broadcast.** One handler talks to one client. A message for every connected client (a chat
   room) needs serving processes that exchange messages, which is the roadmap's separate row "Workers
   in tasks and servers". Until then each handler can poll what the others wrote (a table, a file).
+  (Superseded for event streams by spec 070: `subscribe` and `publish`. WebSockets are as stated.)
 - **The library does not reconnect by itself.** The program gets the end, the last id and the server's
   waiting time, and loops; a retry policy hidden in the library would be control flow a reviewer cannot
   see (Principle I).

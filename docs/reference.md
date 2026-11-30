@@ -300,7 +300,7 @@ test "loads fixtures" uses file.read("fixtures/") { ... }
 | clock | `now_ms`, `std.time.sleep`, `local_zone` |
 | random | `random_int` (seeded: not for secrets) |
 | env | `env` |
-| serve | `std.http.serve`, `std.tcp.listen`, `serve_events`, `ws_accept` |
+| serve | `std.http.serve`, `std.tcp.listen`, `serve_events`, `subscribe`, `publish`, `ws_accept` |
 | process | `std.process` (running other programs) |
 | entropy | `std.crypto.random_bytes`, `hash_password` (the system's random source) |
 | log | log records and metrics (std.log, std.metrics) |
@@ -1170,13 +1170,13 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.crypto | `sha256`, `hmac_sha256`, `same_bytes` (constant time); `random_bytes(n)`, `hash_password` (entropy); `verify_password` |
 | std.tcp | TCP as `bytes`: `connect`, `connect_tls`, `start_tls` (net), `listen`, `accept` (serve); `write_all`, `read`, `read_until`, `close_conn` on a `Conn[E]`; `timeout_ms` per wait; `TcpError` |
 | std.option | `Option[T]` (`some`, `none`) for absence, `or_else`, `is_some`, `to_result` |
-| std.web | APIs over `serve_workers`: `web_app`, `on_get` (etc.), `on_upload`, `bytes_reply`, `serve_app`, steps (`request_logs`, `request_metrics`), `metrics_route`, `health_routes`, `load_settings` |
+| std.web | APIs over `serve_workers`: `web_app`, `on_get` (etc.), `on_upload`, `bytes_reply`, `serve_app`, `serve_app_background`, steps (`request_logs`, `request_metrics`), `metrics_route`, `health_routes`, `load_settings` |
 | std.image | `image_info`, `fit(b, max_w, max_h, "jpeg")`: uploads made small, upright, metadata-free |
 | std.log | JSON log records (`log`): `log_info(message, [field(name, v)])`, `log_warn`, `logged()` in tests; secret-like names redacted |
 | std.metrics | `counter`, `gauge`, `histogram`; `add_to`, `set_to`, `observe` (`log`); `metrics_text` |
 | std.security | access control for `std.web`: `policy(rules, ways, now)`, `rule(path, Access.signed_in)`, `secure`, ways `tokens`, `basic`, `browser(b)` (session cookie); `require_user` |
 | std.lists | `has_item`, `index_of`, `reversed`, `sort_by_desc`, `min_by`, `sum`, `group_by`, ... |
-| std.sse | event streams: `read_events` (net) calls `f` per event; `serve_events(r, options, f)` answers with one (serve) |
+| std.sse | event streams: `read_events` (net) calls `f` per event; `serve_events(r, options, f)` answers with one (serve), `subscribe(r, options, topics, first)` has the server hold it, `publish(topic, e)` reaches a topic's streams |
 | std.websocket | `ws_connect` (net), `ws_accept(r, options, f)` (serve); `send_text`, `receive_message`, `close_socket` on a `Socket[E]` |
 | std.workers | processes beside the program: `start_worker(f)`, `tell`, `receive(w, Wait.forever)`, `receive_first`, `stop_worker`, `with_deadline(ms, f)`; inside: `next_message`, `emit` |
 

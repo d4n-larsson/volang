@@ -96,6 +96,8 @@ static void stamp_into(SB *sb, long ms)
 
 /* Writes one record: level 0-3, message and fields as JSON text (fields: `"a":1,"b":2` or empty). Below the
  * --log-level it is skipped, except in a test, where it goes to the test's output and its kept records. */
+long rt_log_no_request;
+
 void rt_log_write(long level, Str *message, Str *fields)
 {
     if (!cap_on && level < opt_log_level) return;
@@ -109,7 +111,7 @@ void rt_log_write(long level, Str *message, Str *fields)
     sb_cstr(sb, level_names[level & 3]);
     sb_cstr(sb, "\",\"message\":");
     sb_str(sb, message);
-    if (log_req_len) {
+    if (log_req_len && !rt_log_no_request) {
         sb_cstr(sb, ",\"request_id\":\"");
         json_escape_into(sb, log_req, log_req_len);
         sb_byte(sb, '"');

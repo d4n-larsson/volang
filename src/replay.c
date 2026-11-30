@@ -39,7 +39,8 @@ static const char *const ev_names[] = {0,         "read_line", "read_all",    "r
                                        "file_block", "proc_line", "proc_end", /* spec 040 */
                                        "worker", /* spec 047 */
                                        "local_tz", /* spec 048 */
-                                       "serve_take"}; /* spec 063 */
+                                       "serve_take", /* spec 063 */
+                                       "serve_hold", "serve_publish", "background_output"}; /* spec 070 */
 static const char *const ev_results[] = {"ok", "err", "denied"};
 static Str *run_desc(Str *program, Str *joined, Str *dir);
 static Str *rt_id;     /* spec 054: the replayed test's FILE::NAME (0 outside tests) */
@@ -83,7 +84,12 @@ static const char *const d_table[] = {0,
                                       "reads a piece of the file `$1` (another piece than recorded, or none recorded)",
                                       "waits for a line from `$1`",
                                       "ends `$1`",
-                                      "talks to a worker (`$1`)"};
+                                      "talks to a worker (`$1`)",
+                                      "reads the local time zone",
+                                      "takes its request's connection",
+                                      "subscribes its request to topics",
+                                      "publishes to the topic `$1`",
+                                      "the background function's output"};
 static const char *const n_table[] = {0,
                                       "a line of stdin",
                                       "the rest of stdin",
@@ -117,7 +123,12 @@ static const char *const n_table[] = {0,
                                       "a piece of the file `$1`",
                                       "a line from `$1`",
                                       "the end of `$1`",
-                                      "a worker's answer to `$1`"};
+                                      "a worker's answer to `$1`",
+                                      "the local time zone",
+                                      "a connection taken by its handler",
+                                      "a subscribe",
+                                      "a publish to the topic `$1`",
+                                      "output of the background function"};
 
 #define J_HEAD "{\"v\":1,\"kind\":\""
 #define J_CLOSE "}\n"
@@ -200,7 +211,7 @@ void rcd_event(long kind, Str *name, long result, Str *value, long int_value)
            : kind == EVK_HTTP           ? "\",\"host\":"
            : kind == EVK_SERVE_LISTEN   ? "\",\"address\":"
            : kind == EVK_WORKER         ? "\",\"name\":" /* spec 047 */
-           : kind == EVK_SERVE_TAKE     ? "\",\"name\":" /* spec 063 */
+           : kind >= EVK_SERVE_TAKE     ? "\",\"name\":" /* spec 063, spec 070 */
            : kind == EVK_RUN            ? "\",\"program\":"
            : kind >= EVK_PROC_LINE      ? "\",\"program\":"
            : kind == EVK_FILE_BLOCK     ? "\",\"path\":"
@@ -1503,11 +1514,27 @@ void io_serve_reply(Str *text)
 /* In replay: past any `setup` blocks (the other workers' setups, R9); 1 when an event follows. */
 int rp_skip_setups(void)
 {
+    rp_background();
     while (rp_next < rp_events->n && ((Event *)vec_get(rp_events, rp_next))->kind == EVK_SETUP) {
         while (rp_next < rp_events->n && ((Event *)vec_get(rp_events, rp_next))->kind != EVK_SETUP_END) rp_next++;
         rp_next++;
+        rp_background();
     }
     return rp_next < rp_events->n;
+}
+
+/* Spec 070 (research R10): what a server's background process wrote, recorded between the blocks, is
+ * written here.
+ * ponytail: a replay does not run the background function; its output is replayed, its run is not. A
+ * second thread of control in the replay would be needed to run it beside the requests. */
+void rp_background(void)
+{
+    while (rp_next < rp_events->n) {
+        Event *e = vec_get(rp_events, rp_next);
+        if (e->kind != EVK_BACKGROUND_OUTPUT) return;
+        out_bytes(e->name && e->name->len == 1 && e->name->data[0] == '2' ? 2 : 1, e->value.s->data, e->value.s->len);
+        rp_next++;
+    }
 }
 
 /* In replay, after a request: when its worker ended without answering (killed from outside), its block is

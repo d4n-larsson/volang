@@ -494,6 +494,7 @@ static void task_start(Group *g, long pos, List *xs, Closure *fn, Node *call)
     long parent = sys_getpid();
     long pid = sys_fork();
     if (pid < 0) task_internal(g, "cannot start a task (the system refused to create a process)");
+    if (pid == 0) held_child_close(); /* spec 070: a server's held streams are not the child's */
     if (pid == 0) child_run(g, p, pos, xs, fn, call, parent);
     s->pos = pos;
     s->pid = pid;

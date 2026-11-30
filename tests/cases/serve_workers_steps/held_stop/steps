@@ -1,0 +1,10 @@
+start vo run --log-level warn main.vo
+request-open a GET /live HTTP/1.1\r\nHost: x\r\n\r\n
+request-open b GET /live HTTP/1.1\r\nHost: x\r\n\r\n
+request GET /after
+request GET /tell
+wait 300
+signal TERM
+read-open a
+read-open b
+no-children

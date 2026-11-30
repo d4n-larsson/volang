@@ -1,0 +1,59 @@
+import std.http;
+import std.sse;
+
+fn request() -> http.Request {
+    return new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "" };
+}
+
+fn sub(options: sse.HeldOptions, topics: list[str], first: list[sse.StreamEvent]) uses console, serve {
+    let r = sse.subscribe(request(), options, topics, first);
+    print(str(r.status) + " " + trim(r.body));
+}
+
+fn pub(topic: str, e: sse.StreamEvent) uses console, serve {
+    match sse.publish(topic, e) {
+        case ok(n) {
+            print("ok " + str(n));
+        }
+        case err(why) {
+            print(sse.stream_error_text(why));
+        }
+    }
+}
+
+fn repeat(text: str, n: int) -> str {
+    let parts = new list[str];
+    for _ in 0..n {
+        push(parts, text);
+    }
+    return join(parts, "");
+}
+
+# Every subscribe and publish that is refused before the server is asked.
+fn main() uses console, serve {
+    let plain = new sse.HeldOptions { headers: new list[http.Header], max_held: 0 };
+    let none = new list[sse.StreamEvent];
+    let e = new sse.StreamEvent { name: "", data: "x", id: "" };
+    sub(plain, new list[str], none);
+    let many = new list[str];
+    for i in 0..17 {
+        push(many, "t" + str(i));
+    }
+    sub(plain, many, none);
+    sub(plain, [""], none);
+    sub(plain, [repeat("a", 201)], none);
+    sub(plain, ["a\nb"], none);
+    sub(plain, ["a\rb"], none);
+    sub(plain, ["a" + chr(0)], none);
+    sub(new sse.HeldOptions { headers: new list[http.Header], max_held: -1 }, ["a"], none);
+    sub(new sse.HeldOptions { headers: new list[http.Header], max_held: 4097 }, ["a"], none);
+    sub(new sse.HeldOptions { headers: [new http.Header { name: "Content-Type", value: "x" }], max_held: 0 }, ["a"], none);
+    sub(plain, ["a"], [new sse.StreamEvent { name: "a\nb", data: "", id: "" }]);
+    sub(plain, ["a"], [new sse.StreamEvent { name: "", data: repeat("0123456789abcdef", 65536), id: "" }]);
+    pub("", e);
+    pub(repeat("a", 201), e);
+    pub("a\nb", e);
+    pub("a", new sse.StreamEvent { name: "", data: "", id: "1\n2" });
+    pub("a", new sse.StreamEvent { name: "", data: repeat("0123456789abcdef", 65536), id: "" });
+    pub(repeat("a", 200), e);
+}

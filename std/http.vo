@@ -690,6 +690,22 @@ export fn serve_workers_bytes[S, E: effects, F: effects](
     return __serve_workers(workers, setup, serve_one);
 }
 
+# Serves requests like serve_workers_bytes, and runs `background` (with the result of its own run of setup) in a process of its own for as long as the server runs: for events that come from outside the server's requests, which it passes on with sse.publish. It answers no requests. When it returns or fails, the server writes a log record (background_ended: error, ran_s, again_s) and starts it again after a pause that grows from 1 to 30 seconds; when the server stops it is ended without being waited for. A replay does not run it: what it wrote is in the recording.
+#     let setup: fn() -> result[int] = fn() => ok(0); serve_workers_background("0", 2, setup, fn(n, r) => new BytesResponse { status: 200, headers: new list[Header], body: r.body }, fn(n) => ok()) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
+export fn serve_workers_background[S, E: effects, F: effects, G: effects](
+    address: str,
+    workers: int,
+    setup: fn() -> result[S] uses F,
+    handle: fn(S, BytesRequest) -> BytesResponse uses E,
+    background: fn(S) -> result[void] uses G
+) -> result[void] uses serve, E, F, G {
+    # __serve_workers serves on the listener opened here, with the function given just before it
+    let _ = try __serve_listen(address);
+    let serve_one: fn(S, str) -> str uses E = fn(state, raw) => answer_bytes(raw, fn(r) => handle(state, r));
+    __serve_background(background);
+    return __serve_workers(workers, setup, serve_one);
+}
+
 fn answer_bytes[E: effects](raw: str, handle: fn(BytesRequest) -> BytesResponse uses E) -> str
     uses E {
     match parse_request(raw) {

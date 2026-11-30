@@ -187,7 +187,12 @@ Each property is a claim the review must try to break; each break is a finding.
   and admitting every site takes the word `"*"` in the source. A handler that holds a conversation
   holds one of the server's worker processes: each route bounds how many it holds (`max_open`), the
   server never gives away its last free worker, and a request beyond the bound is answered 503, so
-  idle clients cannot stop the API (S9). Every frame and event is checked (masking, reserved bits,
+  idle clients cannot stop the API (S9). An event stream handed to the server (`subscribe`, spec 070)
+  holds no worker: the server holds at most `max_held` of them (1,000 by default, 4,096 at most; 503
+  beyond), drops a client that has gone, takes nothing for 30 seconds or has more than 1 MiB waiting,
+  and closes them all when it stops. A client cannot name a topic: the handler chooses the topics from
+  the request it checked, and that choice is the only authorization of what a stream receives.
+  `publish` is open to every handler of the server and to its background function. Every frame and event is checked (masking, reserved bits,
   lengths, UTF-8, close codes, sizes up to the message limit, 1 MiB by default); a peer that breaks the
   protocol gets the matching close code and the program an error value. Not covered: compression
   (none is offered; it would let an attacker who controls part of a message guess a secret beside it),

@@ -1,0 +1,33 @@
+# Two event streams the server holds (std.sse subscribe): a publish reaches both, the workers stay free, and
+# the stop signal ends both streams at once.
+import std.http;
+import std.sse;
+
+fn handle(r: http.Request) -> http.Response uses serve {
+    if r.path == "/live" {
+        let options = new sse.HeldOptions { headers: new list[http.Header], max_held: 0 };
+        return sse.subscribe(r, options, ["news"], [new sse.StreamEvent { name: "hello", data: "", id: "" }]);
+    }
+    if r.path == "/tell" {
+        match sse.publish("news", new sse.StreamEvent { name: "", data: "something happened", id: "7" }) {
+            case ok(n) {
+                return new http.Response { status: 200, headers: new list[http.Header], body: "told " + str(n) };
+            }
+            case err(e) {
+                return new http.Response { status: 500, headers: new list[http.Header], body: sse.stream_error_text(e) };
+            }
+        }
+    }
+    return new http.Response { status: 200, headers: new list[http.Header], body: "plain " + r.path };
+}
+
+fn main() -> result[void] uses console, serve("{vport}") {
+    print("serving");
+    try http.serve_workers("{vport}", 2, setup, fn(n, r) => handle(r));
+    print("stopped");
+    return ok();
+}
+
+fn setup() -> result[int] {
+    return ok(0);
+}

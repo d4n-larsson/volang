@@ -20,6 +20,10 @@
 
 #define SYS_socket 41
 #define SYS_socketpair 53 /* spec 063 */
+#define SYS_epoll_create1 291 /* spec 070 */
+#define SYS_epoll_ctl 233 /* spec 070 */
+#define SYS_epoll_pwait 281 /* spec 070 */
+#define SYS_prlimit64 302 /* spec 070 */
 #define SYS_sendmsg 46
 #define SYS_recvmsg 47
 #define SYS_connect 42

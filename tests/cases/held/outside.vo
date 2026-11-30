@@ -1,0 +1,20 @@
+import std.http;
+import std.sse;
+
+# Outside a running server and outside a test: a subscribe has no connection to hold (500), a publish
+# reaches nobody (0), and nothing is remembered.
+fn main() uses console, serve {
+    let r = new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "" };
+    let options = new sse.HeldOptions { headers: new list[http.Header], max_held: 0 };
+    let resp = sse.subscribe(r, options, ["a"], new list[sse.StreamEvent]);
+    print(str(resp.status) + " " + trim(resp.body));
+    match sse.publish("a", new sse.StreamEvent { name: "", data: "x", id: "" }) {
+        case ok(n) {
+            print("ok " + str(n));
+        }
+        case err(why) {
+            print(sse.stream_error_text(why));
+        }
+    }
+    print(str(len(sse.subscribed())) + " " + str(len(sse.published("a"))));
+}

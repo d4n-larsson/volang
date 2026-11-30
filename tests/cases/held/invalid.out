@@ -1,0 +1,18 @@
+500 invalid subscribe: a stream holds 1 to 16 topics
+500 invalid subscribe: a stream holds 1 to 16 topics
+500 invalid subscribe: a topic is 1 to 200 bytes
+500 invalid subscribe: a topic is 1 to 200 bytes
+500 invalid subscribe: a line break or NUL in a topic
+500 invalid subscribe: a line break or NUL in a topic
+500 invalid subscribe: a line break or NUL in a topic
+500 invalid subscribe: max_held must be 0 to 4096
+500 invalid subscribe: max_held must be 0 to 4096
+500 invalid subscribe: header `Content-Type` is set by std.sse
+500 invalid subscribe: a line break or NUL in the name or the id
+500 invalid subscribe: the first events are larger than 1 MiB
+invalid: a topic is 1 to 200 bytes
+invalid: a topic is 1 to 200 bytes
+invalid: a line break or NUL in a topic
+invalid: a line break or NUL in the name or the id
+invalid: the event is larger than 1 MiB
+ok 0

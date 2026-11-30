@@ -495,8 +495,8 @@ int sv_round(long listener, int accepting, SvPoll *extra, long nextra)
     struct {
         int fd;
         short events, revents;
-    } p[CONN_MAX + 2 + SV_EXTRA_MAX];
-    Conn *who[CONN_MAX + 2 + SV_EXTRA_MAX];
+    } p[CONN_MAX + 3 + SV_EXTRA_MAX];
+    Conn *who[CONN_MAX + 3 + SV_EXTRA_MAX];
     long np = 0, now = sys_clock_ms(), wait = -1, open = 0;
     for (int i = 0; i < CONN_MAX; i++) open += sv_conns[i].state != C_FREE && !sv_conns[i].idle; /* (idle: gives way) */
     p[np].fd = (int)sv_sig;
@@ -526,6 +526,15 @@ int sv_round(long listener, int accepting, SvPoll *extra, long nextra)
         p[np].revents = 0;
         who[np++] = c;
     }
+    long held = -1; /* spec 070: the held streams' place in p (one descriptor for them all) */
+    if (held_poll_fd() >= 0) {
+        held = np;
+        p[np].fd = (int)held_poll_fd();
+        p[np].events = POLLIN;
+        p[np].revents = 0;
+        who[np++] = 0;
+        if (wait < 0 || wait > 1000) wait = 1000; /* their once-a-second pass */
+    }
     long first_extra = np;
     for (long k = 0; k < nextra; k++) {
         extra[k].revents = 0;
@@ -540,6 +549,10 @@ int sv_round(long listener, int accepting, SvPoll *extra, long nextra)
     }
     long ts[2] = {wait / 1000, wait % 1000 * 1000000};
     long n = vo_syscall5(SYS_ppoll, (long)p, np, wait < 0 ? 0 : (long)ts, 0, 8);
+    if (held >= 0) {
+        if (n > 0 && p[held].revents) held_service();
+        held_tick(sys_clock_ms());
+    }
     if (n <= 0) return 0;
     if (p[0].revents) { /* a stop signal */
         char info[128]; /* struct signalfd_siginfo */
@@ -550,6 +563,7 @@ int sv_round(long listener, int accepting, SvPoll *extra, long nextra)
     for (long i = 1; i < first_extra; i++) {
         if (!p[i].revents) continue;
         Conn *c = who[i];
+        if (i == held) continue;
         if (i == lst) { /* the listener: every waiting connection, while there is room */
             for (;;) {
                 Conn *f = 0, *kept = 0; /* a free place, else the kept connection that waited longest */
@@ -640,6 +654,7 @@ void sv_drop_partial(void)
 /* The end of serving: queued responses finished, the rest closed, the listener and the signals back. */
 void sv_end(long listener)
 {
+    held_close_all("stopping"); /* spec 070 */
     conns_stop();
     sv_stop(listener);
 }
@@ -652,6 +667,7 @@ void sv_child_close(long listener)
     if (sv_sig >= 0) sys_close((int)sv_sig);
     for (int i = 0; i < CONN_MAX; i++)
         if (sv_conns[i].state != C_FREE) sys_close((int)sv_conns[i].fd);
+    held_child_close(); /* spec 070 */
 }
 
 /* A note on stderr (with --json, a `note` record), spec 028. */
@@ -692,6 +708,7 @@ Variant *rt_serve_next(long listener)
             drain_end = sys_clock_ms() + opt_drain * 1000;
             sv_wake_at = drain_end;
             sv_drop_partial();
+            held_close_all("stopping"); /* spec 070: held streams are not drained */
             continue;
         }
         if (drain_end && sys_clock_ms() >= drain_end) {
@@ -711,8 +728,10 @@ Variant *rt_serve_next(long listener)
             drain_end = sys_clock_ms() + opt_drain * 1000;
             sv_wake_at = drain_end;
             sv_drop_partial();
+            held_close_all("stopping");
         }
     }
+    held_close_all("stopping");
     conns_stop();
     sv_stop(listener);
     sv_stopped(drained, cut);
@@ -831,6 +850,12 @@ long sv_give(long conn, char **why)
     return fd;
 }
 
+/* A descriptor sv_give handed out goes back into its slot (the table refused to hold it). */
+void sv_take_back(long conn, long fd)
+{
+    sv_conns[conn] = (Conn){.fd = fd, .state = C_HANDLING};
+}
+
 /* result[int]: the connection of the request being handled, moved into this process's std.tcp table
  * (kind 1 an event stream, 2 a WebSocket; max_open the route's bound, 0: half the workers). Errors:
  * "busy" (the bound is reached), "no connection" (outside a serving handler, or taken already), "bytes
@@ -873,7 +898,7 @@ Variant *rt_serve_take(long kind, long max_open)
             net_wake_set(sw_pair_fd(), 1); /* spec 063: the server's stop wakes the handler */
         } else {
             net_wake_set(sv_sig, 0);
-            sv_gauge(1);
+            sv_gauge_set();
         }
         r = make_result(0, id);
     } else {
@@ -899,14 +924,120 @@ void sv_gauge(long n)
     rt_metric(2, k, bits, (Node *)cur_node);
 }
 
+/* The gauge from what this process holds now: the conversation its handler took (serve), the workers
+ * holding one (serve_workers' parent), and the held streams (spec 070). */
+void sv_gauge_set(void)
+{
+    sv_gauge((sv_taken >= 0) + sw_talking() + held_count());
+}
+
+/* ---- spec 070: streams the server holds (src/held.c) ---- */
+
+/* The first line of s from *at as a number (digits only); *at moves past its line end. */
+static long hold_number(Str *s, long *at)
+{
+    long n = 0;
+    while (*at < s->len && s->data[*at] != '\n') n = n * 10 + s->data[(*at)++] - '0';
+    (*at)++;
+    return n;
+}
+
+/* The topics of a subscribe's spec (what follows its three lines). */
+static Str *hold_topics(Str *spec)
+{
+    long at = 0;
+    for (int k = 0; k < 3; k++) {
+        while (at < spec->len && spec->data[at] != '\n') at++;
+        at++;
+    }
+    return at <= spec->len ? str_new(spec->data + at, spec->len - at) : str_new("", 0);
+}
+
+/* Subscribe in this process (research R8): the connection of the request `serve` is handling becomes a
+ * held stream. spec: "bound\nevents\nlabel\n" and then the topics, each followed by "\n".
+ * ponytail: under `serve` the streams are written to only between requests and by the handler's own
+ * publishes; serve_workers looks after them all the time. */
+static char *hold_here(Str *spec, Str *first)
+{
+    char *why = 0;
+    if (sv_conn < 0 || sv_conns[sv_conn].state != C_HANDLING || sv_taken >= 0) return "no connection";
+    Conn *c = &sv_conns[sv_conn];
+    if (c->extra > 0) return "bytes after the request";
+    if (sv_no_keep) return "busy"; /* the server is stopping */
+    if (!sv_hold_fd(c->fd, spec, first, &why)) return why;
+    *c = (Conn){.fd = -1, .state = C_FREE};
+    sv_conn = -1;
+    return 0;
+}
+
+/* fd becomes a held stream as spec says (see hold_here); 0 with *why when the table refuses it. */
+int sv_hold_fd(long fd, Str *spec, Str *first, char **why)
+{
+    long at = 0;
+    long bound = hold_number(spec, &at), events = hold_number(spec, &at), start = at;
+    while (at < spec->len && spec->data[at] != '\n') at++;
+    if (at >= spec->len) {
+        *why = "no connection";
+        return 0;
+    }
+    GC_ROOT(&spec);
+    GC_ROOT(&first);
+    Str *label = str_new(spec->data + start, at - start);
+    GC_ROOT(&label);
+    Str *topics = str_new(spec->data + at + 1, spec->len - at - 1);
+    int ok = held_add(fd, bound, label, topics, first, events, why);
+    GC_UNROOT(3);
+    return ok;
+}
+
+/* result[str], __serve_hold(op, a, b). 1: subscribe the request being handled (a: see hold_here; b: the
+ * head and the first events); ok("") or err: "busy", "bytes after the request", "no connection".
+ * 2: publish b (one event's text) to topic a; ok(the count as text). 3, 4: under `vo test`, what the
+ * test subscribed, and what it published to topic a (research R9). Subscribe and publish are recorded;
+ * a replay holds nothing and gives the recorded answers. */
+Variant *rt_serve_hold(long op, Str *a, Str *b)
+{
+    GC_ROOT(&a);
+    GC_ROOT(&b);
+    Variant *r = 0;
+    GC_ROOT(&r);
+    int testing = held_in_test && sv_sig < 0 && !sw_in_worker(); /* a test's own process, no server */
+    if (op == 3 || op == 4) {
+        r = make_result(0, (long)(!testing ? str_new("", 0) : op == 3 ? held_test_subscribed() : held_test_published(a)));
+    } else if (rcd_mode == 2 && !testing) {
+        Event *ev = rp_take(op == 1 ? EVK_SERVE_HOLD : EVK_SERVE_PUBLISH, op == 1 ? str_from_cstr("request") : a);
+        r = make_result(ev->result != EVR_OK, (long)ev->value.s);
+    } else {
+        if (op == 1) {
+            char *why = 0;
+            if (sw_in_worker()) {
+                sw_hold_ask(a, b, &why);
+            } else if (testing) {
+                Str *topics = hold_topics(a);
+                GC_ROOT(&topics);
+                held_test_add(topics, rt_http_part(b, 1));
+                GC_UNROOT(1);
+            } else {
+                why = hold_here(a, b);
+            }
+            r = make_result(why != 0, (long)str_from_cstr(why ? why : ""));
+        } else {
+            long n = sw_in_worker() ? sw_publish(a, b) : testing ? held_test_publish(a, b) : sv_sig >= 0 && !sv_no_keep ? held_publish(a, b) : 0;
+            r = make_result(0, (long)int_to_str(n));
+        }
+        if (rcd_mode == 1 && !testing) rcd_event(op == 1 ? EVK_SERVE_HOLD : EVK_SERVE_PUBLISH, op == 1 ? str_from_cstr("request") : a, r->tag ? EVR_ERR : EVR_OK, r->pay.s, 0);
+    }
+    GC_UNROOT(3);
+    return r;
+}
+
 /* The handler returned (or failed): a connection it took and left open is closed (research R1). */
 void sv_take_end(void)
 {
-    if (sv_taken >= 0) {
-        tcp_finish(sv_taken, sv_taken_kind, (int)sv_handler_failed);
-        if (!sw_in_worker() && rcd_mode != 2) sv_gauge(0);
-    }
+    long taken = sv_taken;
+    if (taken >= 0) tcp_finish(taken, sv_taken_kind, (int)sv_handler_failed);
     sv_taken = -1;
+    if (taken >= 0 && !sw_in_worker() && rcd_mode != 2) sv_gauge_set();
     net_wake_set(-1, 0);
     sv_handler_failed = 0;
 }
