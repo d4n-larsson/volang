@@ -6,6 +6,13 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+## 0.8.0
+
+- **What may stop or change a program written for 0.7.0** (each is explained below): `vo test` runs
+  the example lines of doc comments and fails when one is false or malformed (E0605); a generic
+  function's own scopes are enforced (R0010); `web.Route` has a new field, `max_body`; the `postgres`
+  package moved to its own repository; a record field given twice is E0202; and each member of
+  `errors` in a `std.web` 400, 415 or 422 answer has two more members, `code` and `params`.
 - **`std.web`: each problem of an input has a code.** A member of `errors` in a 400, 415 or 422
   answer was `{"field", "reason"}`, with the reason an English sentence. It now also has `code`, a
   name that does not change between versions (`missing`, `too_short`, `wrong_type`, ...), and
