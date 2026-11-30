@@ -6,6 +6,12 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+## 0.11.0
+
+- **What may stop or change a program written for 0.10.0**: nothing known. A replay of a recording
+  made by 0.10.0 of a program that serves notes on standard error that the program has changed, as
+  after any change to the modules it imports.
+
 - **std.sse: event streams the server holds.** A stream answered with `serve_events` keeps one of
   the server's worker processes for as long as it is open (at most 63 streams). For streams whose
   events are decided elsewhere (notifications), `subscribe(r, options, topics, first)` hands the
