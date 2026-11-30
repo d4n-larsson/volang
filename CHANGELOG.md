@@ -6,6 +6,12 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+## 0.9.0
+
+- **What may stop or change a program written for 0.8.0**: `vo.packages` is read for every program
+  under it, so a malformed or incomplete manifest (E0703, E0709) now stops a program that imports no
+  package too.
+
 - **A program can say which vo it was written for.** A line `vo MAJOR.MINOR.PATCH` in `vo.packages`
   (written by hand; `vo package` keeps it; a manifest may hold nothing else) makes an older toolchain
   refuse the program, **E0712 toolchain_too_old**, and makes `vo check` and `vo test` of a toolchain a

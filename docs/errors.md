@@ -4835,13 +4835,13 @@ A line `vo MAJOR.MINOR.PATCH` in `vo.packages` says which toolchain the program 
 
 ```text
 $ vo check main.vo
-vo.packages:2:1: error[E0712]: This program needs vo 0.8.0 or newer, and this toolchain is older (`vo version`).
+vo.packages:2:1: error[E0712]: This program needs vo 0.10.0 or newer, and this toolchain is older (`vo version`).
 ```
 
 ### Fixed
 
 ```text
-$ curl -fsSL https://raw.githubusercontent.com/d4n-larsson/volang/main/install.sh | VO_VERSION=v0.8.0 sh
+$ curl -fsSL https://raw.githubusercontent.com/d4n-larsson/volang/main/install.sh | VO_VERSION=v0.10.0 sh
 $ vo check main.vo
 0 errors, 0 warnings
 ```
@@ -5155,7 +5155,7 @@ A line `vo MAJOR.MINOR.PATCH` in `vo.packages` says which toolchain the program 
 
 ```text
 $ vo check main.vo
-vo.packages:2:1: warning[W0707]: This program was written for vo 0.7.0, and this toolchain may read it differently: see what the changelog says may stop or change a program, then write this toolchain's version here.
+vo.packages:2:1: warning[W0707]: This program was written for vo 0.8.0, and this toolchain may read it differently: see what the changelog says may stop or change a program, then write this toolchain's version here.
 ```
 
 ### Fixed
@@ -5163,7 +5163,7 @@ vo.packages:2:1: warning[W0707]: This program was written for vo 0.7.0, and this
 ```text
 # file: vo.packages
 # vo packages: update with `vo package ENTRY NAME DIRECTORY`
-vo 0.8.0
+vo 0.9.0
 ```
 
 ## R0001 integer_overflow

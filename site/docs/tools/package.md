@@ -111,7 +111,7 @@ NAME DIRECTORY sha256:HEX                                   a directory
 NAME DIRECTORY sha256:HEX https://HOST/PATH.tar.gz[#PATH]   an archive
 NAME DIRECTORY sha256:HEX https://HOST/PATH[#FOLDER]@1.4.0  a versioned package, the program's own
 NAME DIRECTORY sha256:HEX https://HOST/PATH@1.0.2 indirect  one that another package requires
-vo 0.8.0                                                    the toolchain the program was written for
+vo 0.9.0                                                    the toolchain the program was written for
 ```
 
 The `vo` line is optional and written by hand; `vo package` keeps it. An older toolchain refuses the
