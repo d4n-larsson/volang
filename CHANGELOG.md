@@ -6,6 +6,13 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+## 0.12.0
+
+- **What may stop or change a program written for 0.11.0**: nothing known. std.sqlite now imports
+  std.json and std.bytes: for a program that imports std.sqlite, the `files` count in a JSON summary is
+  two higher, and a replay of a recording made by 0.11.0 notes on standard error that the program has
+  changed, as after any change to the modules it imports. W0702's message is longer.
+
 - std.sqlite: `query_as` and `row_as` give rows as records, a field per column of its name, in place of
   one `int_column(row, "x")` per field: `let found: list[Invite] = try query_as(db, sql("select ..."), [])`.
   A `bool` field takes 0 or 1, an `option.Option[V]` field a column that can be NULL (none for NULL), a
