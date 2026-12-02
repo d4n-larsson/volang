@@ -272,6 +272,13 @@ int is_ordered_type(Type *t, Node *at)
     return 1;
 }
 
+/* `ok(...)` or `err(...)` (builtins are never hidden, spec 056). */
+int is_ok_err_call(Node *e)
+{
+    long id = e->kind == N_CALL ? builtin_id(e->a.n->a.s) : 0;
+    return id == B_OK || id == B_ERR;
+}
+
 /* ok/err without a known result type: E0307. */
 static Type *infer_error(Node *call, Type *expected)
 {
@@ -517,6 +524,12 @@ Type *check_builtin(Node *call, long id, Type *expected)
         }
         if (!ty_is(expected, TY_RESULT)) return infer_error(call, expected);
         Type *inner = expected->a.t;
+        if (inner == t_collect) { /* an anonymous function's first `return ok(v)`: v gives the value type */
+            if (!call->b.v->n) return ty_result_e(t_void, expected->b.t);
+            if (!check_argc(call, 1)) return t_error;
+            Type *vt = check_arg(call, 0, 0);
+            return ty_bad(vt) ? t_error : ty_result_e(vt, expected->b.t);
+        }
         if (ty_is(inner, TY_VOID)) {
             check_argc(call, 0);
             return expected;

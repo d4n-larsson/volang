@@ -17,6 +17,14 @@ Sym *ck_scope;        /* innermost symbol */
 Type *ck_ret;         /* return type of the function being checked (0 in tests) */
 static struct Type collect_type = {.kind = -1}; /* spec 059: kind -1, which no check matches */
 Type *t_collect = &collect_type; /* ck_ret while an anonymous function's return type comes from its body */
+
+/* A return type an anonymous function's body still decides: all of it, or (`fn() -> result[T]` with T open)
+ * the value of a result whose error type is known, so that `try` and `err(...)` in the body have their types. */
+int ty_open_ret(Type *t)
+{
+    return t == t_collect || (ty_is(t, TY_RESULT) && t->a.t == t_collect);
+}
+
 long ck_in_test;
 long ck_test_checks; /* spec 018: expect/expect_eq calls in the test being checked (W0602) */
 long ck_test_holes;  /* and its holes */
@@ -802,6 +810,18 @@ static void check_return(Node *st)
         }
         Type *t = check_expr(st->a.n, 0);
         ck_ret = ty_bad(t) ? t_error : t;
+        return;
+    }
+    if (ty_open_ret(ck_ret) && st->a.n) { /* result[open]: the first value returned gives the value type */
+        Type *t = check_expr(st->a.n, is_ok_err_call(st->a.n) ? ck_ret : 0);
+        if (t == ck_ret) return; /* err(...): still open */
+        if (ty_is(t, TY_RESULT) && err_type(t) == err_type(ck_ret)) {
+            ck_ret = t;
+            return;
+        }
+        Type *want = ty_result_e(t_error, ck_ret->b.t); /* named `result[<error>]` */
+        if (!ty_bad(t)) ck_mismatch(st->a.n, want, t);
+        ck_ret = want;
         return;
     }
     Type *rt = ck_ret ? ck_ret : t_void; /* 0 in tests: like void */

@@ -1,0 +1,40 @@
+# A function passed where `fn() -> result[T]` is expected with T open: `try` and `err(...)` work in its body,
+# and the first `ok(v)` (or result passed on) gives T.
+import std.sqlite;
+
+variant Bad {
+    gone;
+    full(int);
+}
+
+fn twice[T](f: fn() -> result[T, Bad]) -> result[T, Bad] {
+    let _ = try f();
+    return f();
+}
+
+fn helper(x: int) -> result[int] {
+    return ok(x + 1);
+}
+
+fn main() -> result[void] uses console {
+    let db = sqlite.open_memory();
+    # err first, then ok; a result passed on; a nested function
+    let a = try sqlite.transaction(db, fn() {
+        if false {
+            return err("no");
+        }
+        let inner = try sqlite.transaction(sqlite.open_memory(), fn() => helper(1));
+        return ok([inner, 2]);
+    });
+    print(str(len(a)) + " " + str(a[0]));
+    match twice(fn() {
+        if true {
+            return err(Bad.full(3));
+        }
+        return ok("x");
+    }) {
+        case ok(s) { print(s); }
+        case err(e) { print(str(e == Bad.full(3))); }
+    }
+    return ok();
+}

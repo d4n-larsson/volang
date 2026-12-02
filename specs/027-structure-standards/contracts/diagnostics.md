@@ -16,7 +16,8 @@ instruction.
 
 - **Span**: line 1, column 1 (zero-width, as W0504).
 - **Message**: "This file has $n code lines, more than 400: split it into modules, one concept each, and
-  import what `main.vo` needs."
+  import what `main.vo` needs. A file that must stay whole (a route table):
+  `@allow("W0702", "reason")` on its first function."
 - **Related**: none.
 
 ## W0703 function_too_long

@@ -607,7 +607,10 @@ static Type *lambda_expected_in(Type *known, Node *owner, Node *fnode, Str *what
                                         "function, or give a binding its type.", ty_name(open), what, 0));
         return t_error;
     }
-    Type *ret = ty_mentions_owner(known->b.t, owner) ? t_collect : known->b.t;
+    Type *ret = known->b.t;
+    if (ty_mentions_owner(ret, owner)) /* open: from the body; of `result[T]` only the value, so `try` works in it */
+        ret = ty_is(ret, TY_RESULT) && !ty_mentions_owner(err_type(ret), owner) ? ty_result_e(t_collect, ret->b.t)
+                                                                               : t_collect;
     return ty_func(known->a.v, ret, es_new(0));
 }
 

@@ -291,7 +291,8 @@ static void rule_file_size(int file)
     if (n <= F_CODE_LINES) return;
     st_report("W0702", first_decl(file), file, 0, 0,
               msg("This file has $1 code lines, more than 400: split it into modules, one concept each, and import "
-                  "what `main.vo` needs.",
+                  "what `main.vo` needs. A file that must stay whole (a route table): `@allow(\"W0702\", \"reason\")` on "
+                  "its first function.",
                   int_to_str(n), 0, 0));
 }
 

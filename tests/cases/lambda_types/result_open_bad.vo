@@ -1,0 +1,21 @@
+import std.sqlite;
+
+fn main() -> result[void] uses console {
+    let db = sqlite.open_memory();
+    let a = try sqlite.transaction(db, fn() {
+        return err("only");
+    });
+    let b = try sqlite.transaction(db, fn() {
+        if true {
+            return ok(1);
+        }
+        return ok("two");
+    });
+    let c = try sqlite.transaction(db, fn() {
+        return 5;
+    });
+    let d = try sqlite.transaction(db, fn() {
+        print("x");
+    });
+    return ok();
+}

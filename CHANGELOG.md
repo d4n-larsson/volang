@@ -6,6 +6,13 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- An anonymous function passed where `fn() -> result[T]` is expected and nothing else gives `T` (as to
+  `transaction`) takes `T` from its body: `try` and `err(...)` work in it, and its first `ok(v)` or
+  result passed on gives the type. `let n = try transaction(db, fn() { ... return ok(5); });` needs no
+  type on the binding or on the function. A body that only returns `err(...)` is still E0310.
+- W0702 (a file over 400 code lines) names its opt-out in the message: `@allow("W0702", "reason")` on
+  the file's first function.
+
 ## 0.11.0
 
 - **What may stop or change a program written for 0.10.0**: nothing known. A replay of a recording

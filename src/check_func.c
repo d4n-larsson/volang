@@ -144,7 +144,7 @@ static void lambda_types_written(Node *node, Type *expected)
         for (long i = 0; i < params->n; i++)
             if (((Node *)vec_get(params, i))->type != vec_get(expected->a.v, i)) return;
         Type *r = node->type; /* an open return (t_collect) comes from the body: only a type no body needs context for */
-        if (expected->b.t == t_collect)
+        if (ty_open_ret(expected->b.t))
             fits = r->kind == TY_INT || r->kind == TY_FLOAT || r->kind == TY_BOOL || r->kind == TY_STR ||
                    r->kind == TY_BYTES || r->kind == TY_VOID ||
                    ((r->kind == TY_RECORD || r->kind == TY_VARIANT) && !(r->b.v && r->b.v->n));
@@ -178,7 +178,7 @@ static void lambda_types_written(Node *node, Type *expected)
         return;
     }
     Node *st = ck_cur_stmt;
-    if (st && st->kind == N_LET && !st->b.n && st->c.n != node && expected && expected->b.t == t_collect) {
+    if (st && st->kind == N_LET && !st->b.n && st->c.n != node && expected && ty_open_ret(expected->b.t)) {
         lt_diag = d; /* an argument whose return type is open: see lambda_fix_binding */
         lt_ret = node->type;
         lt_stmt = st;
@@ -206,7 +206,7 @@ Type *check_lambda(Node *node, Type *expected)
 {
     int written = lambda_written(node), bad = 0;
     Type *exp = written ? 0 : lambda_expected(node, expected, &bad);
-    int collect = !written && (!exp || exp->b.t == t_collect);
+    int collect = !written && (!exp || ty_open_ret(exp->b.t));
     if (!written && !exp && !bad && node->b.v->n && !(expected && ty_bad(expected))) lambda_unknown(node);
     Ctx *cx = alloc(sizeof(Ctx)); /* save the enclosing context */
     cx->node = node;
@@ -239,7 +239,7 @@ Type *check_lambda(Node *node, Type *expected)
         s->flags |= SYF_USED;
     }
     if (collect)
-        node->type = t_collect;
+        node->type = exp ? exp->b.t : t_collect;
     else /* written (none: void), or the expected one */
         node->type = written ? (node->c.n ? resolve_type(node->c.n) : t_void) : exp->b.t;
     ck_ret = node->type;
@@ -247,6 +247,7 @@ Type *check_lambda(Node *node, Type *expected)
         if (!written) lambda_single_return(node);
         check_block(node->d.n);
         if (collect) node->type = ck_ret == t_collect ? t_void : ck_ret; /* no value returned: void */
+        if (ty_open_ret(node->type)) node->type = ty_result_e(t_error, node->type->b.t); /* only err(...) returned */
         long k = node->type->kind; /* E0403, as for named functions */
         if (k != TY_VOID && k != TY_ERROR && !terminates(node->d.n))
             ck_err1("E0403", node->a.n, "`$1` can reach its end without returning a value.", node->a.n->a.s);

@@ -1,0 +1,41 @@
+result_open_bad.vo:5:9: warning[W0201]: `a` is never used.
+   5 |     let a = try sqlite.transaction(db, fn() {
+     |         ^
+result_open_bad.vo:5:17: error[E0310]: Cannot infer `T` for `sqlite.transaction`: give the variable a type.
+   5 |     let a = try sqlite.transaction(db, fn() {
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+result_open_bad.vo:5:45: error[E0413]: A body that only returns a value is written `=> expr`.
+   5 |     let a = try sqlite.transaction(db, fn() {
+     |                                             ^
+  fix: replace with `=> err("only")`
+result_open_bad.vo:8:9: warning[W0201]: `b` is never used.
+   8 |     let b = try sqlite.transaction(db, fn() {
+     |         ^
+result_open_bad.vo:12:19: error[E0301]: Expected `int`, found `str`.
+  12 |         return ok("two");
+     |                   ^^^^^
+  expected `int`, found `str`
+result_open_bad.vo:14:9: warning[W0201]: `c` is never used.
+  14 |     let c = try sqlite.transaction(db, fn() {
+     |         ^
+result_open_bad.vo:14:17: error[E0310]: Cannot infer `T` for `sqlite.transaction`: give the variable a type.
+  14 |     let c = try sqlite.transaction(db, fn() {
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+result_open_bad.vo:14:45: error[E0413]: A body that only returns a value is written `=> expr`.
+  14 |     let c = try sqlite.transaction(db, fn() {
+     |                                             ^
+  fix: replace with `=> 5`
+result_open_bad.vo:15:16: error[E0301]: Expected `result[<error>]`, found `int`.
+  15 |         return 5;
+     |                ^
+  expected `result[<error>]`, found `int`
+result_open_bad.vo:17:9: warning[W0201]: `d` is never used.
+  17 |     let d = try sqlite.transaction(db, fn() {
+     |         ^
+result_open_bad.vo:17:17: error[E0310]: Cannot infer `T` for `sqlite.transaction`: give the variable a type.
+  17 |     let d = try sqlite.transaction(db, fn() {
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+result_open_bad.vo:17:40: error[E0403]: `anonymous function` can reach its end without returning a value.
+  17 |     let d = try sqlite.transaction(db, fn() {
+     |                                        ^^
+8 errors, 4 warnings

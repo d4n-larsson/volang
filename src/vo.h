@@ -1407,6 +1407,7 @@ extern Type * t_error;
 extern Sym * ck_scope;
 extern Type * ck_ret;
 extern Type *t_collect; /* spec 059 */
+extern int ty_open_ret(Type *t); /* t_collect, or a result whose value type is */
 extern long ck_in_test;
 extern long ck_test_checks;
 extern long ck_test_holes;
@@ -1516,6 +1517,7 @@ extern void fx_related(Diag *d, Fx *fx);
 /* src/check_expr.c */
 extern Node * ck_stmt_call;
 extern int builtin_id(Str *name);
+extern int is_ok_err_call(Node *e);
 extern Type *code_type(int c);
 extern Str *src_text(Node *node);
 extern void suggest_conversion(Diag *d, Type *expected, Type *found, Node *node);
