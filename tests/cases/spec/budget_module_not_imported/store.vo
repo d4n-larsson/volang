@@ -1,0 +1,2 @@
+# The store's effects, by name.
+export effects Storage = file.read("data/"), file.write("data/");

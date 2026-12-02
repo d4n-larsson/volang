@@ -790,9 +790,7 @@ next; anything that reaches the outside world gets an effect, scopes, and record
 
 | Gap | What is missing | Notes |
 |---|---|---|
-| Rows as records | every query ends in one `int_column(row, "x")` per field; booleans are read as 0 or 1 | `row_as[T: json]` in `std.sqlite` and `postgres` alike (the parity of spec 049), over `from_json`; open: a boolean `Value` case, or 0/1 read by the field's type. From building kvitter (2026-12-02), where it and the next cost the most code |
 | Lists as SQL parameters | a `list[int]` cannot be bound; it is joined to text and split again in SQL | `postgres`: a list as an array parameter, `= any(?)` |
-| One nullable column type | a nullable value is a `Value` going in and `json.Json` coming out | mostly falls out of rows as records |
 | Shared request fields | the same `@header("X-Identity")` field is copied into each request record | record embedding or a shared field set; a language change, when a second use shows up |
 | Schema migrations | a database's tables change by hand | for `std.sqlite` and the `postgres` package alike |
 | Serving over HTTPS | `std.http.serve` answers plain HTTP only; a public server needs a proxy in front | spec 019 follow-up: certificate and key under the program's grants |

@@ -1,0 +1,5 @@
+# A budget in vo.spec names a module this file does not import: E0204 at the budget, with no fix
+# (an import line does not go into vo.spec).
+fn main() uses console {
+    print("notes");
+}

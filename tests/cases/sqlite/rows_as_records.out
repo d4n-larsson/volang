@@ -1,0 +1,4 @@
+1 a true 7 true 1.5 00ff
+2 b false -1 false 2.0 
+used: expected boolean, got number; token: unknown field; id: missing
+2 false

@@ -324,3 +324,9 @@ export fn to_json[T: json](v: T) -> Json {
 export fn from_json[T: json](j: Json) -> result[T] {
     return __from_json(j, 0);
 }
+
+# The record of type T that a database row describes, j an object of its columns by name: as from_json, and a `bool` field takes 0 or 1 and an `option.Option[V]` field takes null as none, any other value as some. std.sqlite's row_as builds j; a database package does the same for its rows.
+#     from_row(Json.integer(3)) == ok(3) is true
+export fn from_row[T: json](j: Json) -> result[T] {
+    return __from_json(j, 8);
+}

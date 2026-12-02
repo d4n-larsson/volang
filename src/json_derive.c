@@ -12,7 +12,9 @@
  * path variable of their name, the body (`body`), a header (`@header`) or the query parameter of their
  * name; unknown query parameters and headers are ignored. Spec 051: with "form" in j, the fields of an
  * HTML form came with the query's (std.web's bind), and a `bool` field is false when absent, true for
- * `on`. */
+ * `on`.
+ * mode bit 8: a database row (std.json's from_row): in the top-level record's fields a `bool` takes the
+ * integers 0 and 1, and a std.option `Option[T]` takes null as `none` and any other value as `some` of it. */
 #include "vo.h"
 
 enum { J_NULL, J_BOOL, J_INT, J_NUM, J_TEXT, J_ARRAY, J_OBJECT }; /* std.json's Json cases, in order */
@@ -48,12 +50,20 @@ static Str *member_name(Type *t, long i)
     return member_at(t->decl.n->b.v, i)->a.n->a.s;
 }
 
+/* Whether t is the standard library's variant `name` of the module file `file`. */
+static int is_std_variant(Type *t, char *name, char *file)
+{
+    if (t->kind != TY_VARIANT || !str_eq_cstr(t->decl.n->a.n->a.s, name)) return 0;
+    FileRec *f = file_get((int)t->decl.n->file);
+    long n = 0;
+    while (file[n]) n++;
+    return f->std && f->path->len >= n && mem_eq(f->path->data + f->path->len - n, file, n);
+}
+
 /* Whether t is std.json's own Json type: converted as itself. */
 static int is_json_type(Type *t)
 {
-    if (t->kind != TY_VARIANT || !str_eq_cstr(t->decl.n->a.n->a.s, "Json")) return 0;
-    FileRec *f = file_get((int)t->decl.n->file);
-    return f->std && f->path->len >= 7 && mem_eq(f->path->data + f->path->len - 7, "json.vo", 7);
+    return is_std_variant(t, "Json", "json.vo");
 }
 
 /* ---- to JSON ---- */
@@ -572,6 +582,7 @@ static long from_record(Map *obj, Type *t, long depth, int *ok)
             Node *field = member_at(t->decl.n->b.v, f);
             Type *ft = rt_concrete(pg_member(t, f));
             int text_ok = (jd_mode & 1) && depth == 0 && !str_eq_cstr(key, "body");
+            if ((jd_mode & 8) && depth == 0) text_ok |= 2; /* a row's column */
             int fok = 1;
             long v = from_j(obj->entries[i].val.i, ft, depth + 1, text_ok, &fok);
             if (fok) {
@@ -656,7 +667,17 @@ static long from_j(long j, Type *t, long depth, int text_ok, int *ok)
     Variant *jj = (Variant *)j;
     long tag = (long)(uint32_t)jj->tag;
     long r = 0;
-    if (text_ok && tag == J_TEXT && t->kind != TY_STR && t->kind != TY_LIST && t->kind != TY_VARIANT) {
+    if ((text_ok & 2) && is_std_variant(t, "Option", "option.vo")) { /* a nullable column: some(T) is case 0 */
+        if (tag != J_NULL) {
+            r = from_j(j, pg_member(t, 0), depth + 1, text_ok, ok);
+            r = *ok ? (long)pg_new_variant(0, r) : 0;
+        } else {
+            r = (long)pg_new_variant(1, 0);
+        }
+        GC_UNROOT(1);
+        return r;
+    }
+    if ((text_ok & 1) && tag == J_TEXT && t->kind != TY_STR && t->kind != TY_LIST && t->kind != TY_VARIANT) {
         r = from_text(jj->pay.s, t, ok);
         GC_UNROOT(1);
         return r;
@@ -680,7 +701,7 @@ static long from_j(long j, Type *t, long depth, int text_ok, int *ok)
         else wrong(t, tag), *ok = 0;
         break;
     case TY_BOOL:
-        if (tag == J_BOOL) r = jj->pay.i;
+        if (tag == J_BOOL || ((text_ok & 2) && tag == J_INT && (jj->pay.i == 0 || jj->pay.i == 1))) r = jj->pay.i;
         else wrong(t, tag), *ok = 0;
         break;
     case TY_STR:

@@ -1166,7 +1166,7 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.bits | `bit_and`, `shift_left`, `parse_hex`, ... on the 64-bit form of an `int` |
 | std.math | `sqrt`, `pow`, `exp`, `log`, trigonometry; `floor`, `ceil`, `round` to `int` |
 | std.regex | `regex("...")` (checked), `parse_regex`, matching, `replace_matches` (`$1`), `split_on`: linear time |
-| std.sqlite | `open`, `open_readonly`, `open_memory` give a `Database[E]` (`E`: its file effects); `exec`, `query` with `sql("...")` (checked) and `?` parameters; `transaction`; `int_column`, ... |
+| std.sqlite | `open`, `open_readonly`, `open_memory` give a `Database[E]` (`E`: its file effects); `exec`, `query` with `sql("...")` (checked) and `?` parameters; `transaction`; `query_as`, `row_as`: rows as records (`bool` from 0 or 1, `Option[V]` for NULL); `int_column`, ... |
 | std.crypto | `sha256`, `hmac_sha256`, `same_bytes` (constant time); `random_bytes(n)`, `hash_password` (entropy); `verify_password` |
 | std.tcp | TCP as `bytes`: `connect`, `connect_tls`, `start_tls` (net), `listen`, `accept` (serve); `write_all`, `read`, `read_until`, `close_conn` on a `Conn[E]`; `timeout_ms` per wait; `TcpError` |
 | std.option | `Option[T]` (`some`, `none`) for absence, `or_else`, `is_some`, `to_result` |

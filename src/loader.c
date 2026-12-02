@@ -748,7 +748,7 @@ int missing_module_import(Str *m, Node *at)
     Str *path = in_std && beside ? 0 : in_std ? msg("std.$1", m, 0, 0) : m;
     Diag *d = path ? ck_err("E0204", at, msg("`$1` is not imported: add `import $2;`.", m, path, 0))
                    : ck_err("E0204", at, msg("`$1` is not imported: it may be `std.$1` or `$1.vo`.", m, 0, 0));
-    if (path) {
+    if (path && f->ast) { /* (not a `uses` budget in vo.spec: no import line goes there) */
         long pos = import_insert_at((int)at->file);
         diag_add_fix(d, (int)at->file, pos, pos, msg("import $1;\n", path, 0, 0));
     }

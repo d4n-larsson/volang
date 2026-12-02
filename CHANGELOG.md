@@ -6,6 +6,16 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- std.sqlite: `query_as` and `row_as` give rows as records, a field per column of its name, in place of
+  one `int_column(row, "x")` per field: `let found: list[Invite] = try query_as(db, sql("select ..."), [])`.
+  A `bool` field takes 0 or 1, an `option.Option[V]` field a column that can be NULL (none for NULL), a
+  `bytes` field a BLOB. A column without a field, a field without a column (and no `@default`) and a
+  value of another type are problems, all listed in the err, as `from_json` lists them. std.json's
+  `from_row` is the conversion, for database packages to give their own rows the same way.
+- Fixed: with a `vo.spec` whose `uses` budget names a module's effect set (`uses api.Storage`), checking
+  or querying a file that does not import that module ended the toolchain (a crash). It is E0204 at the
+  budget now.
+
 - An anonymous function passed where `fn() -> result[T]` is expected and nothing else gives `T` (as to
   `transaction`) takes `T` from its body: `try` and `err(...)` work in it, and its first `ok(v)` or
   result passed on gives the type. `let n = try transaction(db, fn() { ... return ok(5); });` needs no

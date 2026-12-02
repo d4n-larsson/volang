@@ -38,7 +38,9 @@ def programs():
 
 def run(binary, cwd, args):
     p = subprocess.run([binary] + args, cwd=cwd, capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
-    mask = lambda b: re.sub(rb"\"ms\":\d+|\b\d+ms\b", b"MS", b)
+    # (and the summary's count of files read: it counts the standard library's modules, and std.sqlite
+    # imports two more since it gives rows as records)
+    mask = lambda b: re.sub(rb"\"files\":\d+", b"FILES", re.sub(rb"\"ms\":\d+|\b\d+ms\b", b"MS", b))
     return p.returncode, mask(p.stdout), mask(p.stderr)
 
 

@@ -1,0 +1,44 @@
+# sqlite.query_as and row_as: rows as records, a field per column; 0/1 for a bool, NULL for an Option.
+import std.bytes;
+import std.option;
+import std.sqlite;
+
+record Invite {
+    id: int;
+    token: str;
+    used: bool;
+    used_by: option.Option[int];
+    seen: option.Option[bool];
+    score: float;
+    key: bytes;
+}
+
+record Narrow {
+    id: int;
+    used: bool;
+}
+
+fn main() -> result[void] uses console {
+    let db = sqlite.open_memory();
+    let none = new list[sqlite.Value];
+    let _ = try sqlite.exec(db, sqlite.sql("create table invites (id integer primary key, token text, used integer, used_by integer, seen integer, score real, key blob)"), none);
+    let _ = try sqlite.exec(db, sqlite.sql("insert into invites values (1, 'a', 1, 7, 0, 1.5, x'00ff'), (2, 'b', 0, null, null, 2, x'')"), none);
+    let found: list[Invite] = try sqlite.query_as(db, sqlite.sql("select id, token, used, used_by, seen, score, key from invites order by id"), none);
+    for i in found {
+        print(str(i.id) + " " + i.token + " " + str(i.used) + " " + str(option.or_else(i.used_by, -1)) + " " + str(i.seen == option.Option.some(false)) + " " + str(i.score) + " " + bytes.to_hex(i.key));
+    }
+    # every problem at once: a column without a field, a field without a column, 2 for a bool
+    let bad: result[list[Narrow]] = sqlite.query_as(db, sqlite.sql("select 2 as used, token from invites where id = 1"), none);
+    match bad {
+        case ok(_) {
+            print("no problem?");
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+    let rows = try sqlite.query(db, sqlite.sql("select id, used from invites where id = 2"), none);
+    let one: Narrow = try sqlite.row_as(rows[0]);
+    print(str(one.id) + " " + str(one.used));
+    return ok();
+}
