@@ -790,7 +790,6 @@ next; anything that reaches the outside world gets an effect, scopes, and record
 
 | Gap | What is missing | Notes |
 |---|---|---|
-| Lists as SQL parameters | a `list[int]` cannot be bound; it is joined to text and split again in SQL | `postgres`: a list as an array parameter, `= any(?)` |
 | Shared request fields | the same `@header("X-Identity")` field is copied into each request record | record embedding or a shared field set; a language change, when a second use shows up |
 | Schema migrations | a database's tables change by hand | for `std.sqlite` and the `postgres` package alike |
 | Serving over HTTPS | `std.http.serve` answers plain HTTP only; a public server needs a proxy in front | spec 019 follow-up: certificate and key under the program's grants |
