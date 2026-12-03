@@ -474,7 +474,7 @@ void req_budgets(int file)
         if (!r->has_budget) continue;
         if (!r->budget) {
             diag_mute++;
-            Node *uses = parse_uses_only((int)req_file_id, lex_range((int)req_file_id, r->budget_start, r->budget_end));
+            Node *uses = parse_uses_only((int)req_file_id, lex_range((int)req_file_id, r->budget_start, r->budget_end), (int)req_entry);
             diag_mute--;
             long errors = diag_errors;
             EffSet *set = uses ? fx_build_set(uses, 0) : 0;

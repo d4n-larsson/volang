@@ -1,0 +1,4 @@
+write afile x\n
+env VO_X=1 vo test --record afile --filter short main.vo
+env VO_X=1 vo test --record rec main.vo
+env VO_X=1 vo test --replay rec main.vo

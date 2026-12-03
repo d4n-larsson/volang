@@ -44,6 +44,36 @@ static Node *unordered_field(Type *t, long depth)
     }
 }
 
+static Vec *ord_stack; /* the records and variants being looked at (a global: a collector root) */
+
+/* A record or variant that is already being looked at is ordered as far as this walk goes: a recursive
+ * type of ordered parts is ordered (bug sweep 2, finding 40: the depth cut-off said "not ordered"). The
+ * cut-off stays for types that make a new instance at each level. */
+static int ty_ordered_compound(Type *t, long depth)
+{
+    if (!ord_stack) ord_stack = vec_new();
+    for (long i = 0; i < ord_stack->n; i++)
+        if (ord_stack->data[i].t == t) return 1;
+    if (depth >= 32) return 0;
+    vec_push(ord_stack, t);
+    int r;
+    if (t->kind == TY_RECORD) {
+        r = !unordered_field(t, depth); /* spec 014: records of ordered fields */
+    } else { /* spec 056: by case (declaration order), then the payload */
+        r = 1;
+        Node *decl = t->decl.n;
+        Vec *tps = ty_tparams_of(decl);
+        for (long i = 0; r && i < decl->b.v->n; i++) {
+            Node *m = vec_get(decl->b.v, i);
+            if (m->kind == N_COMMENT || !m->b.n || !m->b.n->type) continue; /* (a case without a value) */
+            Type *mt = tps && tps->n && t->b.v ? ty_subst(m->b.n->type, decl, t->b.v) : m->b.n->type;
+            r = ty_ordered_d(mt, depth + 1);
+        }
+    }
+    ord_stack->n--;
+    return r;
+}
+
 static int ty_ordered_d(Type *t, long depth)
 {
     switch (t->kind) {
@@ -54,19 +84,8 @@ static int ty_ordered_d(Type *t, long depth)
     case TY_ERROR: return 1;
     case TY_BOOL: return 1; /* spec 056: false < true */
     case TY_PARAM: return t->b.i == TPC_ORDERED || t->b.i == TPC_KEY; /* spec 056: every key type is ordered */
-    case TY_RECORD: return depth < 32 && !unordered_field(t, depth); /* spec 014: records of ordered fields */
-    case TY_VARIANT: { /* spec 056: by case (declaration order), then the payload */
-        if (depth >= 32) return 0;
-        Node *decl = t->decl.n;
-        Vec *tps = ty_tparams_of(decl);
-        for (long i = 0; i < decl->b.v->n; i++) {
-            Node *m = vec_get(decl->b.v, i);
-            if (m->kind == N_COMMENT || !m->b.n || !m->b.n->type) continue; /* (a case without a value) */
-            Type *mt = tps && tps->n && t->b.v ? ty_subst(m->b.n->type, decl, t->b.v) : m->b.n->type;
-            if (!ty_ordered_d(mt, depth + 1)) return 0;
-        }
-        return 1;
-    }
+    case TY_RECORD:
+    case TY_VARIANT: return ty_ordered_compound(t, depth);
     default: return 0;
     }
 }
@@ -596,7 +615,7 @@ static Type *open_param_in(Type *t, Node *owner)
  * so far: its parameters and its return type, t_collect when it is still open (it then comes from the body
  * and binds what it mentions). A parameter still mentioning a type parameter of owner is E0343 naming it
  * (`what`: the callee or the case), and the function is checked with error-typed parameters. */
-static Type *lambda_expected_in(Type *known, Node *owner, Node *fnode, Str *what)
+Type *lambda_expected_in(Type *known, Node *owner, Node *fnode, Str *what)
 {
     if (!known || known->kind != TY_FUNC) return known;
     for (long i = 0; i < known->a.v->n; i++) {
@@ -717,6 +736,13 @@ Type *check_generic_call(Node *call, Node *decl, Type *expected)
     for (long i = 0; i < decl->b.v->n; i++) { /* function values, also nested (spec 013, C2), must fit */
         Type *want = ty_subst(((Node *)vec_get(decl->b.v, i))->type, decl, targs);
         Node *arg = vec_get(call->b.v, i);
+        if (arg->kind == N_LAMBDA && arg->type && arg->type->kind == TY_FUNC && want->kind == TY_FUNC) {
+            /* an anonymous function that returns only err(...) has the value type <error> (check_func.c):
+               any value fits it, the one a later argument bound too (bug sweep 2, finding 39) */
+            Type *have = arg->type->b.t, *w = want->b.t;
+            if (ty_is(have, TY_RESULT) && have->a.t == t_error && ty_is(w, TY_RESULT) && err_type(have) == err_type(w))
+                arg->type = ty_func(arg->type->a.v, w, arg->type->decl.es);
+        }
         if ((i >= 63 || (unified >> i & 1)) && arg->type && ty_has_func(arg->type)) expect_type(arg, want, arg->type);
     }
     EffSet *declared = decl->a.n->b.fx->declared; /* the declaration with its effect parameters bound */

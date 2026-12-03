@@ -1,0 +1,13 @@
+# Bug sweep 2, findings 42 and 55. A recording that cannot be written ends vo test with 74 (T0009); it
+# ended with 0. A test name too long for a file name is recorded under its start and a hash; the
+# test was reported "recorded" and no file was written.
+fn main() {
+}
+
+test "a very long test name xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx with spaces and symbols !@#$%^&*()  with spaces and symbols !@#$%^&*()  with spaces and symbols !@#$%^&*() " uses env {
+    expect_eq(env("VO_X"), ok("1"));
+}
+
+test "short" uses env {
+    expect_eq(env("VO_X"), ok("1"));
+}

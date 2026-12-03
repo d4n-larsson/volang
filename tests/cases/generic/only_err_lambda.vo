@@ -1,0 +1,27 @@
+# Bug sweep 2, finding 39: an anonymous function that returns only err(...) fits a result whose value a
+# later argument binds; it was "found `fn() -> result[<error>]`" (E0301).
+fn or_else[T](f: fn() -> result[T], fallback: T) -> T {
+    match f() {
+        case ok(v) {
+            return v;
+        }
+        case err(_) {
+            return fallback;
+        }
+    }
+}
+
+fn or_else2[T](fallback: T, f: fn() -> result[T]) -> T {
+    return or_else(f, fallback);
+}
+
+fn main() uses console {
+    print(str(or_else2(7, fn() => err("no"))));
+    print(str(or_else(fn() => err("no"), 7)));
+    print(str(or_else(fn() {
+        if true {
+            return err("no");
+        }
+        return ok(1);
+    }, 7)));
+}

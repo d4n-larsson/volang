@@ -1,0 +1,4 @@
+main.vo:1:1: warning[W0504]: This program has no effects record: create vo.effects with `vo effects --update`.
+   1 | # Bug sweep 2, finding 41: a budget in vo.spec reads its constants with the entry file's imports, as a
+     | ^
+0 errors, 1 warning

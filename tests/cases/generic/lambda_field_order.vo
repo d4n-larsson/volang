@@ -1,0 +1,19 @@
+# Bug sweep 2, finding 38: an untyped anonymous function in a generic record literal takes its types from
+# the other fields in any order; with the deciding field after it, it was E0343.
+record V2[T] {
+    visit: fn(T) -> int;
+    seen: list[T];
+}
+
+record V3[T, E: effects] {
+    seen: list[T];
+    visit: fn(T) -> int uses E;
+}
+
+fn main() uses console {
+    let a = new V2 { seen: [""], visit: fn(s) => len(s) };
+    let b = new V2 { visit: fn(s) => len(s), seen: [""] };
+    let c = new V3 { seen: [""], visit: fn(s) => len(s) };
+    let d: V3[str] = new V3 { seen: [""], visit: fn(s) => len(s) };
+    print(str(a.visit("x") + b.visit("y") + c.visit("z") + d.visit("w")));
+}

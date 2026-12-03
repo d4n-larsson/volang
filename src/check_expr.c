@@ -1214,14 +1214,20 @@ Type *check_new_record(Node *node, Type *expected)
         Type **b = alloc(tparams->n * 8);
         if (expected && expected->kind == TY_RECORD && expected->decl.n == decl && expected->b.v)
             for (long i = 0; i < tparams->n; i++) b[i] = expected->b.v->data[i].t;
-        for (long pass = 0; pass < 2; pass++) /* values that need their context (`Tree.leaf`) last */
-            for (long i = 0; i < inits->n; i++) {
+        for (long pass = 0; pass < 2; pass++) /* values that need their context (`Tree.leaf`) last; so do */
+            for (long i = 0; i < inits->n; i++) { /* untyped anonymous functions with parameters, which take
+                                                     them from the other fields, whatever their order, as a
+                                                     generic call's arguments do (bug sweep 2, finding 38) */
                 Node *init = vec_get(inits, i);
                 long idx = member_index(decl->b.v, init->a.n->a.s);
-                if (idx < 0 || needs_context(init->b.n) != pass) continue;
+                int lambda = init->b.n->kind == N_LAMBDA && init->b.n->b.v->n;
+                if (idx < 0 || (needs_context(init->b.n) || lambda) != pass) continue;
                 Type *ft = member_at(decl->b.v, idx)->b.n->type;
                 Type *known = ty_subst_bindings(ft, decl, b);
-                vts[i] = check_expr(init->b.n, ty_mentions_owner(known, decl) ? 0 : known);
+                if (lambda)
+                    vts[i] = check_expr(init->b.n, lambda_expected_in(known, decl, init->b.n, decl->a.n->a.s));
+                else
+                    vts[i] = check_expr(init->b.n, ty_mentions_owner(known, decl) ? 0 : known);
                 ty_unify(ft, vts[i], decl, b); /* a mismatch is reported below, against the instance */
             }
         if (bind_rest(node, tparams, b, decl->a.n->a.s))

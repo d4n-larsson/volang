@@ -1815,6 +1815,7 @@ extern int ty_mentions_owner(Type *t, Node *owner);
 extern void order_error(Type *t, Node *node, char *needed_by);
 extern Type *elem_record_type;
 extern int needs_context(Node *v);
+extern Type *lambda_expected_in(Type *known, Node *owner, Node *fnode, Str *what); /* check_generic.c, spec 059 */
 extern Type *kind_arg(Node *call, long mask, char *what);
 extern void rt_serve_reply(Str *text);
 extern Variant *rt_serve_call(void *fn, long request, Node *call);
@@ -2140,7 +2141,7 @@ extern int is_hex_digit(int c);
 extern int keyword_kind(char *p, long n);
 extern Token *lex(int file);
 extern Token *lex_range(int file, long first, long len);
-extern Node *parse_uses_only(int file, Token *toks);
+extern Node *parse_uses_only(int file, Token *toks, int scope);
 extern Node *parse_example_only(int file, Token *toks, long start, long end);
 
 /* src/loader.c */
@@ -2881,6 +2882,7 @@ extern void sv_take_end(void);
 extern void sv_gauge(long n);
 extern Str *rt_redact_sent(Str *data); /* replay.c: a test's recorded tcp send, redacted */
 extern Str *rt_redact_received(Str *piece); /* bug sweep 2, finding 20 */
+extern long rt_unwritten; /* replay.c: a test recording could not be written */
 extern long sv_handler_failed;
 extern void tls_add_ca_file(char *path);
 extern Variant *io_https_exchange(Str *host, long port, Str *request);

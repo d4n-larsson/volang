@@ -1007,6 +1007,7 @@ static Str *rf_line; /* ... and its whole line */
 static Str *rf_sent;   /* spec 054: a test's http event: what was sent after the request line */
 static Str *rf_dir;    /* spec 057: a run event's working directory */
 static Vec *rf_redact; /* spec 054: the header's redacted names */
+long rt_unwritten; /* a test's recording could not be written (T0009): vo test ends with 74 */
 
 static const char *const rk_keys[] = {"kind",   "program", "fingerprint", "seed", "clock_ms", "args",    "path",
                                       "name",   "result",  "value",       "status", "host",     "port",    "request",
@@ -1148,11 +1149,11 @@ void rp_line(char *p, char *end)
     rf_args_line = 0;
     rf_sent = 0;
     rf_dir = 0;
-    p = rp_ws(p, end);
     rf_fprint = 0; /* the header's own fields: a header without them must not keep the previous test's (bug */
     rf_seed = 0;   /* sweep 2, finding 30: a hand-written recording got the last test's fingerprint) */
     rf_clock = -1;
     rf_args = 0;
+    p = rp_ws(p, end);
     if (p >= end || *p != '{') rp_bad();
     p++;
     for (;;) {
@@ -1275,8 +1276,8 @@ void rp_read(char *text, long len)
             } else { /* an event */
                 rf_line = kind == EVK_SQL ? str_new(p, le - p) : 0;
                 Event *e = alloc(EV_SIZE);
-                e->kind = kind;
                 GC_ROOT(&e); /* (join_args allocates: bug sweep 2, finding 29) */
+                e->kind = kind;
                 e->name = rf_name;
                 e->result = rp_result_of(rf_result);
                 e->value.s = rf_value;
@@ -1297,8 +1298,8 @@ void rp_read(char *text, long len)
                 }
                 rp_check_event(e); /* the fields its kind needs (T0008 otherwise) */
                 vec_push(rp_events, e);
-            }
                 GC_UNROOT(1);
+            }
             records++;
         }
         p = le + 1;
@@ -1674,6 +1675,7 @@ static Str *rt_file_of(Node *test)
     sb_bytes(sb, file->data + cut, flen);
     sb_byte(sb, '/');
     Str *name = test->a.s;
+    long at = sb->len; /* where the name starts */
     for (long i = 0; i < name->len; i++) {
         unsigned char c = (unsigned char)name->data[i];
         if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.') {
@@ -1684,6 +1686,22 @@ static Str *rt_file_of(Node *test)
             sb_byte(sb, '%');
             sb_byte(sb, hx[c >> 4]);
             sb_byte(sb, hx[c & 15]);
+        }
+    }
+    if (sb->len - at > 200) { /* a file name has at most 255 bytes: the start, then a hash of the whole name
+                                 (bug sweep 2, finding 55: the recording was reported and not written) */
+        long keep = at + 180;
+        if (sb->ptr[keep - 1] == '%') keep -= 1; /* not inside a %XX */
+        else if (sb->ptr[keep - 2] == '%') keep -= 2;
+        sb->len = keep;
+        char h[32];
+        sha256_init();
+        sha256_update(name->data, name->len);
+        sha256_final(h);
+        sb_byte(sb, '~');
+        for (int i = 0; i < 8; i++) {
+            sb_byte(sb, hx[(unsigned char)h[i] >> 4]);
+            sb_byte(sb, hx[h[i] & 15]);
         }
     }
     sb_cstr(sb, ".jsonl");
@@ -1830,7 +1848,14 @@ void rt_end(long failed, long timed_out)
             long slash = rt_path->len;
             while (slash > 0 && rt_path->data[slash - 1] != '/') slash--;
             if (slash > 1) mkdir_p(str_new(rt_path->data, slash - 1));
-            sys_rename(rt_tmp->data, rt_path->data);
+            if (sys_rename(rt_tmp->data, rt_path->data) < 0) { /* (a name too long for the system: finding 55) */
+                sys_unlink(rt_tmp->data);
+                err = 1;
+            }
+        }
+        if (err && wrote) {
+            out_unwritable(rt_path->data);
+            rt_unwritten = 1; /* vo test ends with 74 (bug sweep 2, finding 42: it ended with 0) */
         }
     } else if (rcd_mode == 2 && rt_id) {
         rcd_mode = 0;

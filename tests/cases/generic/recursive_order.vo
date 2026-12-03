@@ -1,0 +1,22 @@
+# Bug sweep 2, finding 40: a recursive variant of ordered parts is ordered (it was E0313 past a depth
+# of 32); as a map key and through `K: key` it already was.
+variant L {
+    nil;
+    cons(Cell);
+}
+
+record Cell {
+    head: int;
+    tail: L;
+}
+
+fn main() uses console {
+    let x = L.cons(new Cell { head: 1, tail: L.nil });
+    let y = L.cons(new Cell { head: 2, tail: L.nil });
+    print(str(x < y));
+    let xs = [y, x];
+    sort(xs);
+    print(str(xs[0] == x));
+    let z = L.cons(new Cell { head: 1, tail: L.cons(new Cell { head: 0, tail: L.nil }) });
+    print(str(x < z) + " " + str(z < y));
+}

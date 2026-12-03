@@ -1777,7 +1777,24 @@ static void p_method_diag(Node *call)
 /* Parses a lexed file; stores and returns its N_FILE_NODE. */
 /* Spec 064: the `uses` clause that tokens (lex_range) of a file hold and nothing else, or 0. The
  * parser's state is left as it was. */
-Node *parse_uses_only(int file, Token *toks)
+/* The module names `file` imports, as when it was parsed (p_modules): `conf.host`, `bytes.from_ints(...)`. */
+static void p_modules_of(int file)
+{
+    p_modules = vec_new();
+    p_module_imports = vec_new();
+    Node *ast = file_get(file)->ast;
+    for (long i = 0; ast && i < ast->a.v->n; i++) {
+        Node *im = vec_get(ast->a.v, i);
+        Str *last = im->kind == N_IMPORT && im->b.n ? im->b.n->a.s : 0;
+        if (!last || !last->len || last->data[0] < 'a' || last->data[0] > 'z') continue;
+        vec_push(p_modules, last);
+        vec_push(p_module_imports, im);
+    }
+}
+
+/* scope: the file whose imports name modules in the clause (a budget in vo.spec reads as the entry file's
+ * text: bug sweep 2, finding 41, `uses net(conf.host)` was E0212 there). */
+Node *parse_uses_only(int file, Token *toks, int scope)
 {
     long file0 = cur_file, pos0 = p_pos, err0 = p_err, hard0 = p_hard;
     Token *toks0 = p_toks;
@@ -1788,8 +1805,12 @@ Node *parse_uses_only(int file, Token *toks)
     p_pos = 0;
     p_err = 0;
     p_hard = 0;
+    Vec *modules0 = p_modules, *imports0 = p_module_imports;
+    p_modules_of(scope);
     Node *n = parse_uses();
     if (p_failed() || p_kind()) n = 0;
+    p_modules = modules0;
+    p_module_imports = imports0;
     cur_file = file0;
     p_toks = toks0;
     p_text = text0;
@@ -1814,17 +1835,8 @@ Node *parse_example_only(int file, Token *toks, long start, long end)
     p_pos = 0;
     p_err = 0;
     p_hard = 0;
-    Vec *modules0 = p_modules, *imports0 = p_module_imports; /* the file's modules, as when it was parsed: */
-    p_modules = vec_new();                                   /* `bytes.from_ints(...)` names std.bytes */
-    p_module_imports = vec_new();
-    Node *ast = file_get(file)->ast;
-    for (long i = 0; ast && i < ast->a.v->n; i++) {
-        Node *im = vec_get(ast->a.v, i);
-        Str *last = im->kind == N_IMPORT && im->b.n ? im->b.n->a.s : 0;
-        if (!last || !last->len || last->data[0] < 'a' || last->data[0] > 'z') continue;
-        vec_push(p_modules, last);
-        vec_push(p_module_imports, im);
-    }
+    Vec *modules0 = p_modules, *imports0 = p_module_imports;
+    p_modules_of(file); /* the file's modules, as when it was parsed */
     Node *n = 0;
     Node *expr = parse_expr();
     Node *value = 0;

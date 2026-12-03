@@ -1,0 +1,21 @@
+# Bug sweep 2, finding 41: a budget in vo.spec reads its constants with the entry file's imports, as a
+# function's clause does: `uses net(conf.host)` was E0212 there.
+import conf;
+import std.http;
+
+@spec("FR-1")
+fn fetch() -> result[str] uses net(conf.host) {
+    let r = try http.get("https://example.com/");
+    return ok(r.body);
+}
+
+fn main() uses console, net(conf.host) {
+    match fetch() {
+        case ok(b) {
+            print(b);
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}

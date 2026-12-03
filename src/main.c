@@ -728,7 +728,7 @@ int cmd_test(void)
                        int_to_str(failing), 0, 0);
         toolchain_error((int)opt_json, 1, "T0012", why, 0);
     }
-    return failing ? EXIT_FAIL : 0;
+    return failing ? EXIT_FAIL : rt_unwritten ? EXIT_OUTPUT : 0;
 }
 
 /* Formats files in place (or lists them with --check). Any syntax error: nothing is written, 65. */

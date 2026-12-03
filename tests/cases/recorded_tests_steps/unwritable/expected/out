@@ -1,0 +1,18 @@
+$ env VO_X=1 vo test --record afile --filter short main.vo
+PASS short (0ms, recorded)
+1 passed, 0 failed
+--- stderr
+error[T0009]: Cannot write the trace or recording `afile/main/short.jsonl`.
+--- exit 74
+$ env VO_X=1 vo test --record rec main.vo
+PASS a very long test name xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx with spaces and symbols !@#$%^&*()  with spaces and symbols !@#$%^&*()  with spaces and symbols !@#$%^&*()  (0ms, recorded)
+PASS short (0ms, recorded)
+2 passed, 0 failed
+--- stderr
+--- exit 0
+$ env VO_X=1 vo test --replay rec main.vo
+PASS a very long test name xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx with spaces and symbols !@#$%^&*()  with spaces and symbols !@#$%^&*()  with spaces and symbols !@#$%^&*()  (0ms, replayed)
+PASS short (0ms, replayed)
+2 passed, 0 failed
+--- stderr
+--- exit 0
