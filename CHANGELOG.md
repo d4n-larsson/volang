@@ -6,6 +6,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- std.sqlite: `atomically(db, f)` is `transaction` for an `f` that returns `result[void]`, which
+  0.13.0 refuses as `transaction`'s `T` (E0301).
+
 ## 0.13.0
 
 A release of fixes: the second bug sweep of the toolchain and the library found 72 bugs, and all are

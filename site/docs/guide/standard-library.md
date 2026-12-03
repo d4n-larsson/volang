@@ -1198,7 +1198,8 @@ constraint: NOT NULL constraint failed: people.name
 
 A database's type carries its effects: `open` gives a `Database[uses file.read, file.write]`, and a
 function that queries one declares those effects, wherever the database came from (a parameter, a record
-field, a list). `transaction(db, f)` commits when `f` returns `ok` and rolls back when it returns `err`.
+field, a list). `transaction(db, f)` commits when `f` returns `ok` and rolls back when it returns `err`; `atomically(db, f)` does
+the same for an `f` that gives nothing back (`result[void]`).
 SQL that reads the clock or randomness (`CURRENT_TIMESTAMP`, `random()`) is refused, so results are the
 same on every run and platform; compute those values in vo and pass them. `vo run --record` records each
 call's results, and `vo replay` answers from them without the file. Details: [std.sqlite](../std/sqlite.md).

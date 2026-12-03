@@ -184,6 +184,20 @@ export fn transaction[T, E: effects, F: effects](
     }
 }
 
+# transaction for an f that gives nothing back: its T would be void, which vo refuses (E0301).
+# Committed when f returns ok, rolled back when it returns err (which is returned).
+#     let f: fn() -> result[void] = fn() => ok(); atomically(open_memory(), f) == ok() is true
+export fn atomically[E: effects, F: effects](
+    db: Database[uses E],
+    f: fn() -> result[void] uses F
+) -> result[void] uses E, F {
+    let _ = try transaction(db, fn() {
+        try f();
+        return ok(true);
+    });
+    return ok();
+}
+
 fn kind_of(v: Value) -> str {
     match v {
         case integer(_) {

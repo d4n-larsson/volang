@@ -1,0 +1,69 @@
+import std.sqlite;
+
+fn count(db: sqlite.Database) -> int {
+    match sqlite.query(db, sqlite.sql("select count(*) as n from t"), new list[sqlite.Value]) {
+        case ok(rows) {
+            match sqlite.int_column(rows[0], "n") {
+                case ok(n) {
+                    return n;
+                }
+                case err(_) {
+                    return -1;
+                }
+            }
+        }
+        case err(_) {
+            return -1;
+        }
+    }
+}
+
+fn show(r: result[void]) -> str {
+    match r {
+        case ok() {
+            return "ok";
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn insert(db: sqlite.Database, x: int) -> result[void] {
+    let _ = try sqlite.exec(db, sqlite.sql("insert into t values (?)"), [sqlite.Value.integer(x)]);
+    return ok();
+}
+
+fn main() -> result[void] uses console {
+    let db = sqlite.open_memory();
+    let _ = try sqlite.exec(
+        db,
+        sqlite.sql("create table t(x integer unique)"),
+        new list[sqlite.Value]
+    );
+    let committed = sqlite.atomically(db, fn() {
+        try insert(db, 1);
+        try insert(db, 2);
+        return ok();
+    });
+    print("commit: " + show(committed) + ", rows " + str(count(db)));
+    let failed = sqlite.atomically(db, fn() {
+        try insert(db, 3);
+        try insert(db, 1);
+        return ok();
+    });
+    print("rolled back: " + show(failed) + ", rows " + str(count(db)));
+    let mine = sqlite.atomically(db, fn() {
+        try insert(db, 4);
+        return err("changed my mind");
+    });
+    print("own err: " + show(mine) + ", rows " + str(count(db)));
+    let nested = sqlite.atomically(db, fn() {
+        try insert(db, 5);
+        return sqlite.atomically(db, fn() => ok());
+    });
+    print("nested: " + show(nested) + ", rows " + str(count(db)));
+    let after = sqlite.atomically(db, fn() => insert(db, 6));
+    print("after: " + show(after) + ", rows " + str(count(db)));
+    return ok();
+}
