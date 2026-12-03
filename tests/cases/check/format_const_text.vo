@@ -1,0 +1,11 @@
+# Bug sweep 2, finding 68: format diagnostics for a constant template quote its text (`{:.2f}`, `d`);
+# they sliced the source at the constant's use and quoted nothing.
+const prec = "{:.2}";
+const dec = "n={:d}";
+const pct = "%d items";
+
+fn main() uses console {
+    print(format(prec, 1.5));
+    print(format(dec, 1));
+    print(format(pct, 1));
+}

@@ -401,6 +401,7 @@ static Str *rec_ident; /* the call being recorded (for a refusal inside SQLite);
 /* The SQLite part of __sql_open: ok(id) or err. */
 static Variant *open_db(Str *path, long mode, long id, Node *call)
 {
+    auth_msg = 0; /* (an earlier refusal's message is not this open's: bug sweep 2, finding 51) */
     int flags = SQLITE_OPEN_EXRESCODE;
     flags |= mode == 2   ? SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_MEMORY
              : mode == 0 ? SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
@@ -679,6 +680,7 @@ static Variant *query_db(Slot *s, Str *text, List *params, Node *call)
 /* The SQLite part of __sql_tx. */
 static Variant *tx_db(Slot *s, long op, Node *call)
 {
+    auth_msg = 0; /* (an earlier refusal's message is not this call's: bug sweep 2, finding 51) */
     if (op == 1 && s->in_tx) return err_result(str_from_cstr("a transaction is already open"));
     /* spec 028: a writable database's transaction takes the write lock at once, waiting in the busy
        handler: a deferred one that reads, then writes, fails with busy at once when another process
@@ -687,9 +689,14 @@ static Variant *tx_db(Slot *s, long op, Node *call)
     int rc = sqlite3_exec(s->db, op == 1 ? begin : op == 2 ? "COMMIT" : "ROLLBACK", 0, 0, 0);
     after_sqlite(call);
     if (rc != SQLITE_OK) {
-        if (op == 2) sqlite3_exec(s->db, "ROLLBACK", 0, 0, 0); /* a failed commit leaves nothing open */
+        Str *e = err_text(s->db, rc); /* (before the rollback, whose own message would replace it) */
+        if (op == 2) {
+            GC_ROOT(&e);
+            sqlite3_exec(s->db, "ROLLBACK", 0, 0, 0); /* a failed commit leaves nothing open */
+            GC_UNROOT(1);
+        }
         s->in_tx = 0;
-        return err_result(err_text(s->db, rc));
+        return err_result(e);
     }
     s->in_tx = op == 1;
     if (op == 1) s->tx_serial = ++tx_count;

@@ -414,7 +414,9 @@ Variant *io_run(List *all, Str *input, List *env, int raw)
         r = io_replay(EVK_RUN, program, to, argv); /* nothing starts */
     } else {
         long fd = open_dir(dir, &r);
+        rt_raise_close = fd; /* (rt_run raises R0009 at the time limit) */
         if (fd >= 0 || start_dir(dir)) r = rt_run(argv, input, env, raw, fd);
+        rt_raise_close = -1;
         if (fd >= 0) sys_close((int)fd);
         io_record(EVK_RUN, program, to, argv, r);
     }

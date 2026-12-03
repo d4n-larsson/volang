@@ -1107,7 +1107,10 @@ static int lambda_arg(Node *e)
 
 Type *check_try(Node *node, Type *expected)
 {
-    if (!ty_is(ck_ret, TY_RESULT))
+    int open = ck_ret == t_collect; /* an anonymous function whose return type comes from its body (`map`'s):
+                                       `try` makes it a result, of the error it passes on (bug sweep 2,
+                                       finding 72: E0406) */
+    if (!open && !ty_is(ck_ret, TY_RESULT))
         ck_err("E0406", node, str_from_cstr("`try` can only be used in a function that returns a `result`."));
     /* spec 029: `let s: Settings = try load_settings(...)`: the call's result type comes from where it is used */
     Type *want = expected && !ty_bad(expected) && (needs_expected(node->a.n) || lambda_arg(node->a.n)) ? ty_result(expected) : 0;
@@ -1116,6 +1119,7 @@ Type *check_try(Node *node, Type *expected)
     Type *t = check_expr(node->a.n, want);
     ck_result_ctx = saved;
     if (ty_bad(t)) return t_error;
+    if (open && ty_is(t, TY_RESULT)) ck_ret = ty_result_e(t_collect, err_type(t));
     if (ty_is(t, TY_RESULT)) {
         if (ty_is(ck_ret, TY_RESULT) && err_type(t) != err_type(ck_ret) && !ty_bad(err_type(t)) &&
             !ty_bad(err_type(ck_ret))) { /* spec 032: errors pass up unchanged, never converted */

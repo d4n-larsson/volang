@@ -796,6 +796,16 @@ void write_file_safely(Str *path, Str *text)
         write_captured = text;
         return;
     }
+    long lst[32]; /* struct statx without following a link: stx_mode, u16 at 28 */
+    if (vo_syscall5(SYS_statx, AT_FDCWD, (long)path->data, 0x100 /* AT_SYMLINK_NOFOLLOW */, 1 /* STATX_TYPE */,
+                    (long)lst) >= 0 &&
+        (*(uint16_t *)((char *)lst + 28) & 0170000) == 0120000) {
+        /* the rename would put a file in the link's place and leave what it names as it was (bug sweep 2,
+           finding 59); writing through it could reach outside the program */
+        toolchain_error((int)opt_json, (int)report_fd, "T0009",
+                        msg("Cannot write `$1`: it is a link; name the file it leads to.", path, 0, 0), path);
+        vo_exit(EXIT_OUTPUT);
+    }
     Str *tmp = tmp_path(path, "fmt"); /* spec 013 (M3): unpredictable, created exclusively */
     long fd = open_tmp(tmp);
     int failed = fd < 0;

@@ -2,7 +2,7 @@
  * from src/diag.s, spec 008). */
 #include "vo.h"
 
-FileRec file_table[MAX_FILES];
+FileRec file_table[FILE_SLOTS];
 long file_count;
 Vec *te_related;     /* spec 006: vec of item declarations shown as `related` by toolchain_error */
 long cur_gen;        /* spec 006: files of older generations are invisible to file_find */
@@ -19,11 +19,20 @@ static long emitted_n;
 /* Registers a source file; builds its line table and directory. Returns the file id. */
 int file_add(Str *path, char *text, long len)
 {
-    if (file_count >= MAX_FILES) { /* the table is fixed: one more file would be written past it */
+    static long vo_files; /* the program's own .vo files: at most 256 */
+    int is_vo = path->len > 3 && mem_eq(path->data + path->len - 3, ".vo", 3);
+    if (is_vo ? vo_files >= MAX_FILES : file_count >= FILE_SLOTS) { /* the table is fixed: one more file would
+                                                                       be written past it */
         toolchain_error((int)opt_json, (int)report_fd, "T0002",
                         msg("`$1` is one file too many: a program has at most 256 files.", path, 0, 0), path);
         vo_exit(EXIT_NOINPUT);
     }
+    if (file_count >= FILE_SLOTS) { /* (more .vo files than slots: never with 8 kept for the others) */
+        toolchain_error((int)opt_json, (int)report_fd, "T0002",
+                        msg("`$1` is one file too many: a program has at most 256 files.", path, 0, 0), path);
+        vo_exit(EXIT_NOINPUT);
+    }
+    vo_files += is_vo;
     long id = file_count++;
     FileRec *f = &file_table[id];
     f->path = path;

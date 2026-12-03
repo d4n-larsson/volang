@@ -1,0 +1,3 @@
+# Bug sweep 2, finding 59: vo fmt does not write over a link (T0009): it put a file in the link's place and
+# left the file it named unformatted.
+fn main() {}

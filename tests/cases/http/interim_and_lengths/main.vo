@@ -1,0 +1,22 @@
+# Bug sweep 2, findings 34 and 50. An interim 103 response before the answer is passed over (http.get gave
+# the 103 as the answer). Two different Content-Length headers are refused by send and by send_stream
+# alike (send took the last, send_stream the first).
+import std.http;
+
+fn show(r: result[http.Response]) uses console {
+    match r {
+        case ok(resp) {
+            print("status " + str(resp.status) + ", body " + str(len(resp.body)) + ": " + resp.body);
+        }
+        case err(e) {
+            print("err " + e);
+        }
+    }
+}
+
+fn main() uses console, net("localhost") {
+    let a = args();
+    let url = "http://localhost:" + a[0] + a[1];
+    show(http.get(url));
+    show(http.send_stream("GET", url, new list[http.Header], "", 2000, fn(head, piece) => ok(true)));
+}

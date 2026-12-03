@@ -1,0 +1,5 @@
+start vo run main.vo
+request GET /304
+request GET /204
+request GET /200
+signal TERM

@@ -1,0 +1,11 @@
+GET /a/x?raw=  -> 200 0
+GET /a/x?raw=aGk%3D  -> 200 2
+GET /a/x?m=aGk%3D  -> 400 {"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"raw","reason":"missing","code":"missing"}]}
+GET /a/x?rs=1  -> 400 {"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"raw","reason":"missing","code":"missing"},{"field":"rs","reason":"expected object, which a text cannot give","code":"wrong_type","params":{"expected":"object"}}]}
+GET /a/x?ll=1  -> 400 {"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"raw","reason":"missing","code":"missing"},{"field":"ll","reason":"expected array, which a text cannot give","code":"wrong_type","params":{"expected":"array"}}]}
+GET /a/x?sh=empty&sh=circle  -> 400 {"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"raw","reason":"missing","code":"missing"},{"field":"sh","reason":"case \"circle\" needs a value, which a text cannot give","code":"case_needs_value","params":{"case":"circle"}}]}
+GET /b/x?sub=1  -> 400 {"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"sub","reason":"expected object, which a text cannot give","code":"wrong_type","params":{"expected":"object"}}]}
+GET /c/x?mm=1  -> 400 {"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"mm","reason":"expected object, which a text cannot give","code":"wrong_type","params":{"expected":"object"}}]}
+GET /d/x?j=1  -> 400 {"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"j","reason":"unknown case \"1\" (expected one of: null, boolean, integer, number, text, array, object)","code":"unknown_case","params":{"case":"1","expected":"null, boolean, integer, number, text, array, object"}}]}
+GET /e/x?o=1  -> 400 {"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"o","reason":"unknown case \"1\" (expected one of: some, none)","code":"unknown_case","params":{"case":"1","expected":"some, none"}}]}
+GET /e/x  -> 400 {"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"o","reason":"missing","code":"missing"}]}

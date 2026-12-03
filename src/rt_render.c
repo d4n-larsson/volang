@@ -14,22 +14,50 @@ static int over_cap(SB *sb)
 }
 
 /* A str as a quoted literal with the four escapes. */
+/* 1 for a character that shows as nothing or as a space, or turns the text's direction: C1 controls,
+ * non-ASCII spaces, zero-width and bidirectional formatting characters, line and paragraph separators,
+ * the byte order mark, tag characters. Written as escapes, so code and reports never hide them (bug sweep
+ * 2, finding 60: vo fmt turned `\u{202e}` into the raw override). */
+static int invisible_char(long cp)
+{
+    return (cp >= 0x80 && cp <= 0xa0) || cp == 0xad || cp == 0x61c || cp == 0x180e || (cp >= 0x2000 && cp <= 0x200f) ||
+           (cp >= 0x2028 && cp <= 0x202f) || (cp >= 0x205f && cp <= 0x206f) || cp == 0x3000 || cp == 0xfeff ||
+           (cp >= 0xfff9 && cp <= 0xfffb) || (cp >= 0xe0000 && cp <= 0xe007f);
+}
+
 void render_str_lit(SB *sb, Str *str)
 {
+    static const char hex[] = "0123456789abcdef";
     char *p = str->data;
     long n = str->len;
     sb_byte(sb, '"');
-    for (; n && !over_cap(sb); n--) {
+    while (n && !over_cap(sb)) {
         int c = (unsigned char)*p++;
+        n--;
         int esc = c == 10 ? 'n' : c == 9 ? 't' : c == 13 ? 'r' : (c == '\\' || c == '"') ? c : 0;
+        long cp = -1, more = c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : c >= 0xc2 ? 1 : 0; /* a multi-byte character */
+        if (more && n >= more) {
+            cp = c & (0x3f >> more);
+            for (long k = 0; k < more; k++) cp = cp << 6 | ((unsigned char)p[k] & 0x3f);
+        }
         if (esc) {
             sb_byte(sb, '\\');
             sb_byte(sb, esc);
-        } else if (c < 0x20 || c == 0x7f) { /* spec 042: any other control character, as its escape */
-            static const char hex[] = "0123456789abcdef";
+        } else if (c < 0x20 || c == 0x7f || (cp >= 0 && invisible_char(cp))) { /* spec 042: control characters */
+            long v = cp >= 0 ? cp : c;
+            if (cp >= 0) {
+                p += more;
+                n -= more;
+            }
             sb_cstr(sb, "\\u{");
-            if (c >> 4) sb_byte(sb, hex[c >> 4]);
-            sb_byte(sb, hex[c & 15]);
+            int started = 0;
+            for (int sh = 20; sh >= 0; sh -= 4) {
+                int d = (int)(v >> sh) & 15;
+                if (d || started || !sh) {
+                    sb_byte(sb, hex[d]);
+                    started = 1;
+                }
+            }
             sb_byte(sb, '}');
         } else {
             sb_byte(sb, c);

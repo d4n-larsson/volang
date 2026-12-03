@@ -169,8 +169,17 @@ static void report_json(SB *sb, char *code, Str *message, Node *node)
 }
 
 /* Stops the program with a runtime error report (or returns to the test runner). */
+/* A descriptor the running builtin holds while a call of its may raise (R0009 in a run, R0010 opening
+ * a second path): closed by rt_raise, which jumps over the builtin's own close (bug sweep 2, finding 53:
+ * one descriptor leaked per such raise, in a server for good). -1: none. */
+long rt_raise_close = -1;
+
 void rt_raise(char *code, Str *message, Node *node)
 {
+    if (rt_raise_close >= 0) {
+        sys_close((int)rt_raise_close);
+        rt_raise_close = -1;
+    }
     GC_ROOT(&message); /* often new (rt_raise_c): the trace and the report allocate before they read it.
                           Never unrooted: this does not return, and a recovery restores the root count */
     render_depth = 0; /* spec 013: a raise unwinds any rendering in progress */

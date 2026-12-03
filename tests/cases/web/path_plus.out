@@ -1,0 +1,4 @@
+/files/a+b -> [a+b]
+/files/C++ -> [C++]
+/files/a%2Bb -> [a+b]
+/files/a%20b -> [a b]

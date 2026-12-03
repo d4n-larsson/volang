@@ -1,0 +1,4 @@
+$ vo fmt link.vo
+error[T0009]: Cannot write `link.vo`: it is a link; name the file it leads to.
+--- stderr
+--- exit 74

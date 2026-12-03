@@ -1,0 +1,3 @@
+parse: invalid sql: `random()` reads randomness: compute the value in vo (std.random) and pass it as a parameter.
+open: unable to open database file
+transaction: cannot commit - no transaction is active

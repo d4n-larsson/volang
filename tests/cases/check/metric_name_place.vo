@@ -1,0 +1,7 @@
+# Bug sweep 2, finding 67: E0341 points at the bad character through the literal's escapes, and at the
+# use of a constant; it took offsets as source bytes (inside an escape, or past the end of the file).
+import std.metrics;
+
+fn main() {
+    let m = metrics.counter("\u{61}\u{61}\u{61}\u{61}\u{61} b", "h", ["\u{61}\u{61}\u{61}\u{61}\u{61}\u{61}-x"]);
+}

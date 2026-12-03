@@ -204,6 +204,7 @@
 #define FILE_PKG (96) /* spec 007: the package's name (str) for a package file, else 0 */
 #define FILE_SIZE (104)
 #define MAX_FILES (256)
+#define FILE_SLOTS (MAX_FILES + 8) /* vo.spec, vo.effects, vo.packages take none of the 256 (bug sweep 2, finding 63) */
 
 /* ---- diagnostics ---- */
 #define SEV_ERROR (0)
@@ -2883,6 +2884,7 @@ extern void sv_gauge(long n);
 extern Str *rt_redact_sent(Str *data); /* replay.c: a test's recorded tcp send, redacted */
 extern Str *rt_redact_received(Str *piece); /* bug sweep 2, finding 20 */
 extern long rt_unwritten; /* replay.c: a test recording could not be written */
+extern long rt_raise_close; /* interp.c: a descriptor rt_raise closes (finding 53) */
 extern long sv_handler_failed;
 extern void tls_add_ca_file(char *path);
 extern Variant *io_https_exchange(Str *host, long port, Str *request);

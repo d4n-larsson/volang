@@ -1,0 +1,4 @@
+cp main.vo target.vo
+symlink target.vo link.vo
+vo fmt link.vo
+keep target.vo

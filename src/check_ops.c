@@ -66,13 +66,28 @@ static int bad_name(Node *lit, int colon, char *what)
     for (long i = 0; i < s->len && bad < 0; i++)
         if (!name_char((unsigned char)s->data[i], i == 0, colon)) bad = i;
     if (bad < 0 && s->len) return 0;
-    long at = lit->start + 1 + (bad < 0 ? 0 : bad); /* (names hold no escapes: offsets map to source bytes) */
-    Diag *d = diag_add("E0341", SEV_ERROR, (int)lit->file, at, bad < 0 ? at : at + utf8_seq_len(s->data + bad, s->len - bad),
+    /* the bad character's place through the literal's escapes; a constant's value is reported at its use
+       (bug sweep 2, finding 67: offsets were taken as source bytes, and from another file's constant
+       pointed past the end of this one) */
+    int is_const = (lit->flags & NF_CONST) != 0;
+    if (is_const) diag_const_node = lit;
+    char *buf;
+    long *offs;
+    long n = lit_decode(lit, &buf, &offs);
+    long at = lit->start, to = lit->end;
+    if (n >= 0 && !is_const) {
+        long b = bad < 0 ? 0 : bad;
+        at = offs[b < n ? b : n];
+        long e = bad < 0 ? b : b + utf8_seq_len(s->data + bad, s->len - bad);
+        to = offs[e < n ? e : n];
+    }
+    Diag *d = diag_add("E0341", SEV_ERROR, (int)lit->file, at, to,
                        msg(colon ? "`$1` is not a metric name: use letters, digits, `_` and `:`, not starting with a digit."
                                  : "`$1` is not a label name: use letters, digits and `_`, not starting with a digit.",
                            s, 0, 0));
+    diag_const_node = 0;
     (void)what;
-    if (!s->len) return 1;
+    if (!s->len || is_const) return 1; /* (a constant's fix would replace its name with a literal) */
     SB *sb = sb_new(); /* each disallowed character (a whole UTF-8 sequence) becomes `_` */
     GC_ROOT(&sb);
     sb_byte(sb, '"');

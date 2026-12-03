@@ -1657,6 +1657,20 @@ static FBuf *rt_fb;    /* one buffer for every test's recording */
 
 /* The path of a test's recording: DIR/<file relative to the entry's directory>/<name>.jsonl, the name with
  * letters, digits, - and . kept, a space as _, every other byte as %XX. */
+/* 1 when path's folder, with its links followed, lies inside the recording directory: a link there (a
+ * committed `rec/t -> ../../victim`) had recordings replaced and deleted outside it (bug sweep 2,
+ * finding 56). */
+static int rt_inside(Str *path)
+{
+    long slash = path->len;
+    while (slash > 0 && path->data[slash - 1] != '/') slash--;
+    Str *dir = rt_resolve(str_new(path->data, slash ? slash - 1 : 0));
+    GC_ROOT(&dir);
+    Str *top = rt_resolve(str_from_cstr((char *)(opt_record ? opt_record : opt_replay_dir)));
+    GC_UNROOT(1);
+    return dir && top && path_under(dir, top);
+}
+
 static Str *rt_file_of(Node *test)
 {
     static const char hx[] = "0123456789ABCDEF";
@@ -1672,7 +1686,14 @@ static Str *rt_file_of(Node *test)
     if (sb->len && sb->ptr[sb->len - 1] != '/') sb_byte(sb, '/');
     long flen = file->len - cut; /* the file's path without `.vo`: no folder looks like a source file */
     if (flen > 3 && mem_eq(file->data + file->len - 3, ".vo", 3)) flen -= 3;
-    sb_bytes(sb, file->data + cut, flen);
+    for (long i = cut; i < cut + flen;) { /* a `..` component stays in DIR as `%2E%2E` (finding 56) */
+        long e = i;
+        while (e < cut + flen && file->data[e] != '/') e++;
+        if (e - i == 2 && file->data[i] == '.' && file->data[i + 1] == '.') sb_cstr(sb, "%2E%2E");
+        else sb_bytes(sb, file->data + i, e - i);
+        if (e < cut + flen) sb_byte(sb, '/');
+        i = e + 1;
+    }
     sb_byte(sb, '/');
     Str *name = test->a.s;
     long at = sb->len; /* where the name starts */
@@ -1843,12 +1864,13 @@ void rt_end(long failed, long timed_out)
         rcd_fb = 0;
         if (!wrote) rt_mode = 0; /* nothing from outside: it ran as always */
         if (timed_out || err || !wrote) sys_unlink(rt_tmp->data);
-        if (!timed_out && !err && !wrote) sys_unlink(rt_path->data); /* nothing received: no recording */
+        if (!timed_out && !err && !wrote && rt_inside(rt_path)) sys_unlink(rt_path->data); /* nothing received: no recording */
         if (!timed_out && !err && wrote) {
             long slash = rt_path->len;
             while (slash > 0 && rt_path->data[slash - 1] != '/') slash--;
             if (slash > 1) mkdir_p(str_new(rt_path->data, slash - 1));
-            if (sys_rename(rt_tmp->data, rt_path->data) < 0) { /* (a name too long for the system: finding 55) */
+            if (!rt_inside(rt_path) || sys_rename(rt_tmp->data, rt_path->data) < 0) { /* (a name too long for
+                                                                                          the system: finding 55) */
                 sys_unlink(rt_tmp->data);
                 err = 1;
             }

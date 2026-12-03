@@ -29,6 +29,8 @@ Routes:
   POST /echo-bytes      200, application/octet-stream, the request's body back unchanged (spec 021)
   GET  /hex/HEX         200, text/plain, the bytes HEX stands for, whatever they are (spec 021)
   GET  /not-modified    304 with Content-Length: 1234 and no body
+  GET  /early           103 Early Hints, then 200 "after hints\n" (bug sweep 2, finding 34)
+  GET  /two-lengths     two different Content-Length headers (bug sweep 2, finding 50)
   anything else         404
 """
 import os
@@ -95,6 +97,11 @@ def route(method, target, headers, body):
     if target.split("?")[0] == "/cookie":  # spec 054: a session cookie and an API key header in the answer
         b = b"signed in\n"
         return reply("200 OK", [("Set-Cookie", "s=c-000; HttpOnly"), ("X-Api-Key", "k-answer"), ("Content-Length", len(b))], b)
+    if target == "/early":
+        b = b"after hints\n"
+        return (b"HTTP/1.1 103 Early Hints\r\nLink: </x>\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % len(b)) + b
+    if target == "/two-lengths":
+        return b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Length: 5\r\n\r\nhello"
     if target == "/json":
         b = b'{"name": "vo", "tags": ["small", "typed"], "version": 7}'
         return reply("200 OK", [("Content-Type", "application/json"), ("Content-Length", len(b))], b)

@@ -33,7 +33,7 @@ export fn gauge(name: str, help: str, labels: list[str]) -> Metric {
     return new Metric { name: name, help: help, kind: "gauge", labels: labels, buckets: new list[float] };
 }
 
-# A histogram: observations counted in buckets (cumulative in the text), with their sum and count.
+# A histogram: observations counted in buckets (cumulative in the text), with their sum and count; at most 32 bounds (R0016 past them).
 #     len(histogram("job_seconds", "Job time.", new list[str], [0.1, 1.0]).buckets) is 2
 export fn histogram(name: str, help: str, labels: list[str], buckets: list[float]) -> Metric {
     return new Metric { name: name, help: help, kind: "histogram", labels: labels, buckets: buckets };
@@ -42,13 +42,13 @@ export fn histogram(name: str, help: str, labels: list[str], buckets: list[float
 # Adds n to the series of these label values (a counter: n >= 0; a gauge: any n).
 #     let m = counter("doc_total", "Doc.", new list[str]); add_to(m, new list[str], 2); find(metrics_text(new list[Metric]), "doc_total 2") >= 0 is true
 export fn add_to(m: Metric, values: list[str], n: int) uses log {
-    let _ = __metric(1, key(m, values), float(n));
+    let _ = __metric(1, key(m, values) + chr(31) + str(n), 0.0);
 }
 
 # Sets a gauge's series of these label values to n.
 #     let m = gauge("doc_level", "Doc.", new list[str]); set_to(m, new list[str], 7); find(metrics_text(new list[Metric]), "doc_level 7") >= 0 is true
 export fn set_to(m: Metric, values: list[str], n: int) uses log {
-    let _ = __metric(2, key(m, values), float(n));
+    let _ = __metric(2, key(m, values) + chr(31) + str(n), 0.0);
 }
 
 # Counts x in a histogram's series of these label values.
@@ -83,10 +83,22 @@ fn definition(m: Metric) -> str {
 }
 
 fn key(m: Metric, values: list[str]) -> str {
-    # each value after byte 30, so [""] and no values differ
+    # each value after byte 30, so [""] and no values differ; the separators 28 to 31 in a value are written
+    # as byte 28 and a digit, which the text gives back (bug sweep 2, finding 54: a value was cut at byte 31,
+    # or refused for byte 30). The amount of add_to and set_to follows as decimal: through a float, ints past
+    # 2^53 were rounded.
     var k = definition(m) + chr(31);
     for v in values {
-        set k = k + chr(30) + v;
+        var e = "";
+        for c in chars(v) {
+            let o = ord(c);
+            if o >= 28 and o <= 31 {
+                set e = e + chr(28) + str(o - 28);
+            } else {
+                set e = e + c;
+            }
+        }
+        set k = k + chr(30) + e;
     }
     return k;
 }

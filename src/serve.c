@@ -169,13 +169,17 @@ long http_frame(HttpFrame *f, char *buf, long n, int eof, int response)
                 char *q = p + 15;
                 while (q < le && (*q == ' ' || *q == '\t')) q++;
                 if (q >= le || *q < '0' || *q > '9') BAD("bad Content-Length");
-                f->length = 0;
+                long before = f->length, len = 0;
                 for (; q < le && *q >= '0' && *q <= '9'; q++) {
-                    f->length = f->length * 10 + (*q - '0');
-                    if (f->length > BODY_MAX) return -413;
+                    len = len * 10 + (*q - '0');
+                    if (len > BODY_MAX) return -413;
                 }
                 while (q < le && (*q == ' ' || *q == '\t' || *q == '\r')) q++;
                 if (q < le) BAD("bad Content-Length");
+                /* two different lengths: no telling where the message ends (RFC 9110 8.6; bug sweep 2,
+                   finding 50: the last one was taken, and send_stream took the first) */
+                if (before >= 0 && before != len) BAD("two different Content-Length headers");
+                f->length = len;
             } else if (sv_lower_prefix(p, le, "transfer-encoding:")) {
                 for (char *q = p + 18; q + 7 <= le; q++)
                     if (sv_lower_prefix(q, le, "chunked")) f->chunked = 1;

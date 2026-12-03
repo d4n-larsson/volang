@@ -794,6 +794,7 @@ long df_number(char **pp, char *end, long *out)
     char *p = *pp;
     long v = 0, any = 0;
     while (p < end && (unsigned)(*p - '0') <= 9) {
+        if (v > 100000000000L) return 0; /* (no file has so many lines: bug sweep 2, finding 62, an overflow) */
         v = v * 10 + (*p - '0');
         p++;
         any = 1;

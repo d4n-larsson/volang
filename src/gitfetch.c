@@ -15,6 +15,10 @@
 #define MAX_FILE (16L << 20)
 #define MAX_CHAIN 50
 #define MAX_DEPTH 64
+#define MAX_ENTRIES 500000 /* tree entries one walk visits: a tree naming one subtree twice per level is
+                              2^depth visits (bug sweep 2, finding 46: out of memory, T0003) */
+#define MAX_TAGS 10000     /* version tags read: finding 47, minutes of CPU over 220,000 */
+static long g_entries;
 enum { G_COMMIT = 1, G_TREE = 2, G_BLOB = 3, G_TAG = 4, G_OFS = 6, G_REF = 7 };
 
 typedef struct Obj {
@@ -280,6 +284,7 @@ static int collect(Obj *t, Str *prefix, int depth, Vec *out)
         int r = tree_entry(t, &at, &mode, &name, &name_n, &id);
         if (r < 0) return bad("a folder of the repository is damaged") != 0;
         if (!r) return 1;
+        if (++g_entries > MAX_ENTRIES) return bad("its folders hold more than 500,000 entries") != 0;
         for (long i = 0; i < name_n; i++)
             if (name[i] == '/') return bad("an entry's name has a `/`") != 0;
         SB *sb = sb_new();
@@ -359,6 +364,7 @@ Vec *git_unpack(char *pack, long n, char *want, Str *folder, char **why)
         tree = next;
         start = end + 1;
     }
+    g_entries = 0;
     if (collect(tree, str_from_cstr(""), 0, out)) return out;
 fail:
     *why = g_why;
@@ -445,6 +451,10 @@ Vec *git_versions(Str *repo, Str **final_url, Str **why)
         while (41 + name_n < n && name[name_n] && name[name_n] != '\n') name_n++;
         long v[3];
         if (name_n <= 10 || !mem_eq(name, "refs/tags/", 10) || !git_version_parse(name + 10, name_n - 10, v)) continue;
+        if (out->n >= MAX_TAGS) {
+            *why = str_from_cstr("it has more than 10,000 version tags");
+            return 0;
+        }
         long is_plain = name[10] != 'v', k = 0;
         while (k < out->n && version_cmp(((GitTag *)vec_get(out, k))->v, v)) k++;
         if (k < out->n && (is_plain || !plain->data[k].i)) continue; /* the version is there already */
@@ -495,7 +505,10 @@ Vec *git_fetch(Str *repo, char *id, Str *folder, Str **why)
         if (len > 8 && mem_eq(body->data + at + 4, "ERR ", 4)) {
             long n = len - 8;
             while (n && (body->data[at + 8 + n - 1] == '\n' || body->data[at + 8 + n - 1] == '\r')) n--;
-            *why = msg("the server refused: $1", str_new(body->data + at + 8, n), 0, 0);
+            Str *said = str_new(body->data + at + 8, n); /* control bytes as `?`: it goes to the terminal */
+            for (long i = 0; i < said->len; i++)                /* (bug sweep 2, finding 48) */
+                if ((unsigned char)said->data[i] < 0x20 || said->data[i] == 0x7f) said->data[i] = '?';
+            *why = msg("the server refused: $1", said, 0, 0);
             return 0;
         }
         at += len ? len : 4;

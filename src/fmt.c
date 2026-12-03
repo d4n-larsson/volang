@@ -92,7 +92,10 @@ static void fm_name(Node *name)
 /* The node's source text (comments). */
 static void fm_source(Node *n)
 {
-    sb_bytes(fm_sb, fm_text + n->start, (long)n->end - (long)n->start);
+    long len = (long)n->end - (long)n->start;
+    while (len > 0 && fm_text[n->start + len - 1] == '\r') len--; /* a CRLF file's comment kept its CR, and the
+                                                                     result mixed line ends (bug sweep 2, finding 61) */
+    sb_bytes(fm_sb, fm_text + n->start, len);
 }
 
 /* A return type that a `uses` clause follows: a function type without its own `uses` would take that
@@ -1072,14 +1075,23 @@ Str *fmt_file(int file)
     while (first < items->n && ((Node *)vec_get(items, first))->kind == N_COMMENT)
         vec_push(order, vec_get(items, first++));
     long imports_at = order->n;
+    /* An annotation right above an import (E0117) stays with it: moved down with the others, it sat on the
+       next item, which it then applied to, and the error was gone (bug sweep 2, finding 58). The imports
+       keep their order then (sorting would part them from it). */
+    char *with_import = alloc(items->n + 1); /* 1: an annotation that goes with the import after it */
+    int annotated = 0;
+    for (long i = 0; i < items->n; i++) {
+        if (((Node *)vec_get(items, i))->kind != N_IMPORT) continue;
+        for (long j = i - 1; j >= first && ((Node *)vec_get(items, j))->kind == N_ANNOTATION; j--) with_import[j] = annotated = 1;
+    }
     for (long i = 0; i < items->n; i++) {
         Node *it = vec_get(items, i);
-        if (it->kind == N_IMPORT) vec_push(order, it);
+        if (it->kind == N_IMPORT || with_import[i]) vec_push(order, it);
     }
-    sort_imports(order, imports_at); /* by their dotted text */
+    if (!annotated) sort_imports(order, imports_at); /* by their dotted text */
     for (long i = first; i < items->n; i++) { /* everything else, in order */
         Node *it = vec_get(items, i);
-        if (it->kind != N_IMPORT) vec_push(order, it);
+        if (it->kind != N_IMPORT && !with_import[i]) vec_push(order, it);
     }
     long prev = 0; /* kind of the previous element (0 = none) */
     long gap = 0;  /* the previous comment had a blank line after it */

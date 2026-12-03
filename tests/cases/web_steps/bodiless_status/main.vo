@@ -1,0 +1,17 @@
+# Bug sweep 2, finding 44: a 204 or 304 response goes out with no body and no Content-Length, whatever the
+# handler gave; on a kept connection the client read the body as the next response.
+import std.http;
+
+fn handle(r: http.Request) -> http.Response {
+    if r.path == "/304" {
+        return new http.Response { status: 304, headers: new list[http.Header], body: "not sent" };
+    }
+    if r.path == "/204" {
+        return new http.Response { status: 204, headers: new list[http.Header], body: "not sent either" };
+    }
+    return new http.Response { status: 200, headers: new list[http.Header], body: "sent" };
+}
+
+fn main() -> result[void] uses serve("{vport}") {
+    return http.serve("{vport}", handle);
+}

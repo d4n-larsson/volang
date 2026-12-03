@@ -117,6 +117,7 @@ const max_event = 1048576;
 
 record Parser {
     pending: list[bytes];
+    waiting: int;
     cr: bool;
     started: bool;
     data: list[str];
@@ -131,6 +132,7 @@ record Parser {
 fn new_parser(last_id: str) -> Parser {
     return new Parser {
         pending: [__bytes_of_text("")],
+        waiting: 0,
         cr: false,
         started: false,
         data: new list[str],
@@ -151,13 +153,34 @@ export fn parse_events(text: str) -> list[StreamEvent] {
     return feed(new_parser(""), __bytes_of_text(text));
 }
 
+fn line_end_in(piece: bytes) -> bool {
+    # (looked at, not kept: find needs no valid UTF-8 to find a byte below 128)
+    let t = __raw_text(piece);
+    return find(t, "\n") >= 0 or find(t, "\r") >= 0;
+}
+
 fn feed(p: Parser, piece: bytes) -> list[StreamEvent] {
     # The events piece completes; the rest waits in p for the next piece.
     let out = new list[StreamEvent];
-    var b = p.pending[0] + piece;
+    if p.started and not p.cr and not line_end_in(piece) {
+        # no line ends in it: it waits with the pieces before, joined once a line ends, so each byte is
+        # looked at once (bug sweep 2, finding 45: a long line in small pieces was quadratic)
+        push(p.pending, piece);
+        set p.waiting = p.waiting + len(piece);
+        if p.waiting + p.size > max_event {
+            set p.too_large = true;
+        }
+        return out;
+    }
+    var waited = new list[str];
+    for w in p.pending {
+        push(waited, __raw_text(w));
+    }
+    var b = __bytes_of_text(join(waited, "")) + piece;
     if not p.started {
         if len(b) < 3 and bom_prefix(b) {
-            set p.pending[0] = b;
+            set p.pending = [b];
+            set p.waiting = len(b);
             return out;
         }
         set p.started = true;
@@ -185,8 +208,9 @@ fn feed(p: Parser, piece: bytes) -> list[StreamEvent] {
         }
         set i = i + 1;
     }
-    set p.pending[0] = slice(b, start, len(b));
-    if len(p.pending[0]) + p.size > max_event {
+    set p.pending = [slice(b, start, len(b))];
+    set p.waiting = len(p.pending[0]);
+    if p.waiting + p.size > max_event {
         set p.too_large = true;
     }
     return out;

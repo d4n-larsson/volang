@@ -642,10 +642,18 @@ static void tools_call(char *params)
     }
     for (long t = 0; t < N_TOOLS; t++)
         if (js_is(name, tools[t].name, cstr_len(tools[t].name))) tool = &tools[t];
-    if (!tool) {
-        reply_error(-32602, "Unknown tool `$1`. Tools: check, run, test, fmt, effects, explain, doc, query, impact, "
-                            "edit.",
-                    name + 1, js_skip(name, 0) - name - 2, 0);
+    if (!tool) { /* the list from the table, so a new tool is in it (bug sweep 2, finding 65: spec was not) */
+        static char m[512];
+        long k = 0;
+        for (const char *c = "Unknown tool `$1`. Tools: "; *c; c++) m[k++] = *c;
+        for (long t = 0; t < N_TOOLS; t++)
+            for (const char *c = tools[t].name; *c && k < (long)sizeof m - 4; c++) {
+                m[k++] = *c;
+                if (!c[1]) m[k++] = t + 1 < N_TOOLS ? ',' : '.';
+                if (!c[1] && t + 1 < N_TOOLS) m[k++] = ' ';
+            }
+        m[k] = 0;
+        reply_error(-32602, m, name + 1, js_skip(name, 0) - name - 2, 0);
         return;
     }
     if (!args) args = "{}";

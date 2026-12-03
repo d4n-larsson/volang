@@ -1,0 +1,20 @@
+# Bug sweep 2, finding 56: a test recording stays inside the recording directory. A link in it
+# (`rec/main` to a folder outside) had files there replaced and deleted; now that is T0009 and nothing
+# outside changes.
+fn main() {
+}
+
+fn value() -> str uses env {
+    match env("VO_X") {
+        case ok(v) {
+            return v;
+        }
+        case err(_) {
+            return "not set";
+        }
+    }
+}
+
+test "notes" uses env {
+    expect_eq(value(), "1");
+}

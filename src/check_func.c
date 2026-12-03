@@ -541,7 +541,13 @@ Type *check_hof(Node *call, long id)
                     ty_name(key));
         return t_void;
     }
-    case B_MAP: return ty_list(ft->b.t);
+    case B_MAP:
+        if (ft->b.t == t_void) { /* (finding 70: a `list[void]`) */
+            ck_err("E0301", call->b.v->data[fi].n,
+                   str_from_cstr("This function returns nothing, so `map` has no values to collect: return one."));
+            return t_error;
+        }
+        return ty_list(ft->b.t);
     case B_CMAP: { /* spec 016: what cannot cross to the parent, and stdin */
         Node *fn_arg = call->b.v->data[2].n;
         Str *where = task_func_path(ft->b.t, vec_new());

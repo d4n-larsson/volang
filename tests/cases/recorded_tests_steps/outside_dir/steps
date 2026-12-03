@@ -1,0 +1,5 @@
+write victim/notes.jsonl kept\n
+mkdir rec
+symlink ../victim rec/main
+env VO_X=1 vo test --record rec main.vo
+keep victim/notes.jsonl

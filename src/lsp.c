@@ -422,9 +422,37 @@ static Str *str_of(char *v)
 }
 
 /* A file's address as a JSON string: the editor's own for an open document. */
+/* path with each `NAME/..` and `./` taken out, as an editor names the file (bug sweep 2, finding 64:
+ * vo.spec's diagnostics went to `file://WS/app/../vo.spec`, which no editor had open). */
+static Str *path_collapsed(Str *path)
+{
+    Vec *parts = vec_new();
+    for (long i = 0; i <= path->len;) {
+        long e = i;
+        while (e < path->len && path->data[e] != '/') e++;
+        Str *c = str_new(path->data + i, e - i);
+        if (str_eq_cstr(c, "..") && parts->n && !str_eq_cstr(vec_get(parts, parts->n - 1), "..") &&
+            ((Str *)vec_get(parts, parts->n - 1))->len)
+            parts->n--;
+        else if (!str_eq_cstr(c, ".") || !parts->n)
+            vec_push(parts, c);
+        i = e + 1;
+    }
+    SB *sb = sb_new();
+    for (long i = 0; i < parts->n; i++) {
+        if (i) sb_byte(sb, '/');
+        sb_str(sb, vec_get(parts, i));
+    }
+    return sb_finish(sb);
+}
+
 static void sb_uri(SB *o, Str *path)
 {
     Doc *d = doc_by_path(path->data);
+    if (!d) {
+        path = path_collapsed(path);
+        d = doc_by_path(path->data);
+    }
     if (d) {
         json_str_into(o, str_from_cstr(d->uri));
         return;

@@ -565,7 +565,19 @@ static long from_text(Str *s, Type *t, int *ok)
         if (str_eq_cstr(s, "false")) return 0;
         prob(0, "not_boolean", "expected true or false, got \"$1\"", "value", s, 0, 0);
         break;
-    default: break;
+    case TY_BYTES: { /* base64, as in JSON (bug sweep 2, finding 52: refused, and no problem named) */
+        Variant *b = bytes_from_base64(s);
+        if (!b->tag) return b->pay.i;
+        prob(0, "not_base64", "not base64", 0, 0, 0, 0);
+        break;
+    }
+    default: { /* a record or a map: a query, path, header or variable is one text (finding 52) */
+        Str *want = str_from_cstr(want_name(t));
+        GC_ROOT(&want);
+        prob(0, "wrong_type", "expected $1, which a text cannot give", "expected", want, 0, 0);
+        GC_UNROOT(1);
+        break;
+    }
     }
     *ok = 0;
     return 0;
@@ -796,7 +808,10 @@ static long text_value(Str *s, Type *t, int *ok)
     if (t->kind == TY_VARIANT) {
         long c = member_index(t->decl.n->b.v, s);
         if (c >= 0 && !pg_member(t, c)) return (long)pg_new_variant(c, 0);
-        unknown_case(t, s);
+        if (c >= 0) /* a case with a value, which a text cannot give: "unknown case" named it among the known */
+            prob(0, "case_needs_value", "case \"$1\" needs a value, which a text cannot give", "case", s, 0, 0);
+        else
+            unknown_case(t, s);
         *ok = 0;
         return 0;
     }

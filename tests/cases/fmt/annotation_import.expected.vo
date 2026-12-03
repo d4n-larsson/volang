@@ -1,0 +1,12 @@
+# Bug sweep 2, finding 58: an annotation above an import stays there (E0117 still says it is misplaced);
+# fmt moved it onto the next function, which it then applied to.
+@allow("W0702", "x")
+import std.text;
+
+fn f() -> str {
+    return text.upper("a");
+}
+
+fn main() uses console {
+    print(f());
+}

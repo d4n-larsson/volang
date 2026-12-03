@@ -1600,9 +1600,11 @@ static void sel_check(void)
 /* The requirements of s: the versioned lines of the `vo.packages` in dir. */
 static void sel_requirements(Sel *s, Str *dir)
 {
-    char *text;
+    char *text = 0;
     long n = read_whole_file(path_join(dir, str_from_cstr("vo.packages"))->data, &text), row = 0;
-    for (char *line = text, *end = text + n; n > 0 && line < end; row++) {
+    if (n <= 0) return; /* no manifest of its own: nothing required (bug sweep 2, finding 49: `text + n` with
+                           text unset) */
+    for (char *line = text, *end = text + n; line < end; row++) {
         char *le = line;
         while (le < end && *le != '\n') le++;
         int problem;

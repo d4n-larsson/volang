@@ -1,0 +1,19 @@
+# Bug sweep 2, finding 43: a `+` in a path is itself; it is a space only in form data and query strings.
+# `/files/C++` gave the variable "C  ".
+import std.http;
+import std.web;
+
+fn file(n: int, r: http.Request, vars: map[str, str]) -> result[http.Response] {
+    return ok(new http.Response { status: 200, headers: new list[http.Header], body: "[" + vars["id"] + "]" });
+}
+
+fn main() uses console {
+    let app = new web.App[int] {
+        routes: [web.on_request("GET", "/files/{id}", file)],
+        steps: new list[web.Step[int]],
+        errors: new list[web.ErrorStatus]
+    };
+    for p in ["/files/a+b", "/files/C++", "/files/a%2Bb", "/files/a%20b"] {
+        print(p + " -> " + web.handle_request(app, 0, web.request("GET", p, "")).body);
+    }
+}

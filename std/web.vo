@@ -452,7 +452,7 @@ fn match_path(pattern: list[str], segs: list[str]) -> result[map[str, str]] {
             return err("empty");
         }
         if is_var(p) {
-            set vars[slice(p, 1, len(p) - 1)] = try percent_decoded(s);
+            set vars[slice(p, 1, len(p) - 1)] = try percent_decoded(s, false);
         } else if p != s {
             return err("literal");
         }
@@ -504,8 +504,9 @@ fn unreserved_decoded(path: str) -> str {
     return out;
 }
 
-fn percent_decoded(s: str) -> result[str] {
-    if find(s, "%") < 0 and find(s, "+") < 0 {
+fn percent_decoded(s: str, plus_is_space: bool) -> result[str] {
+    # `+` is a space in form data and query strings only; in a path it is itself (bug sweep 2, finding 43)
+    if find(s, "%") < 0 and (find(s, "+") < 0 or not plus_is_space) {
         return ok(s);
     }
     var out = bytes.from_text("");
@@ -515,7 +516,7 @@ fn percent_decoded(s: str) -> result[str] {
         if c == "%" and i + 3 <= len(s) {
             set out = out + try bytes.from_hex(slice(s, i + 1, i + 3));
             set i = i + 3;
-        } else if c == "+" {
+        } else if c == "+" and plus_is_space {
             set out = out + bytes.from_text(" ");
             set i = i + 1;
         } else {
@@ -730,11 +731,11 @@ fn pairs_of(query: str) -> result[map[str, list[json.Json]]] {
                 set k = slice(pair, 0, eq);
                 set v = slice(pair, eq + 1, len(pair));
             }
-            let key = try percent_decoded(k);
+            let key = try percent_decoded(k, true);
             if not has(out, key) {
                 set out[key] = new list[json.Json];
             }
-            push(out[key], json.Json.text(try percent_decoded(v)));
+            push(out[key], json.Json.text(try percent_decoded(v, true)));
         }
     }
     return ok(out);

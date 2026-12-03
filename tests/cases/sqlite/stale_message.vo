@@ -1,0 +1,36 @@
+# Bug sweep 2, finding 51: an error reports its own cause. After a refused `random()`, a failed open
+# reported the refusal; a failed commit reported the rollback after it.
+import std.sqlite;
+
+fn main() uses console, file.read {
+    match sqlite.parse_sql("select random()") {
+        case ok(_) {
+            print("parsed");
+        }
+        case err(e) {
+            print("parse: " + e);
+        }
+    }
+    match sqlite.open_readonly("missing.db") {
+        case ok(_) {
+            print("opened");
+        }
+        case err(e) {
+            print("open: " + e);
+        }
+    }
+    let m = sqlite.open_memory();
+    let none = new list[sqlite.Value];
+    let r: result[int] = sqlite.transaction(m, fn() {
+        let _ = try sqlite.exec(m, sqlite.sql("commit"), none);
+        return ok(1);
+    });
+    match r {
+        case ok(_) {
+            print("committed");
+        }
+        case err(e) {
+            print("transaction: " + e);
+        }
+    }
+}

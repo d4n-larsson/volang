@@ -47,10 +47,11 @@ static int is_align(int c)
     return c == '<' || c == '>' || c == '^';
 }
 
-/* The source text of decoded bytes [a, b). */
+/* The text of decoded bytes [a, b), as format reads it: from the decoded template, not the source (a
+ * constant's offsets all name its use, and the quoted text came out empty: bug sweep 2, finding 68). */
 static Str *dtext(long a, long b)
 {
-    return str_new(fsrc + fo[a], fo[b] - fo[a]);
+    return str_new(fb + a, b - a);
 }
 
 /* A template diagnostic over decoded bytes [a, b). */

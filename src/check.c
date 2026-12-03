@@ -372,6 +372,8 @@ void scope_add(Sym *s)
 }
 
 /* The innermost symbol with this name, or 0. */
+/* ponytail: a linear walk over the function's locals; a table per function if one with tens of
+ * thousands of them matters (40,000 took 10 s: bug sweep 2, finding 66). */
 Sym *scope_find(Str *name)
 {
     for (Sym *s = ck_scope; s; s = s->next) {
@@ -663,8 +665,11 @@ static void check_set(Node *st)
         if (s && s->kind == SYM_LOCAL && !(s->flags & SYF_MUT)) { /* a `let` or a parameter */
             Node *decl = s->decl;
             int is_let = decl && decl->kind == N_LET;
-            char *tmpl = is_let ? "`$1` is declared with `let` and cannot be changed. Declare it with `var`."
-                                : "`$1` is a parameter and cannot be changed.";
+            int kind = decl ? decl->kind : 0; /* bug sweep 2, finding 71: all but `let` were "a parameter" */
+            char *tmpl = is_let          ? "`$1` is declared with `let` and cannot be changed. Declare it with `var`."
+                         : kind == N_FOR ? "`$1` is the loop's variable and cannot be changed: copy it into a `var`."
+                         : kind == N_ARM ? "`$1` is bound by the `match` arm and cannot be changed: copy it into a `var`."
+                                         : "`$1` is a parameter and cannot be changed.";
             Diag *d = ck_err1("E0208", place, tmpl, place->a.s);
             if (is_let) diag_add_fix(d, (int)decl->file, decl->start, decl->start + 3, str_from_cstr("var"));
         }
@@ -784,11 +789,12 @@ static void check_for(Node *st)
     if (st->a.n) {
         Sym *s = new_local(st->a.n, first ? first : elem, 0);
         st->e.i = s->slot;
+        s->decl = st; /* (E0208 names it the loop's variable) */
     } else {
         st->e.i = ck_locals++; /* `for _ in`: a slot for the counter, no name */
     }
     if (st->flags & NF_PAIR) { /* the second variable: the next slot, named or not */
-        if (st->c.n) new_local(st->c.n, elem, 0);
+        if (st->c.n) new_local(st->c.n, elem, 0)->decl = st;
         else ck_locals++;
     }
     ck_loops++;
@@ -803,6 +809,8 @@ static void check_for(Node *st)
 static void check_return(Node *st)
 {
     mark_terminates(st);
+    if (ck_ret == t_collect && st->a.n && is_ok_err_call(st->a.n)) /* `return err("bad")` first: a result, whose */
+        ck_ret = ty_result(t_collect); /* value a later ok(v) gives (bug sweep 2, finding 72: E0307) */
     if (ck_ret == t_collect) { /* spec 059: the first return gives the return type; later ones must agree */
         if (!st->a.n) {
             ck_ret = t_void;
@@ -1068,11 +1076,16 @@ Node *member_at(Vec *v, long index)
 /* Index of the member with this name, or -1. */
 long member_index(Vec *v, Str *name)
 {
-    for (long i = 0;; i++) {
-        Node *m = member_at(v, i);
-        if (!m) return -1;
-        if (str_eq(m->a.n->a.s, name)) return i;
+    /* one pass (member_at for each index walked the members again: a match listing every case of a
+       variant of 4,000 cases took 5 s, bug sweep 2, finding 66) */
+    long k = 0;
+    for (long i = 0; i < v->n; i++) {
+        Node *m = v->data[i].n;
+        if (m->kind == N_COMMENT) continue;
+        if (str_eq(m->a.n->a.s, name)) return k;
+        k++;
     }
+    return -1;
 }
 
 Str *case_name(Type *scrutinee, long index)
@@ -1175,6 +1188,7 @@ void check_arm(Node *arm, Type *scrutinee, long *seen)
                 arm->type = pt; /* spec 006: the binding's type (values in runtime errors) */
                 Sym *s = new_local(arm->b.n, pt, 0);
                 arm->e.i = s->slot;
+                s->decl = arm; /* (E0208 names it the arm's binding) */
             }
         }
     }

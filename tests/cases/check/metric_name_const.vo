@@ -1,0 +1,8 @@
+# (finding 67: a constant label name)
+import std.metrics;
+
+const lbl = "a-b";
+
+fn main() {
+    let m = metrics.counter("jobs", "h", [lbl]);
+}

@@ -464,6 +464,13 @@ int bind_rest(Node *node, Vec *tparams, Type **bindings, Str *what)
 {
     int all = 1;
     for (long i = 0; i < tparams->n; i++) {
+        if (bindings[i] == t_void) { /* from a function that returns nothing: no value to be a T (bug sweep 2,
+                                        finding 70: `list[void]`, and void values passed as arguments) */
+            Node *tp = vec_get(tparams, i);
+            ck_err("E0301", node, msg("`$1` of `$2` would be `void`, which is no value: give it a function that returns one.",
+                                      tp->a.n->a.s, what, 0));
+            continue; /* (kept: the error type here made the function argument a second E0301) */
+        }
         if (bindings[i]) continue;
         Node *tp = vec_get(tparams, i);
         if (tp->b.i == TPC_EFFECTS) { /* an unused effect parameter: pure */

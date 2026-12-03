@@ -1,0 +1,15 @@
+# Bug sweep 2, finding 72: `try`, `ok` and `err` work in an anonymous function passed to `map`: its return
+# type comes from its body, and `try` or a first `return err(...)` makes it a result (E0406, E0307).
+fn main() uses console {
+    let rs = map(["1", "x"], fn(s) {
+        let v = try parse_int(s);
+        return ok(v + 1);
+    });
+    let qs = map(["1", "x"], fn(s) {
+        if s == "x" {
+            return err("bad");
+        }
+        return ok(1);
+    });
+    print(str(len(rs) + len(qs)));
+}

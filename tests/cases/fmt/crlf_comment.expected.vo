@@ -1,0 +1,5 @@
+# Bug sweep 2, finding 61: a CRLF file comes out with LF line ends only; a comment kept its CR.
+fn main() uses console {
+    print("a");
+    # c
+}

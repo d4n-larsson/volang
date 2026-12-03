@@ -132,6 +132,9 @@ static void conflict(char *what, Part name)
 static long buckets_of(Part text, double *out)
 {
     Part bs[MX_BUCKETS];
+    long seps = 0; /* more than MX_BUCKETS: -1 (R0016); the rest were dropped (bug sweep 2, finding 54) */
+    for (long i = 0; i < text.n; i++) seps += text.p[i] == 30;
+    if (text.n && seps >= MX_BUCKETS) return -1;
     long nb = text.n ? split_at(text.p, text.n, 30, bs, MX_BUCKETS) : 0;
     for (long i = 0; i < nb; i++) {
         long bits = std_text_float(str_new(bs[i].p, bs[i].n));
@@ -199,21 +202,23 @@ static MxSeries *mx_series(long m, Part values)
     return s;
 }
 
-/* Ops 1 add (x: a whole amount), 2 set, 3 observe. */
-static void mx_update(long op, Part *f, double x, Node *call)
+/* Ops 1 add (n), 2 set (n), 3 observe (x). n is exact: through a float, values past 2^53 were rounded
+ * (bug sweep 2, finding 54). */
+static void mx_update(long op, Part *f, double x, long n, Node *call)
 {
     why = 0;
     double b[MX_BUCKETS];
     long nb = buckets_of(f[4], b);
     mx_lock();
-    long mi = mx_metric(f, b, nb);
+    long mi = nb < 0 ? -1 : mx_metric(f, b, nb);
+    if (nb < 0) conflict("has more than 32 buckets.", f[1]);
     if (mi >= 0) {
         MxMetric *m = &mx->m[mi];
         long nv = 0;
         for (long i = 0; i < f[5].n; i++) nv += f[5].p[i] == 30;
         if (nv != m->nlabels)
             conflict("takes one value for each of its labels.", f[1]);
-        else if (op == 1 && m->kind == 1 && x < 0)
+        else if (op == 1 && m->kind == 1 && n < 0)
             conflict("is a counter: it never goes down.", f[1]);
         else {
             MxSeries *s = mx_series(mi, f[5]);
@@ -224,7 +229,7 @@ static void mx_update(long op, Part *f, double x, Node *call)
                 s->count++;
                 s->sum += x;
             } else if (s) {
-                s->v = op == 1 ? s->v + (long)x : (long)x;
+                s->v = op == 1 ? s->v + n : n;
             }
         }
     }
@@ -237,6 +242,12 @@ static void mx_update(long op, Part *f, double x, Node *call)
 static void escaped(SB *sb, char *p, long n, int quote)
 {
     for (long i = 0; i < n; i++) {
+        if (quote && p[i] == 28 && i + 1 < n) { /* a label value's byte 28 to 31, as std/metrics.vo's key wrote it */
+            char c = (char)(28 + (p[++i] - '0'));
+            if (c == '\\') sb_cstr(sb, "\\\\");
+            else sb_byte(sb, c);
+            continue;
+        }
         if (p[i] == '\\') sb_cstr(sb, "\\\\");
         else if (p[i] == '\n') sb_cstr(sb, "\\n");
         else if (quote && p[i] == '"') sb_cstr(sb, "\\\"");
@@ -419,12 +430,16 @@ Str *rt_metric(long op, Str *key, long xbits, Node *call)
     if (op == 4) {
         r = mx_text(key, call);
     } else {
-        Part f[6] = {{0}};
-        long n = split_at(key->data, key->len, 31, f, 6);
-        if (n == 6) {
+        Part f[7] = {{0}};
+        long n = split_at(key->data, key->len, 31, f, 7); /* ops 1, 2: the amount in decimal, a 7th field */
+        if (n == 6 || n == 7) {
             double x;
             mem_copy((char *)&x, (char *)&xbits, 8);
-            mx_update(op, f, x, call);
+            unsigned long amount = 0;
+            long neg = n == 7 && f[6].n && f[6].p[0] == '-';
+            for (long i = neg; n == 7 && i < f[6].n; i++) amount = amount * 10 + (unsigned long)(f[6].p[i] - '0');
+            /* (without the decimal field, as serve.c's gauge sets it: the amount is the float's) */
+            mx_update(op, f, x, n == 7 ? (long)(neg ? 0 - amount : amount) : (long)x, call);
         }
         r = str_from_cstr("");
     }

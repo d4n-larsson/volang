@@ -149,7 +149,10 @@ Str *fetch_request(Str *url, Str *body, char *content_type, Str **final_url, Str
         Str *head = rt_http_part(f.out, 0);
         long status = 0, i = 0;
         while (i < head->len && head->data[i] != ' ') i++;
-        for (i++; i < head->len && head->data[i] >= '0' && head->data[i] <= '9'; i++) status = status * 10 + (head->data[i] - '0');
+        long digits = 0; /* a status is three digits (bug sweep 2, finding 49: more overflowed) */
+        for (i++; i < head->len && head->data[i] >= '0' && head->data[i] <= '9'; i++)
+            if (++digits <= 3) status = status * 10 + (head->data[i] - '0');
+        if (digits != 3) status = 0;
         if (status == 200) {
             if (final_url) *final_url = url;
             return rt_http_part(f.out, 1);

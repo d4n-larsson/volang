@@ -71,6 +71,8 @@ static void group_stop(Group *g, long above)
 static void task_internal(Group *g, char *what) NORETURN;
 static void task_internal(Group *g, char *what)
 {
+    if (!g && rcd_mode == 2) rp_bad(); /* a replayed worker's frames are the recording's: T0008, not an internal
+                                          error (bug sweep 2, finding 57) */
     if (g) group_stop(g, -1); /* (0: a worker's message, spec 047) */
     out_flush();
     toolchain_error((int)opt_json, 2, "T0003", str_from_cstr(what), 0);

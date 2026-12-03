@@ -1,0 +1,11 @@
+$ vo run main.vo -- {port} /early
+status 200, body 12: after hints
+
+status 200, body 0: 
+--- stderr
+--- exit 0
+$ vo run main.vo -- {port} /two-lengths
+err malformed response: two different Content-Length headers
+err malformed response: two different Content-Length headers
+--- stderr
+--- exit 0

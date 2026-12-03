@@ -1,0 +1,25 @@
+# Bug sweep 2, finding 71: E0208 names a loop variable and a match binding as such; both were
+# "a parameter".
+fn bounded(xs: list[int], hi: int) -> int
+    requires all(xs, fn(x) => x <= hi)
+    ensures all(xs, fn(x) => x <= ret) {
+    var m = 0;
+    for x in xs {
+        set m = max(m, x);
+    }
+    return m;
+}
+
+fn main() uses console {
+    print(str(bounded([1, 5, 3], 9)));
+    for i in 0..2 {
+        set i = 5;
+    }
+    match parse_int("3") {
+        case ok(v) {
+            set v = 2;
+        }
+        case err(_) {
+        }
+    }
+}

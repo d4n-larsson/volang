@@ -1,0 +1,8 @@
+# Bug sweep 2, finding 69: a numbered parameter too large for an int is read without overflowing.
+import std.sqlite;
+
+fn main() {
+    let a = sqlite.sql("select ?99999999999999999999999999");
+    let b = sqlite.sql("select ?1, ?99999999999999999999999999");
+    let c = sqlite.sql("select ?1 ?");
+}

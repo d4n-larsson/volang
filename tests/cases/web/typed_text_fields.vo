@@ -1,0 +1,48 @@
+# Bug sweep 2, finding 52: a typed input field that a query text cannot fill names its problem (a record, a
+# map, a list, a case that needs a value); a bytes field takes base64. They were refused with no problem.
+import std.http;
+import std.web;
+import std.json;
+import std.option;
+
+record Sub { a: int; }
+variant Shape { circle(float); empty; }
+record Q {
+    board: str;
+    raw: bytes;
+    @default([]) m: list[bytes];
+    @default([]) rs: list[Sub];
+    @default([]) ll: list[list[int]];
+    @default([]) sh: list[Shape];
+    @header("X-N") @default(1.0) hf: float;
+}
+record Q2 { board: str; sub: Sub; }
+record Q3 { board: str; mm: map[str, int]; }
+record Q4 { board: str; j: json.Json; }
+record Q5 { board: str; o: option.Option[int]; }
+
+fn h(n: int, q: Q) -> result[http.Response] { return ok(web.json_reply(200, len(q.raw) + len(q.m) + len(q.rs) + len(q.ll) + len(q.sh))); }
+fn h2(n: int, q: Q2) -> result[http.Response] { return ok(web.json_reply(200, q.sub.a)); }
+fn h3(n: int, q: Q3) -> result[http.Response] { return ok(web.json_reply(200, len(q.mm))); }
+fn h4(n: int, q: Q4) -> result[http.Response] { return ok(web.json_reply(200, q.j)); }
+fn h5(n: int, q: Q5) -> result[http.Response] { return ok(web.json_reply(200, q.o)); }
+
+fn show(app: web.App[int], method: str, path: str, body: str) uses console {
+    let r = web.handle_request(app, 0, web.with_header(web.request(method, path, body), "X-N", "2"));
+    print(method + " " + path + " " + body + " -> " + str(r.status) + " " + r.body);
+}
+
+fn main() uses console {
+    let app = new web.App { routes: [web.on_get("/a/{board}", h), web.on_get("/b/{board}", h2), web.on_get("/c/{board}", h3), web.on_get("/d/{board}", h4), web.on_get("/e/{board}", h5)], steps: new list[web.Step[int]], errors: new list[web.ErrorStatus] };
+    show(app, "GET", "/a/x?raw=", "");
+    show(app, "GET", "/a/x?raw=aGk%3D", "");
+    show(app, "GET", "/a/x?m=aGk%3D", "");
+    show(app, "GET", "/a/x?rs=1", "");
+    show(app, "GET", "/a/x?ll=1", "");
+    show(app, "GET", "/a/x?sh=empty&sh=circle", "");
+    show(app, "GET", "/b/x?sub=1", "");
+    show(app, "GET", "/c/x?mm=1", "");
+    show(app, "GET", "/d/x?j=1", "");
+    show(app, "GET", "/e/x?o=1", "");
+    show(app, "GET", "/e/x", "");
+}

@@ -1,0 +1,25 @@
+# Bug sweep 2, finding 70: a type parameter bound to `void` (from a function that returns nothing) is
+# E0301, and so is `map` over one: they made a `list[void]` and passed void values as arguments.
+fn mk[T](f: fn() -> T) -> list[T] {
+    let xs = new list[T];
+    push(xs, f());
+    push(xs, f());
+    return xs;
+}
+
+fn nothing() {
+    let s = "abc" + str(5);
+    let t = [s, s];
+    push(t, s);
+}
+
+fn show[T](x: T, d: int) -> int {
+    return 1 / d;
+}
+
+fn main() uses console {
+    let ys = mk(nothing);
+    let zs = map([1, 2], fn(x) => nothing());
+    print(str(ys == zs));
+    print(str(show(ys[0], 0)));
+}

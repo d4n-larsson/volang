@@ -79,7 +79,8 @@ static void sql_literal(Node *call)
                 if (sc.named_lens[j] == la && mem_eq(buf + sc.named_starts[j], a, la)) unique = 0;
             if (a[0] == '?') { /* numbered: in order 1, 2, ... */
                 long v = 0;
-                for (long k = 1; k < la; k++) v = v * 10 + (a[k] - '0');
+                for (long k = 1; k < la && v <= i + 1; k++) v = v * 10 + (a[k] - '0'); /* (past i + 1 it is not;
+                                                                                    bug sweep 2, finding 69: overflow) */
                 if (v != i + 1) unique = 0;
             }
         }

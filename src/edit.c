@@ -188,6 +188,17 @@ void ed_effects_line(Node *fn_decl, Str *old_name, Str *new_name)
 
 /* ---- add-field (research R9) ---- */
 
+/* A line end as the file writes its own: CRLF when its first line ends so (bug sweep 2, finding 61: a
+ * CRLF file got LF lines). */
+static void ed_newline(SB *sb, long file)
+{
+    FileRec *f = file_get((int)file);
+    long i = 0;
+    while (i < f->len && f->text[i] != '\n') i++;
+    if (i > 0 && i < f->len && f->text[i - 1] == '\r') sb_byte(sb, '\r');
+    sb_byte(sb, '\n');
+}
+
 /* p[0..n) without surrounding spaces, as a str. */
 Str *ed_trim(char *p, long n)
 {
@@ -245,7 +256,8 @@ static void ed_field_decl_change(Node *decl, Str *name, Str *type)
     sb_str(sb, name);
     sb_cstr(sb, ": ");
     sb_str(sb, type);
-    sb_cstr(sb, ";\n");
+    sb_byte(sb, ';');
+    ed_newline(sb, file);
     ed_add(file, at, at, sb_finish(sb));
 }
 
@@ -270,7 +282,7 @@ static void ed_literal_change(Node *lit, Str *name, Str *dflt)
         long l2 = pos_line((int)file, (long)lit->end - 1);
         if (l1 != l2) { /* the closing brace on a later line: a new line, same indentation */
             sb_byte(sb, ',');
-            sb_byte(sb, '\n');
+            ed_newline(sb, file);
             long ls;
             long indent = ed_line_indent(file, ((Node *)vec_get(inits, inits->n - 1))->start, &ls);
             while (indent-- > 0) sb_byte(sb, ' ');

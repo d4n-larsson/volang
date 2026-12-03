@@ -223,7 +223,9 @@ static Variant *fs_rename(Str *from, Str *to)
     GC_ROOT(&n1);
     GC_ROOT(&n2);
     long p1 = rt_open_parent(EF_FDELETE, from, &n1, 1);
+    rt_raise_close = p1; /* (opening to's parent raises R0010 for the scope itself) */
     long p2 = p1 < 0 ? p1 : rt_open_parent(EF_FWRITE, to, &n2, 1);
+    rt_raise_close = -1;
     long r = p2;
     Str *r1 = rt_resolve_for(EF_FDELETE, from);
     GC_ROOT(&r1);

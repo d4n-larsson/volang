@@ -6,7 +6,7 @@ main.vo:10:48: runtime error[R0010]: file.read("secret.txt") is not allowed: `ma
 trace:
   at anonymous function (main.vo:10:48)
       path: str = "secret.txt"
-  at serve_workers (std/http.vo:650:12)
+  at serve_workers (std/http.vo:656:12)
       address: str = "{vport}", workers: int = 2, setup: fn() -> result[str] uses file.read = <fn() -> result[str] uses file.read>, handle: fn(str, Request) -> Response = <fn(str, Request) -> Response>, serve_one: fn(str, str) -> str = <fn(str, str) -> str>
   at main (main.vo:10:9)
       path: str = "secret.txt"
