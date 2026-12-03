@@ -250,6 +250,10 @@ Type *libchange_option_type(Node *call, Type *t, Type *expected)
     long from = call->start;
     if (!scope_find(str_from_cstr("to_result"))) { /* one edit from the imports to the call (a fix is one edit) */
         from = import_insert_at(file);
+        if (from < 0 || from > call->start) { /* imports after the call (bug sweep 2, finding 7): no one edit */
+            GC_UNROOT(1);
+            return ty_result((Type *)t->b.v->data[0].p);
+        }
         sb_cstr(sb, "import std.option.to_result;\n");
         sb_bytes(sb, f->text + from, call->start - from);
     }

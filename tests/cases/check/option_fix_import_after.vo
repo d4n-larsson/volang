@@ -1,0 +1,16 @@
+# Bug sweep 2, finding 7: E0214's fix inserts `import std.option.to_result;` with everything up to the
+# call as one edit. With an import after the call there is no such edit: E0214 comes without a fix
+# (the fix copied a negative length and corrupted the heap).
+fn main() uses console {
+    let s = new ordered_set[int];
+    match first(s) {
+        case ok(v) {
+            print(str(v));
+        }
+        case err(_) {
+            print("none");
+        }
+    }
+}
+
+import std.collections.first;

@@ -107,7 +107,11 @@ void sb_byte(SB *sb, int b)
 
 void sb_bytes(SB *sb, char *p, long n)
 {
-    rt_budget -= (long)((unsigned long)n >> 12) + 1; /* one work unit per 4 KiB copied */
+    if (n < 0) { /* a caller's offsets crossed: stop before writing ahead of the buffer (bug sweep 2, finding 7) */
+        out_cstr(2, "error[T0003]: internal error: a text was built with a negative length\n");
+        vo_exit(EXIT_INTERNAL);
+    }
+    rt_budget -=(long)((unsigned long)n >> 12) + 1; /* one work unit per 4 KiB copied */
     if (rt_budget <= 0) rt_poll();
     GC_ROOT(&p);
     sb_reserve(sb, n);
