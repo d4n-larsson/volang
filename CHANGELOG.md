@@ -6,6 +6,69 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+## 0.13.0
+
+A release of fixes: the second bug sweep of the toolchain and the library found 72 bugs, and all are
+fixed ([docs/bug-sweep-2026-12-03.md](docs/bug-sweep-2026-12-03.md)).
+
+- **What may stop or change a program written for 0.12.0**:
+  - Programs the checker accepted and should not have now fail it: `==` on function values whose
+    effects differ (E0308); a value arm (`case 0`, `case "red"`) in a `match` on a variant or a result
+    (E0201); a type parameter bound to `void`, and `map` over a function that returns nothing (E0301);
+    an undefined name in the object of a field call (E0201); operator chains, `not` and types nested
+    more than 5,000 deep (E0115); a constant that does not fold (E0212).
+  - `exit` reached in a test or property is the new runtime error R0017: the test is an error and the
+    run goes on, where the whole `vo test` run ended with the status given.
+  - A failed `expect` inside a worker fails the test (the worker crashed and the test passed). A
+    worker's failure that a test did not receive is replayed too: such a test passed on `--replay`.
+  - Effects: `vacuum into` (or any SQLite write) under `file.read` alone is R0010; a `process` grant
+    for `/bin/x` no longer allows `.//bin/x`.
+  - Packages: a versioned entry of `vo.packages` must name a directory inside the program's
+    (E0703), and `vo package --dir` outside it is a usage error. A package's files are read once: what
+    runs is what was hashed. More than 10,000 version tags, or a repository tree of more than 500,000
+    entries, is refused (E0706).
+  - std.web: a `+` in a path variable is `+` (it was a space). A path's percent-encoded letters,
+    digits, `-`, `.`, `_` and `~` are the characters themselves before steps, rules and routing see it.
+    A route built by hand with a `max_body` gets the upload as base64 text.
+  - std.http: a 1xx, 204 or 304 response goes out with no body and no Content-Length. An interim
+    `103` before the answer is passed over (`http.get` gave the 103). A response with two different
+    Content-Length headers is an err. A POST (any method but GET) on a kept connection that is reset
+    before an answer is an err, not sent again.
+  - A server handler that ends with a runtime error closes the std.tcp connections and listeners it
+    opened and rolls back the SQLite transactions it began. A large response past the connections'
+    memory budget is answered 503, and a held stream past its share is dropped (`not_reading`).
+  - std.sqlite: a closed `Database` is R0007 also after another took its place (it ran on that one),
+    so a database opened after another was closed has a new id (64 and up). `row_as` and `query_as`
+    refuse a BLOB for a `str` field, TEXT for a `bytes` field, and a column name given twice.
+  - std.websocket: `receive_message(s, ms)` and the close handshake keep one time limit for the call
+    (pings no longer start it again). `sse.publish`, `subscribe` and taking a connection are R0007
+    inside `concurrent_map`.
+  - std.metrics: `add_to` and `set_to` are exact past 2^53; more than 32 histogram bounds is R0016;
+    label values keep bytes 28 to 31.
+  - Recordings: a test's recording through std.tcp redacts what std.http's does (an older recording
+    of such a test now differs: record it again). Recording files stay inside DIR: a test name longer
+    than 200 bytes as a file name is shortened with a hash, a `..` of the test file's path is
+    `%2E%2E`. A recording that cannot be written ends `vo test` with 74. `--record` with `--mutate` is
+    a usage error. A replay of a recording made by 0.12.0 notes that the program has changed when it
+    imports std.http, std.web, std.sse, std.sqlite, std.websocket or std.metrics.
+  - `vo fmt` writes invisible and direction-changing characters in strings as `\u{...}` (so
+    `vo fmt --check` reports files that hold them raw), keeps an annotation that stands above an import
+    there, and writes a CRLF file's comments without CR. `vo fmt`, `vo edit`, `vo effects --update` and
+    `vo package` refuse to write a file that is a link (T0009).
+  - Messages: E0208 names a loop variable or a `match` binding as such; SQLite errors report their own
+    cause.
+
+- Also fixed, with no change to a correct program's results: a `priority_queue_by` queue returning a
+  collected value; out-of-memory reports at the wrong place, or crashing in a generic function; checker,
+  `vo query`, `vo doc` and hover crashes (an annotated record field, an import after a use, a `vo.spec`
+  budget naming a constant); a server ended by clients that do not read; recordings that held
+  credentials sent over std.tcp; property cases sharing workers, connections and published events;
+  descriptors leaked when a run or a rename raised; a generic record literal's anonymous function now
+  takes its types whatever the field order; `try`, `ok` and `err` work in an anonymous function passed to
+  `map`; a recursive variant of ordered parts is ordered; `conf.host` works in a `vo.spec` budget;
+  `vo.spec` and `vo.effects` no longer count among a program's 256 files; quadratic and cubic work in
+  event-stream parsing, git tags and large `match`es.
+
 ## 0.12.0
 
 - **What may stop or change a program written for 0.11.0**: nothing known. std.sqlite now imports
