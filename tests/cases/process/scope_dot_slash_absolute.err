@@ -1,0 +1,7 @@
+std/process.vo:35:23: runtime error[R0010]: process(".//bin/echo") is not allowed: `main` declares console, process("/bin/echo").
+  35 |     return decode(try __run(dir_argv("./", program, arguments), "", new list[str]));
+     |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at run (std/process.vo:35:23)
+      program: str = ".//bin/echo", arguments: list[str] = ["hi"]
+  at main (scope_dot_slash_absolute.vo:6:17)

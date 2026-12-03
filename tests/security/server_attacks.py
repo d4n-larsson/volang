@@ -80,6 +80,7 @@ def send(port, data, timeout=30):
     s = socket.create_connection(("127.0.0.1", port), timeout=timeout)
     try:
         s.sendall(data)
+        s.shutdown(socket.SHUT_WR)  # a kept connection (keep-alive) is closed once it has answered
     except OSError:
         pass
     out = b""

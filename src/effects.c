@@ -135,12 +135,13 @@ long net_scope_port(Str *s)
 /* Spec 017: a program as a `process` scope or a program a run names: a bare name, or a relative or
  * absolute path without a ".." component, a trailing "/" or a NUL byte; 0 otherwise. A leading "./"
  * is dropped while a "/" remains ("./bin/x" is "bin/x"; "./x", a file here, stays apart from "x",
- * which is looked up through PATH). */
+ * which is looked up through PATH), but not before another "/": ".//bin/x" is the relative file
+ * bin/x, never the absolute /bin/x (bug sweep 2, finding 10). */
 Str *process_name(Str *s)
 {
     long i = 0;
     for (;;) {
-        if (s->len - i < 2 || s->data[i] != '.' || s->data[i + 1] != '/') break;
+        if (s->len - i < 3 || s->data[i] != '.' || s->data[i + 1] != '/' || s->data[i + 2] == '/') break;
         int slash = 0;
         for (long k = i + 2; k < s->len; k++) slash |= s->data[k] == '/';
         if (!slash) break;

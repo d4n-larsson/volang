@@ -1,0 +1,9 @@
+# Bug sweep 2, finding 10: `.//bin/echo` is the relative file bin/echo, not /bin/echo. It was
+# normalized to `/bin/echo`, matched that grant, and then ran ./bin/echo from the start directory.
+import std.process;
+
+fn main() -> result[void] uses console, process("/bin/echo") {
+    let o = try process.run(args()[0], ["hi"]);
+    print(o.stdout);
+    return ok();
+}

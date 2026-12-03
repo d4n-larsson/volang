@@ -309,19 +309,39 @@ void *pkg_find(Str *name)
 
 static Vec *pkg_files; /* spec 013 (H6): {path, bytes} of every hashed file: what is loaded */
 
+static Str *pkg_shown(Pkg *e);
+
 /* The bytes hashed for path (their length), -2 when path lies in a listed package but was not hashed
- * (H5: never loaded from the disk), or -1 when it is no package file. */
+ * (H5: never loaded from the disk), or -1 when it is no package file. The files are hashed under the
+ * package's directory (e->dir) and imported under pkg_shown's form of it: a path in that form is
+ * looked up as the hashed one (bug sweep 2, finding 11: the two never matched, and every package file
+ * was read from the disk a second time, after its hash was checked). */
 long pkg_cached(Str *path, char **text)
 {
+    Str *key = path;
+    GC_ROOT(&key);
+    for (long i = 0; pkg_entries && i < pkg_entries->n; i++) {
+        Pkg *e = vec_get(pkg_entries, i);
+        if (path_under(key, e->dir)) break;
+        Str *shown = pkg_shown(e);
+        if (shown != e->dir && path_under(key, shown)) {
+            SB *sb = sb_new();
+            sb_str(sb, e->dir);
+            sb_bytes(sb, key->data + shown->len, key->len - shown->len); /* (key is rooted) */
+            key = sb_finish(sb);
+            break;
+        }
+    }
+    GC_UNROOT(1);
     for (long i = 0; pkg_files && i + 1 < pkg_files->n; i += 2)
-        if (str_eq(vec_get(pkg_files, i), path)) {
+        if (str_eq(vec_get(pkg_files, i), key)) {
             Str *t = vec_get(pkg_files, i + 1);
             *text = t->data;
             return t->len;
         }
     for (long i = 0; pkg_entries && i < pkg_entries->n; i++) {
         Pkg *e = vec_get(pkg_entries, i);
-        if (e->state == 1 && path_under(path, e->dir)) return -2;
+        if (e->state == 1 && path_under(key, e->dir)) return -2;
     }
     return -1;
 }
