@@ -4,17 +4,17 @@ errors.vo:33:39: runtime error[R0002]: Division by zero.
 trace:
   at answer (errors.vo:33:39)
       n: int = 0, input: Fail = new Fail { kind: "crash" }
-  at anonymous function (std/web.vo:153:24)
+  at anonymous function (std/web.vo:154:24)
       ctx: int = 0, r: Request = new Request { method: "GET", path: "/crash", query: "", headers: [], body: "" }, vars: map[str, str] = {"kind": "crash"}, op: fn(int, Fail) -> result[Response] = <fn(int, Fail) -> result[Response]>, bound: result[Fail] = ok(new Fail { kind: "crash" }), input: Fail = new Fail { kind: "crash" }
-  at dispatch (std/web.vo:420:35)
+  at dispatch (std/web.vo:422:35)
       app: App[int] = new App[int] { routes: [new Route[int] { method: "GET", pattern: "/{kind}", segments: ["{kind}"], run: <fn(int, Request, map[str, str]) -> result[Response]>, max_body: 0 }], steps: [], errors: [new Er..., ctx: int = 0, r: Request = new Request { method: "GET", path: "/crash", query: "", headers: [], body: "" }, upload: bytes = <0 bytes>, text: bool = true, segs: list[str] = ["crash"], method: str = "GET", best: int = 0, best_vars: map[str, str] = {"kind": "crash"}, allowed: list[str] = ["GET", "HEAD"], allow: str = "GET, HEAD", rt: Route[int] = new Route[int] { method: "GET", pattern: "/{kind}", segments: ["{kind}"], run: <fn(int, Request, map[str, str]) -> result[Response]>, max_body: 0 }, given: Request = new Request { method: "GET", path: "/crash", query: "", headers: [], body: "" }
-  at chain (std/web.vo:345:16)
+  at chain (std/web.vo:346:16)
       app: App[int] = new App[int] { routes: [new Route[int] { method: "GET", pattern: "/{kind}", segments: ["{kind}"], run: <fn(int, Request, map[str, str]) -> result[Response]>, max_body: 0 }], steps: [], errors: [new Er..., ctx: int = 0, i: int = 0, r: Request = new Request { method: "GET", path: "/crash", query: "", headers: [], body: "" }, upload: bytes = <0 bytes>, text: bool = true
-  at anonymous function (std/web.vo:285:68)
+  at anonymous function (std/web.vo:286:68)
       q: Request = new Request { method: "GET", path: "/crash", query: "", headers: [], body: "" }, app: App[int] = new App[int] { routes: [new Route[int] { method: "GET", pattern: "/{kind}", segments: ["{kind}"], run: <fn(int, Request, map[str, str]) -> result[Response]>, max_body: 0 }], steps: [], errors: [new Er..., ctx: int = 0, r: BytesRequest = new BytesRequest { method: "GET", path: "/crash", query: "", headers: [], body: <0 bytes> }, is_text: bool = true
-  at handle_bytes (std/web.vo:286:11)
+  at handle_bytes (std/web.vo:287:11)
       app: App[int] = new App[int] { routes: [new Route[int] { method: "GET", pattern: "/{kind}", segments: ["{kind}"], run: <fn(int, Request, map[str, str]) -> result[Response]>, max_body: 0 }], steps: [], errors: [new Er..., ctx: int = 0, r: BytesRequest = new BytesRequest { method: "GET", path: "/crash", query: "", headers: [], body: <0 bytes> }, body: str = "", text: bool = true, req: Request = new Request { method: "GET", path: "/crash", query: "", headers: [], body: "" }, is_text: bool = true, whole: fn(Request) -> Response = <fn(Request) -> Response>
-  at handle_request (std/web.vo:253:15)
+  at handle_request (std/web.vo:254:15)
       app: App[int] = new App[int] { routes: [new Route[int] { method: "GET", pattern: "/{kind}", segments: ["{kind}"], run: <fn(int, Request, map[str, str]) -> result[Response]>, max_body: 0 }], steps: [], errors: [new Er..., ctx: int = 0, r: Request = new Request { method: "GET", path: "/crash", query: "", headers: [], body: "" }
   at main (errors.vo:48:17)
       app: App[int] = new App[int] { routes: [new Route[int] { method: "GET", pattern: "/{kind}", segments: ["{kind}"], run: <fn(int, Request, map[str, str]) -> result[Response]>, max_body: 0 }], steps: [], errors: [new Er..., kind: str = "crash"

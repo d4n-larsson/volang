@@ -181,14 +181,17 @@ static Pkg *pkg_line(char *line, char *le, int *problem)
     return e;
 }
 
-/* 1 when dir is the manifest's directory or one above it. A versioned package's directory is the
- * toolchain's to replace and remove (sel_apply), so a manifest must not name the program itself. */
-static int pkg_holds_program(Str *dir)
+/* 1 when dir does not lie strictly inside the manifest's directory. A versioned package's directory is
+ * the toolchain's to replace and remove (sel_apply), so a manifest names neither the program itself
+ * nor anything outside the project: a cloned repository's vo.packages naming `../victim` had --repair
+ * and --remove delete that directory (bug sweep 2, finding 12; sweep 1, finding 6). Links that exist
+ * are followed. A built executable removes nothing. */
+static int pkg_outside_project(Str *dir)
 {
+    if (ld_app) return 0;
     Str *d = rt_resolve(dir), *p = rt_resolve(pkg_dir);
-    if (!d || !p) return 0; /* nothing there: nothing to remove */
-    if (d->len == 1) return 1; /* "/" */
-    return p->len >= d->len && mem_eq(p->data, d->data, d->len) && (p->len == d->len || p->data[d->len] == '/');
+    if (!d || !p) return 1;
+    return !(d->len > p->len && mem_eq(d->data, p->data, p->len) && d->data[p->len] == '/');
 }
 
 /* One line of the program's manifest: an entry, or E0703 / E0704 on the line. */
@@ -221,8 +224,9 @@ static void pkg_parse_line(long file, char *text, char *line, char *le)
     } else if (pkg_find(e->name)) { /* a second entry of the name: E0704 */
         m = msg("Package `$1` is listed twice.", e->name, 0, 0);
         code = "E0704";
-    } else if (e->versioned && pkg_holds_program(e->raw->data[0] == '/' ? e->raw : path_join(pkg_dir, e->raw))) {
-        m = msg("Package `$1`: the directory `$2` holds this program. A versioned package has a directory of its own.",
+    } else if (e->versioned && pkg_outside_project(e->raw->data[0] == '/' ? e->raw : path_join(pkg_dir, e->raw))) {
+        m = msg("Package `$1`: the directory `$2` is not inside this program's directory. A versioned package has a "
+                "directory of its own there, such as `packages/$1`.",
                 e->name, e->raw, 0);
     } else {
         e->dir = e->raw->data[0] == '/' ? e->raw : path_join(pkg_dir, e->raw); /* or under the manifest's directory */
@@ -1915,7 +1919,10 @@ static int pkg_add_source(Str *name, Str *source, long *ver)
             sb_cstr(sb, "/packages/");
             sb_str(sb, name);
         }
-        s = sel_new(name, source, ver, sb_finish(sb));
+        Str *target = sb_finish(sb);
+        if (opt_pkg_dir && pkg_outside_project(target)) /* (what the manifest would then refuse) */
+            usage_error(str_from_cstr("`--dir` names a directory inside the program's directory, such as `vendor/NAME`."));
+        s = sel_new(name, source, ver, target);
     } else {
         s->source = source;
         s->local = 0;

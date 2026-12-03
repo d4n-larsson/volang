@@ -43,7 +43,10 @@ typedef struct Entry {
     char *buf;    /* mapped; unread bytes are buf[pos..len) */
     long pos, len, cap;
     char label[280]; /* "host:port" of the peer, or the listener's address: the name in recordings */
+    long serial;     /* tcp_serial when it was opened (tcp_release_since) */
 } Entry;
+
+static long tcp_serial; /* entries opened so far */
 
 typedef struct SockAddr {
     uint16_t family;
@@ -110,6 +113,7 @@ static Entry *entry_new(int kind, long fd, long effect, char *label, long n)
         e->gen = gen;
         e->fd = fd;
         e->effect = effect;
+        e->serial = ++tcp_serial;
         if (n > (long)sizeof e->label - 1) n = sizeof e->label - 1;
         mem_copy(e->label, label, n);
         return e;
@@ -158,6 +162,21 @@ void tcp_sweep(void)
     if (!tab) return;
     for (long i = 0; i < TCP_MAX; i++)
         if (tab[i].kind != K_FREE) entry_free(&tab[i]);
+}
+
+/* Where entries opened from now on start (tcp_release_since). */
+long tcp_mark(void)
+{
+    return tcp_serial;
+}
+
+/* A serving handler's call ended with a runtime error: the connections and listeners it opened after
+ * mark are closed, as nothing can close them later; one it took is tcp_finish's. Each used to keep a
+ * socket and one of the 256 entries for the server's life (bug sweep 2, finding 15). */
+void tcp_release_since(long mark)
+{
+    for (long i = 0; tab && i < TCP_MAX; i++)
+        if (tab[i].kind != K_FREE && tab[i].serial > mark && !tab[i].taken) entry_free(&tab[i]);
 }
 
 static Str *label_of(Entry *e)

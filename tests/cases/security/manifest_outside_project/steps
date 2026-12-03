@@ -1,0 +1,9 @@
+mkdir proj
+cp main.vo proj/main.vo
+write victim/lib.vo export fn one() -> int {\n    return 1;\n}\n
+write victim/notes.txt kept\n
+write proj/vo.packages # vo packages\nmoney ../victim sha256:588f25c86c886ce233604c42f739821888ba579f9fe62ca12cfcd5808458e0e0 https://example.invalid/acme/money@1.0.0 indirect\n
+vo package --repair proj/main.vo
+write proj/vo.packages # vo packages\nmoney ../victim sha256:588f25c86c886ce233604c42f739821888ba579f9fe62ca12cfcd5808458e0e0 https://example.invalid/acme/money@1.0.0\n
+vo package --remove proj/main.vo money
+keep victim/lib.vo victim/notes.txt

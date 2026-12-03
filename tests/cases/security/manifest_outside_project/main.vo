@@ -1,0 +1,5 @@
+# Bug sweep 2, finding 12: a versioned entry naming a directory outside the project (`../victim`)
+# is E0703; --repair and --remove deleted that directory when its .vo files matched the pin.
+fn main() uses console {
+    print("hi");
+}

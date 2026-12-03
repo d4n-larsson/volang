@@ -1,0 +1,12 @@
+$ vo package --repair proj/main.vo
+proj/vo.packages:2:1: error[E0703]: Package `money`: the directory `../victim` is not inside this program's directory. A versioned package has a directory of its own there, such as `packages/money`.
+   2 | money ../victim sha256:588f25c86c886ce233604c42f739821888ba579f9fe62ca12cfcd5808458e0e0 https://example.invalid/acme/money@1.0.0 indirect
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+--- stderr
+--- exit 65
+$ vo package --remove proj/main.vo money
+proj/vo.packages:2:1: error[E0703]: Package `money`: the directory `../victim` is not inside this program's directory. A versioned package has a directory of its own there, such as `packages/money`.
+   2 | money ../victim sha256:588f25c86c886ce233604c42f739821888ba579f9fe62ca12cfcd5808458e0e0 https://example.invalid/acme/money@1.0.0
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+--- stderr
+--- exit 65

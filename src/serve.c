@@ -329,8 +329,24 @@ static void conn_write(Conn *c)
  * that is what a recording holds; when the request allows another one on the connection, the line is
  * left out on the wire and the connection kept.
  * ponytail: not for HTTP/1.0 clients asking for keep-alive, nor after a chunked request. */
+static long conns_buffered(void);
+static long conns_budget(void);
+static void conn_refuse(Conn *c, long status);
+
 static void conn_reply(Conn *c, Str *text)
 {
+    /* Responses that clients do not read count in the same budget as unread requests: past it a large
+       one is answered 503 and the connection closed, where they used to end the server with R0006 (bug
+       sweep 2, finding 13). A response alone may still be as large as the limit allows. */
+    if (text->len > 65536) {
+        long others = conns_buffered() - (c->in ? c->in->cap : 0);
+        if (others > 0 && others + text->len > conns_budget()) {
+            c->in = 0;
+            c->keep = 0; /* (a refusal closes) */
+            conn_refuse(c, 503);
+            return;
+        }
+    }
     c->state = C_WRITING;
     c->out = text;
     c->sent = 0;
@@ -358,13 +374,23 @@ static void conn_refuse(Conn *c, long status)
     conn_reply(c, sb_finish(sb));
 }
 
-/* What the connections hold of requests not yet handled, in bytes. */
+/* What the connections hold, in bytes: requests not yet handled and responses not yet written. */
 static long conns_buffered(void)
 {
     long n = 0;
-    for (int i = 0; i < CONN_MAX; i++)
-        if (sv_conns[i].state != C_FREE && sv_conns[i].in) n += sv_conns[i].in->cap;
+    for (int i = 0; i < CONN_MAX; i++) {
+        if (sv_conns[i].state == C_FREE) continue;
+        if (sv_conns[i].in) n += sv_conns[i].in->cap;
+        if (sv_conns[i].state == C_WRITING && sv_conns[i].out) n += sv_conns[i].out->len;
+    }
     return n;
+}
+
+/* What all connections together may hold: a quarter of the memory limit, and never less than one
+ * request of the largest size. */
+static long conns_budget(void)
+{
+    return gc_limit / 4 > BODY_MAX + HEAD_MAX ? gc_limit / 4 : BODY_MAX + HEAD_MAX;
 }
 
 /* Reads what c has (the limits of sv_read before spec 016, unchanged): it becomes ready, is refused, is
@@ -401,8 +427,7 @@ static void conn_read(Conn *c, int buffered) /* buffered: only what a kept conne
         /* All unhandled requests together stay under a quarter of the memory limit (and one request of
          * the largest size always fits): clients announcing or sending large bodies on many connections
          * are answered 503, where they used to end the server with R0006. */
-        long budget = gc_limit / 4 > BODY_MAX + HEAD_MAX ? gc_limit / 4 : BODY_MAX + HEAD_MAX;
-        if (!r && conns_buffered() + (grow ? need - c->in->cap : 0) > budget) {
+        if (!r && conns_buffered() + (grow ? need - c->in->cap : 0) > conns_budget()) {
             c->in = 0;
             conn_refuse(c, 503);
             return;
@@ -780,6 +805,7 @@ Variant *rt_serve_call_n(void *fn, long *vals, long n, Node *call)
     long saved_gc_on = gc_on, saved_oom = oom_hook; /* spec 013 (H10): R0006 switches them off */
     long saved_guard = serve_guard; /* spec 029: std.web's call inside a server's handler call nests */
     volatile long result = 0;
+    long tcp_at = tcp_mark(); /* what the call opens of std.tcp is closed if it fails */
     recover_point = (long)jb;
     serve_guard = 1;
     if (!saved_guard) deadline_ms = opt_timeout ? sys_clock_ms() + opt_timeout * 1000 : 0; /* (nested: the outer one goes on) */
@@ -793,6 +819,7 @@ Variant *rt_serve_call_n(void *fn, long *vals, long n, Node *call)
     if (!saved_guard) deadline_ms = 0; /* (nested: the outer call's deadline goes on) */
     if (status) {
         sv_handler_failed = status == 2; /* spec 063: a taken WebSocket is closed with 1011 */
+        if (status == 2) tcp_release_since(tcp_at);
         vsp = saved_vsp;
         cur_frame = saved_frame;
         tr_depth_set(depth);

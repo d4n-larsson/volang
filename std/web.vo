@@ -57,7 +57,8 @@ export record Route[C, E: effects] {
     segments: list[str];
     # The operation with its input binding: the context, the request, the path variables.
     run: fn(C, http.Request, map[str, str]) -> result[http.Response] uses E;
-    # 0: the body is text. Otherwise the route was made by on_upload: the body is bytes, at most this many.
+    # 0: the body is text. Otherwise the route was made by on_upload: the body is bytes, at most this many
+    # (run receives them in base64).
     max_body: int;
 }
 
@@ -411,8 +412,9 @@ fn dispatch[C, E: effects](app: App[C, uses E], ctx: C, r: http.Request, upload:
         if len(upload) > rt.max_body {
             return problem(413, "the body is " + str(len(upload)) + " bytes; at most " + str(rt.max_body), new list[json.Json]);
         }
-        # (the bytes as they are, for on_upload's wrapper only: it makes them bytes again)
-        set given = new http.Request { method: r.method, path: r.path, query: r.query, headers: r.headers, body: __raw_text(upload) };
+        # (the bytes in base64, for on_upload's wrapper, which decodes them: a str is valid UTF-8, and a
+        # Route built by hand with a max_body gets that text, never the raw bytes; bug sweep 2, finding 14)
+        set given = new http.Request { method: r.method, path: r.path, query: r.query, headers: r.headers, body: __bytes_b64(upload) };
     } else if not text {
         # a step moved the request to a route whose body is text
         return new http.Response { status: 400, headers: new list[http.Header], body: "" };
@@ -1534,18 +1536,22 @@ export fn on_upload[C, E: effects](
     max_bytes: int,
     op: fn(C, http.BytesRequest, map[str, str]) -> result[http.Response] uses E
 ) -> Route[C, uses E] {
-    # dispatch hands the bytes over in the request's body, unchecked; they are bytes again before op sees them
-    let run: fn(C, http.Request, map[str, str]) -> result[http.Response] uses E = fn(ctx, r, vars) => op(
-        ctx,
-        new http.BytesRequest {
-            method: r.method,
-            path: r.path,
-            query: r.query,
-            headers: r.headers,
-            body: __bytes_of_text(r.body)
-        },
-        vars
-    );
+    # dispatch hands the bytes over in the request's body as base64; they are bytes again before op sees them
+    let run: fn(C, http.Request, map[str, str]) -> result[http.Response] uses E = fn(ctx, r, vars) {
+        match __bytes_unb64(r.body) {
+            case ok(body) {
+                return op(
+                    ctx,
+                    new http.BytesRequest { method: r.method, path: r.path, query: r.query, headers: r.headers, body: body },
+                    vars
+                );
+            }
+            case err(_) {
+                # (only a caller other than dispatch gives other text)
+                return ok(new http.Response { status: 400, headers: new list[http.Header], body: "" });
+            }
+        }
+    };
     var limit = max_bytes;
     if limit < 1 {
         # (0 would read as a text route: kept as a limit that check_routes and dispatch refuse)

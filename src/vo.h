@@ -2862,6 +2862,8 @@ extern Variant *io_proc_start(List *argv, Str *input, List *env);
 extern Variant *io_proc(long op, long id);
 extern void proc_sweep(void);
 extern void tcp_sweep(void); /* spec 063: tcp.c, at the end of each test */
+extern long tcp_mark(void);               /* bug sweep 2, finding 15: tcp.c */
+extern void tcp_release_since(long mark);
 extern void net_wake_set(long fd, int consume); /* net.c: the stop of a server holding a conversation */
 extern int net_stop_seen(void);
 extern int net_wake_check(void);

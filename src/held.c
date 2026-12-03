@@ -43,12 +43,20 @@ static SB *h_out[HELD_MAX];     /* what waits to be written, or 0 */
 static long h_off[HELD_MAX];    /* how much of h_out is written */
 static long h_started[HELD_MAX], h_written[HELD_MAX], h_events[HELD_MAX];
 static long h_waiting[HELD_MAX]; /* since when h_out waits (EPOLLOUT is asked for), or 0 */
+static long h_bytes;             /* what all h_out hold (their capacity): at most a quarter of the memory limit */
 static long h_hi;                /* rows 0 .. h_hi-1 may be in use */
 static long h_n;                 /* rows in use */
 static long h_limit = HELD_MAX;  /* what the descriptor limit allows (held_init) */
 static int h_ep = -1;
 static int h_ready; /* the table was initialised */
 static long h_ticked;
+
+/* Row i's buffer becomes o (or 0), and h_bytes follows. */
+static void held_set_out(long i, SB *o)
+{
+    h_bytes += (o ? o->cap : 0) - (h_out[i] ? h_out[i]->cap : 0);
+    h_out[i] = o;
+}
 
 /* Before the first stream is held. Research R6: held streams need descriptors, so this process's soft
  * limit goes up to the hard one (the workers, forked before, and what they start keep theirs), and the
@@ -109,7 +117,7 @@ static void held_drop(long i, char *why)
     sys_close(h_fd[i]);
     h_fd[i] = -1;
     h_topics[i] = h_label[i] = 0;
-    h_out[i] = 0;
+    held_set_out(i, 0);
     h_off[i] = h_waiting[i] = 0;
     h_n--;
     while (h_hi > 0 && h_fd[h_hi - 1] < 0) h_hi--;
@@ -143,7 +151,7 @@ static int held_flush(long i)
         h_waiting[i] = h_waiting[i] ? h_written[i] : 0; /* it reads: the 30 s start again */
     }
     if (o) {
-        h_out[i] = 0;
+        held_set_out(i, 0);
         h_off[i] = 0;
         if (h_waiting[i]) held_ctl(EPOLL_CTL_MOD, i, 0);
         h_waiting[i] = 0;
@@ -172,18 +180,27 @@ static int held_send(long i, Str *text, long at)
         if (!n) return 1;
     }
     long waits = h_out[i] ? h_out[i]->len - h_off[i] : 0;
-    if (waits + n > HELD_QUEUE) {
+    /* One stream may queue HELD_QUEUE; all of them together a quarter of the memory limit, so clients
+       that do not read are dropped where they used to end the server with R0006 (bug sweep 2,
+       finding 13). */
+    if (waits + n > HELD_QUEUE || h_bytes + n > gc_limit / 4) {
         held_drop(i, "not_reading");
         return 0;
     }
     GC_ROOT(&text);
-    SB *o = sb_new(); /* a new buffer with what still waits: the written part is let go */
-    GC_ROOT(&o);
-    if (waits) sb_bytes(o, h_out[i]->ptr + h_off[i], waits);
-    sb_bytes(o, text->data + at, n);
-    h_out[i] = o;
-    h_off[i] = 0;
-    GC_UNROOT(2);
+    SB *o = h_out[i];
+    if (!o || h_off[i] > o->len / 2) { /* a new buffer with what still waits: the written part is let go */
+        o = sb_new();
+        GC_ROOT(&o);
+        if (waits) sb_bytes(o, h_out[i]->ptr + h_off[i], waits);
+        held_set_out(i, o);
+        h_off[i] = 0;
+        GC_UNROOT(1);
+    }
+    long cap = o->cap;
+    sb_bytes(o, text->data + at, n); /* appended in place: a publish no longer copies the whole queue */
+    h_bytes += o->cap - cap;
+    GC_UNROOT(1);
     return held_flush(i);
 }
 

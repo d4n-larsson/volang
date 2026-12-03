@@ -1,0 +1,23 @@
+# Bug sweep 2, finding 14: a Route built by hand with a max_body gets the upload as base64 text, never
+# the raw bytes as a str (which need not be UTF-8: upper() read past the string's end).
+import std.http;
+import std.web;
+import std.bytes;
+
+fn raw(n: int, r: http.Request, vars: map[str, str]) -> result[http.Response] {
+    let b = r.body;
+    var out = str(len(b)) + ":";
+    for c in chars(b) {
+        set out = out + str(len(c)) + ",";
+    }
+    set out = out + "|" + upper(b) + "|" + str(find(b, "x")) + "|" + slice(b, 0, 1);
+    return ok(new http.Response { status: 200, headers: new list[http.Header], body: out });
+}
+
+fn main() uses console {
+    let rt = new web.Route[int] { method: "PUT", pattern: "/u", segments: ["u"], run: raw, max_body: 100 };
+    let app = web.web_app([rt]);
+    let resp = web.handle_bytes(app, 0, web.bytes_request(web.request("PUT", "/u", ""), bytes.from_ints([97, 240, 159])));
+    print(str(resp.status));
+    print(bytes.to_hex(resp.body));
+}
