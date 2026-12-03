@@ -1,0 +1,62 @@
+# Bug sweep 2, finding 37: an effect argument bound from a function value in a record literal or a
+# variant case is the same type as the written one; `new Box { f: loud }` was not a `Box[uses console]`
+# ("Expected `Box[uses console]`, found `Box[uses console]`"), unless it went through a generic function.
+variant Op[E: effects] {
+    run {
+        f: fn() uses E;
+        n: int;
+    }
+    one(fn() uses E);
+    skip;
+}
+
+record Box[E: effects] {
+    f: fn() uses E;
+}
+
+fn loud() uses console {
+    print("loud");
+}
+
+fn exec(o: Op[uses console]) uses console {
+    match o {
+        case run(r) {
+            for _ in 0..r.n {
+                r.f();
+            }
+        }
+        case one(f) {
+            f();
+        }
+        case skip {
+        }
+    }
+}
+
+fn open(b: Box[uses console]) uses console {
+    b.f();
+}
+
+fn mk[E: effects](f: fn() uses E) -> Box[E] {
+    return new Box { f: f };
+}
+
+fn main() uses console {
+    exec(Op.run { f: loud, n: 2 });
+    let a = Op.run { f: loud, n: 1 };
+    exec(a);
+    let b = Op.one(loud);
+    exec(b);
+    let c = Op.one(fn() {
+        print("lambda");
+    });
+    exec(c);
+    let d = new Box { f: loud };
+    open(d);
+    open(mk(loud));
+    open(new Box { f: fn() {
+        loud();
+    } });
+    let e: list[Op[uses console]] = [a, b, c, Op.skip];
+    exec(e[1]);
+}

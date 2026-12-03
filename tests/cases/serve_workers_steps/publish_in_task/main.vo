@@ -1,0 +1,38 @@
+# Bug sweep 2, finding 33: publishing (or taking or holding the request's connection) from a
+# concurrent_map task is R0007: a task cannot reach the server. Under serve_workers it waited for
+# good (R0009 after 10 s); under serve it published to nothing.
+import std.http;
+import std.sse;
+
+fn tell(topic: str) -> int uses serve {
+    match sse.publish(topic, new sse.StreamEvent { name: "note", data: "hi", id: "" }) {
+        case ok(n) {
+            return n;
+        }
+        case err(_) {
+            return -1;
+        }
+    }
+}
+
+fn handle(r: http.Request) -> http.Response uses serve {
+    if r.path == "/live" {
+        return sse.subscribe(r, new sse.HeldOptions { headers: new list[http.Header], max_held: 0 }, ["a", "b"], new list[sse.StreamEvent]);
+    }
+    if r.path == "/tell" {
+        let counts = concurrent_map(["a", "b"], 2, tell);
+        return new http.Response { status: 200, headers: new list[http.Header], body: str(counts[0]) + " " + str(counts[1]) };
+    }
+    if r.path == "/tell1" {
+        return new http.Response { status: 200, headers: new list[http.Header], body: str(tell("a")) };
+    }
+    return new http.Response { status: 200, headers: new list[http.Header], body: "ok" };
+}
+
+fn setup() -> result[int] {
+    return ok(0);
+}
+
+fn main() -> result[void] uses serve("{vport}") {
+    return http.serve_workers("{vport}", 2, setup, fn(n, r) => handle(r));
+}

@@ -164,6 +164,19 @@ fn no_bytes() -> bytes {
     return bytes.from_text("");
 }
 
+fn clock_ms() -> int {
+    # The monotonic clock in ms, for a call's own deadline over several waits (0 in a replay, which does
+    # not wait). Each wait used to start afresh, so a ping every half second held a call for good.
+    match parse_int(__raw_text(__ws(4, no_bytes(), no_bytes()))) {
+        case ok(n) {
+            return n;
+        }
+        case err(_) {
+            return 0;
+        }
+    }
+}
+
 fn wait_of(timeout_ms: int) -> int {
     if timeout_ms == 0 {
         return 600000;
@@ -366,9 +379,14 @@ export fn close_socket[E: effects](s: Socket[uses E], code: int, reason: str) ->
 }
 
 fn await_close[E: effects](s: Socket[uses E]) uses E {
-    # Reads until the other side's close arrives, nothing comes for 5 seconds, or the connection ends.
+    # Reads until the other side's close arrives, 5 seconds have passed, or the connection ends.
+    let start = clock_ms();
     for _ in 0..10000 {
-        match read_frame(s, close_wait_ms) {
+        let left = close_wait_ms - (clock_ms() - start);
+        if left <= 0 {
+            return;
+        }
+        match read_frame(s, left) {
             case ok(f) {
                 if f.opcode == 8 {
                     return;
@@ -561,8 +579,17 @@ export fn receive_message[E: effects](s: Socket[uses E], timeout_ms: int) -> res
     if s.scripted {
         return scripted_next(s);
     }
+    let start = clock_ms();
     while true {
-        match read_frame(s, wait_of(timeout_ms)) {
+        var wait = wait_of(timeout_ms);
+        if timeout_ms > 0 {
+            # one limit for the call: pings and pongs from the other side do not start it again
+            set wait = timeout_ms - (clock_ms() - start);
+            if wait <= 0 {
+                return err(WsError.nothing_in_time);
+            }
+        }
+        match read_frame(s, wait) {
             case ok(f) {
                 match try handle_frame(s, f) {
                     case some(m) {

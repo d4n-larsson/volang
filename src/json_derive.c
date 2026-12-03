@@ -14,7 +14,10 @@
  * HTML form came with the query's (std.web's bind), and a `bool` field is false when absent, true for
  * `on`.
  * mode bit 8: a database row (std.json's from_row): in the top-level record's fields a `bool` takes the
- * integers 0 and 1, and a std.option `Option[T]` takes null as `none` and any other value as `some` of it. */
+ * integers 0 and 1, and a std.option `Option[T]` takes null as `none` and any other value as `some` of it.
+ * A BLOB column comes as an array of one text, its base64 (std.sqlite's row_as): a `bytes` field takes it, a
+ * `str` field does not. mode bit 16 (row_as): a `bytes` field takes only that, not a text (bug sweep 2,
+ * finding 36: a BLOB filled a `str` field with base64, and base64 TEXT a `bytes` field). */
 #include "vo.h"
 
 enum { J_NULL, J_BOOL, J_INT, J_NUM, J_TEXT, J_ARRAY, J_OBJECT }; /* std.json's Json cases, in order */
@@ -532,6 +535,14 @@ static void check_limits(Node *field, Type *ft, long v)
 
 static long from_j(long j, Type *t, long depth, int text_ok, int *ok);
 
+/* 1 when the Json value is a row's BLOB: an array of one text. */
+static int row_blob(Variant *jj)
+{
+    if ((long)(uint32_t)jj->tag != J_ARRAY) return 0;
+    List *l = jj->pay.p;
+    return l->len == 1 && (long)(uint32_t)((Variant *)l->data[0].i)->tag == J_TEXT;
+}
+
 /* A JSON text for a scalar field (mode bit 1): converted, or a problem. */
 static long from_text(Str *s, Type *t, int *ok)
 {
@@ -706,9 +717,17 @@ static long from_j(long j, Type *t, long depth, int text_ok, int *ok)
         break;
     case TY_STR:
         if (tag == J_TEXT) r = jj->pay.i;
+        else if ((text_ok & 2) && row_blob(jj)) prob(0, "wrong_type", "expected TEXT, got a BLOB", 0, 0, 0, 0), *ok = 0;
         else wrong(t, tag), *ok = 0;
         break;
     case TY_BYTES:
+        if ((text_ok & 2) && row_blob(jj)) {
+            jj = (Variant *)((List *)jj->pay.p)->data[0].i; /* the BLOB's base64 */
+            tag = J_TEXT;
+        } else if ((text_ok & 2) && (jd_mode & 16) && tag == J_TEXT) {
+            prob(0, "wrong_type", "expected a BLOB, got TEXT", 0, 0, 0, 0), *ok = 0;
+            break;
+        }
         if (tag != J_TEXT) {
             wrong(t, tag), *ok = 0;
         } else {

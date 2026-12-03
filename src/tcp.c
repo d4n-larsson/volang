@@ -360,23 +360,28 @@ static Variant *read_until(Entry *e, Str *d)
 static Variant *send_all(Entry *e, Str *data)
 {
     Str *name = label_of(e);
+    GC_ROOT(&name); /* (the replay's redaction allocates: bug sweep 2, finding 28) */
+    GC_ROOT(&data);
+    Variant *r = 0;
     if (rcd_mode == 2) {
         if (rt_testing()) { /* spec 054: a test's recording holds every send, compared with what is sent now */
             Event *ev = rp_take(EVK_TCP_SEND, name);
-            if (ev->result != EVR_OK) return make_result(1, (long)ev->value.s);
-            if (!str_eq(ev->value.s, rt_redact_sent(data))) rp_mismatch_sent(name, 0);
-            return make_result(0, (long)str_new("", 0));
-        }
-        if (e->taken) { /* spec 063: a handler's sends are all recorded (a stream only sends), taken in order */
+            if (ev->result != EVR_OK) {
+                r = make_result(1, (long)ev->value.s);
+            } else {
+                if (!str_eq(ev->value.s, rt_redact_sent(data))) rp_mismatch_sent(name, 0);
+                r = make_result(0, (long)str_new("", 0));
+            }
+        } else if (e->taken) { /* spec 063: a handler's sends are all recorded (a stream only sends), taken in order */
             Event *ev = rp_take(EVK_TCP_SEND, name);
-            return ev->result != EVR_OK ? make_result(1, (long)ev->value.s) : make_result(0, (long)str_new("", 0));
+            r = ev->result != EVR_OK ? make_result(1, (long)ev->value.s) : make_result(0, (long)str_new("", 0));
+        } else {
+            Event *ev = rp_peek(EVK_TCP_SEND, name);
+            r = ev ? make_result(1, (long)ev->value.s) : make_result(0, (long)str_new("", 0));
         }
-        Event *ev = rp_peek(EVK_TCP_SEND, name);
-        return ev ? make_result(1, (long)ev->value.s) : make_result(0, (long)str_new("", 0));
+        GC_UNROOT(2);
+        return r;
     }
-    GC_ROOT(&name);
-    GC_ROOT(&data);
-    Variant *r = 0;
     if (net_wake_check()) { /* spec 063: the server is stopping (only while a handler holds a conversation) */
         r = fail("other", "the server is stopping");
     } else if (e->eof) {

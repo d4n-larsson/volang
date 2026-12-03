@@ -851,6 +851,7 @@ export fn subscribe(
 # waits for no client. 0 when no stream holds the topic, when no server runs, or when it is stopping.
 # Events one process publishes to a topic arrive in that order. Under `vo test`, outside a server, the
 # publish is remembered for published, and the number is that of the test's subscribes naming the topic.
+# Not from inside concurrent_map (R0007): a task cannot reach the server.
 #     publish("user:7", new StreamEvent { name: "", data: "hi", id: "" }) == ok(0) is true
 #     publish("", new StreamEvent { name: "", data: "hi", id: "" }) == err(StreamError.invalid("a topic is 1 to 200 bytes")) is true
 export fn publish(topic: str, e: StreamEvent) -> result[int, StreamError] uses serve {

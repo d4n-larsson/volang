@@ -892,8 +892,19 @@ void sv_take_back(long conn, long fd)
  * "busy" (the bound is reached), "no connection" (outside a serving handler, or taken already), "bytes
  * after the request", "too many connections". Recorded as a serve_take event; a replay takes no
  * descriptor. */
+/* R0007 in a concurrent_map task: the request's connection and the server's streams are the handler's
+ * process's. A task asked the server through a pipe that was not the server's, and waited for good
+ * (serve_workers), or published to nothing (serve) (bug sweep 2, finding 33). */
+static void sv_not_in_task(void)
+{
+    if (task_depth > task_top_depth)
+        rt_raise_c("R0007", "Taking the request's connection, holding it as a stream and publishing are the handler's "
+                            "own: do them outside concurrent_map.", (Node *)cur_node);
+}
+
 Variant *rt_serve_take(long kind, long max_open)
 {
+    sv_not_in_task();
     Str *name = str_from_cstr("request");
     GC_ROOT(&name);
     Variant *r;
@@ -1028,6 +1039,7 @@ int sv_hold_fd(long fd, Str *spec, Str *first, char **why)
  * a replay holds nothing and gives the recorded answers. */
 Variant *rt_serve_hold(long op, Str *a, Str *b)
 {
+    if (op == 1 || op == 2) sv_not_in_task();
     GC_ROOT(&a);
     GC_ROOT(&b);
     Variant *r = 0;

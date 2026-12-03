@@ -3,8 +3,8 @@ sqlite_vacuum_into.vo:9:17: runtime error[R0010]: file.write("copy.db") is not a
      |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 trace:
   at exec (sqlite_vacuum_into.vo:9:17)
-      db: Database[uses file.read] = new Database[uses file.read] { id: 0 }, st: Statement = new Statement { text: "vacuum into 'copy.db'" }, params: list[Value] = []
+      db: Database[uses file.read] = new Database[uses file.read] { id: 64 }, st: Statement = new Statement { text: "vacuum into 'copy.db'" }, params: list[Value] = []
   at snoop (sqlite_vacuum_into.vo:9:17)
-      db: Database[uses file.read] = new Database[uses file.read] { id: 0 }, none: list[Value] = []
+      db: Database[uses file.read] = new Database[uses file.read] { id: 64 }, none: list[Value] = []
   at main (sqlite_vacuum_into.vo:18:12)
       db: Database[uses file.read, file.write] = new Database[uses file.read, file.write] { id: 0 }

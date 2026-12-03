@@ -1,0 +1,27 @@
+# Bug sweep 2, finding 35: a closed Database names no connection (R0007), also after another database
+# took its place; it used to run on that one. A database's first id stays as it was.
+import std.sqlite;
+
+fn main() uses console {
+    let none = new list[sqlite.Value];
+    let a = sqlite.open_memory();
+    sqlite.close(a);
+    let b = sqlite.open_memory();
+    print("a " + str(a.id) + ", b " + str(b.id));
+    match sqlite.exec(b, sqlite.sql("create table t (x)"), none) {
+        case ok(_) {
+            print("b works");
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+    match sqlite.exec(a, sqlite.sql("insert into t values (1)"), none) {
+        case ok(_) {
+            print("a ran on b");
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}

@@ -1,0 +1,8 @@
+closed_handle.vo:19:11: runtime error[R0007]: No open database with this id: it was closed, or built by hand.
+  19 |     match sqlite.exec(a, sqlite.sql("insert into t values (1)"), none) {
+     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at exec (closed_handle.vo:19:11)
+      db: Database = new Database { id: 0 }, st: Statement = new Statement { text: "insert into t values (1)" }, params: list[Value] = []
+  at main (closed_handle.vo:19:11)
+      none: list[Value] = [], a: Database = new Database { id: 0 }, b: Database = new Database { id: 64 }

@@ -1,0 +1,10 @@
+$ vo test --record rec main.vo
+PASS runs echo (0ms, recorded)
+1 passed, 0 failed
+--- stderr
+--- exit 0
+$ vo test --replay rec main.vo
+PASS runs echo (0ms, replayed)
+1 passed, 0 failed
+--- stderr
+--- exit 0

@@ -4,7 +4,9 @@
  *              are (io_entropy) but without the entropy effect: they mask frames and make the handshake
  *              key, never reach the program and change nothing it sees (as TLS's own randomness);
  *   2: a XOR the 4-byte key b, repeated (masking and unmasking are the same);
- *   3: the 20-byte SHA-1 of a (the handshake's Sec-WebSocket-Accept; RFC 6455 section 4.2.2). */
+ *   3: the 20-byte SHA-1 of a (the handshake's Sec-WebSocket-Accept; RFC 6455 section 4.2.2);
+ *   4: the monotonic clock in ms, as decimal text: a call's own deadline over several waits (bug sweep 2,
+ *      finding 32), never a value the program sees; 0 in a replay, which does not wait. */
 #include "vo.h"
 
 Str *rt_ws(long op, Str *a, Str *b, Node *call)
@@ -32,5 +34,6 @@ Str *rt_ws(long op, Str *a, Str *b, Node *call)
         sha1_end(&c, digest);
         return str_new(digest, 20);
     }
+    if (op == 4) return int_to_str(rcd_mode == 2 ? 0 : sys_clock_ms());
     rt_raise("R0007", str_from_cstr("__ws: no such operation."), std_user_call(call));
 }

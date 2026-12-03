@@ -1,0 +1,14 @@
+$ vo test --replay rec main.vo
+PASS reads a variable (0ms, replayed)
+  note: the program changed since this test was recorded
+ERROR talks (0ms, replayed)
+  note: 1 recorded input was not used: bytes received from 127.0.0.1:29481
+  std/tcp.vo:212:25: runtime error[R0014]: The test sends other bytes to `127.0.0.1:29481` than its recording has: correct `rec/main/talks.jsonl`, which was written by hand (it has no `fingerprint`).
+    at write_all (std/tcp.vo:212:25)
+        c: Conn[uses net] = new Conn[uses net] { id: 256, peer: "127.0.0.1:29481" }, data: bytes = <83 bytes: 474554202f6368617420485454502f312e310d0a486f73743a20780d0a417574...>, timeout_ms: int = 2000
+    at talk (main.vo:25:19)
+        port: int = 29481, c: Conn[uses net] = new Conn[uses net] { id: 256, peer: "127.0.0.1:29481" }
+    at test "talks" (main.vo:53:15)
+1 passed, 0 failed, 1 errored
+--- stderr
+--- exit 1

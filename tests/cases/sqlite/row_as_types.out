@@ -1,0 +1,3 @@
+ok n 00ff
+err name: expected TEXT, got a BLOB; key: expected a BLOB, got TEXT
+err name: the row has two columns of this name

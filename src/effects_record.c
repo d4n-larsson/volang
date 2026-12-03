@@ -245,30 +245,66 @@ EffSet *rec_parse_set(char *p, long n, void *match)
     }
 }
 
-/* One record line [start, end): an entry, or 0 when it cannot be read. */
+/* Where the quoted name of a test, property or example (`test "NAME"`) starting at i ends (after its
+ * closing quote), or -1 when the name at i is not one (a function's). */
+static long rec_quoted_end(char *text, long i, long end)
+{
+    static const char *const kinds[] = {"test \"", "prop \"", "example \"", 0};
+    for (int k = 0; kinds[k]; k++) {
+        long n = cstr_len((char *)kinds[k]);
+        if (end - i < n || !mem_eq(text + i, (char *)kinds[k], n)) continue;
+        for (long j = i + n; j < end; j++) {
+            if (text[j] == '\\') j++;
+            else if (text[j] == '"') return j + 1;
+        }
+        return -1;
+    }
+    return -1;
+}
+
+/* The name as written in vo.effects [i, e): a quoted name with its escapes undone. */
+static Str *rec_name_text(char *text, long i, long e)
+{
+    if (rec_quoted_end(text, i, e) != e) return str_new(text + i, e - i);
+    SB *sb = sb_new();
+    for (long j = i; j < e; j++) {
+        if (text[j] == '\\' && j + 1 < e - 1) {
+            j++;
+            sb_byte(sb, text[j] == 'n' ? '\n' : text[j] == 'r' ? '\r' : text[j]);
+        } else {
+            sb_byte(sb, text[j]);
+        }
+    }
+    return sb_finish(sb);
+}
+
+/* One record line [start, end): an entry, or 0 when it cannot be read. A test's name is quoted and may
+ * hold " uses " (bug sweep 2, finding 31: the first one was taken as the clause's start). */
 static Rec *rec_parse_line(char *text, long start, long end, Vec *program)
 {
     long colon = start; /* ':' ends the path */
     while (colon < end && text[colon] != ':') colon++;
     if (colon >= end) return 0;
-    long name_end;
+    long name_end = rec_quoted_end(text, colon + 1, end); /* -1: a function's name, without spaces */
     EffSet *set;
-    if (end - start >= 5 && mem_eq(text + end - 5, " pure", 5)) {
-        name_end = end - 5;
+    if (name_end >= 0 ? end - name_end == 5 && mem_eq(text + name_end, " pure", 5)
+                      : end - start >= 5 && mem_eq(text + end - 5, " pure", 5)) {
+        if (name_end < 0) name_end = end - 5;
         set = es_new(0);
     } else {
-        long u = colon + 1; /* " uses " after the name */
+        long u = name_end >= 0 ? name_end : colon + 1; /* " uses " after the name */
         for (;; u++) {
             if (u + 6 > end) return 0;
             if (mem_eq(text + u, " uses ", 6)) break;
+            if (name_end >= 0) return 0; /* (right after a quoted name) */
         }
         name_end = u;
-        Rec *probe = rec_entry(str_new(text + start, colon - start), str_new(text + colon + 1, u - colon - 1), 0);
+        Rec *probe = rec_entry(str_new(text + start, colon - start), rec_name_text(text, colon + 1, u), 0);
         set = rec_parse_set(text + u + 6, end - (u + 6), program ? rec_lookup(program, probe) : 0);
         if (!set) return 0;
     }
     Str *path = str_new(text + start, colon - start);
-    Str *name = str_new(text + colon + 1, name_end - colon - 1);
+    Str *name = rec_name_text(text, colon + 1, name_end);
     return rec_entry(path, name, set);
 }
 
@@ -477,7 +513,24 @@ void rec_line(SB *sb, void *entry)
     Rec *e = entry;
     sb_str(sb, e->path);
     sb_byte(sb, ':');
-    sb_str(sb, e->name);
+    Str *nm = e->name; /* a quoted name: its \\, ", line breaks escaped, so the line reads back */
+    long q = 0;
+    while (q < nm->len && nm->data[q] != '"') q++;
+    if (q + 1 < nm->len && nm->data[nm->len - 1] == '"') {
+        sb_bytes(sb, nm->data, q + 1);
+        for (long j = q + 1; j < nm->len - 1; j++) {
+            char c = nm->data[j];
+            if (c == '\\' || c == '"') sb_byte(sb, '\\');
+            if (c == '\n' || c == '\r') {
+                sb_byte(sb, '\\');
+                c = c == '\n' ? 'n' : 'r';
+            }
+            sb_byte(sb, c);
+        }
+        sb_byte(sb, '"');
+    } else {
+        sb_str(sb, nm);
+    }
     rec_uses_text(sb, e->set);
     sb_byte(sb, '\n');
 }

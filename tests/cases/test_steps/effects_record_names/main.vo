@@ -1,0 +1,19 @@
+# Bug sweep 2, finding 31: vo.effects keeps a test's name quoted with its \, ", line breaks escaped, and
+# reads it back: a name holding " uses " or a line break made a vo.effects that vo check rejected (E0510).
+fn main() uses console {
+    print("hi");
+}
+
+test "every handler uses console once" uses console {
+    print("x");
+    expect(1 + 1 == 2);
+}
+
+test "two\nlines, a \"quote\" and a \\ back" uses console {
+    print("y");
+    expect(true);
+}
+
+test "is pure" {
+    expect(1 == 1);
+}

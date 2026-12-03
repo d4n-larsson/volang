@@ -758,7 +758,18 @@ static Variant *io_exchange(Str *host, long port, Str *request, int tls)
         GC_ROOT(&f.body);
         GC_ROOT(&f.out);
         Str *raw = r->pay.s;
-        long st = http_frame(&f, raw->data, raw->len, 1, 1);
+        long skip = 0; /* interim responses (100 Continue, 103 Early Hints: a head, no body) come before the
+                          answer; it was framed as the answer (bug sweep 2, finding 34) */
+        for (;;) {
+            char *p = raw->data + skip;
+            long n = raw->len - skip;
+            if (n < 13 || !mem_eq(p, "HTTP/1.", 7) || p[9] != '1' || mem_eq(p + 9, "101", 3)) break;
+            long e = 0;
+            while (e + 3 < n && !mem_eq(p + e, "\r\n\r\n", 4)) e++;
+            if (e + 3 >= n) break;
+            skip += e + 4;
+        }
+        long st = http_frame(&f, raw->data + skip, raw->len - skip, 1, 1);
         if (st > 0) {
             r = make_result(0, (long)f.out);
         } else {
@@ -1138,6 +1149,10 @@ void rp_line(char *p, char *end)
     rf_sent = 0;
     rf_dir = 0;
     p = rp_ws(p, end);
+    rf_fprint = 0; /* the header's own fields: a header without them must not keep the previous test's (bug */
+    rf_seed = 0;   /* sweep 2, finding 30: a hand-written recording got the last test's fingerprint) */
+    rf_clock = -1;
+    rf_args = 0;
     if (p >= end || *p != '{') rp_bad();
     p++;
     for (;;) {
@@ -1261,6 +1276,7 @@ void rp_read(char *text, long len)
                 rf_line = kind == EVK_SQL ? str_new(p, le - p) : 0;
                 Event *e = alloc(EV_SIZE);
                 e->kind = kind;
+                GC_ROOT(&e); /* (join_args allocates: bug sweep 2, finding 29) */
                 e->name = rf_name;
                 e->result = rp_result_of(rf_result);
                 e->value.s = rf_value;
@@ -1282,6 +1298,7 @@ void rp_read(char *text, long len)
                 rp_check_event(e); /* the fields its kind needs (T0008 otherwise) */
                 vec_push(rp_events, e);
             }
+                GC_UNROOT(1);
             records++;
         }
         p = le + 1;
@@ -1815,7 +1832,6 @@ void rt_end(long failed, long timed_out)
             if (slash > 1) mkdir_p(str_new(rt_path->data, slash - 1));
             sys_rename(rt_tmp->data, rt_path->data);
         }
-        if (err && wrote) out_unwritable(rt_path->data);
     } else if (rcd_mode == 2 && rt_id) {
         rcd_mode = 0;
         if (rt_missing) rt_mode = 0; /* no recording, and it asked for nothing: it ran as always */

@@ -1321,6 +1321,18 @@ fn chat[E: effects](s: Socket[uses E]) -> result[void] uses E {
     return map_err(send_text(s, "protocol " + s.protocol), word);
 }
 
+fn wait_once(s: Socket[uses serve]) -> result[void] uses serve, console {
+    match receive_message(s, 1000) {
+        case ok(_) {
+            print("/wait1 message");
+        }
+        case err(e) {
+            print("/wait1 " + word(e));
+        }
+    }
+    return ok();
+}
+
 fn crash(s: Socket[uses serve]) -> result[void] uses serve {
     try map_err(send_text(s, "about to fail"), word);
     let zero = len(s.parts);
@@ -1338,6 +1350,9 @@ fn handle(r: Request) -> Response uses serve, console {
     }
     if path == "/chat" {
         return ws_accept(r, options(new list[str], ["v2.chat", "chat"]), chat);
+    }
+    if path == "/wait1" {
+        return ws_accept(r, options(new list[str], new list[str]), wait_once);
     }
     if path == "/origin" {
         return ws_accept(r, options(["https://app.example"], new list[str]), chat);
@@ -1424,6 +1439,7 @@ def group_accept(d):
     try:
         accept_handshakes(d, srv)
         accept_echo(d, srv)
+        accept_pinged_wait(srv)
         for k, (n, raw, w, c) in enumerate(table):
             status, rh, conn = handshake(srv.port, f"/h/{k}")
             if not conn:
@@ -1500,6 +1516,38 @@ def accept_echo(d, srv):
     conn.send(8, ws_peer.close_payload(1000))
     seen = conn.messages()
     lines(f"accept/{n} messages echoed to the Python client, then a close", (bad, close_code(seen)), (0, 1000))
+
+
+def accept_pinged_wait(srv):
+    # Bug sweep 2, finding 32: receive_message(s, 1000) has one limit for the call. A client pinging every
+    # 0.3 s used to restart the wait each time, so the handler never returned while the pings came.
+    status, rh, conn = handshake(srv.port, "/wait1")
+    if not conn:
+        case("accept/pings do not extend receive_message's limit: handshake", False, str(status))
+        return
+    stop = threading.Event()
+
+    def ping():
+        while not stop.is_set():
+            _quiet(conn.send, 9, b"")
+            time.sleep(0.3)
+
+    threading.Thread(target=ping, daemon=True).start()
+    t0 = time.time()
+    closed = None
+    conn.sock.settimeout(8)
+    try:
+        while time.time() - t0 < 8:  # (the pongs to the pings keep the socket busy: a deadline of its own)
+            fin, op, payload, masked = conn.read()
+            if op == 8:
+                closed = time.time() - t0
+                break
+    except (EOFError, OSError):
+        pass
+    stop.set()
+    _quiet(conn.send, 8, ws_peer.close_payload(1000))
+    conn.sock.close()
+    case("accept/pings do not extend receive_message's limit", closed is not None and closed < 3, f"closed after {closed}")
 
 
 # ---- the bound and stopping ----

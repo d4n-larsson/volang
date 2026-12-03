@@ -1,0 +1,24 @@
+$ vo effects --update main.vo
++ main.vo:main: console
++ main.vo:test "every handler uses console once": console
++ main.vo:test "two
+lines, a "quote" and a \ back": console
+main.vo:14:5: warning[W0603]: This check always has the same outcome: it does not depend on the program.
+  14 |     expect(true);
+     |     ^^^^^^^^^^^^
+main.vo:18:5: warning[W0603]: This check always has the same outcome: it does not depend on the program.
+  18 |     expect(1 == 1);
+     |     ^^^^^^^^^^^^^^
+0 errors, 2 warnings
+--- stderr
+--- exit 0
+$ vo check main.vo
+main.vo:14:5: warning[W0603]: This check always has the same outcome: it does not depend on the program.
+  14 |     expect(true);
+     |     ^^^^^^^^^^^^
+main.vo:18:5: warning[W0603]: This check always has the same outcome: it does not depend on the program.
+  18 |     expect(1 == 1);
+     |     ^^^^^^^^^^^^^^
+0 errors, 2 warnings
+--- stderr
+--- exit 0

@@ -166,6 +166,22 @@ Str *ty_param_name(Type *param)
 Type *ty_instance(int kind, Node *decl, Vec *args)
 {
     GC_ROOT(&args);
+    for (long k = 0; k < args->n; k++) {
+        /* an effect argument of a type holds its effects as "in some scope", as a written one does
+           (resolve_instance): one bound from a function value's own set is then the same type. Here, so
+           every instance has it: record literals and cases built theirs from the raw bindings, and
+           `Box[uses console]` was not `Box[uses console]` (bug sweep 2, finding 37) */
+        Type *a = vec_get(args, k);
+        if (!a || a->kind != TY_EFFSET || !(a->decl.es->mask || vec_len(a->decl.es->scopes))) continue;
+        EffSet *es = a->decl.es;
+        perm_begin();
+        EffSet *r = es_new(0);
+        r->any = es->any | es->mask;
+        for (long m = 0; m < vec_len(es->scopes); m++) r->any |= (unsigned long)((EffScope *)vec_get(es->scopes, m))->bit;
+        r->evars = es->evars;
+        perm_end();
+        args->data[k].t = ty_make(TY_EFFSET, 0, 0, r);
+    }
     if (!inst_tab) inst_tab = vec_new();
     Type *t;
     for (long i = 0; i < inst_tab->n; i++) {
@@ -310,23 +326,7 @@ Type *ty_subst(Type *t, Node *owner, Vec *args)
     case TY_VARIANT: {
         if (!t->b.v) return t;
         GC_ROOT(&t);
-        Vec *sub = ty_subst_vec(t->b.v, owner, args);
-        GC_ROOT(&sub);
-        for (long k = 0; k < sub->n; k++) {
-            /* an effect argument of a type holds its effects as "in some scope", as a written one does
-               (resolve_instance): one bound from a function value's own set is then the same type */
-            Type *a = vec_get(sub, k);
-            if (a->kind != TY_EFFSET || !(a->decl.es->mask || vec_len(a->decl.es->scopes))) continue;
-            EffSet *es = a->decl.es;
-            perm_begin();
-            EffSet *r = es_new(0);
-            r->any = es->any | es->mask;
-            for (long m = 0; m < vec_len(es->scopes); m++) r->any |= (unsigned long)((EffScope *)vec_get(es->scopes, m))->bit;
-            r->evars = es->evars;
-            perm_end();
-            sub->data[k].t = ty_make(TY_EFFSET, 0, 0, r);
-        }
-        GC_UNROOT(1);
+        Vec *sub = ty_subst_vec(t->b.v, owner, args); /* (ty_instance gives effect arguments their form) */
         Type *i = ty_instance((int)t->kind, t->decl.n, sub);
         GC_UNROOT(1);
         return i;

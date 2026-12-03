@@ -1,0 +1,31 @@
+# Bug sweep 2, finding 36: row_as takes a BLOB only for a `bytes` field and TEXT only for a `str` field,
+# and a column name given twice is a problem. A BLOB filled a `str` field with its base64, base64 TEXT
+# filled a `bytes` field, and of two columns of one name the last was taken.
+import std.sqlite;
+import std.bytes;
+
+record R {
+    name: str;
+    key: bytes;
+}
+
+fn show(got: result[list[R]]) uses console {
+    match got {
+        case ok(rows) {
+            for r in rows {
+                print("ok " + r.name + " " + bytes.to_hex(r.key));
+            }
+        }
+        case err(e) {
+            print("err " + e);
+        }
+    }
+}
+
+fn main() uses console {
+    let db = sqlite.open_memory();
+    let none = new list[sqlite.Value];
+    show(sqlite.query_as(db, sqlite.sql("select 'n' as name, x'00ff' as key"), none));
+    show(sqlite.query_as(db, sqlite.sql("select x'6869' as name, 'aGk=' as key"), none));
+    show(sqlite.query_as(db, sqlite.sql("select 'a' as name, 'b' as name, x'00' as key"), none));
+}

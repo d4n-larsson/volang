@@ -1,0 +1,54 @@
+# Bug sweep 2, findings 28 and 30. A hand-written recording (no fingerprint) read after a recorded one
+# kept the previous test's fingerprint: the replay said "the program changed" and advised re-recording,
+# which would overwrite the hand-written file. And a send that differs from the recording reported R0014
+# with a collected name under the stress build (R0006 with an absurd size).
+import std.tcp;
+import std.bytes;
+
+fn main() {
+}
+
+fn home() -> str uses env {
+    match env("VO_CASE") {
+        case ok(v) {
+            return v;
+        }
+        case err(_) {
+            return "";
+        }
+    }
+}
+
+fn talk(port: int) -> str uses net {
+    match tcp.connect("127.0.0.1", port, 2000) {
+        case ok(c) {
+            match tcp.write_all(c, bytes.from_text("GET /chat HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer tok-SECRET\r\nX-Key: k-SECRET2\r\n\r\n"), 2000) {
+                case ok() {
+                }
+                case err(e) {
+                    return "write: " + tcp.tcp_error_text(e);
+                }
+            }
+            match tcp.read(c, 100, 2000) {
+                case ok(b) {
+                    tcp.close_conn(c);
+                    return "got " + str(len(b));
+                }
+                case err(e) {
+                    return "read: " + tcp.tcp_error_text(e);
+                }
+            }
+        }
+        case err(e) {
+            return "connect: " + tcp.tcp_error_text(e);
+        }
+    }
+}
+
+test "reads a variable" uses env {
+    expect_eq(home(), "x");
+}
+
+test "talks" uses net {
+    expect_eq(talk(29481), "got 5");
+}

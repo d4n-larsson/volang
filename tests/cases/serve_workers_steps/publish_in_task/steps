@@ -1,0 +1,6 @@
+start vo run main.vo
+request GET /tell1
+request GET /tell
+request GET /tell1
+signal TERM
+no-children

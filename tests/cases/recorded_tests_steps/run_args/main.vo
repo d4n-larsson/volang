@@ -1,0 +1,25 @@
+# Bug sweep 2, finding 29: a recorded run's arguments are joined while its event is read; the event
+# was not rooted then, and under the stress build the replay said the recording was not complete.
+import std.process;
+
+fn main() {
+}
+
+test "runs echo" uses process("echo") {
+    match process.run("echo", ["hello", "world", "a long argument to make it allocate more"]) {
+        case ok(o) {
+            expect_eq(o.stdout, "hello world a long argument to make it allocate more\n");
+        }
+        case err(e) {
+            expect_eq(e, "");
+        }
+    }
+    match process.run("echo", ["two"]) {
+        case ok(o) {
+            expect_eq(o.stdout, "two\n");
+        }
+        case err(e) {
+            expect_eq(e, "");
+        }
+    }
+}

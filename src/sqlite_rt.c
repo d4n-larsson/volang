@@ -41,6 +41,18 @@ typedef struct {
 #define REPLAYED ((sqlite3 *)1) /* a connection vo replay answers for: SQLite never sees it */
 
 static Slot slots[MAX_DBS];
+/* A database's id is its slot plus MAX_DBS times the slot's generation, which goes up when it is closed: a
+ * closed Database then names no connection, where it named whichever database reused the slot (bug sweep
+ * 2, finding 35). The first opening of a slot keeps the id it always had (recordings hold ids); when a
+ * test ends with no database open, the generations start again, so a test's ids do not depend on the
+ * tests before it. */
+static long slot_gen[MAX_DBS];
+
+static long slot_index(long id)
+{
+    long i = id >= 0 ? id % MAX_DBS : -1;
+    return i >= 0 && id / MAX_DBS == slot_gen[i] ? i : -1;
+}
 static long tx_count; /* transactions begun so far */
 static long serial_next;
 static int started, timed_out;
@@ -350,7 +362,8 @@ static long my_pid(void)
 
 static Slot *slot_of(long id, Node *call)
 {
-    Slot *s = id >= 0 && id < MAX_DBS ? &slots[id] : 0;
+    long i = slot_index(id);
+    Slot *s = i >= 0 ? &slots[i] : 0;
     if (!s || !s->db)
         rt_raise("R0007", str_from_cstr("No open database with this id: it was closed, or built by hand."), std_user_call(call));
     if (s->pid != my_pid()) rt_raise("R0007", str_from_cstr("Open the database inside the task."), std_user_call(call));
@@ -377,6 +390,7 @@ static void close_slot(Slot *s)
     if (s->db != REPLAYED) sqlite3_close_v2(s->db);
     s->db = 0;
     s->path = 0;
+    slot_gen[s - slots]++;
 }
 
 static Str *event_ident(const char *op, long id, Str *path, Str *text, List *params);
@@ -407,7 +421,7 @@ static Variant *open_db(Str *path, long mode, long id, Node *call)
         return err_result(e);
     }
     slots[id].db = db;
-    return make_result(0, id);
+    return make_result(0, id + MAX_DBS * slot_gen[id]);
 }
 
 /* __sql_open(path, mode): mode 0 read-write (creates), 1 read-only, 2 in memory; ok(id) or err */
@@ -447,7 +461,7 @@ Variant *sql_prim_open(Str *path, long mode, Node *call)
         if (mode == 2) rt_raise("R0007", r->pay.s, std_user_call(call));
         return r;
     }
-    if (r->pay.i != id) rp_bad(); /* replayed: the connection this run would get */
+    if (r->pay.i != id + MAX_DBS * slot_gen[id]) rp_bad(); /* replayed: the connection this run would get */
     Slot *s = &slots[id];
     if (!s->db) s->db = REPLAYED;
     s->pid = my_pid();
@@ -463,7 +477,8 @@ Variant *sql_prim_open(Str *path, long mode, Node *call)
 /* __sql_close(id) */
 void sql_prim_close(long id, Node *call)
 {
-    Slot *s = id >= 0 && id < MAX_DBS ? &slots[id] : 0;
+    long i = slot_index(id);
+    Slot *s = i >= 0 ? &slots[i] : 0;
     if (!s || !s->db || s->pid != my_pid()) slot_of(id, call); /* raises; closing needs no effect */
     Str *ident = rcd_mode ? event_ident("close", id, 0, 0, 0) : 0;
     GC_ROOT(&ident);
@@ -480,6 +495,10 @@ void sql_close_since(long serial)
     long pid = started ? my_pid() : 0;
     for (long i = 0; i < MAX_DBS; i++)
         if (slots[i].db && slots[i].serial >= serial && slots[i].pid == pid) close_slot(&slots[i]);
+    int open = 0;
+    for (long i = 0; i < MAX_DBS; i++) open |= slots[i].db != 0;
+    if (!open)
+        for (long i = 0; i < MAX_DBS; i++) slot_gen[i] = 0;
 }
 
 long sql_serial(void)

@@ -1,0 +1,3 @@
+vo effects --update main.vo
+keep vo.effects
+vo check main.vo
