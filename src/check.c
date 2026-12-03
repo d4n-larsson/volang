@@ -1141,6 +1141,11 @@ void check_arm(Node *arm, Type *scrutinee, long *seen)
     Sym *saved = ck_scope;
     arm->d.i = -1;
     int silent = ty_bad(scrutinee); /* bind the name without checks (no cascade) */
+    if (!silent && arm->a.n && arm->a.n->kind != N_NAME) { /* spec 060's `case 0`, `case "red"`: int and str only */
+        ck_err("E0201", arm->a.n, msg("`$1` is a value, not a case of `$2`: values are matched on an `int` or a `str`.",
+                                      src_text(arm->a.n), ty_name(scrutinee), 0));
+        silent = 1; /* (bug sweep 2, finding 6: the value was read as a case name) */
+    }
     if (!silent && arm->a.n) {
         Node *cn = arm->a.n;
         long idx = case_index(scrutinee, cn->a.s);

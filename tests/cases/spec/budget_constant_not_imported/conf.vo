@@ -1,0 +1,2 @@
+# The host, as a constant.
+export const host = "example.com";

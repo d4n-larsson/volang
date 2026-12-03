@@ -1393,7 +1393,7 @@ void suggest_import(Diag *d, Str *name, Node *node)
     sb_cstr(sb, ";\n");
     Str *text = sb_finish(sb);
     long at = import_insert_at((int)node->file);
-    diag_add_fix(d, (int)node->file, at, at, text);
+    if (at >= 0) diag_add_fix(d, (int)node->file, at, at, text);
 }
 
 /* Whether a symbol is a sensible suggestion for this use: a record or variant for a capitalized

@@ -1,0 +1,5 @@
+# A budget in vo.spec names a constant of a file nothing imports: E0204 at the budget, with no fix
+# (bug sweep 2, finding 9: the import fix looked for vo.spec's syntax tree, which it has none of).
+fn main() uses console {
+    print("a");
+}

@@ -798,10 +798,13 @@ Str *find_import(int file, Str *name)
     return scan_dir(dir, str_new(0, 0), name, file); /* rel: "" */
 }
 
-/* Where a new import line goes: after the last import line, or at the start of the file. */
+/* Where a new import line goes: after the last import line, or at the start of the file; -1 for a
+ * file with no syntax tree (vo.spec, whose budgets are parsed as nodes of their own: bug sweep 2,
+ * finding 9), where no import can go. */
 long import_insert_at(int file)
 {
     FileRec *f = file_get(file);
+    if (!f->ast) return -1;
     Vec *items = f->ast->a.v;
     long end = -1; /* end of the last import */
     for (long i = 0; i < items->n; i++)

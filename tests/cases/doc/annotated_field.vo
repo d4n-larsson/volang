@@ -1,0 +1,13 @@
+# Bug sweep 2, finding 8: a record field's annotations were read as the fields of a variant case
+# (spec 060), and `query type-at`, `doc --json` and hover crashed.
+record Slug {
+    @range(1, 5)
+    n: int;
+    @pattern("[a-z]+")
+    s: str;
+}
+
+fn main() uses console {
+    let x = new Slug { n: 1, s: "a" };
+    print(str(x.n) + x.s);
+}

@@ -1,0 +1,4 @@
+vo.spec:2:14: error[E0204]: `host` is defined in another file but not imported: add `import conf;` and write `conf.host`.
+   2 |     uses net(host)
+     |              ^^^^
+1 error, 0 warnings

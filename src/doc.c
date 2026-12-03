@@ -525,7 +525,8 @@ void doc_json_shape(SB *sb, Node *item)
         if (!m) break;
         if (i) sb_byte(sb, ',');
         doc_json_pair(sb, m->a.n->a.s, m->b.n ? m->b.n->type : 0);
-        if (m->c.n) { /* spec 060: a case with fields, `"fields":[...]` inside its pair */
+        if (m->kind == N_CASE_DECL && m->c.n) { /* spec 060: a case with fields, `"fields":[...]` inside its
+                                                  pair (a record field's c holds its annotations) */
             sb->len--;
             sb_cstr(sb, ",\"fields\":[");
             for (long j = 0;; j++) {

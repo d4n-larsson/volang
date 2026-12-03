@@ -1,0 +1,33 @@
+# Bug sweep 2, finding 6: a value arm (spec 060) in a match on a variant or a result is E0201; the
+# checker read the value as a case name (`case 0` crashed it, `case "red"` matched the case `red`).
+variant C {
+    red;
+    green(int);
+}
+
+fn f(c: C) -> int {
+    match c {
+        case "red" {
+            return 2;
+        }
+        case -3 {
+            return 3;
+        }
+        case green(n) {
+            return n;
+        }
+    }
+    return 0;
+}
+
+fn main() uses console {
+    print(str(f(C.red)));
+    match parse_int("7") {
+        case 0 {
+            print("zero");
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}
