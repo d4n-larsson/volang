@@ -6,6 +6,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+## 0.13.1
+
+- **What may stop or change a program written for 0.13.0**: nothing known.
 - std.sqlite: `atomically(db, f)` is `transaction` for an `f` that returns `result[void]`, which
   0.13.0 refuses as `transaction`'s `T` (E0301).
 
