@@ -388,9 +388,9 @@ long net_open(Str *host, long port, Variant **err)
  * has carried two requests already.
  * A kept connection the server closed meanwhile shows as a failure before the first response byte.
  * The request is then sent once more on a new connection when it is a GET, or when it did not reach
- * the server's program: the connection was reset, or it ended before the server acknowledged the
- * request (net_unacked). Otherwise (the server took the request and closed without an answer) any
- * other method gives the err: it may have been carried out.
+ * the server's program: it ended before the server acknowledged the request (net_unacked). Otherwise
+ * (the server took the request and closed or reset the connection without an answer) any other method
+ * gives the err: it may have been carried out.
  * ponytail: KEEP_MAX connections, the oldest gives way; HEAD is never kept (its response has a length
  * and no body); a chunked body is decoded here only to find its end, and again by the caller. */
 #define KEEP_MAX 4
@@ -552,7 +552,9 @@ static Variant *exchange_on(long fd, void *session, Str *host, long port, Str *w
         r = 0;
         if (keep && (whole = response_whole(&f, sb, &off, &reuse))) break;
     }
-    *stale = reused && !sb->len && (r == 0 || r == TLS_FAILED) ? 1 + (r == TLS_FAILED || net_unacked(fd)) : 0;
+    /* a reset alone does not show the request was not taken: a server that acted on it and then closed
+       with bytes unread resets too (bug sweep 2, finding 16: a POST was carried out twice) */
+    *stale = reused && !sb->len && (r == 0 || r == TLS_FAILED) ? 1 + net_unacked(fd) : 0;
     if (*stale && !result) result = net_err("the connection to $1 failed while reading", host, port);
     if (whole && reuse) {
         kept_put(host, port, fd, session, reuse == 2 || reused);

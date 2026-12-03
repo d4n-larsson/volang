@@ -31,6 +31,7 @@ typedef struct {
     long pid;
     long serial; /* opening order, for closing what a test opened */
     int readonly, in_tx;
+    long tx_serial; /* tx_count when its transaction began (sql_rollback_since) */
     long bits; /* EF_FREAD | EF_FWRITE it was opened with; 0 in memory */
     Str *path;
     Cached stmts[MAX_STMTS];
@@ -40,6 +41,7 @@ typedef struct {
 #define REPLAYED ((sqlite3 *)1) /* a connection vo replay answers for: SQLite never sees it */
 
 static Slot slots[MAX_DBS];
+static long tx_count; /* transactions begun so far */
 static long serial_next;
 static int started, timed_out;
 static char *auth_msg; /* the message of the last authorizer refusal */
@@ -671,7 +673,28 @@ static Variant *tx_db(Slot *s, long op, Node *call)
         return err_result(err_text(s->db, rc));
     }
     s->in_tx = op == 1;
+    if (op == 1) s->tx_serial = ++tx_count;
     return make_result(0, 0);
+}
+
+/* Where transactions begun from now on start (sql_rollback_since). */
+long sql_tx_mark(void)
+{
+    return tx_count;
+}
+
+/* A serving handler's call ended with a runtime error: the transactions it began (after mark) are
+ * rolled back, as `transaction` rolls back only an err that f returns. One left open kept the write
+ * lock, refused every later `transaction` and took the later writes into a transaction never
+ * committed (bug sweep 2, finding 17). */
+void sql_rollback_since(long mark)
+{
+    for (long i = 0; i < MAX_DBS; i++) {
+        Slot *s = &slots[i];
+        if (!s->db || !s->in_tx || s->tx_serial <= mark || s->pid != my_pid()) continue;
+        if (s->db != REPLAYED) sqlite3_exec(s->db, "ROLLBACK", 0, 0, 0);
+        s->in_tx = 0;
+    }
 }
 
 /* __sql_exec(id, text, params): ok([changed, last_id]) or err */

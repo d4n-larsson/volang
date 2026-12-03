@@ -2866,6 +2866,8 @@ extern long tcp_mark(void);               /* bug sweep 2, finding 15: tcp.c */
 extern void tcp_release_since(long mark);
 extern void net_wake_set(long fd, int consume); /* net.c: the stop of a server holding a conversation */
 extern int net_stop_seen(void);
+extern long sql_tx_mark(void);             /* bug sweep 2, finding 17: sqlite_rt.c */
+extern void sql_rollback_since(long mark);
 extern int net_wake_check(void);
 extern long tcp_adopt(long fd, char *label);
 extern void tcp_finish(long id, long kind, int failed);

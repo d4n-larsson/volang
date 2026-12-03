@@ -805,7 +805,8 @@ Variant *rt_serve_call_n(void *fn, long *vals, long n, Node *call)
     long saved_gc_on = gc_on, saved_oom = oom_hook; /* spec 013 (H10): R0006 switches them off */
     long saved_guard = serve_guard; /* spec 029: std.web's call inside a server's handler call nests */
     volatile long result = 0;
-    long tcp_at = tcp_mark(); /* what the call opens of std.tcp is closed if it fails */
+    long tcp_at = tcp_mark(); /* what the call opens of std.tcp is closed if it fails, */
+    long tx_at = sql_tx_mark(); /* and the transactions it begins rolled back */
     recover_point = (long)jb;
     serve_guard = 1;
     if (!saved_guard) deadline_ms = opt_timeout ? sys_clock_ms() + opt_timeout * 1000 : 0; /* (nested: the outer one goes on) */
@@ -819,7 +820,10 @@ Variant *rt_serve_call_n(void *fn, long *vals, long n, Node *call)
     if (!saved_guard) deadline_ms = 0; /* (nested: the outer call's deadline goes on) */
     if (status) {
         sv_handler_failed = status == 2; /* spec 063: a taken WebSocket is closed with 1011 */
-        if (status == 2) tcp_release_since(tcp_at);
+        if (status == 2) {
+            tcp_release_since(tcp_at);
+            sql_rollback_since(tx_at);
+        }
         vsp = saved_vsp;
         cur_frame = saved_frame;
         tr_depth_set(depth);

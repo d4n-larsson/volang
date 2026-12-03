@@ -1,0 +1,46 @@
+# Bug sweep 2, finding 17: a runtime error in a handler inside sqlite.transaction rolls the
+# transaction back; it stayed open, so every later transaction was refused and later writes were lost.
+import std.http;
+import std.sqlite;
+
+fn reply(s: str) -> http.Response {
+    return new http.Response { status: 200, headers: new list[http.Header], body: s + "\n" };
+}
+
+fn count(db: sqlite.Database[uses file.read, file.write]) -> result[str] uses file.read, file.write {
+    let rows = try sqlite.query(db, sqlite.sql("select count(*) as n from t"), new list[sqlite.Value]);
+    return ok(str(try sqlite.int_column(rows[0], "n")));
+}
+
+fn main() -> result[void] uses console, serve("{vport}"), file.read("data/"), file.write("data/") {
+    let db = try sqlite.open("data/app.db");
+    let none = new list[sqlite.Value];
+    let _ = try sqlite.exec(db, sqlite.sql("create table if not exists t (x)"), none);
+    try http.serve("{vport}", fn(r) {
+        if r.path == "/add" {
+            let res = sqlite.transaction(db, fn() {
+                let _ = try sqlite.exec(db, sqlite.sql("insert into t values (1)"), new list[sqlite.Value]);
+                let xs = [1, 2];
+                if r.query == "boom" {
+                    let _ = xs[len(r.path)];
+                }
+                return ok(0);
+            });
+            match res {
+                case ok(_) { return reply("added"); }
+                case err(e) { return reply("err " + e); }
+            }
+        }
+        if r.path == "/plain" {
+            match sqlite.exec(db, sqlite.sql("insert into t values (2)"), new list[sqlite.Value]) {
+                case ok(_) { return reply("plain insert ok"); }
+                case err(e) { return reply("err " + e); }
+            }
+        }
+        match count(db) {
+            case ok(n) { return reply("count " + n); }
+            case err(e) { return reply("err " + e); }
+        }
+    });
+    return ok();
+}

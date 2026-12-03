@@ -1,0 +1,11 @@
+mkdir data
+start vo run main.vo
+request GET /count
+request GET /add
+request GET /add?boom
+request GET /count
+request GET /add
+request GET /plain
+request GET /count
+signal TERM
+no-children

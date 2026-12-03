@@ -7,11 +7,13 @@ certificate of tests/tls/certs/).
 What is checked: a GET reuses a kept connection; another method only a proven one (two requests
 carried, or the server answered `Connection: keep-alive`); chunked and 1xx answers leave the
 connection usable; a kept connection the server closes instead of answering is retried for GET and an
-err for POST; a connection is not used after 4 s. Part of `make test` (about 6 s).
+err for POST, also when the server resets it after reading the request (bug sweep 2, finding 16: the
+POST was sent again and carried out twice); a connection is not used after 4 s. Part of `make test` (about 6 s).
 """
 import os
 import socket
 import ssl
+import struct
 import subprocess
 import sys
 import tempfile
@@ -50,6 +52,7 @@ fn main() uses console, net("{HOST}"), clock {
     show(http.post(u + "/second", "text/plain", ""));
     show(http.post(u + "/ka", "text/plain", ""));
     show(http.post(u + "/third", "text/plain", ""));
+    show(http.post(u + "/reset", "text/plain", "charge"));
     time.sleep(4500);
     show(http.get(u + "/late"));
 }
@@ -69,6 +72,7 @@ err the connection to {HOST} failed while reading
 200 POST /second conn 4 n 1
 200 POST /ka conn 5 n 1
 200 POST /third conn 5 n 2
+err the connection to {HOST} failed while reading
 200 GET /late conn 6 n 1
 """
 
@@ -113,6 +117,9 @@ class Server:
                 buf = buf[need:]
                 n += 1
                 if path == "/drop" and n > 1:  # closes a kept connection instead of answering
+                    return
+                if path == "/reset" and n > 1:  # took the request, then resets the connection
+                    c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
                     return
                 extra = b"Connection: keep-alive\r\n" if path == "/ka" else b""
                 if path == "/chunked":
