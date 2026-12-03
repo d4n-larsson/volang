@@ -1,0 +1,57 @@
+# Bug sweep 2, finding 26: a worker's failure the test did not receive is replayed: the test is an
+# error when replayed as when recorded (the recorded end of the worker was not taken, and the replay
+# passed with a note that 2 recorded inputs were not used). And a failed expect in a worker (finding 19).
+import std.workers;
+
+fn main() {
+}
+
+fn waits(link: workers.Link[int, int]) {
+    match workers.next_message(link, workers.Wait.forever) {
+        case ok(_) {
+        }
+        case err(_) {
+        }
+    }
+}
+
+fn fails(link: workers.Link[int, int]) {
+    let zero = len(chars(""));
+    match workers.emit(link, 1 / zero) {
+        case ok() {
+        }
+        case err(_) {
+        }
+    }
+}
+
+fn pause(ms: int) -> int {
+    match workers.start_worker(waits) {
+        case ok(w) {
+            match workers.receive(w, workers.Wait.at_most(ms)) {
+                case ok(n) {
+                    return n;
+                }
+                case err(_) {
+                    return -1;
+                }
+            }
+        }
+        case err(_) {
+            return -2;
+        }
+    }
+}
+
+test "an expectation fails in a worker" {
+    let r: result[workers.Worker[int, int], workers.WorkerError] = workers.start_worker(fn(link) {
+        expect_eq(1 + len(chars("")), 2);
+    });
+    expect(r != err(workers.WorkerError.too_many));
+    expect_eq(pause(1000), -1);
+}
+
+test "a failure nobody received" {
+    expect(workers.start_worker(fails) != err(workers.WorkerError.too_many));
+    expect_eq(pause(1000), -1);
+}

@@ -701,11 +701,16 @@ static int pr_try(Node *test, List *args)
         rt_effects_start(1); /* every case starts from seed and clock defaults */
         rt_log_reset(); /* and with no records, request id or metrics, as a test does (testrun.c) */
         rt_metrics_reset();
+        held_test_reset(); /* and the rest of what a test starts without (bug sweep 2, finding 25): */
         tr_test(test);       /* spec 006: the trace's test record, for each case */
         vm_run(vm_push(test->d.fx->code, test, 0, &copy->data->i, 0));
+        workers_end(1); /* a worker's failure the case did not receive fails it, as a test's does */
     }
     GC_UNROOT(2);
     sql_close_since(sql_mark);
+    proc_sweep(); /* what the case followed, connected to or started ends with it, not with the property */
+    tcp_sweep();
+    workers_end(0);
     recover_point = 0;
     interp_reset();
     if (status) { /* spec 013: the next case starts as this one did (R0006 switches these off) */

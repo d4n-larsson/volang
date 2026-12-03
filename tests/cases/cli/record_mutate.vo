@@ -1,0 +1,8 @@
+# Bug sweep 2, finding 27: `--record` with `--mutate` is a usage error (T0001); every mutant recorded over
+# the good recording.
+fn main() {
+}
+
+test "t" {
+    expect(true);
+}

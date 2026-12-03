@@ -488,6 +488,8 @@ void opt_spec006_check(void)
     if (opt_replay_dir && cmd != CMD_TEST) only_with("--replay", "test"); /* spec 054 */
     if (opt_replay_dir && opt_record)
         usage_error(str_from_cstr("`--record` and `--replay` cannot be combined: record, then replay."));
+    if (opt_mutate && opt_record) /* bug sweep 2, finding 27: each mutant recorded over the good recording */
+        usage_error(str_from_cstr("`--record` and `--mutate` cannot be combined: record, then `--replay DIR --mutate`."));
     if (opt_redact && !(cmd == CMD_TEST && opt_record))
         usage_error(str_from_cstr("`--redact` needs `vo test --record DIR`."));
     if (opt_workers && cmd != CMD_RUN) only_with("--workers", "run"); /* spec 028 */

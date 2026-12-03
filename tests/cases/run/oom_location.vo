@@ -1,0 +1,25 @@
+# Bug sweep 2, finding 24: R0006 is reported at the allocation that went over the limit, in the
+# function that made it, with its locals so far. It named the last line any instruction had marked (here
+# `helper`'s, which had returned), listed locals not yet assigned, and in a generic function rendered
+# an unset local of the type parameter's type, a segfault.
+record Cell { next: list[Cell]; v: int; }
+
+fn grow[T](seed: T) -> T {
+    var chain = new list[Cell];
+    var i = 0;
+    while i >= 0 {
+        set chain = [new Cell { next: chain, v: i }];
+        set i = i + 1;
+    }
+    let late = seed;
+    return late;
+}
+
+fn helper(xs: list[int]) -> int {
+    return len(xs);
+}
+
+fn main() uses console {
+    let n = helper([1, 2, 3]);
+    print(str(n) + grow("text"));
+}

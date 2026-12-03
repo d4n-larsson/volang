@@ -1112,7 +1112,7 @@ PASS sorting twice changes nothing (100 cases, 0ms)
 
 ### Coverage and mutation testing
 
-`vo test --coverage` lists what the selected tests never ran in the program's own files: functions, branches (also an `if` whose condition was never false), `match` cases, loop bodies, then totals. `vo test --mutate` runs the tests (they must pass, T0012), then changes the functions they reach one step at a time (`<` to `<=`, `+` to `-`, `and` to `or`, `true` to `false`, dropping `not`, `n` to `n + 1`) and reruns the tests that reach it. A change no test notices (`SURVIVED`) is probably a missing check; a failing, erroring or much slower test notices. `--max-mutants N` (default 500) caps the changes, `--diff` limits them to changed functions; neither changes the exit status. W0602 is a test with no check, W0603 a check that cannot depend on the program.
+`vo test --coverage` lists what the selected tests never ran in the program's own files: functions, branches (also an `if` whose condition was never false), `match` cases, loop bodies, then totals. `vo test --mutate` runs the tests (they must pass, T0012), then changes the functions they reach one step at a time (`<` to `<=`, `+` to `-`, `and` to `or`, `true` to `false`, dropping `not`, `n` to `n + 1`) and reruns the tests that reach it. A change no test notices (`SURVIVED`) is probably a missing check; a failing, erroring or much slower test notices. `--max-mutants N` (default 500) caps the changes, `--diff` limits them to changed functions; neither changes the exit status. `--mutate` goes with `--replay DIR`, not `--record` (T0001): record first. W0602 is a test with no check, W0603 a check that cannot depend on the program.
 
 ## Programs in several files
 

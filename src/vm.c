@@ -481,14 +481,21 @@ return_r: /* return r from the current frame */
     NEXT;
 
     /* ---- data (the same runtime calls and checks as the tree walker) ---- */
+    /* An allocation can end the program with R0006 (rt_oom_live), which reports at cur_node: each
+       instruction that allocates sets it, or the report named whatever ran last, often in a function
+       that had returned (bug sweep 2, finding 24). */
 op_new_list:
+    cur_node = (long)pc->node;
     STORE((long)list_new(pc->c.i));
 op_list_push:
+    cur_node = (long)pc->node;
     list_push((List *)SL(pc->a), SL(pc->b));
     NEXT;
 op_new_map:
+    cur_node = (long)pc->node;
     STORE((long)map_new());
 op_new_record:
+    cur_node = (long)pc->node;
     STORE((long)alloc_obj(OBJ_RECORD, pc->c.i * 8));
 op_set_field:
     *(long *)((char *)SL(pc->a) + pc->c.i) = SL(pc->b);
@@ -556,6 +563,7 @@ op_set_index_map:
     map_set((Map *)SL(pc->a), SL(pc->b), SL(pc->c.i), pc->node->a.n->a.n->type->a.t);
     NEXT;
 op_new_variant: {
+    cur_node = (long)pc->node;
     Variant *v = alloc_obj(OBJ_VARIANT, VARIANT_SIZE);
     *(uint32_t *)&v->tag = (uint32_t)pc->c.i;
     STORE((long)v);
@@ -579,8 +587,10 @@ op_try: { /* ok: unwrap; err: the err value is the function's result */
 
     /* ---- function values ---- */
 op_closure:
+    cur_node = (long)pc->node;
     STORE((long)make_closure(pc->node));
 op_fnval:
+    cur_node = (long)pc->node;
     STORE((long)(pc->node->e.v ? fn_closure_with(pc->c.n, rt_targs(pc->node->e.v, frame)) : fn_closure(pc->c.n)));
     /* a = closure(c)(arguments in b, ...) */
 op_call_value: {
@@ -1198,8 +1208,8 @@ static int fl_value(Frame *frame, Local *l, long *out)
     *out = v;
     if (v) return 1;
     if (!l->type) return 0; /* 0 is a value only for int, float and bool */
-    long k = l->type->kind;
-    return k == TY_INT || k == TY_FLOAT || k == TY_BOOL || k == TY_PARAM;
+    long k = rt_concrete(l->type)->kind; /* a type parameter: what it stands for in this frame (cur_frame) */
+    return k == TY_INT || k == TY_FLOAT || k == TY_BOOL;
 }
 
 /* 1 when the runtime error being reported (rt_err_code) is R0009. */

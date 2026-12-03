@@ -1,0 +1,78 @@
+# Bug sweep 2, finding 25: each case of a property starts as a test does: with no workers, connections
+# or published events of earlier cases. A worker per case ran out at 64 ("start: 64 workers are
+# running", with the counterexample n = 0); a case saw the earlier cases' publishes and subscribes.
+import std.http;
+import std.sse;
+import std.log;
+import std.workers;
+
+fn main() {
+}
+
+fn doubles(link: workers.Link[int, int]) {
+    match workers.next_message(link, workers.Wait.forever) {
+        case ok(n) {
+            match workers.emit(link, n * 2) {
+                case ok() {
+                }
+                case err(_) {
+                }
+            }
+        }
+        case err(_) {
+        }
+    }
+}
+
+fn ask(n: int) -> str {
+    match workers.start_worker(doubles) {
+        case ok(w) {
+            match workers.tell(w, n) {
+                case ok() {
+                }
+                case err(e) {
+                    return "tell: " + workers.worker_error_text(e);
+                }
+            }
+            match workers.receive(w, workers.Wait.at_most(2000)) {
+                case ok(m) {
+                    return str(m);
+                }
+                case err(e) {
+                    return "receive: " + workers.worker_error_text(e);
+                }
+            }
+        }
+        case err(e) {
+            return "start: " + workers.worker_error_text(e);
+        }
+    }
+}
+
+prop "a worker doubles any small number" (n: int) {
+    let m = n % 1000;
+    expect_eq(ask(m), str(2 * m));
+}
+
+fn note(data: str) -> sse.StreamEvent {
+    return new sse.StreamEvent { name: "note", data: data, id: "" };
+}
+
+prop "each case starts with nothing logged" (n: int) uses log {
+    log.log_info("case", [log.field("n", n)]);
+    expect_eq(len(log.logged()), 1);
+}
+
+prop "each case starts with nothing published" (n: int) uses serve {
+    expect_eq(len(sse.published("a")), 0);
+    expect_eq(sse.publish("a", note(str(n))), ok(0));
+    expect_eq(len(sse.published("a")), 1);
+}
+
+prop "each case starts with nothing subscribed" (n: int) uses serve {
+    let r = new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "" };
+    let options = new sse.HeldOptions { headers: new list[http.Header], max_held: 0 };
+    expect_eq(len(sse.subscribed()), 0);
+    expect_eq(sse.subscribe(r, options, ["a"], new list[sse.StreamEvent]).status, 200);
+    expect_eq(sse.publish("a", note(str(n))), ok(1));
+}

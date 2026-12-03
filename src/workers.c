@@ -189,8 +189,13 @@ static int w_pass(WSlot *s, char **p, long *n)
         s->at += 9 + *n;
         if (kind != WM_TRACE && (kind != WM_MSG || w_rec_msgs)) {
             w_rec_frame(kind, *p, *n);
-            if (kind == WM_FAIL && rcd_mode == 1 && *n >= 16) /* addresses mean nothing in a recording */
-                for (long i = 0; i < 16; i++) w_rec->ptr[w_rec->len - *n + i] = 0;
+            if (kind == WM_FAIL && rcd_mode == 1 && *n >= 16) { /* addresses mean nothing in a recording: */
+                char *at = w_rec->ptr + w_rec->len - *n;     /* the code is kept as its text (at most 7 bytes) */
+                char *code;
+                mem_copy((char *)&code, at, 8);
+                for (long i = 0; i < 16; i++) at[i] = 0;
+                for (long i = 0; code && i < 7 && code[i]; i++) at[i] = code[i];
+            }
         }
         switch (kind) {
         case WM_OUT:
@@ -474,6 +479,15 @@ static int w_close(WSlot *s, char *name, int report, Event *e)
             mem_copy((char *)&code, p, 8);
             mem_copy((char *)&node, p + 8, 8);
         }
+        if (rcd_mode == 2 && code) { /* a recording holds the code's text (w_pass); the place is not known */
+            static char replayed_code[8];
+            mem_copy(replayed_code, p, 7);
+            replayed_code[7] = 0;
+            code = cstr_eq(replayed_code, w_expect_code) ? (long)w_expect_code
+                   : cstr_eq(replayed_code, r0009)      ? (long)r0009 /* (a timeout is known by this address) */
+                                                         : (long)replayed_code;
+            node = cur_node;
+        }
         if (!w_fail_msg) {
             w_fail_code = code;
             w_fail_node = node;
@@ -608,8 +622,9 @@ long workers_shutdown(long status)
 void workers_end(long raise)
 {
     w_fail_msg = 0;
-    for (int i = 0; i < W_MAX; i++)
-        if (ws[i].pid) w_close(&ws[i], "exit", 0, 0);
+    for (int i = 0; i < W_MAX; i++) /* a replay takes each worker's recorded end, with its failure (bug
+                                       sweep 2, finding 26: it was not replayed, and the test passed) */
+        if (ws[i].pid) w_close(&ws[i], "exit", 0, rcd_mode == 2 ? rp_peek(EVK_WORKER, str_from_cstr("exit")) : 0);
     w_started = 0;
     w_rec = 0;
     Str *m = w_fail_msg;

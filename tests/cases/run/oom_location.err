@@ -1,0 +1,8 @@
+oom_location.vo:11:21: runtime error[R0006]: The program holds 16.1 MiB of live data, over the 16 MiB limit.
+  11 |         set chain = [new Cell { next: chain, v: i }];
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at grow (oom_location.vo:11:21)
+      seed: str = "text", chain: list[Cell] = [new Cell { next: [new Cell { next: [new Cell { next: [new Cell { next: [new Cell { next: [new Cell { next: [new Cell { next: [new Cell { next: [new Cell { next: [new Cell { next: [new Cell { next: [n..., i: int = 209713
+  at main (oom_location.vo:24:20)
+      n: int = 3

@@ -1,0 +1,16 @@
+$ vo test --record rec main.vo
+FAIL an expectation fails in a worker (0ms, recorded)
+  main.vo:48:9: `expect_eq` failed: the values differ. expected: 2, actual: 1
+ERROR a failure nobody received (0ms, recorded)
+  main.vo:20:30: runtime error[R0002]: Division by zero.
+0 passed, 1 failed, 1 errored
+--- stderr
+--- exit 1
+$ vo test --replay rec main.vo
+FAIL an expectation fails in a worker (0ms, replayed)
+  main.vo:51:5: `expect_eq` failed: the values differ. expected: 2, actual: 1
+ERROR a failure nobody received (0ms, replayed)
+  main.vo:56:5: runtime error[R0002]: Division by zero.
+0 passed, 1 failed, 1 errored
+--- stderr
+--- exit 1
