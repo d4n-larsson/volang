@@ -2102,6 +2102,7 @@ extern long rt_budget;
 extern long recover_point;
 extern long rt_err_code;
 extern long rt_err_in_test; /* spec 018 */
+extern long t_running;      /* testrun.c: a test or property is running (bug sweep 2, finding 18) */
 extern long rt_err_msg;
 extern long rt_err_node;
 extern long rt_err_extra;
@@ -2706,6 +2707,7 @@ extern long worker_op(Node *call, long a0, long a1, long a2);
 extern void worker_out(int fd, char *p, long n);
 extern void worker_fail(char *code, Node *node, Str *message, char *report, long n) NORETURN;
 extern void worker_exit(long status) NORETURN;
+extern void worker_expect_failed(void) NORETURN; /* bug sweep 2, finding 19 */
 extern long workers_shutdown(long status);
 extern void workers_end(long raise);
 extern void workers_forget(void);
@@ -2864,10 +2866,10 @@ extern void proc_sweep(void);
 extern void tcp_sweep(void); /* spec 063: tcp.c, at the end of each test */
 extern long tcp_mark(void);               /* bug sweep 2, finding 15: tcp.c */
 extern void tcp_release_since(long mark);
-extern void net_wake_set(long fd, int consume); /* net.c: the stop of a server holding a conversation */
-extern int net_stop_seen(void);
 extern long sql_tx_mark(void);             /* bug sweep 2, finding 17: sqlite_rt.c */
 extern void sql_rollback_since(long mark);
+extern void net_wake_set(long fd, int consume); /* net.c: the stop of a server holding a conversation */
+extern int net_stop_seen(void);
 extern int net_wake_check(void);
 extern long tcp_adopt(long fd, char *label);
 extern void tcp_finish(long id, long kind, int failed);

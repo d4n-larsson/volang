@@ -52,6 +52,7 @@ static SB *w_rec;      /* recording: the frames the operation under way passed *
 static int w_rec_msgs; /* ... messages among them (not when they are dropped) */
 static long w_fail_code, w_fail_node; /* the first failure w_close met: for a test's report */
 static Str *w_fail_msg;
+static char w_expect_code[] = "expect"; /* the code of a failure that is a failed expectation (bug sweep 2, finding 19) */
 
 static void w_internal(char *what) NORETURN;
 static void w_internal(char *what)
@@ -615,6 +616,13 @@ void workers_end(long raise)
     w_fail_msg = 0;
     if (!raise || !m) return;
     GC_ROOT(&m); /* (rt_raise does not return: no unroot) */
+    if (w_fail_code == (long)w_expect_code) { /* the test fails at the worker's `expect` */
+        tf_msg = (long)m;
+        tf_node = w_fail_node;
+        tf_nops = 0;
+        tf_expected = tf_actual = tf_diff_path = 0;
+        rt_recover(1);
+    }
     if (w_fail_code) rt_raise((char *)w_fail_code, m, (Node *)w_fail_node);
     rt_raise("R0007", msg("A worker ended with $1, and the test did not receive its failure.", m, 0, 0), (Node *)cur_node);
 }
@@ -662,6 +670,27 @@ void worker_fail(char *code, Node *node, Str *message, char *report, long n)
     SB *sb = sb_new();
     fail_frame(sb, code, node, message->data, message->len, report, n);
     worker_final(WM_FAIL, sb->ptr, sb->len);
+}
+
+/* In a worker: an `expect` failed (rt_recover, which has no recovery point here). The worker fails
+ * with the expectation's message (and the values of expect_eq); a test that does not receive it fails
+ * at that `expect` (workers_end). It used to jump to recovery point 0: a segfault, and the test passed. */
+void worker_expect_failed(void)
+{
+    SB *sb = sb_new();
+    GC_ROOT(&sb); /* (worker_final does not return: no unroot) */
+    sb_str(sb, (Str *)tf_msg);
+    if (tf_expected && tf_actual) {
+        sb_cstr(sb, " expected: ");
+        sb_str(sb, (Str *)tf_expected);
+        sb_cstr(sb, ", actual: ");
+        sb_str(sb, (Str *)tf_actual);
+    }
+    Str *m = sb_finish(sb);
+    GC_ROOT(&m);
+    SB *frame = sb_new();
+    fail_frame(frame, w_expect_code, (Node *)tf_node, m->data, m->len, 0, 0);
+    worker_final(WM_FAIL, frame->ptr, frame->len);
 }
 
 /* In a worker: `exit` (vo_exit). 0 is its end; another status is a failure. */

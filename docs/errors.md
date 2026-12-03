@@ -5687,6 +5687,50 @@ fn main() uses log {
 }
 ```
 
+## R0017 exit_in_test
+
+A test reached `exit`.
+
+Fixable: no
+
+`exit` ends the program, and under `vo test` the program is the test runner: the run would stop with no report and no later tests, with the status given. So a test (or a property) that reaches `exit` stops with this error and the next test runs. A worker's `exit` stays the worker's own. Let the code under test return a value or a `result` that the test checks, and keep `exit` in `main`.
+
+### Example
+
+```vo
+fn stop_at(n: int) -> int {
+    if n > 9 {
+        exit(0);
+    }
+    return n;
+}
+
+fn main() {
+}
+
+test "small numbers pass through" {
+    expect_eq(stop_at(12), 12);
+}
+```
+
+### Fixed
+
+```vo
+fn stop_at(n: int) -> result[int] {
+    if n > 9 {
+        return err("too large");
+    }
+    return ok(n);
+}
+
+fn main() {
+}
+
+test "small numbers pass through" {
+    expect_eq(stop_at(3), ok(3));
+}
+```
+
 ## T0001 usage_error
 
 The command line is not valid.

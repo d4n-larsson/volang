@@ -399,6 +399,7 @@ void list_summary(long files)
 }
 
 long rt_err_in_test; /* spec 018: the runtime error happened in a test's own statements */
+long t_running;      /* a test or property is running: `exit` is R0017 (bug sweep 2, finding 18) */
 
 /* The cause of a report that is not a pass (research R7). */
 static char *test_cause(int status)
@@ -650,6 +651,7 @@ long run_one_test(Node *test_in, long index_in)
         rt_err_node = 0;
         rt_err_in_test = 0;
         pr_starved = 0; /* (a property sets it again; a test after a starved property must not see it) */
+        t_running = 1;
         held_test_reset(); /* spec 070: what it subscribes and publishes is its own */
         rt_begin(test); /* spec 054: its recording, started or loaded */
         volatile long start = sys_clock_ms();
@@ -680,6 +682,7 @@ long run_one_test(Node *test_in, long index_in)
         recover_point = 0;
         deadline_ms = 0;
         cap_on = 0;
+        t_running = 0;
         interp_reset();
         if (status == ST_ERROR && rt_err_code == (long)r0009) status = ST_TIMEOUT; /* R0009 is a timeout */
         rt_end(status != ST_PASS, status == ST_TIMEOUT); /* spec 054 */

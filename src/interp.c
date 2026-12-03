@@ -217,6 +217,7 @@ void rt_raise(char *code, Str *message, Node *node)
 void rt_recover(long status)
 {
     if (task_depth && recover_point == task_recover_base) task_jump(status);
+    if (!recover_point && worker_self && status == 1) worker_expect_failed(); /* (no recovery point in a worker) */
     jmp_restore((void *)recover_point, status);
 }
 

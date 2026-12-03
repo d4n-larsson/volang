@@ -1,0 +1,23 @@
+# Bug sweep 2, finding 18: `exit` reached in a test is R0017 and the next test runs; it ended the whole
+# `vo test` run with no report, with the status given (0 here).
+fn quit(n: int) -> int {
+    if n > 0 {
+        exit(0);
+    }
+    return n;
+}
+
+fn main() {
+}
+
+test "exits" {
+    expect_eq(quit(1), 5);
+}
+
+test "runs after it" {
+    expect_eq(quit(0), 0);
+}
+
+prop "exits too" (n: int) {
+    expect(quit(1) == n);
+}

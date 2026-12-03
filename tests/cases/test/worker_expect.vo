@@ -1,0 +1,19 @@
+# Bug sweep 2, finding 19: a failing `expect` inside a worker is the worker's failure, with the
+# expectation's message; the worker segfaulted (it has no recovery point) and the test passed.
+import std.workers;
+
+fn main() {
+}
+
+test "an expectation fails in a worker" {
+    let body: fn(workers.Link[int, int]) = fn(link) {
+        expect_eq(1 + len(chars("")), 2);
+    };
+    match workers.start_worker(body) {
+        case ok(w) {
+            expect_eq(workers.receive(w, workers.Wait.forever), ok(0));
+        }
+        case err(_) {
+        }
+    }
+}
