@@ -1,0 +1,6 @@
+/public/report -> 200
+/admin/report -> 401
+/%61dmin/report -> 401
+/%61%64%6D%69%6E/report -> 401
+/%73taff/report -> 401
+/a%2Fb/report -> 200

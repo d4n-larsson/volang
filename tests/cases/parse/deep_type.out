@@ -1,0 +1,2 @@
+{"v":1,"kind":"diagnostic","code":"E0115","name":"nesting_too_deep","severity":"error","file":"deep_type.vo","start":{"line":3,"col":25009},"end":{"line":3,"col":25013},"text":"list","message":"This code is nested too deeply.","fixes":[],"related":[]}
+{"v":1,"kind":"summary","command":"check","errors":1,"warnings":0,"truncated":0,"files":1}

@@ -227,6 +227,11 @@ static void tree_put(Coll *c, long key, long val)
 {
     coll_check_change(c);
     POLL(16); /* before any change */
+    /* key and val may be new values only this call holds (a property's generated map: bug sweep 2,
+       finding 21), and an ordered_map_by comparison runs vo code: rooted until they are in the tree */
+    GC_ROOT(&c);
+    GC_ROOT(&key);
+    GC_ROOT(&val);
     CNode **path[PATH_MAX_DEPTH];
     long d = 0;
     CNode **link = (CNode **)&c->root;
@@ -234,15 +239,18 @@ static void tree_put(Coll *c, long key, long val)
         long r = ccmp(c, key, (*link)->key.i);
         if (!r) {
             (*link)->val.i = val;
+            GC_UNROOT(3);
             return;
         }
         path[d++] = link;
         link = r < 0 ? &(*link)->left : &(*link)->right;
     }
-    if (*link) return; /* (an inconsistent comparison function went deeper than any AVL tree) */
-    GC_ROOT(&c);
-    CNode *n = alloc(sizeof(CNode)); /* key and val are the caller's (rooted) values */
-    GC_UNROOT(1);
+    if (*link) {
+        GC_UNROOT(3);
+        return; /* (an inconsistent comparison function went deeper than any AVL tree) */
+    }
+    CNode *n = alloc(sizeof(CNode));
+    GC_UNROOT(3);
     n->key.i = key;
     n->val.i = val;
     n->left = n->right = 0;

@@ -278,10 +278,13 @@ export fn handle_bytes[C, E: effects](app: App[C, uses E], ctx: C, r: http.Bytes
             set text = false;
         }
     }
-    if not text and not upload_at(app.routes, r.method, r.path) {
+    # steps, rules and routing see one form of the path: `/%61dmin` passed a step for "/admin" and then
+    # matched `/{area}` as "admin" (bug sweep 2, finding 22)
+    let path = unreserved_decoded(r.path);
+    if not text and not upload_at(app.routes, r.method, path) {
         return new http.BytesResponse { status: 400, headers: new list[http.Header], body: bytes.from_text("") };
     }
-    let req = new http.Request { method: r.method, path: r.path, query: r.query, headers: r.headers, body: body };
+    let req = new http.Request { method: r.method, path: path, query: r.query, headers: r.headers, body: body };
     let is_text = text;
     let whole: fn(http.Request) -> http.Response uses E = fn(q) => chain(app, ctx, 0, q, r.body, is_text);
     match __serve_call(whole, without_header(without_header(req, "X-Identity"), "Vo-Body")) {
@@ -469,6 +472,36 @@ fn more_specific(a: list[str], b: list[str]) -> bool {
         }
     }
     return false;
+}
+
+fn unreserved_decoded(path: str) -> str {
+    # The path with every percent-encoded unreserved character (letters, digits, - . _ ~) written as
+    # itself: the same path by RFC 3986. Other escapes stay.
+    if find(path, "%") < 0 {
+        return path;
+    }
+    var out = "";
+    var i = 0;
+    while i < len(path) {
+        let c = slice(path, i, i + 1);
+        if c == "%" and i + 3 <= len(path) {
+            match bytes.from_hex(slice(path, i + 1, i + 3)) {
+                case ok(b) {
+                    let ch = bytes.to_ints(b)[0];
+                    if (ch >= 65 and ch <= 90) or (ch >= 97 and ch <= 122) or (ch >= 48 and ch <= 57) or ch == 45 or ch == 46 or ch == 95 or ch == 126 {
+                        set out = out + chr(ch);
+                        set i = i + 3;
+                        continue;
+                    }
+                }
+                case err(_) {
+                }
+            }
+        }
+        set out = out + c;
+        set i = i + 1;
+    }
+    return out;
 }
 
 fn percent_decoded(s: str) -> result[str] {

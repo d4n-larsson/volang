@@ -1,0 +1,53 @@
+# Bug sweep 2, finding 20: credentials stay out of a test's recording also through std.tcp (here
+# http.send_stream, a POST and a GET): the request line's --redact query parameters, the request's Authorization
+# and --redact headers, and the answer's Set-Cookie and --redact headers. Only a GET head's headers
+# were redacted. The replay passes.
+import std.http;
+
+fn base() -> str uses env {
+    match env("PORT") {
+        case ok(p) {
+            return "http://127.0.0.1:" + p;
+        }
+        case err(_) {
+            return "http://127.0.0.1:1";
+        }
+    }
+}
+
+fn key() -> str uses env {
+    match env("API_SECRET") {
+        case ok(k) {
+            return k;
+        }
+        case err(_) {
+            return "";
+        }
+    }
+}
+
+fn main() {
+}
+
+test "streams from an API with credentials" uses env, net {
+    let headers = [
+        new http.Header { name: "Authorization", value: "Bearer secret-token" },
+        new http.Header { name: "X-Api-Key", value: key() }
+    ];
+    match http.send_stream("POST", base() + "/echo", headers, "hello", 2000, fn(head, piece) => ok(true)) {
+        case ok(head) {
+            expect_eq(head.status, 200);
+        }
+        case err(e) {
+            expect_eq(e, "");
+        }
+    }
+    match http.send_stream("GET", base() + "/cookie?api_key=q-456&page=2", headers, "", 2000, fn(head, piece) => ok(true)) {
+        case ok(head) {
+            expect_eq(head.status, 200);
+        }
+        case err(e) {
+            expect_eq(e, "");
+        }
+    }
+}

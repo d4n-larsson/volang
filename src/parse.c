@@ -337,6 +337,21 @@ static void p_leave(void)
     p_depth--;
 }
 
+/* A loop that builds a left-deep tree (`a + b + c`, `x.f().g`, `p and q`) nests one level per round:
+ * counted in *rounds, 1 (after E0115) past the limit. p_unwind gives the levels back. Bug sweep 2,
+ * finding 23: only parse_unary and blocks counted, so a long chain went past what the checker and the
+ * compiler can recurse through. */
+static int p_round(long *rounds)
+{
+    (*rounds)++;
+    return p_enter();
+}
+
+static void p_unwind(long rounds)
+{
+    p_depth -= rounds;
+}
+
 static int p_failed(void)
 {
     return p_err != 0;
@@ -483,7 +498,17 @@ static Node *p_case_name(Node *name)
     return q;
 }
 
+static Node *parse_type_at(void);
+
+/* A type, one nesting level deeper (bug sweep 2, finding 23: `list[list[...]]` went uncounted). */
 static Node *parse_type(void)
+{
+    Node *n = p_enter() ? p_node(N_ERROR) : parse_type_at();
+    p_leave();
+    return n;
+}
+
+static Node *parse_type_at(void)
 {
     long start = p_start();
     Node *n = p_node(N_TYPE_NODE);
@@ -817,8 +842,10 @@ static Node *parse_postfix(void)
 {
     long start = p_start();
     Node *n = parse_primary();
+    long rounds = 0;
     while (!p_failed()) {
         int k = p_kind();
+        if ((k == T_LPAREN || k == T_DOT || k == T_LBRACKET) && p_round(&rounds)) break;
         if (k == T_LPAREN) { /* a call of whatever the expression evaluates to */
             Node *c = node_new(N_CALL_VALUE, 0, 0);
             c->a.n = n;
@@ -847,6 +874,7 @@ static Node *parse_postfix(void)
             break;
         }
     }
+    p_unwind(rounds);
     return n;
 }
 
@@ -890,12 +918,15 @@ static Node *parse_prod(void)
 {
     long start = p_start();
     Node *n = parse_unary();
+    long rounds = 0;
     while (!p_failed()) {
         int k = p_kind();
         if (k != T_STAR && k != T_SLASH && k != T_PERCENT) break;
+        if (p_round(&rounds)) break;
         p_next();
         n = p_binary(n, k, start, parse_unary());
     }
+    p_unwind(rounds);
     return n;
 }
 
@@ -903,12 +934,15 @@ static Node *parse_sum(void)
 {
     long start = p_start();
     Node *n = parse_prod();
+    long rounds = 0;
     while (!p_failed()) {
         int k = p_kind();
         if (k != T_PLUS && k != T_MINUS) break;
+        if (p_round(&rounds)) break;
         p_next();
         n = p_binary(n, k, start, parse_prod());
     }
+    p_unwind(rounds);
     return n;
 }
 
@@ -939,13 +973,20 @@ static Node *parse_cmp(void)
 
 static Node *parse_not(void)
 {
-    if (p_deep()) return p_node(N_ERROR);
-    if (p_kind() != T_NOT) return parse_cmp();
+    if (p_kind() != T_NOT) {
+        if (p_deep()) return p_node(N_ERROR);
+        return parse_cmp();
+    }
+    if (p_enter()) {
+        p_leave();
+        return p_node(N_ERROR);
+    }
     long start = p_start();
     Node *n = p_node(N_UNARY);
     n->c.i = T_NOT;
     p_next();
     n->a.n = parse_not();
+    p_leave();
     return p_finish(n, start);
 }
 
@@ -953,7 +994,12 @@ static Node *parse_and(void)
 {
     long start = p_start();
     Node *n = parse_not();
-    while (!p_failed() && p_accept(T_AND)) n = p_binary(n, T_AND, start, parse_not());
+    long rounds = 0;
+    while (!p_failed() && p_kind() == T_AND && !p_round(&rounds)) {
+        p_next();
+        n = p_binary(n, T_AND, start, parse_not());
+    }
+    p_unwind(rounds);
     return n;
 }
 
@@ -961,7 +1007,12 @@ static Node *parse_expr(void)
 {
     long start = p_start();
     Node *n = parse_and();
-    while (!p_failed() && p_accept(T_OR)) n = p_binary(n, T_OR, start, parse_and());
+    long rounds = 0;
+    while (!p_failed() && p_kind() == T_OR && !p_round(&rounds)) {
+        p_next();
+        n = p_binary(n, T_OR, start, parse_and());
+    }
+    p_unwind(rounds);
     return n;
 }
 

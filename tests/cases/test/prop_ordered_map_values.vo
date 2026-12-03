@@ -1,0 +1,14 @@
+# Bug sweep 2, finding 21: a generated ordered_map's values were new values only C held while the
+# tree allocated its node; the stress build (a collection at every allocation) read freed lists.
+fn main() {
+}
+
+prop "values survive" (m: ordered_map[int, list[str]]) {
+    var n = 0;
+    for k in keys(m) {
+        for s in m[k] {
+            set n = n + len(s);
+        }
+    }
+    expect(n >= 0);
+}

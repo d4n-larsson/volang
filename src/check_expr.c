@@ -1320,8 +1320,10 @@ Type *check_expr(Node *node, Type *expected)
 {
     if (!node) return t_error;
     Type *t;
-    /* deeply nested expressions: give up quietly (the parser reported it) */
+    /* deeply nested expressions: give up (the parser reports E0115 at 5,000 levels; should this be
+       reached anyway, it is reported here, once: the error type must not go out unreported) */
     if ((unsigned long)__builtin_frame_address(0) < (unsigned long)stack_floor + 0x20000) {
+        if (!diag_errors) ck_err("E0115", node, str_from_cstr("This code is nested too deeply."));
         t = t_error;
     } else {
         switch (node->kind) {

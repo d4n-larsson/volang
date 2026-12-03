@@ -2880,6 +2880,7 @@ extern long sv_give(long conn, char **why);
 extern void sv_take_end(void);
 extern void sv_gauge(long n);
 extern Str *rt_redact_sent(Str *data); /* replay.c: a test's recorded tcp send, redacted */
+extern Str *rt_redact_received(Str *piece); /* bug sweep 2, finding 20 */
 extern long sv_handler_failed;
 extern void tls_add_ca_file(char *path);
 extern Variant *io_https_exchange(Str *host, long port, Str *request);

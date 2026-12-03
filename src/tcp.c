@@ -291,7 +291,7 @@ static Variant *receive(Entry *e)
     } else if (got < 0) {
         r = fail("other", "the connection failed while reading");
     } else {
-        if (rcd_mode == 1) piece = str_new(e->buf + e->len, got);
+        if (rcd_mode == 1) piece = rt_redact_received(str_new(e->buf + e->len, got)); /* (bug sweep 2, finding 20) */
         e->len += got;
     }
     r = note(EVK_TCP_RECV, name, r, piece);

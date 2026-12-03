@@ -610,16 +610,50 @@ static Str *rt_redact_head(Str *text, int answer)
     return out;
 }
 
+/* 1 when text starts a whole HTTP head: a request line (`METHOD TARGET HTTP/1.x`, METHOD capital
+ * letters) or, for answer, a status line (`HTTP/1.x ...`), with the blank line after the head. */
+static int http_head_whole(Str *text, int answer)
+{
+    long i = 0;
+    if (answer) {
+        if (text->len < 9 || !mem_eq(text->data, "HTTP/1.", 7)) return 0;
+    } else {
+        while (i < text->len && text->data[i] >= 'A' && text->data[i] <= 'Z') i++;
+        if (i == 0 || i > 16 || i >= text->len || text->data[i] != ' ') return 0;
+    }
+    for (; i + 3 < text->len; i++)
+        if (mem_eq(text->data + i, "\r\n\r\n", 4)) return 1;
+    return 0;
+}
+
+static Str *rt_redact_line(Str *line);
+
 /* Spec 063 (FR-017): a std.tcp send in a test's recording that is an HTTP request head (a WebSocket
- * handshake) is kept with its redacted headers' values as [redacted], as std.http's requests are; replay
- * compares what is sent in the same form. Anything else is kept as it is. */
+ * handshake, an event stream's or a streamed request's, any method) is kept with its redacted query
+ * parameters and headers as [redacted], as std.http's requests are; replay compares what is sent in the
+ * same form. Anything else is kept as it is. Bug sweep 2, finding 20: only GET heads were, and only
+ * their headers. */
 Str *rt_redact_sent(Str *data)
 {
-    if (!rt_testing() || data->len < 8 || !mem_eq(data->data, "GET ", 4)) return data;
-    for (long i = 0; i + 3 < data->len; i++)
-        if (data->data[i] == '\r' && data->data[i + 1] == '\n' && data->data[i + 2] == '\r' && data->data[i + 3] == '\n')
-            return rt_redact_head(data, 0);
-    return data;
+    if (!rt_testing() || !http_head_whole(data, 0)) return data;
+    GC_ROOT(&data);
+    long e = 0;
+    while (data->data[e] != '\n') e++;
+    Str *line = rt_redact_line(str_new(data->data, e + 1)); /* (with its " HTTP/1.x\r\n": no `=` there) */
+    GC_ROOT(&line);
+    Str *rest = rt_redact_head(str_new(data->data + e + 1, data->len - e - 1), 0);
+    GC_ROOT(&rest);
+    Str *out = str_concat(line, rest);
+    GC_UNROOT(3);
+    return out;
+}
+
+/* The same for what a std.tcp connection received: a piece that holds a whole response head keeps its
+ * redacted headers (Set-Cookie and the --redact names) as [redacted]; a replay gives the program that. */
+Str *rt_redact_received(Str *piece)
+{
+    if (!rt_testing() || !http_head_whole(piece, 1)) return piece;
+    return rt_redact_head(piece, 1);
 }
 
 /* The request line with the value of every redacted query parameter replaced by [redacted]. */

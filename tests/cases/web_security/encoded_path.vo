@@ -1,0 +1,30 @@
+# Bug sweep 2, finding 22: steps, rules and routing see one form of the path. `/%61dmin/report` passed
+# a step for "/admin" (compared with the raw path) and then matched `/{area}` as "admin" (decoded).
+# A percent-encoded unreserved character is now the character itself; other escapes stay.
+import std.http;
+import std.web;
+import std.security;
+
+fn report(n: int, r: http.Request, vars: map[str, str]) -> result[http.Response] {
+    return ok(new http.Response { status: 200, headers: new list[http.Header], body: "report of area `" + vars["area"] + "`" });
+}
+
+fn main() uses console {
+    let check: fn(int, str) -> result[str] = fn(n, token) => err("unauthorized: no");
+    let policy = new security.Policy[int] {
+        rules: [security.rule("/staff", security.Access.any_role(["staff"])), security.rule("/", security.Access.anyone)],
+        ways: new list[security.Way[int]],
+        now: fn() => 0,
+        on_event: fn(n, e) {
+        }
+    };
+    let app = new web.App[int] {
+        routes: [web.on_request("GET", "/{area}/report", report)],
+        steps: [web.bearer_auth("/admin", check), security.secure(policy)],
+        errors: new list[web.ErrorStatus]
+    };
+    for p in ["/public/report", "/admin/report", "/%61dmin/report", "/%61%64%6D%69%6E/report", "/%73taff/report", "/a%2Fb/report"] {
+        let resp = web.handle_request(app, 0, web.request("GET", p, ""));
+        print(p + " -> " + str(resp.status));
+    }
+}
