@@ -1,0 +1,19 @@
+# Bug sweep 2, finding 2: `vacuum into` opens its output for writing even on a read-only connection.
+# A function that declares only file.read must not create a file that way (R0010), although main
+# itself may write.
+import std.sqlite;
+
+fn snoop() -> result[void] uses console, file.read {
+    let db = try sqlite.open_readonly("a.db");
+    let none = new list[sqlite.Value];
+    let _ = try sqlite.exec(db, sqlite.sql("vacuum into 'copy.db'"), none);
+    print("copied");
+    return ok();
+}
+
+fn main() -> result[void] uses console, file.read, file.write {
+    let db = try sqlite.open("a.db");
+    let _ = try sqlite.exec(db, sqlite.sql("create table t (x int)"), new list[sqlite.Value]);
+    sqlite.close(db);
+    return snoop();
+}

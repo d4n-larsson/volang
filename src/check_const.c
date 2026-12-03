@@ -168,8 +168,17 @@ int const_fold(Node *e, int report)
     case OP_GE_STR: set_literal(e, N_BOOL, str_cmp(e->a.n->a.s, e->b.n->a.s) >= 0); return 1;
     case OP_AND: set_literal(e, N_BOOL, x && y); return 1;
     case OP_OR: set_literal(e, N_BOOL, x || y); return 1;
-    default: return 0;
+    default: break;
     }
+    /* spec 056: bool ordering compiles to the generic comparison (false < true); of the constant
+       types only bool reaches it (bug sweep 2, finding 5) */
+    if (e->a.n->kind == N_BOOL && op >= OP_LT_PARAM && op <= OP_LT_PARAM + 3) {
+        long c = (x != 0) - (y != 0);
+        long v = op == OP_LT_PARAM ? c < 0 : op == OP_LT_PARAM + 1 ? c <= 0 : op == OP_LT_PARAM + 2 ? c > 0 : c >= 0;
+        set_literal(e, N_BOOL, v);
+        return 1;
+    }
+    return 0;
 }
 
 /* Spec 031, literal positions (scopes, annotations, templates): e, a constant expression of type want,
@@ -280,7 +289,12 @@ Type *const_eval(Node *decl, Node *at)
             ck_err1("E0332", decl->c.n, "A constant is an `int`, `float`, `bool` or `str`, found `$1`.", ty_name(t));
             ok = 0;
         }
-        if (ty_bad(t) || !const_fold(decl->c.n, 1)) ok = 0;
+        long errors = diag_errors;
+        if (!ty_bad(t) && !const_fold(decl->c.n, 1)) {
+            ok = 0; /* a checked value that does not fold must say so: its uses are the silent error type */
+            if (diag_errors == errors) ck_err("E0212", decl->c.n, str_from_cstr(M_VALUE "this is not allowed here."));
+        }
+        if (ty_bad(t)) ok = 0;
     }
     cs_stack->n--;
     if (decl->d.i == CS_BUSY) decl->d.i = ok ? CS_DONE : CS_BAD;

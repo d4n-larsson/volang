@@ -1,0 +1,2 @@
+{"v":1,"kind":"diagnostic","code":"E0201","name":"undefined_name","severity":"error","file":"undefined_field_call_object.vo","start":{"line":12,"col":18},"end":{"line":12,"col":29},"text":"undefined_s","message":"`undefined_s` is not defined.","fixes":[],"related":[]}
+{"v":1,"kind":"summary","command":"check","errors":1,"warnings":0,"truncated":0,"files":1}

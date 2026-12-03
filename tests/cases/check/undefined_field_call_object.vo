@@ -1,0 +1,13 @@
+# Bug sweep 2, finding 3: the object of a field call is first looked at silently; an undefined name in
+# it must still be reported (E0201), or the call runs on the error type.
+record H {
+    f: fn(int) -> int;
+}
+
+fn mk(s: str) -> H {
+    return new H { f: fn(v) => v + len(s) };
+}
+
+fn main() uses console {
+    print(str(mk(undefined_s).f(1)));
+}

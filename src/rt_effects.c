@@ -471,9 +471,13 @@ int rt_bit_scoped(long bit)
     return path_first(&it, bit) != 0;
 }
 
-/* Spec 017: 1 when rt_check_path(bit, path) would pass (without raising). */
+/* Spec 017: 1 when rt_check_effect(bit) and rt_check_path(bit, path) would both pass (without
+ * raising). The bit itself matters to the SQLite VFS: `vacuum into` opens a file for writing on a
+ * connection whose caller declared only file.read (bug sweep 2, finding 2). */
 int rt_path_allowed(long bit, Str *path)
 {
+    Frame *root = rt_root();
+    if (!grant_has_bit(rt_frame_effects(), bit) || (root && !grant_has_bit(root->effects, bit))) return 0;
     for (long i = 0; i < path->len; i++)
         if (!path->data[i]) return 0;
     if (!rt_bit_scoped(bit)) return 1;

@@ -1,0 +1,3 @@
+{"v":1,"kind":"diagnostic","code":"E0308","name":"invalid_operands","severity":"error","file":"compare_functions_effects.vo","start":{"line":11,"col":13},"end":{"line":11,"col":26},"text":"loud == quiet","message":"Operator `==` cannot be applied to `fn() uses console` and `fn()`.","fixes":[],"related":[]}
+{"v":1,"kind":"diagnostic","code":"E0308","name":"invalid_operands","severity":"error","file":"compare_functions_effects.vo","start":{"line":12,"col":25},"end":{"line":12,"col":38},"text":"loud != quiet","message":"Operator `!=` cannot be applied to `fn() uses console` and `fn()`.","fixes":[],"related":[]}
+{"v":1,"kind":"summary","command":"check","errors":2,"warnings":0,"truncated":0,"files":1}

@@ -1,0 +1,10 @@
+# Bug sweep 2, finding 5: ordering bools in a constant folds as at run time (false < true).
+const a = false < true;
+const b: bool = true >= false;
+const c = true <= false;
+const d = true > true;
+
+fn main() uses console {
+    print(str(a) + " " + str(b) + " " + str(c) + " " + str(d));
+    print(str(false < true) + " " + str(true >= false) + " " + str(true <= false) + " " + str(true > true));
+}

@@ -412,6 +412,7 @@ static long heap_pop(Coll *c)
     coll_check_change(c);
     POLL(16); /* before any change */
     long top = c->data[0].i;
+    GC_ROOT(&top); /* out of the queue now; a priority_queue_by comparison runs vo code and may collect */
     long n = --c->count;
     c->data[0] = c->data[2 * n];
     c->data[1] = c->data[2 * n + 1];
@@ -423,6 +424,7 @@ static long heap_pop(Coll *c)
         heap_swap(c, i, m);
         i = m;
     }
+    GC_UNROOT(1);
     coll_verify(c);
     return top;
 }

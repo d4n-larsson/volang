@@ -1,0 +1,33 @@
+# Bug sweep 2, finding 1: pop on a priority_queue_by queue held the popped item in C only while the
+# comparison function (vo code, which allocates) restored the order. The stress build collects there.
+import std.collections;
+
+fn by_lower(a: str, b: str) -> int {
+    let x = lower(a + "/" + a);
+    let y = lower(b + "/" + b);
+    if x < y {
+        return -1;
+    }
+    if x > y {
+        return 1;
+    }
+    return 0;
+}
+
+fn main() uses console {
+    let q: priority_queue[str] = collections.priority_queue_by(by_lower);
+    for i in 0..12 {
+        push(q, "Item-" + str((i * 7) % 12) + "-payload");
+    }
+    var going = true;
+    while going {
+        match pop(q) {
+            case ok(s) {
+                print(s);
+            }
+            case err(e) {
+                set going = false;
+            }
+        }
+    }
+}

@@ -1,0 +1,15 @@
+# Bug sweep 2, finding 4: two function values whose types differ only in effects cannot be compared
+# either (E0308); the right one fits the left, so no E0301 is given.
+fn loud() uses console {
+    print("a");
+}
+
+fn quiet() {
+}
+
+fn main() uses console {
+    let x = loud == quiet;
+    let xs: list[int] = loud != quiet;
+    push(xs, 1);
+    print(x);
+}

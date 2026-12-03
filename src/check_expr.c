@@ -683,6 +683,7 @@ static Type *check_call_inner(Node *call, Type *expected)
  * placeholder (type error) so later uses of the name are not reported again. */
 void report_undefined(Str *name, Node *node)
 {
+    if (diag_mute) return; /* a silent look: a placeholder now would silence the real check (bug sweep 2, finding 3) */
     if (module_undefined(name, node)) return; /* spec 058 */
     long dot = str_dot(name); /* spec 058: `m.x` or `m` followed by `.`, with m a module not imported: E0204 */
     FileRec *nf = file_get((int)node->file);
@@ -998,7 +999,9 @@ Type *check_binary(Node *node)
     if (l != r) { /* operand types differ: E0301 when a conversion helps, else E0308 */
         long rk = r->kind;
         if ((op == T_PLUS && (k == TY_STR || k == TY_BYTES)) || op == T_EQ || op == T_NE) { /* "a" + 1: str(1) */
-            expect_type(node->b.n, l, r);
+            /* expect_type is silent when r fits l (a function value with fewer effects): the error type
+               must not go out unreported (bug sweep 2, finding 4) */
+            if (expect_type(node->b.n, l, r)) return op_error(node, l, r);
             return t_error;
         }
         if ((k == TY_INT || k == TY_FLOAT) && (rk == TY_INT || rk == TY_FLOAT)) {
