@@ -329,7 +329,7 @@
 #define FX_PARAMS (80) /* properties: vec of N_PARAM */
 #define FX_REQUIRES (88) /* vec of `requires` conditions | 0 */
 #define FX_ENSURES (96) /* vec of `ensures` conditions | 0 */
-#define FX_HOLES (104) /* 1 when the body or a clause has a hole: no W0201/W0501 */
+#define FX_HOLES (104) /* 1 when the body or a clause has a hole or an undefined name: no W0201/W0501 */
 #define FX_RETSLOT (112) /* slot of `ret` (read only when FX_ENSURES and a return type) */
 #define FX_CLAUSE_AT (120) /* source offset of the first contract clause, or 0 */
 #define FX_SIZE (128)

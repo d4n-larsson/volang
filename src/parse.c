@@ -58,6 +58,7 @@ static Str *node_text(Node *n);
 static Token *p_tok(void);
 static int p_kind(void);
 static int p_kind_at(long ahead);
+static int p_record_braces(long ahead);
 
 /* Spec 014: TY_OMAP.. when the current token is one of the built-in collection names followed by `[`
  * (`ordered_map[K, V]`, `ordered_set[T]`, `priority_queue[T]`, `deque[T]`), else 0. The names are
@@ -667,7 +668,7 @@ static Node *parse_primary(void)
     Node *n;
     if (p_at_module()) { /* spec 058: m.name, m.name(...), m.Type.case, m.Type { ... } */
         if (p_kind_at(2) == T_TYPE_IDENT) {
-            if (p_kind_at(3) == T_LBRACE) {
+            if (p_record_braces(3)) {
                 p_missing_new(); /* `m.Point { ... }`: records are built with `new` */
                 n = p_node(N_NEW_RECORD);
                 parse_record_literal(n);
@@ -752,14 +753,14 @@ static Node *parse_primary(void)
         break;
     }
     case T_TYPE_IDENT: /* Type.case or Type.case(expr) */
-        if (p_kind_at(1) != T_DOT && p_kind_at(1) != T_LBRACE) { /* a capitalized variable or function: a name
+        if (p_kind_at(1) != T_DOT && !p_record_braces(1)) { /* a capitalized variable or function: a name
                                                                     (E0207 at its declaration, with the fix) */
             if (p_kind_at(1) == T_LPAREN) goto call;
             n = p_node(N_IDENT);
             n->a.s = p_tok_str(p_next());
             break;
         }
-        if (p_kind_at(1) == T_LBRACE) {
+        if (p_record_braces(1)) {
             p_missing_new(); /* `Point { ... }`: records are built with `new` */
             n = p_node(N_NEW_RECORD);
             parse_record_literal(n);
@@ -2022,6 +2023,14 @@ static int p_elif(void)
     Diag *d = p_soft_err(e0110, t->start, t->end, "vo writes `else if`, not `elif`.");
     p_fix(d, t->start, t->end, "else if");
     return 1;
+}
+
+/* The token `ahead` is `{` opening what can be a record literal's fields (`}` or `name:` next), not a
+ * block: `if p > LIMIT {` reads LIMIT as a name, and the checker then names the casing (E0207). */
+static int p_record_braces(long ahead)
+{
+    if (p_kind_at(ahead) != T_LBRACE) return 0;
+    return p_kind_at(ahead + 1) == T_RBRACE || (p_kind_at(ahead + 1) == T_IDENT && p_kind_at(ahead + 2) == T_COLON);
 }
 
 /* At `Type {`: E0110 with a fix inserting `new ` (the caller parses the record literal). */

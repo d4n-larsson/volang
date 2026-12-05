@@ -674,7 +674,9 @@ static Type *check_call_inner(Node *call, Type *expected)
         return check_builtin(call, id, expected);
     }
     q_note(0, (long)name, call->a.n, RR_CALL); /* (0, name) for vo impact's removed functions */
+    ck_use_call = call; /* (a removed `m.old` gets a fix replacing the call) */
     report_undefined(name, call->a.n);
+    ck_use_call = 0;
     check_args_untyped(call);
     return t_error;
 }
@@ -684,6 +686,8 @@ static Type *check_call_inner(Node *call, Type *expected)
 void report_undefined(Str *name, Node *node)
 {
     if (diag_mute) return; /* a silent look: a placeholder now would silence the real check (bug sweep 2, finding 3) */
+    Fx *fx = (Fx *)ck_fx; /* what the name stood for is not known, nor its effects: no W0501 (or W0201), as for a hole */
+    if (fx) fx->holes = 1;
     if (module_undefined(name, node)) return; /* spec 058 */
     long dot = str_dot(name); /* spec 058: `m.x` or `m` followed by `.`, with m a module not imported: E0204 */
     FileRec *nf = file_get((int)node->file);

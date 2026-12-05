@@ -1,0 +1,16 @@
+# A removed std function written with its module: E0214 with the fix the unqualified name gets (the call
+# becomes `now_ms()`, a value the function that replaces it), and no W0501 for the clock the call needed.
+import std.time;
+
+fn stamp() -> int uses clock {
+    return time.now() + 1;
+}
+
+fn reader() -> int uses clock {
+    let f = time.now;
+    return f();
+}
+
+fn main() uses console, clock {
+    print(str(stamp() + reader()));
+}

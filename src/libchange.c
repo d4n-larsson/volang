@@ -209,12 +209,17 @@ void libchange_use(Sym *sym, Node *node, Node *call)
 }
 
 /* Spec 058: E0214 at a qualified use `m.old` of a changed std item (module imports bind no old names):
- * a plain rename gets the fix `m.new`; the other changes name what to write in the message. */
+ * a plain rename gets the fix `m.new`, a removed item the fix libchange_use gives (ck_use_call: the call
+ * whose callee this is); the other changes name what to write in the message. */
 void libchange_qualified(Node *node, Str *module_name, const LibChange *c)
 {
     Diag *d = ck_err("E0214", node, message(c));
     if (c->kind == LC_RENAME && !c->factor)
         diag_add_fix(d, (int)node->file, node->start, node->end, msg("$1.$2", module_name, str_from_cstr((char *)c->new_), 0));
+    else if (c->kind == LC_REMOVE && ck_use_call) /* `time.now()`: the call becomes `now_ms()`, as unqualified */
+        diag_add_fix(d, (int)node->file, ck_use_call->start, ck_use_call->end, str_from_cstr((char *)c->call));
+    else if (c->kind == LC_REMOVE && c->value)
+        diag_add_fix(d, (int)node->file, node->start, node->end, str_from_cstr((char *)c->value));
 }
 
 int libchange_binds(const LibChange *c)

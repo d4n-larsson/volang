@@ -1,0 +1,17 @@
+# A constant written in capitals before a block (`if p > LIMIT {`) is a name, not a record built without
+# `new`: E0207 names the casing at the declaration and the use, with the snake_case fix.
+const LIMIT = 1000.0;
+
+fn bounce(p: float, v: float) -> float {
+    if p > LIMIT {
+        return 0.0 - v;
+    }
+    while v > LIMIT {
+        return v;
+    }
+    return v;
+}
+
+fn main() uses console {
+    print(str(bounce(3.0, 1.0)));
+}
