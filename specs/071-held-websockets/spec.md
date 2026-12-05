@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-05
 
-**Status**: Draft
+**Status**: Planned
 
 **Input**: User description: "Held WebSockets: conversations the server holds, not a worker (std.websocket
 rooms). Today (spec 063) ws_accept keeps the handler, and so one serving process, busy for as long as the
@@ -226,9 +226,10 @@ process and compares what each produced; a recording of story 2's lobby replayed
    background function, **When** the recording is replayed, **Then** output and exit status equal the
    run's, no connection is opened, messages are handled one at a time in the recorded order, and each
    publish and send returns what it returned in the run.
-4. **Given** the single-process server (`http.serve`), **When** handlers accept held conversations and
-   clients send messages, **Then** the results are those of the concurrent server: messages are
-   handled between requests, one at a time.
+4. **Given** a server with one worker, **When** handlers accept held conversations and clients send
+   messages, **Then** the results are those of a server with several: requests and messages are handled
+   one at a time, in the order they arrived. (Plan R11: the single-process `http.serve` takes no message
+   function; one worker is the single-process case.)
 
 ---
 
@@ -323,7 +324,8 @@ process and compares what each produced; a recording of story 2's lobby replayed
   waited for it, or when more than 1 MiB waits for it. Dropping one MUST NOT affect another.
 - **FR-016**: The number of conversations a server holds MUST be bounded by a number the program sets
   (1 to 4,096), 1,000 when it sets none; the bound is independent of the number of workers, of
-  `ws_accept`'s bound and of the bound on held event streams.
+  `ws_accept`'s bound and of the bound on held event streams. Held conversations and held event streams
+  together are at most 4,096 per server (plan R9: one table).
 - **FR-017**: Holding conversations MUST NOT take serving processes from ordinary requests while they
   are idle, and MUST NOT slow ordinary requests measurably (SC-002).
 - **FR-018**: When the server is told to stop, held conversations MUST be closed with 1001 at once; they
@@ -336,8 +338,9 @@ process and compares what each produced; a recording of story 2's lobby replayed
 
 **Single-process server, tests, recording**
 
-- **FR-021**: Held conversations MUST work in the single-process server with the same results; their
-  messages are handled, and the conversations looked after, whenever it is not inside a handler.
+- **FR-021**: Held conversations MUST work with any worker count from 1, with the same results; with one
+  worker, requests and messages are handled one at a time in arrival order. The single-process
+  `http.serve` takes no message function (plan R11).
 - **FR-022**: Under `vo test`, outside a running server, accepting MUST succeed without a connection and
   be remembered; the message function MUST be callable with a scripted conversation; sends, publishes,
   topic changes and closes MUST be remembered and readable by the test, publish returning the number of
@@ -437,10 +440,10 @@ These were decided without asking and are listed for review; the first five shap
   reconnects is a new conversation with a new id, and gets what the accepting handler sends first.
 - **One host**, as spec 070; instances reach each other through a channel the application has and the
   background function.
-- **Names are chosen in the plan.** Proposed: an accept beside `ws_accept` in `std.websocket`
-  (`ws_hold`), a conversation id type, `send_to`, `publish_message`, `join`/`leave`, `close_held`, test
-  readers beside `scripted_socket`, the message function and the bound as additions to the ways of
-  starting a server (`serve_workers` and its variants, `std.web`'s `serve_app`).
+- **Names are chosen in the plan** ([contracts/held-websockets.md](contracts/held-websockets.md)):
+  `ws_hold`, `HeldId`, `send_to`, `publish`, `publish_except`, `join`, `leave`, `close_held`, test
+  readers beside `scripted_socket`, and the message function given to `websocket.serve_held` and
+  `web.serve_app_held` (with `_background` forms).
 - **HTTP/1.1 upgrades only**, no compression extension (permessage-deflate), as spec 063.
 - Out of scope: rooms that hold state, a tick loop, presence lists kept by the server, history per topic,
   publishing across hosts, UDP, binary encodings of messages, compression, per-topic authorization
