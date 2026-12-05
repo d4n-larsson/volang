@@ -172,11 +172,12 @@ A replay is single-process in any case.
 
 **Decision**: all new items are in `std.websocket` except the two `std.web` entry points (`std.http`
 cannot name websocket types: `std.websocket` imports it). Proposed in
-[contracts/held-websockets.md](contracts/held-websockets.md): `ws_hold`, `send_to`, `publish`,
-`publish_except`, `join`, `leave`, `close_held`, `serve_held`, `serve_held_background`; for tests
+[contracts/held-websockets.md](contracts/held-websockets.md): `ws_hold`, `send_to`, `publish_held`,
+`publish_held_except`, `join_topic`, `leave_topic`, `close_held`, `serve_held`, `serve_held_background`; for tests
 `scripted_held`, `held_accepted`, `held_sent`, `held_published`, `held_state`; records `HoldOptions`,
 `HeldId`, `HeldConversation`, `HeldAccept`, `HeldState`; variants `Incoming`, `Ending`, `HeldError`.
-`std.web`: `serve_app_held`, `serve_app_held_background`.
+`std.web`: `serve_app_held`, `serve_app_held_background`. Names avoid `sse.publish` and the builtin
+`join`, since no two std modules may export one name (`tests/std_names.py`).
 
 `Incoming` is flat (`text`, `binary`, `ended`), so a message function is one `match`. `HeldId` is a
 record, not an `int`, so an id cannot be confused with other numbers and is a map key.
@@ -189,7 +190,7 @@ receive the worker's setup state with a checked type).
 ## R13. Tests: spec 070's registry, extended
 
 **Decision**: outside a running server under `vo test`, `ws_hold` and `scripted_held` register a
-conversation (ids from 1 per test); `send_to`, `publish`, `publish_except`, `join`, `leave` and
+conversation (ids from 1 per test); `send_to`, `publish_held`, `publish_held_except`, `join_topic`, `leave_topic` and
 `close_held` act on the registry (publish counts the registered conversations on the topic, minus a
 left-out one); the readers return what was recorded. Emptied when a test starts, with spec 070's.
 Outside a server and outside a test, `ws_hold` answers 500 and the operations answer `gone` (publish:

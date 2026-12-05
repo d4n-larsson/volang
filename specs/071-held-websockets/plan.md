@@ -39,7 +39,7 @@ like a request without HTTP.
 | Recording | `src/replay.c`, `src/vo.h` | events 39 to 41 |
 | Library | `std/websocket.vo` (about 260 lines), `std/web.vo` (2 functions) | [contracts/held-websockets.md](contracts/held-websockets.md) |
 | Docs | `docs/reference.md` (the `std.websocket` row, within the budget, R15), `docs/security.md` (the limits), `docs/roadmap.md`, `CHANGELOG.md`, `site/docs/guide/` (the events page: a chat with rooms, a lobby, when to use `ws_accept`), spec 063's assumption marked as superseded for held conversations | FR-024 |
-| Tests | `tests/held_ws.py` (new, in `make test` with `--quick`), `tests/held_ws/` (its programs and `say.py`), `tests/cases/held_ws/` (golden cases), a step case under `tests/cases/serve_workers_steps/` for the stop | [quickstart.md](quickstart.md) |
+| Tests | `tests/held_ws.py` (new, in `make test` with `--quick`; its programs inside it, as `tests/held.py` keeps its own; `--demo` and `--say` for trying it by hand), `tests/cases/held_ws/` (flat golden cases), a step case under `tests/cases/serve_workers_steps/` for the stop | [quickstart.md](quickstart.md) |
 | Example | `examples/match-lobby/` (new) | SC-008: a lobby pairing players into matches of a two-player stone-taking game, chat per match, a simulator, tests and a recording |
 
 ## Technical Context
@@ -85,7 +85,7 @@ recording 50), 300 lines of vo in the library, about 1,200 lines of Python and v
 | III. Determinism | Deliveries are blocks in arrival order, like requests; every operation's answer is recorded and replayed; no client input or program call is a runtime error. Timing enters through the fixed 25 s, 60 s, 30 s and 5 s only. | Pass |
 | IV. Test-first | `tests/held_ws.py` groups and golden cases per story before their code; the hostile frame table runs against the C reader before the reader is wired to deliveries. | Pass |
 | V. Single source of truth, minimal surface | One table and one epoll set for both kinds of held rows; frame rules ported once and tested against the same table as the vo reader; 9 functions and 8 types in `std.websocket` (5 of the functions and 2 of the records for tests), 2 functions in `std.web`, 1 builtin. No new effect or syntax. No state per room, presence or history. The single-process case is a worker count, not a third server (R11). | Pass |
-| VI. Backend network services | Write: a chat room is a handler and a message function; a lobby is `join` and `leave`. Review: `uses serve` on every operation; who may join what is decided in the accepting handler and in the program's use of ids, both visible. Operate: a bound, the gauge, one record per conversation and per failure, a stop that does not wait for clients, workers that stay free between messages. | Pass |
+| VI. Backend network services | Write: a chat room is a handler and a message function; a lobby is `join_topic` and `leave_topic`. Review: `uses serve` on every operation; who may join what is decided in the accepting handler and in the program's use of ids, both visible. Operate: a bound, the gauge, one record per conversation and per failure, a stop that does not wait for clients, workers that stay free between messages. | Pass |
 | Implementation constraints | C11 freestanding, no new syscalls (epoll and `prlimit64` exist since spec 070), no static buffer over 64 KiB, no vendored code; the instrumented build and the stress build run the new C. | Pass |
 
 Re-checked after Phase 1: unchanged. Two points the design changed in the spec, both recorded there:
@@ -119,8 +119,7 @@ std/
 ├── websocket.vo         # ws_hold, the operations, serve_held, the test readers
 └── web.vo               # serve_app_held, serve_app_held_background
 tests/
-├── held_ws.py           # new
-├── held_ws/             # the programs it runs, say.py
+├── held_ws.py           # new; the programs it runs are inside it
 └── cases/held_ws/       # golden cases
 examples/
 └── match-lobby/         # new

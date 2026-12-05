@@ -441,7 +441,7 @@ These were decided without asking and are listed for review; the first five shap
 - **One host**, as spec 070; instances reach each other through a channel the application has and the
   background function.
 - **Names are chosen in the plan** ([contracts/held-websockets.md](contracts/held-websockets.md)):
-  `ws_hold`, `HeldId`, `send_to`, `publish`, `publish_except`, `join`, `leave`, `close_held`, test
+  `ws_hold`, `HeldId`, `send_to`, `publish_held`, `publish_held_except`, `join_topic`, `leave_topic`, `close_held`, test
   readers beside `scripted_socket`, and the message function given to `websocket.serve_held` and
   `web.serve_app_held` (with `_background` forms).
 - **HTTP/1.1 upgrades only**, no compression extension (permessage-deflate), as spec 063.

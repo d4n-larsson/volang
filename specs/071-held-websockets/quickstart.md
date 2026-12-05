@@ -6,15 +6,16 @@ than 8080 on the development machine. The interface is in
 
 ## 1. A chat room that costs no worker (story 1)
 
-`tests/held_ws/chat.vo`: `websocket.serve_held` with 2 workers; `GET /room/{name}` holds the
-conversation on topic `room:{name}` with the user's name as its text; the message function publishes
-each text message to the conversation's topics, leaving out the sender; `GET /health` answers `ok`.
+The chat program inside `tests/held_ws.py`: `websocket.serve_held` with 2 workers; `GET /room/{name}`
+holds the conversation on topic `room:{name}` with the user's name as its text; the message function
+publishes each text message to the conversation's topics, leaving out the sender; `GET /health`
+answers `ok`.
 
 ```sh
-build/vo run --workers 2 tests/held_ws/chat.vo &
-python3 tests/held_ws/say.py 8092 /room/a?user=ann &     # a small line client, new with this feature
-python3 tests/held_ws/say.py 8092 /room/a?user=bo &
-curl localhost:8092/health                               # answers while both are open
+python3 tests/held_ws.py --demo &                        # starts the chat program, prints its port
+python3 tests/held_ws.py --say PORT '/room/a?user=ann' & # a line client: stdin out, messages in
+python3 tests/held_ws.py --say PORT '/room/a?user=bo' &
+curl localhost:PORT/health                               # answers while both are open
 ```
 
 Expected: a line typed in one client appears in the other once; a third client in `/room/b` sees

@@ -60,10 +60,10 @@ export fn ws_hold(
 ) -> http.Response uses serve
 
 export fn send_to(id: HeldId, m: Message) -> result[void, HeldError] uses serve
-export fn publish(topic: str, m: Message) -> result[int, HeldError] uses serve
-export fn publish_except(topic: str, m: Message, left_out: HeldId) -> result[int, HeldError] uses serve
-export fn join(id: HeldId, topic: str) -> result[void, HeldError] uses serve
-export fn leave(id: HeldId, topic: str) -> result[void, HeldError] uses serve
+export fn publish_held(topic: str, m: Message) -> result[int, HeldError] uses serve
+export fn publish_held_except(topic: str, m: Message, left_out: HeldId) -> result[int, HeldError] uses serve
+export fn join_topic(id: HeldId, topic: str) -> result[void, HeldError] uses serve
+export fn leave_topic(id: HeldId, topic: str) -> result[void, HeldError] uses serve
 export fn close_held(id: HeldId, code: int, reason: str) -> result[void, HeldError] uses serve
 
 # Serves as http.serve_workers_bytes, and hands each message of a held conversation (and its end) to
@@ -77,7 +77,7 @@ export fn serve_held[S, E: effects, F: effects, H: effects](
 ) -> result[void] uses serve, E, F, H
 
 # As serve_held, with a background function (see http.serve_workers_background); it may use send_to,
-# publish, join, leave and close_held.
+# publish_held, join_topic, leave_topic and close_held.
 export fn serve_held_background[S, E: effects, F: effects, G: effects, H: effects](
     address: str,
     workers: int,
@@ -126,7 +126,7 @@ export fn held_state(id: HeldId) -> result[HeldState, HeldError] uses serve
 
 ### Operation results
 
-| Case | `send_to`, `join`, `leave`, `close_held` | `publish`, `publish_except` |
+| Case | `send_to`, `join_topic`, `leave_topic`, `close_held` | `publish_held`, `publish_held_except` |
 |---|---|---|
 | taken by the server | `ok()` | `ok(n)`: n conversations got it |
 | the id is not held | `err(gone)` | (a left-out id not held: ignored) |
