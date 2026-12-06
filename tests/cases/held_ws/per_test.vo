@@ -1,0 +1,14 @@
+import std.websocket;
+
+# Each test starts with no conversations, and ids start at 1 again.
+test "the first test registers two" uses serve {
+    let _ = websocket.scripted_held("ann", ["a"]);
+    let bo = websocket.scripted_held("bo", ["a"]);
+    expect_eq(bo.id.value, 2);
+}
+
+test "the second starts empty" uses serve {
+    expect_eq(websocket.publish_held("a", websocket.Message.text("x")), ok(0));
+    expect_eq(websocket.scripted_held("cy", ["a"]).id.value, 1);
+    expect_eq(len(websocket.held_accepted()), 0);
+}

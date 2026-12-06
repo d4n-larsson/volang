@@ -485,6 +485,22 @@ static void conns_stop(void)
 
 /* ---- the connection loop, shared by serve and serve_workers (spec 028) ---- */
 
+/* Spec 071 (research R4): held conversations' messages take their stamps from the requests' counter, so
+ * a free worker gets whichever waited longest. */
+long sv_stamp(void)
+{
+    return ++sv_seq;
+}
+
+/* The stamp of the oldest complete request, or 0. */
+long sv_oldest_seq(void)
+{
+    long best = 0;
+    for (int i = 0; i < CONN_MAX; i++)
+        if (sv_conns[i].state == C_READY && (!best || sv_conns[i].seq < best)) best = sv_conns[i].seq;
+    return best;
+}
+
 /* The oldest complete request: its connection is handled from now on and *req gets the framed request;
  * the connection's index, or -1 when no request is complete. */
 long sv_take_ready(Str **req)
@@ -1031,7 +1047,7 @@ int sv_hold_fd(long fd, Str *spec, Str *first, char **why)
     Str *label = str_new(spec->data + start, at - start);
     GC_ROOT(&label);
     Str *topics = str_new(spec->data + at + 1, spec->len - at - 1);
-    int ok = held_add(fd, bound, label, topics, first, events, why);
+    int ok = held_add(fd, 1, bound, label, topics, first, events, why) >= 0;
     GC_UNROOT(3);
     return ok;
 }
@@ -1041,14 +1057,67 @@ int sv_hold_fd(long fd, Str *spec, Str *first, char **why)
  * 2: publish b (one event's text) to topic a; ok(the count as text). 3, 4: under `vo test`, what the
  * test subscribed, and what it published to topic a (research R9). Subscribe and publish are recorded;
  * a replay holds nothing and gives the recorded answers. */
+/* Spec 071: __serve_hold ops 5 to 15 (held conversations): under `vo test` with no server the registry;
+ * outside a server nothing is held (5: no connection; 6, 8 to 10: gone; 7: 0; 11 to 15: nothing). */
+static Variant *held_ws_op_now(long op, Str *a, Str *b, int testing);
+
+/* Recorded and replayed as research R10 says: a hold's id or refusal (held_accept), an operation's answer
+ * (held_op); a replay holds nothing and gives the recorded answers. */
+static Variant *held_ws_op(long op, Str *a, Str *b, int testing)
+{
+    static const char *const names[] = {"hold", "send", "publish", "join", "leave", "close"};
+    if (testing || op > 10) return held_ws_op_now(op, a, b, testing);
+    long kind = op == 5 ? EVK_HELD_ACCEPT : EVK_HELD_OP;
+    Str *name = str_from_cstr(op == 5 ? "request" : (char *)names[op - 5]);
+    GC_ROOT(&name);
+    Variant *r;
+    if (rcd_mode == 2) {
+        Event *ev = rp_take(kind, name);
+        r = make_result(ev->result != EVR_OK, (long)ev->value.s);
+    } else {
+        r = held_ws_op_now(op, a, b, testing);
+        if (rcd_mode == 1) rcd_event(kind, name, r->tag ? EVR_ERR : EVR_OK, r->pay.s, 0);
+    }
+    GC_UNROOT(1);
+    return r;
+}
+
+static Variant *held_ws_op_now(long op, Str *a, Str *b, int testing)
+{
+    if (testing) {
+        int bad = 0;
+        Str *r = held_ws_test_op(op, a, b, &bad);
+        return make_result(bad, (long)r);
+    }
+    if (sw_in_worker() && op <= 10) { /* a worker or the background process asks the server */
+        if (op == 5) {
+            char *why = 0;
+            long id = 0;
+            if (!sw_hold_ws_ask(a, b, &id, &why)) return make_result(1, (long)str_from_cstr(why));
+            return make_result(0, (long)int_to_str(id));
+        }
+        int bad = 0;
+        Str *r = sw_held_op(op, a, b, &bad);
+        return make_result(bad, (long)r);
+    }
+    if (op == 5) return make_result(1, (long)str_from_cstr("no connection"));
+    if (op == 7) return make_result(0, (long)str_from_cstr("0"));
+    return make_result(0, (long)(op <= 10 ? str_from_cstr("gone") : str_new("", 0)));
+}
+
 Variant *rt_serve_hold(long op, Str *a, Str *b)
 {
-    if (op == 1 || op == 2) sv_not_in_task();
+    if ((op >= 1 && op <= 2) || (op >= 5 && op <= 10)) sv_not_in_task();
     GC_ROOT(&a);
     GC_ROOT(&b);
     Variant *r = 0;
     GC_ROOT(&r);
     int testing = held_in_test && sv_sig < 0 && !sw_in_worker(); /* a test's own process, no server */
+    if (op >= 5) { /* spec 071: held conversations */
+        r = held_ws_op(op, a, b, testing);
+        GC_UNROOT(3);
+        return r;
+    }
     if (op == 3 || op == 4) {
         r = make_result(0, (long)(!testing ? str_new("", 0) : op == 3 ? held_test_subscribed() : held_test_published(a)));
     } else if (rcd_mode == 2 && !testing) {

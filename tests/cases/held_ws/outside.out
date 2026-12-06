@@ -1,0 +1,6 @@
+500 a WebSocket can only be held by a handler of a running server given a message function (serve_held)
+true
+true
+true
+true
+0 0

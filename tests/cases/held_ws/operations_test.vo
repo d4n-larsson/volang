@@ -1,0 +1,60 @@
+import std.websocket;
+
+# Sends, publishes, topic changes and a close on conversations a test registered.
+test "publish reaches every conversation on the topic, and leaving one out skips it" uses serve {
+    let ann = websocket.scripted_held("ann", ["room:a"]);
+    let bo = websocket.scripted_held("bo", ["room:a", "room:a"]);
+    let cy = websocket.scripted_held("cy", ["room:b"]);
+    expect_eq(bo.topics, ["room:a"]);
+    expect_eq(websocket.publish_held("room:a", websocket.Message.text("one")), ok(2));
+    expect_eq(websocket.publish_held_except("room:a", websocket.Message.text("two"), ann.id), ok(1));
+    expect_eq(websocket.publish_held("nobody", websocket.Message.text("x")), ok(0));
+    expect_eq(websocket.held_sent(ann.id), [websocket.Message.text("one")]);
+    expect_eq(websocket.held_sent(bo.id), [websocket.Message.text("one"), websocket.Message.text("two")]);
+    expect_eq(len(websocket.held_sent(cy.id)), 0);
+    expect_eq(websocket.held_published("room:a"), [websocket.Message.text("one"), websocket.Message.text("two")]);
+}
+
+test "send_to reaches only its conversation" uses serve {
+    let ann = websocket.scripted_held("ann", ["lobby"]);
+    let bo = websocket.scripted_held("bo", ["lobby"]);
+    expect_eq(websocket.send_to(bo.id, websocket.Message.text("psst")), ok());
+    expect_eq(len(websocket.held_sent(ann.id)), 0);
+    expect_eq(websocket.held_sent(bo.id), [websocket.Message.text("psst")]);
+    expect_eq(websocket.send_to(new websocket.HeldId { value: 9 }, websocket.Message.text("x")), err(websocket.HeldError.gone));
+}
+
+test "join and leave change where publishes go" uses serve {
+    let ann = websocket.scripted_held("ann", ["lobby"]);
+    expect_eq(websocket.join_topic(ann.id, "match:1"), ok());
+    expect_eq(websocket.leave_topic(ann.id, "lobby"), ok());
+    expect_eq(websocket.held_state(ann.id), ok(new websocket.HeldState { topics: ["match:1"], closed: 0 }));
+    expect_eq(websocket.publish_held("lobby", websocket.Message.text("x")), ok(0));
+    expect_eq(websocket.publish_held("match:1", websocket.Message.text("y")), ok(1));
+}
+
+test "a conversation has at most 16 topics" uses serve {
+    let ann = websocket.scripted_held("ann", ["t0"]);
+    for i in 1..16 {
+        expect_eq(websocket.join_topic(ann.id, "t" + str(i)), ok());
+    }
+    expect_eq(websocket.join_topic(ann.id, "t3"), ok());
+    expect_eq(websocket.join_topic(ann.id, "t16"), err(websocket.HeldError.invalid("a conversation has 1 to 16 topics")));
+}
+
+test "a conversation's last topic is not left" uses serve {
+    let ann = websocket.scripted_held("ann", ["lobby"]);
+    expect_eq(websocket.leave_topic(ann.id, "lobby"), err(websocket.HeldError.invalid("a conversation has 1 to 16 topics")));
+    expect_eq(websocket.held_state(ann.id), ok(new websocket.HeldState { topics: ["lobby"], closed: 0 }));
+}
+
+test "a closed conversation is gone" uses serve {
+    let ann = websocket.scripted_held("ann", ["lobby"]);
+    expect_eq(websocket.close_held(ann.id, 4000, "bye"), ok());
+    expect_eq(websocket.held_state(ann.id), ok(new websocket.HeldState { topics: ["lobby"], closed: 4000 }));
+    expect_eq(websocket.send_to(ann.id, websocket.Message.text("x")), err(websocket.HeldError.gone));
+    expect_eq(websocket.join_topic(ann.id, "x"), err(websocket.HeldError.gone));
+    expect_eq(websocket.close_held(ann.id, 1000, ""), err(websocket.HeldError.gone));
+    expect_eq(websocket.publish_held("lobby", websocket.Message.text("x")), ok(0));
+    expect_eq(websocket.held_state(new websocket.HeldId { value: 7 }), err(websocket.HeldError.gone));
+}

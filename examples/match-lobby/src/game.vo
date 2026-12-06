@@ -1,0 +1,76 @@
+# The game, with no effects: a heap of 21 stones; the two players take 1 to 3 stones in turn, and whoever
+# takes the last stone loses.
+
+const start_heap = 21;
+
+# The stones a match starts with.
+#     start() is 21
+export fn start() -> int {
+    return start_heap;
+}
+
+# What a move did: the match goes on with `heap` stones and `next` to move, or the mover took the last stone.
+export variant Move {
+    # The match goes on.
+    took {
+        # The stones left.
+        heap: int;
+        # Who moves next: 0 the first player, 1 the second.
+        next: int;
+    }
+    # The mover took the last stone and lost.
+    lost;
+}
+
+# The move of `player` (0 or 1) taking `n` stones from a heap of `heap` when `turn` is to move.
+#     take(21, 0, 0, 3) == ok(Move.took { heap: 18, next: 1 }) is true
+#     take(2, 0, 0, 2) == ok(Move.lost) is true
+#     take(21, 0, 1, 3) == err("not your turn") is true
+export fn take(heap: int, turn: int, player: int, n: int) -> result[Move] {
+    if player != turn {
+        return err("not your turn");
+    }
+    if n < 1 or n > 3 {
+        return err("take 1 to 3 stones");
+    }
+    if n > heap {
+        return err("only " + str(heap) + " left");
+    }
+    if n == heap {
+        return ok(Move.lost);
+    }
+    return ok(Move.took { heap: heap - n, next: 1 - player });
+}
+
+# The number in "take N", or none.
+#     taken("take 2") == ok(2) is true
+#     taken("take two") == err("write take 1, take 2 or take 3") is true
+export fn taken(line: str) -> result[int] {
+    if len(line) == 6 and slice(line, 0, 5) == "take " {
+        match parse_int(slice(line, 5, 6)) {
+            case ok(n) {
+                return ok(n);
+            }
+            case err(_) {
+            }
+        }
+    }
+    return err("write take 1, take 2 or take 3");
+}
+
+test "the second player moves after the first" {
+    expect(take(21, 0, 0, 1) == ok(Move.took { heap: 20, next: 1 }));
+    expect(take(20, 1, 1, 3) == ok(Move.took { heap: 17, next: 0 }));
+}
+
+test "moves outside the rules are refused" {
+    expect(take(21, 1, 0, 1) == err("not your turn"));
+    expect(take(21, 0, 0, 4) == err("take 1 to 3 stones"));
+    expect(take(21, 0, 0, 0) == err("take 1 to 3 stones"));
+    expect(take(2, 0, 0, 3) == err("only 2 left"));
+}
+
+test "whoever takes the last stone loses" {
+    expect(take(1, 1, 1, 1) == ok(Move.lost));
+    expect(take(3, 0, 0, 3) == ok(Move.lost));
+}

@@ -437,6 +437,8 @@ These were decided without asking and are listed for review; the first three sha
   processes a server may have, that is at most 63 conversations. A service for thousands of
   idle browser connections is not what this builds; a service with tens of streams (progress, relayed
   model output, an operator's console) is.
+  (Superseded for event streams by spec 070's `subscribe` and for WebSockets by spec 071's `ws_hold`:
+  the server process holds those, not a worker.)
 - **No broadcast.** One handler talks to one client. A message for every connected client (a chat
   room) needs serving processes that exchange messages, which is the roadmap's separate row "Workers
   in tasks and servers". Until then each handler can poll what the others wrote (a table, a file).

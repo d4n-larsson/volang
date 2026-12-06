@@ -1,0 +1,7 @@
+PASS publish reaches every conversation on the topic, and leaving one out skips it (0ms)
+PASS send_to reaches only its conversation (0ms)
+PASS join and leave change where publishes go (0ms)
+PASS a conversation has at most 16 topics (0ms)
+PASS a conversation's last topic is not left (0ms)
+PASS a closed conversation is gone (0ms)
+6 passed, 0 failed

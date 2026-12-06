@@ -1,0 +1,257 @@
+{"v":1,"kind":"recording","program":"src/main.vo","fingerprint":"39cab0e1f92d246b","seed":52205767479609,"clock_ms":null,"args":[]}
+{"v":1,"kind":"sql","op":"open","path":"data/lobby.db","result":"ok","db":0}
+{"v":1,"kind":"sql","op":"exec","db":0,"sql":"create table if not exists waiting (player integer primary key, name text not null)","params":[],"result":"ok","changed":0,"last_id":0}
+{"v":1,"kind":"sql","op":"exec","db":0,"sql":"create table if not exists matches (id integer primary key, a integer not null, a_name text not null, b integer not null, b_name text not null, heap integer not null, turn integer not null)","params":[],"result":"ok","changed":0,"last_id":0}
+{"v":1,"kind":"sql","op":"exec","db":0,"sql":"delete from waiting","params":[],"result":"ok","changed":0,"last_id":0}
+{"v":1,"kind":"sql","op":"exec","db":0,"sql":"delete from matches","params":[],"result":"ok","changed":0,"last_id":0}
+{"v":1,"kind":"sql","op":"close","db":0,"result":"ok"}
+{"v":1,"kind":"listen","address":"8093","result":"ok","value":5}
+{"v":1,"kind":"setup","worker":0}
+{"v":1,"kind":"sql","op":"open","path":"data/lobby.db","result":"ok","db":64}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"create table if not exists waiting (player integer primary key, name text not null)","params":[],"result":"ok","changed":0,"last_id":0}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"create table if not exists matches (id integer primary key, a integer not null, a_name text not null, b integer not null, b_name text not null, heap integer not null, turn integer not null)","params":[],"result":"ok","changed":0,"last_id":0}
+{"v":1,"kind":"setup_end"}
+{"v":1,"kind":"setup","worker":1}
+{"v":1,"kind":"sql","op":"open","path":"data/lobby.db","result":"ok","db":64}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"create table if not exists waiting (player integer primary key, name text not null)","params":[],"result":"ok","changed":0,"last_id":0}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"create table if not exists matches (id integer primary key, a integer not null, a_name text not null, b integer not null, b_name text not null, heap integer not null, turn integer not null)","params":[],"result":"ok","changed":0,"last_id":0}
+{"v":1,"kind":"setup_end"}
+{"v":1,"kind":"setup","worker":2}
+{"v":1,"kind":"sql","op":"open","path":"data/lobby.db","result":"ok","db":64}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"create table if not exists waiting (player integer primary key, name text not null)","params":[],"result":"ok","changed":0,"last_id":0}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"create table if not exists matches (id integer primary key, a integer not null, a_name text not null, b integer not null, b_name text not null, heap integer not null, turn integer not null)","params":[],"result":"ok","changed":0,"last_id":0}
+{"v":1,"kind":"setup_end"}
+{"v":1,"kind":"setup","worker":3}
+{"v":1,"kind":"sql","op":"open","path":"data/lobby.db","result":"ok","db":64}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"create table if not exists waiting (player integer primary key, name text not null)","params":[],"result":"ok","changed":0,"last_id":0}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"create table if not exists matches (id integer primary key, a integer not null, a_name text not null, b integer not null, b_name text not null, heap integer not null, turn integer not null)","params":[],"result":"ok","changed":0,"last_id":0}
+{"v":1,"kind":"setup_end"}
+{"v":1,"kind":"request","value":"GET /x HTTP/1.1\u000d\u000aHost: localhost:8093\u000d\u000aUser-Agent: curl/8.5.0\u000d\u000aAccept: */*\u000d\u000a\u000d\u000a"}
+{"v":1,"kind":"response","value":"HTTP/1.1 404 Not Found\u000d\u000aContent-Type: application/problem+json\u000d\u000aContent-Length: 82\u000d\u000aConnection: close\u000d\u000a\u000d\u000a{\"type\":\"about:blank\",\"title\":\"Not Found\",\"status\":404,\"detail\":\"no route for /x\"}"}
+{"v":1,"kind":"request","value":"GET /play?name=p0 HTTP/1.1\u000d\u000aHost: x\u000d\u000aUpgrade: websocket\u000d\u000aConnection: Upgrade\u000d\u000aSec-WebSocket-Key: h9RWeGx8bIdhwo9FU2q6tA==\u000d\u000aSec-WebSocket-Version: 13\u000d\u000a\u000d\u000a"}
+{"v":1,"kind":"held_accept","name":"request","result":"ok","value":"1"}
+{"v":1,"kind":"response","value":"HTTP/1.1 101 \u000d\u000aVo-End: held\u000d\u000aConnection: close\u000d\u000a\u000d\u000a"}
+{"v":1,"kind":"request","value":"GET /play?name=p1 HTTP/1.1\u000d\u000aHost: x\u000d\u000aUpgrade: websocket\u000d\u000aConnection: Upgrade\u000d\u000aSec-WebSocket-Key: p2VZGaA8U5HsVVB6UP3FlQ==\u000d\u000aSec-WebSocket-Version: 13\u000d\u000a\u000d\u000a"}
+{"v":1,"kind":"held_accept","name":"request","result":"ok","value":"2"}
+{"v":1,"kind":"response","value":"HTTP/1.1 101 \u000d\u000aVo-End: held\u000d\u000aConnection: close\u000d\u000a\u000d\u000a"}
+{"v":1,"kind":"request","value":"GET /play?name=p2 HTTP/1.1\u000d\u000aHost: x\u000d\u000aUpgrade: websocket\u000d\u000aConnection: Upgrade\u000d\u000aSec-WebSocket-Key: IXJTl8Ji24mVhU8m7TFLkw==\u000d\u000aSec-WebSocket-Version: 13\u000d\u000a\u000d\u000a"}
+{"v":1,"kind":"held_accept","name":"request","result":"ok","value":"3"}
+{"v":1,"kind":"response","value":"HTTP/1.1 101 \u000d\u000aVo-End: held\u000d\u000aConnection: close\u000d\u000a\u000d\u000a"}
+{"v":1,"kind":"request","value":"GET /play?name=p3 HTTP/1.1\u000d\u000aHost: x\u000d\u000aUpgrade: websocket\u000d\u000aConnection: Upgrade\u000d\u000aSec-WebSocket-Key: gdt911wwnAmwBlxxa2MKAA==\u000d\u000aSec-WebSocket-Version: 13\u000d\u000a\u000d\u000a"}
+{"v":1,"kind":"held_accept","name":"request","result":"ok","value":"4"}
+{"v":1,"kind":"response","value":"HTTP/1.1 101 \u000d\u000aVo-End: held\u000d\u000aConnection: close\u000d\u000a\u000d\u000a"}
+{"v":1,"kind":"held_delivery","value":"1\u000a2\u000ap01\u000alobby\u000a\u000at\u000aplay"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":1},{"int":1}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[]}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select player, name from waiting where player != ? order by player limit 1","params":[{"int":1}],"result":"ok","columns":["player","name"],"rows":[]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"insert or ignore into waiting (player, name) values (?, ?)","params":[{"int":1},{"text":"p0"}],"result":"ok","changed":1,"last_id":1}
+{"v":1,"kind":"held_op","name":"send","result":"ok","value":"ok"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"2\u000a2\u000ap11\u000alobby\u000a\u000at\u000aplay"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":2},{"int":2}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[]}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select player, name from waiting where player != ? order by player limit 1","params":[{"int":2}],"result":"ok","columns":["player","name"],"rows":[[{"int":1},{"text":"p0"}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"delete from waiting where player = ? or player = ?","params":[{"int":1},{"int":2}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"insert into matches (a, a_name, b, b_name, heap, turn) values (?, ?, ?, ?, ?, 0)","params":[{"int":1},{"text":"p0"},{"int":2},{"text":"p1"},{"int":21}],"result":"ok","changed":1,"last_id":1}
+{"v":1,"kind":"held_op","name":"join","result":"ok","value":"ok"}
+{"v":1,"kind":"held_op","name":"leave","result":"ok","value":"ok"}
+{"v":1,"kind":"held_op","name":"join","result":"ok","value":"ok"}
+{"v":1,"kind":"held_op","name":"leave","result":"ok","value":"ok"}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"3\u000a2\u000ap21\u000alobby\u000a\u000at\u000aplay"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":3},{"int":3}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[]}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select player, name from waiting where player != ? order by player limit 1","params":[{"int":3}],"result":"ok","columns":["player","name"],"rows":[]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"insert or ignore into waiting (player, name) values (?, ?)","params":[{"int":3},{"text":"p2"}],"result":"ok","changed":1,"last_id":3}
+{"v":1,"kind":"held_op","name":"send","result":"ok","value":"ok"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"4\u000a2\u000ap31\u000alobby\u000a\u000at\u000aplay"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":4},{"int":4}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[]}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select player, name from waiting where player != ? order by player limit 1","params":[{"int":4}],"result":"ok","columns":["player","name"],"rows":[[{"int":3},{"text":"p2"}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"delete from waiting where player = ? or player = ?","params":[{"int":3},{"int":4}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"insert into matches (a, a_name, b, b_name, heap, turn) values (?, ?, ?, ?, ?, 0)","params":[{"int":3},{"text":"p2"},{"int":4},{"text":"p3"},{"int":21}],"result":"ok","changed":1,"last_id":2}
+{"v":1,"kind":"held_op","name":"join","result":"ok","value":"ok"}
+{"v":1,"kind":"held_op","name":"leave","result":"ok","value":"ok"}
+{"v":1,"kind":"held_op","name":"join","result":"ok","value":"ok"}
+{"v":1,"kind":"held_op","name":"leave","result":"ok","value":"ok"}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"1\u000a2\u000ap01\u000amatch:1\u000a\u000at\u000atake 1"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":1},{"int":1}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":1},{"int":1},{"text":"p0"},{"int":2},{"text":"p1"},{"int":21},{"int":0}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":20},{"int":1},{"int":1}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"2\u000a2\u000ap11\u000amatch:1\u000a\u000at\u000atake 3"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":2},{"int":2}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":1},{"int":1},{"text":"p0"},{"int":2},{"text":"p1"},{"int":20},{"int":1}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":17},{"int":0},{"int":1}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"3\u000a2\u000ap21\u000amatch:2\u000a\u000at\u000atake 3"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":3},{"int":3}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":2},{"int":3},{"text":"p2"},{"int":4},{"text":"p3"},{"int":21},{"int":0}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":18},{"int":1},{"int":2}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"4\u000a2\u000ap31\u000amatch:2\u000a\u000at\u000atake 1"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":4},{"int":4}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":2},{"int":3},{"text":"p2"},{"int":4},{"text":"p3"},{"int":18},{"int":1}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":17},{"int":0},{"int":2}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"1\u000a2\u000ap01\u000amatch:1\u000a\u000at\u000atake 2"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":1},{"int":1}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":1},{"int":1},{"text":"p0"},{"int":2},{"text":"p1"},{"int":17},{"int":0}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":15},{"int":1},{"int":1}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"2\u000a2\u000ap11\u000amatch:1\u000a\u000at\u000atake 3"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":2},{"int":2}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":1},{"int":1},{"text":"p0"},{"int":2},{"text":"p1"},{"int":15},{"int":1}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":12},{"int":0},{"int":1}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"3\u000a2\u000ap21\u000amatch:2\u000a\u000at\u000atake 2"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":3},{"int":3}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":2},{"int":3},{"text":"p2"},{"int":4},{"text":"p3"},{"int":17},{"int":0}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":15},{"int":1},{"int":2}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"4\u000a2\u000ap31\u000amatch:2\u000a\u000at\u000atake 3"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":4},{"int":4}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":2},{"int":3},{"text":"p2"},{"int":4},{"text":"p3"},{"int":15},{"int":1}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":12},{"int":0},{"int":2}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"1\u000a2\u000ap01\u000amatch:1\u000a\u000at\u000atake 3"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":1},{"int":1}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":1},{"int":1},{"text":"p0"},{"int":2},{"text":"p1"},{"int":12},{"int":0}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":9},{"int":1},{"int":1}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"2\u000a2\u000ap11\u000amatch:1\u000a\u000at\u000atake 1"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":2},{"int":2}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":1},{"int":1},{"text":"p0"},{"int":2},{"text":"p1"},{"int":9},{"int":1}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":8},{"int":0},{"int":1}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"3\u000a2\u000ap21\u000amatch:2\u000a\u000at\u000atake 3"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":3},{"int":3}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":2},{"int":3},{"text":"p2"},{"int":4},{"text":"p3"},{"int":12},{"int":0}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":9},{"int":1},{"int":2}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"4\u000a2\u000ap31\u000amatch:2\u000a\u000at\u000atake 1"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":4},{"int":4}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":2},{"int":3},{"text":"p2"},{"int":4},{"text":"p3"},{"int":9},{"int":1}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":8},{"int":0},{"int":2}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"1\u000a2\u000ap01\u000amatch:1\u000a\u000at\u000atake 2"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":1},{"int":1}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":1},{"int":1},{"text":"p0"},{"int":2},{"text":"p1"},{"int":8},{"int":0}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":6},{"int":1},{"int":1}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"2\u000a2\u000ap11\u000amatch:1\u000a\u000at\u000atake 2"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":2},{"int":2}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":1},{"int":1},{"text":"p0"},{"int":2},{"text":"p1"},{"int":6},{"int":1}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":4},{"int":0},{"int":1}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"3\u000a2\u000ap21\u000amatch:2\u000a\u000at\u000atake 3"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":3},{"int":3}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":2},{"int":3},{"text":"p2"},{"int":4},{"text":"p3"},{"int":8},{"int":0}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":5},{"int":1},{"int":2}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"4\u000a2\u000ap31\u000amatch:2\u000a\u000at\u000atake 1"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":4},{"int":4}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":2},{"int":3},{"text":"p2"},{"int":4},{"text":"p3"},{"int":5},{"int":1}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":4},{"int":0},{"int":2}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"1\u000a2\u000ap01\u000amatch:1\u000a\u000at\u000atake 1"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":1},{"int":1}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":1},{"int":1},{"text":"p0"},{"int":2},{"text":"p1"},{"int":4},{"int":0}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":3},{"int":1},{"int":1}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"2\u000a2\u000ap11\u000amatch:1\u000a\u000at\u000atake 3"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":2},{"int":2}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":1},{"int":1},{"text":"p0"},{"int":2},{"text":"p1"},{"int":3},{"int":1}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"delete from matches where id = ?","params":[{"int":1}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"held_op","name":"join","result":"ok","value":"ok"}
+{"v":1,"kind":"held_op","name":"leave","result":"ok","value":"ok"}
+{"v":1,"kind":"held_op","name":"join","result":"ok","value":"ok"}
+{"v":1,"kind":"held_op","name":"leave","result":"ok","value":"ok"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"3\u000a2\u000ap21\u000amatch:2\u000a\u000at\u000atake 2"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":3},{"int":3}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":2},{"int":3},{"text":"p2"},{"int":4},{"text":"p3"},{"int":4},{"int":0}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"update matches set heap = ?, turn = ? where id = ?","params":[{"int":2},{"int":1},{"int":2}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"4\u000a2\u000ap31\u000amatch:2\u000a\u000at\u000atake 2"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":4},{"int":4}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[[{"int":2},{"int":3},{"text":"p2"},{"int":4},{"text":"p3"},{"int":2},{"int":1}]]}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"delete from matches where id = ?","params":[{"int":2}],"result":"ok","changed":1,"last_id":0}
+{"v":1,"kind":"held_op","name":"publish","result":"ok","value":"2"}
+{"v":1,"kind":"held_op","name":"join","result":"ok","value":"ok"}
+{"v":1,"kind":"held_op","name":"leave","result":"ok","value":"ok"}
+{"v":1,"kind":"held_op","name":"join","result":"ok","value":"ok"}
+{"v":1,"kind":"held_op","name":"leave","result":"ok","value":"ok"}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"1\u000a2\u000ap01\u000alobby\u000a\u000ae\u000aclient_gone\u000a0\u000a0\u000a"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"delete from waiting where player = ?","params":[{"int":1}],"result":"ok","changed":0,"last_id":0}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":1},{"int":1}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[]}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"2\u000a2\u000ap11\u000alobby\u000a\u000ae\u000aclient_gone\u000a0\u000a0\u000a"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"delete from waiting where player = ?","params":[{"int":2}],"result":"ok","changed":0,"last_id":0}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":2},{"int":2}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[]}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"3\u000a2\u000ap21\u000alobby\u000a\u000ae\u000aclient_gone\u000a0\u000a0\u000a"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"delete from waiting where player = ?","params":[{"int":3}],"result":"ok","changed":0,"last_id":0}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":3},{"int":3}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[]}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"held_delivery","value":"4\u000a2\u000ap31\u000alobby\u000a\u000ae\u000aclient_gone\u000a0\u000a0\u000a"}
+{"v":1,"kind":"sql","op":"begin","db":64,"result":"ok"}
+{"v":1,"kind":"sql","op":"exec","db":64,"sql":"delete from waiting where player = ?","params":[{"int":4}],"result":"ok","changed":0,"last_id":0}
+{"v":1,"kind":"sql","op":"query","db":64,"sql":"select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?","params":[{"int":4},{"int":4}],"result":"ok","columns":["id","a","a_name","b","b_name","heap","turn"],"rows":[]}
+{"v":1,"kind":"sql","op":"commit","db":64,"result":"ok"}
+{"v":1,"kind":"response","value":""}
+{"v":1,"kind":"end","status":0}

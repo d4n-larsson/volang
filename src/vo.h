@@ -454,7 +454,8 @@
 #define B_IMAGE (122) /* spec 068: __image(op, b, box) -> result[bytes], std.image only (src/image.c) */
 #define B_SERVE_HOLD (123) /* spec 070: __serve_hold(op, a, b) -> result[str], serve: held streams (src/held.c) */
 #define B_SERVE_BACKGROUND (124) /* __serve_background(f): the next __serve_workers runs f beside its workers */
-#define B_LAST (124) /* the last builtin id with a btab entry */
+#define B_SERVE_HELD (125) /* spec 071: __serve_held(f): the next __serve_workers hands held conversations' messages to f */
+#define B_LAST (125) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -820,7 +821,10 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_SERVE_HOLD (36) /* spec 070: a handler's subscribe (granted, or the refusal) */
 #define EVK_SERVE_PUBLISH (37) /* a publish: the topic and how many streams it went to */
 #define EVK_BACKGROUND_OUTPUT (38) /* what the background process wrote (name: "1" stdout, "2" stderr) */
-#define EVK_LAST (38)
+#define EVK_HELD_ACCEPT (39) /* spec 071: a handler's ws_hold (the id, or the refusal) */
+#define EVK_HELD_DELIVERY (40) /* starts a held conversation's delivery block (value: the delivery text) */
+#define EVK_HELD_OP (41) /* an operation on held conversations and its answer */
+#define EVK_LAST (41)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)
@@ -2796,10 +2800,40 @@ extern Str *rt_ws(long op, Str *a, Str *b, Node *call); /* spec 063: src/ws.c */
 extern Variant *rt_serve_take(long kind, long max_open); /* spec 063: src/serve.c */
 extern Variant *rt_serve_hold(long op, Str *a, Str *b); /* spec 070: src/serve.c */
 extern void rt_serve_background(void *f); /* spec 070: src/serve_workers.c */
+extern void rt_serve_held(void *f);       /* spec 071: src/serve_workers.c */
 /* spec 070: held event streams (src/held.c) */
 extern long held_count(void);
 extern long held_poll_fd(void);
-extern int held_add(long fd, long bound, Str *label, Str *topics, Str *first, long events, char **why);
+#define HELD_MAX 4096 /* spec 070: rows of the held table (streams and, spec 071, conversations) */
+extern long held_add(long fd, int kind, long bound, Str *label, Str *topics, Str *first, long events, char **why);
+extern int h_fd[HELD_MAX];
+extern char h_kind[HELD_MAX], h_reading[HELD_MAX];
+extern Str *h_topics[HELD_MAX], *h_label[HELD_MAX];
+extern long h_started[HELD_MAX], h_written[HELD_MAX], h_waiting[HELD_MAX];
+extern void held_ctl(long op, long i, int out);
+extern void held_close_row(long i);
+extern void held_free_row(long i);
+extern void held_drop(long i, char *why);
+extern int held_flush(long i);
+extern int held_send(long i, Str *text, long at);
+/* spec 071: src/held_ws.c */
+extern long hw_id(long i);
+extern long hw_row(long id);
+extern void hw_drop(long i, char *why);
+extern void hw_readable(long i, int hup);
+extern void hw_tick(long i, long now);
+extern void hw_stop(long i);
+extern int hw_hold(long fd, Str *spec, Str *first, long *id, char **why);
+extern long hw_ready_count(void);
+extern long hw_ready_oldest(long *stamp);
+extern Str *hw_take(long i, int *end);
+extern void hw_delivered(long id, int end, int ok, Str *error);
+extern int hw_op(long op, Str *a, Str *b, long *count);
+extern int sw_hold_ws_ask(Str *spec, Str *first, long *id, char **why); /* serve_workers.c */
+extern Str *sw_held_op(long op, Str *a, Str *b, int *bad);
+extern long sv_stamp(void); /* serve.c: the next arrival stamp (requests and deliveries share them) */
+extern long sv_oldest_seq(void);
+extern long rp_next_kind(void); /* replay.c */
 extern long held_publish(Str *topic, Str *text);
 extern void held_service(void);
 extern void held_tick(long now);
@@ -2807,6 +2841,8 @@ extern void held_close_all(char *why);
 extern void held_child_close(void);
 extern int held_in_test;
 extern void held_test_reset(void);
+extern void held_ws_test_reset(void); /* spec 071: src/held_ws.c */
+extern Str *held_ws_test_op(long op, Str *a, Str *b, int *bad);
 extern void held_test_add(Str *topics, Str *first);
 extern long held_test_publish(Str *topic, Str *text);
 extern Str *held_test_subscribed(void);

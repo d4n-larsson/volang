@@ -1,0 +1,35 @@
+$ request GET /after
+HTTP/1.1 200 OK
+Content-Length: 12
+
+plain /after
+--- end
+$ request GET /tell
+HTTP/1.1 200 OK
+Content-Length: 6
+
+told 2
+--- end
+$ signal TERM
+serving
+stopped
+--- stderr
+--- exit 0
+$ read-open a
+HTTP/1.1 101 Switching Protocols
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+
+ÅhelloÅsomething happenedàÈ
+--- end
+$ read-open b
+HTTP/1.1 101 Switching Protocols
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+
+ÅhelloÅsomething happenedàÈ
+--- end
+$ no-children
+left-over processes: 0

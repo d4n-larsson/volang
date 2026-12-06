@@ -287,6 +287,69 @@ programs), and `["*"]` admits every site, in words a reviewer can find. A reques
 WebSocket gets 400 or 426. When the client offers sub-protocols, the first one that `protocols` also
 names is chosen, and `s.protocol` says which.
 
+## Conversations the server holds
+
+A conversation kept by `ws_accept` holds a worker for as long as it is open. Most conversations are idle
+between messages: a chat, a game's lobby, a shared board. For those, `ws_hold` hands the conversation to
+the server and returns, and the server gives each message the client sends to one message function, in
+a worker, like a request. The handler chooses the conversation's topics (its rooms) and a text the
+message function will see with every message (who it is).
+
+```vo
+import std.http;
+import std.websocket;
+
+fn handle(r: http.Request) -> http.Response uses serve {
+    let options = new websocket.HoldOptions { origins: ["https://app.example"], protocols: new list[str], max_message: 0, max_held: 0 };
+    return websocket.ws_hold(r, options, ["room:lobby"], r.query, [websocket.Message.text("welcome")]);
+}
+
+# Each line goes to the others in the conversation's rooms; a player that leaves is announced.
+fn on_message(n: int, c: websocket.HeldConversation, m: websocket.Incoming) -> result[void] uses serve {
+    match m {
+        case text(t) {
+            for room in c.topics {
+                let _ = try map_err(websocket.publish_held_except(room, websocket.Message.text(c.text + ": " + t), c.id), websocket.held_error_text);
+            }
+        }
+        case binary(_) {
+            return err("this chat takes text");
+        }
+        case ended(_) {
+            for room in c.topics {
+                let _ = try map_err(websocket.publish_held(room, websocket.Message.text(c.text + " left")), websocket.held_error_text);
+            }
+        }
+    }
+    return ok();
+}
+
+fn setup() -> result[int] {
+    return ok(0);
+}
+
+fn main() -> result[void] uses serve("8094") {
+    return websocket.serve_held("8094", 4, setup, fn(n, r) => handle(r), on_message);
+}
+```
+
+The message function gets one message of a conversation at a time, in the order the client sent them;
+messages of different conversations are handled side by side. `Incoming.ended` is its last call for a
+conversation, with why it ended (the client closed it, its connection dropped, it read nothing, it sent
+too much, or the program closed it). Any handler, the message function and the background function
+(`serve_held_background`) may `send_to` one conversation by its `HeldId`, `publish_held` to a topic
+(`publish_held_except` leaves one out), move a conversation between topics with `join_topic` and
+`leave_topic`, and `close_held` it. A lobby keeps waiting players on one topic and moves two of them to
+a match's topic; the ids and the state of the match are the program's to keep, in its database.
+
+When the message function fails, its conversation is closed with 1011. The server answers pings, pings
+a client it has not heard from for 25 seconds, drops a client silent for 60 seconds or that reads nothing for
+30, and stops reading a client whose messages wait (64 of them, or 1 MiB) until they are handled.
+`web.serve_app_held` serves an app this way.
+
+Use `ws_accept` when the handler drives the conversation itself (it relays another connection, or
+streams what it computes); use `ws_hold` when the work happens per message.
+
 ## How many conversations a server holds
 
 A conversation holds one of `serve_workers`' processes for as long as it lasts, where a request holds
@@ -304,6 +367,11 @@ conversation itself, which its time limits, its client and the bound keep in che
 With `request_logs` a conversation is logged once, when it ends, with its duration and why it ended
 (`end`: `done`, `client_gone`, `closed 1000`, ...). The gauge `http_conversations_open` counts the
 conversations being held.
+
+A conversation held with `ws_hold` holds no worker either: a server holds up to `max_held` of them
+(1,000 unless set; held streams and held conversations together are at most 4,096). Each is logged once
+when it ends, in a record `held_ended` with its accepting request's `request_id`, its `id`, duration,
+messages received and sent, and why it ended; a failing message function adds `held_failed`.
 
 A stream handed over with `subscribe` holds no worker and does not count against `max_open`. Its
 request is logged at once with `end` `held`, and the server writes a record `stream_ended` when it
@@ -378,6 +446,40 @@ PASS a mention reaches the user's bell (0ms)
 1 passed, 0 failed
 ```
 
+A message function is tested by calling it with a conversation from `scripted_held(text, topics)`:
+outside a server, `held_sent(id)` gives what a conversation was sent, `held_published(topic)` what went
+to a topic and `held_state(id)` its topics now, and `held_accepted()` what the test's `ws_hold` calls held.
+
+```vo-test
+import std.websocket;
+
+fn on_message(c: websocket.HeldConversation, m: websocket.Incoming) -> result[void] uses serve {
+    match m {
+        case text(t) {
+            return map_err(websocket.join_topic(c.id, t), websocket.held_error_text);
+        }
+        case binary(_) {
+            return ok();
+        }
+        case ended(_) {
+            return ok();
+        }
+    }
+}
+
+test "a player asks to join a room" uses serve {
+    let ann = websocket.scripted_held("ann", ["lobby"]);
+    expect(on_message(ann, websocket.Incoming.text("room:7")) == ok());
+    expect(websocket.publish_held("room:7", websocket.Message.text("hi")) == ok(1));
+    expect(websocket.held_sent(ann.id) == [websocket.Message.text("hi")]);
+}
+```
+
+```output
+PASS a player asks to join a room (0ms)
+1 passed, 0 failed
+```
+
 The client side is tested on a recording: `vo test --record` keeps what a test received from a stream
 or a WebSocket (and what it sent, with `Authorization` and `Cookie` values as `[redacted]`), and
 `vo test --replay` runs it offline, reporting the first send that differs.
@@ -388,12 +490,13 @@ A recording of a program holds every event and message it received, every time l
 how each conversation ended; `vo replay` gives them back in the same order without a network. For a
 server, the recording holds each conversation with its request, and the handler runs again on it.
 A conversation's part of a recording grows until it ends, so record conversations of bounded length.
-A subscribe and a publish are recorded with their answers, and a replay holds no stream. A replay does
+A subscribe and a publish are recorded with their answers, and a replay holds no stream; so are a
+hold and every operation on held conversations, and each message a conversation delivered runs the
+message function again in its turn. A replay does
 not run a server's background function; what it wrote is in the recording and is written again.
 
 ## What is left out
 
-No message for every connected WebSocket at once (a chat room; event streams have `subscribe` and
-`publish`), no stored events for a client that connects again, no automatic reconnection (the program
+No state kept per room (topics carry messages; the program keeps the rest), no stored events for a client that connects again, no automatic reconnection (the program
 reads again from `last_id`), no compression, no fragments in the program's hands (messages are whole,
 at most 16 MiB), and no HTTP/2.

@@ -1,0 +1,15 @@
+# A lobby that pairs players into matches of a two-player stone-taking game, with chat in each match:
+# WebSocket conversations the server holds (std.websocket ws_hold), so a waiting player holds no worker.
+#   vo run src/main.vo            serve on port 8093 with 4 workers until Ctrl-C
+#   vo test src/main.vo           the game and the lobby, with scripted conversations
+#   vo replay recordings/demo.jsonl     a saved session, offline (from the example's folder)
+import lobby;
+import std.web;
+
+fn main() -> result[void] uses console, serve("8093"), lobby.Storage {
+    try lobby.reset();
+    print("the lobby on ws://localhost:8093/play?name=NAME (Ctrl-C stops)");
+    try web.serve_app_held("8093", 4, lobby.open_lobby, lobby.lobby_app(), lobby.on_message);
+    print("stopped");
+    return ok();
+}

@@ -1,0 +1,3 @@
+PASS a line goes to the others in the room (0ms)
+PASS an end sends nothing, and a binary message is an error (0ms)
+2 passed, 0 failed

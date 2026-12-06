@@ -1,0 +1,4 @@
+PASS a held conversation is registered with its topics, text and first messages (0ms)
+PASS two holds are two, in order, with their own ids (0ms)
+PASS a request that is not a handshake gets what ws_accept gives, and nothing is held (0ms)
+3 passed, 0 failed

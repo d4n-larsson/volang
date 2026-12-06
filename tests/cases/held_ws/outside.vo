@@ -1,0 +1,23 @@
+import std.http;
+import std.websocket;
+
+# Outside a running server and outside a test: a hold has no connection (500), the operations reach
+# nobody (gone, or 0 for a publish), and nothing is registered.
+fn main() uses console, serve {
+    let headers = [
+        new http.Header { name: "Upgrade", value: "websocket" },
+        new http.Header { name: "Connection", value: "Upgrade" },
+        new http.Header { name: "Sec-WebSocket-Version", value: "13" },
+        new http.Header { name: "Sec-WebSocket-Key", value: "dGhlIHNhbXBsZSBub25jZQ==" }
+    ];
+    let r = new http.Request { method: "GET", path: "/", query: "", headers: headers, body: "" };
+    let options = new websocket.HoldOptions { origins: new list[str], protocols: new list[str], max_message: 0, max_held: 0 };
+    let resp = websocket.ws_hold(r, options, ["a"], "", new list[websocket.Message]);
+    print(str(resp.status) + " " + trim(resp.body));
+    let id = new websocket.HeldId { value: 1 };
+    print(str(websocket.send_to(id, websocket.Message.text("x")) == err(websocket.HeldError.gone)));
+    print(str(websocket.publish_held("a", websocket.Message.text("x")) == ok(0)));
+    print(str(websocket.join_topic(id, "b") == err(websocket.HeldError.gone)));
+    print(str(websocket.close_held(id, 1000, "") == err(websocket.HeldError.gone)));
+    print(str(len(websocket.held_accepted())) + " " + str(len(websocket.held_published("a"))));
+}

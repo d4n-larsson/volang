@@ -17,7 +17,8 @@
 #define TM_EXIT 3
 #define TM_COUNTS 6
 
-enum { TW_READY = 20, TW_SETUP_FAILED, TW_RESPONSE, TW_TAKE, TW_HOLD, TW_PUBLISH, TW_BACK_END }; /* the last three: spec 070 */
+enum { TW_READY = 20, TW_SETUP_FAILED, TW_RESPONSE, TW_TAKE, TW_HOLD, TW_PUBLISH, TW_BACK_END, /* the last three: spec 070 */
+       TW_HOLD_WS, TW_HELD_OP }; /* spec 071 */
 enum { W_NONE, W_STARTING, W_READY, W_BUSY, W_BACK };
 
 typedef struct Worker {
@@ -29,6 +30,8 @@ typedef struct Worker {
     int pair;    /* spec 063: the parent's end of a socket pair: a taken connection goes down it (-1) */
     int talking; /* spec 063: its handler holds the request's connection (it stays W_BUSY) */
     int held;    /* spec 070: its request's connection became a held stream: the response goes nowhere */
+    long delivering; /* spec 071: the id of the held conversation whose message it handles, -1 */
+    int deliver_end; /* that delivery is the conversation's end */
     SB *msgs, *obuf, *ebuf, *events; /* (globals are collector roots) */
 } Worker;
 
@@ -37,6 +40,7 @@ static Worker sw[WORKER_MAX + 1]; /* the last one: the background process (spec 
 static long sw_n;
 static Closure *sw_setup, *sw_answer; /* the functions the workers call */
 static Closure *sw_back, *sw_back_next; /* spec 070: the background function of this server; of the next one */
+static Closure *sw_deliver, *sw_deliver_next; /* spec 071: the delivery closure of held conversations (fn(S, str) -> str) */
 static long sw_bg_started, sw_bg_again; /* when its run began; when to start it again (0: it runs, or never) */
 static long sw_bg_pause;                /* the next pause, in seconds: 1, doubling to 30 */
 static Node *sw_call;
@@ -44,6 +48,7 @@ static long sw_state; /* in a worker: the setup's result */
 static long sw_answered; /* spec 055: responses relayed (the stop record's count of those drained) */
 static int sw_pair = -1; /* spec 063: in a worker, its end of the socket pair (-1 elsewhere) */
 static void worker_flush_events(void);
+static void sw_held_answer(Worker *w, char *p, long len);
 static int read_full(int fd, char *p, long n);
 
 /* ---- spec 063 (research R1, R3): a handler in a worker takes its connection ---- */
@@ -191,6 +196,42 @@ long sw_publish(Str *topic, Str *text)
     return n;
 }
 
+/* Spec 071: in a worker, the request's connection becomes a held conversation; 1 with *id, or 0 with
+ * *why. */
+int sw_hold_ws_ask(Str *spec, Str *first, long *id, char **why)
+{
+    sw_ask(TW_HOLD_WS, spec, first);
+    int what = sw_answer_byte();
+    if (what == 1 && read_full(sw_pair, (char *)id, 8)) return 1;
+    *why = what == 2 ? "busy" : what == 3 ? "bytes after the request" : "no connection";
+    return 0;
+}
+
+/* Spec 071 (research R5): in a worker or the background process, an operation on held conversations
+ * (6 send, 7 publish, 8 join, 9 leave, 10 close); the result text as __serve_hold gives it (*bad: an
+ * error value). */
+Str *sw_held_op(long op, Str *a, Str *b, int *bad)
+{
+    GC_ROOT(&a);
+    GC_ROOT(&b);
+    worker_flush_events();
+    SB *sb = sb_new();
+    GC_ROOT(&sb);
+    sb_bytes(sb, (char *)&op, 8);
+    sb_bytes(sb, (char *)&a->len, 8);
+    sb_str(sb, a);
+    sb_str(sb, b);
+    task_send(TW_HELD_OP, sb->ptr, sb->len);
+    GC_UNROOT(3);
+    int what = sw_answer_byte();
+    long n = 0;
+    if (what && !read_full(sw_pair, (char *)&n, 8)) what = 0;
+    *bad = what == 5;
+    if (what == 5) return str_from_cstr("a conversation has 1 to 16 topics");
+    if (op == 7) return int_to_str(what == 1 ? n : 0);
+    return str_from_cstr(what == 1 ? "ok" : "gone");
+}
+
 static Str *sw_500(void)
 {
     return str_from_cstr("HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
@@ -283,7 +324,7 @@ static void worker_run(Worker *w, int *p, long listener, long parent)
     sw_state = v->pay.i;
     task_send(TW_READY, 0, 0);
     for (;;) {
-        long head[2]; /* number, length */
+        long head[3]; /* number, length, kind (spec 071: 0 a request, 1 a held conversation's delivery) */
         if (!read_full(req, (char *)head, sizeof head)) vo_syscall1(SYS_exit_group, 0); /* the server stops */
         Str *raw = str_new("", 0);
         if (head[1] > 0) {
@@ -293,6 +334,26 @@ static void worker_run(Worker *w, int *p, long listener, long parent)
         }
         GC_ROOT(&raw);
         rt_request_seed(head[0]); /* R8 */
+        if (head[2] == 1) { /* spec 071 (research R4): the message function, through std.websocket's closure */
+            if (rcd_mode == 1) {
+                rcd_event(EVK_HELD_DELIVERY, 0, -1, raw, 0);
+                rcd_task_end();
+            }
+            long dvals[2] = {sw_state, (long)raw};
+            Variant *dr = rt_serve_call_n(sw_deliver, dvals, 2, sw_call);
+            int dok = dr->tag == 0 && ((Str *)dr->pay.s)->len == 0;
+            Str *why = dr->tag ? dr->pay.s : (Str *)dr->pay.s;
+            GC_ROOT(&why);
+            if (rcd_mode == 1) rcd_event(EVK_SERVE_RESPONSE, 0, -1, why, 0); /* (the block ends as a request's) */
+            worker_flush();
+            SB *dsb = sb_new();
+            GC_ROOT(&dsb);
+            sb_byte(dsb, (char)dok);
+            sb_bytes(dsb, why->data, why->len);
+            task_send(TW_RESPONSE, dsb->ptr, dsb->len);
+            GC_UNROOT(3);
+            continue;
+        }
         if (rcd_mode == 1) { /* the request's block starts (and is up before the handler runs) */
             rcd_event(EVK_SERVE_REQUEST, 0, -1, raw, 0);
             rcd_task_end();
@@ -414,6 +475,7 @@ static int sw_spawn(Worker *w, long listener)
     w->state = W_STARTING;
     w->conn = -1;
     w->talking = w->held = 0;
+    w->delivering = -1;
     if (!w->msgs) w->msgs = sb_new();
     if (!w->obuf) w->obuf = sb_new();
     if (!w->ebuf) w->ebuf = sb_new();
@@ -597,7 +659,9 @@ static void sw_bg_round(long listener, int stopping)
             tr_take(p, len, 0);
         } else if (kind == TW_PUBLISH) {
             sw_published(w, p, len);
-        } else if (kind == TW_HOLD || kind == TW_TAKE) { /* it has no request */
+        } else if (kind == TW_HELD_OP) { /* spec 071: it may act on held conversations */
+            sw_held_answer(w, p, len);
+        } else if (kind == TW_HOLD || kind == TW_TAKE || kind == TW_HOLD_WS) { /* it has no request */
             char no = 4;
             vo_syscall6(SYS_sendto, w->pair, (long)&no, 1, 0x4000 | 0x40, 0, 0);
         } else if (kind == TW_BACK_END && len >= 1) {
@@ -646,6 +710,33 @@ static void sw_bg_round(long listener, int stopping)
 void rt_serve_background(void *f)
 {
     sw_back_next = f;
+}
+
+/* __serve_held(f): the next server of this program hands held conversations' messages to f (spec 071). */
+void rt_serve_held(void *f)
+{
+    sw_deliver_next = f;
+}
+
+/* Spec 071 (research R5): an operation on held conversations from a worker or the background process,
+ * done here and answered on its socket pair (the status byte and the count). */
+static void sw_held_answer(Worker *w, char *p, long len)
+{
+    long op, alen, n = 0;
+    mem_copy((char *)&op, p, 8);
+    mem_copy((char *)&alen, p + 8, 8);
+    char what = 3; /* the server stops */
+    if (!sw_stopping && alen >= 0 && alen <= len - 16) {
+        Str *a = str_new(p + 16, alen);
+        GC_ROOT(&a);
+        Str *b = str_new(p + 16 + alen, len - 16 - alen);
+        GC_ROOT(&b);
+        what = (char)hw_op(op, a, b, &n);
+        GC_UNROOT(2);
+    }
+    char ans[9] = {what};
+    mem_copy(ans + 1, (char *)&n, 8);
+    vo_syscall6(SYS_sendto, w->pair, (long)ans, 9, 0x4000 | 0x40, 0, 0);
 }
 
 /* The worker's complete messages. Returns 0, or what ended the server: 1 a setup failed (*failure),
@@ -732,6 +823,38 @@ static int sw_messages(Worker *w, long index, Str **failure, long *status)
             vo_syscall6(SYS_sendto, w->pair, (long)&ans, 1, 0x4000 | 0x40, 0, 0);
             break;
         }
+        case TW_HOLD_WS: { /* spec 071 (research R2): the request's connection becomes a held conversation */
+            long alen, id = 0;
+            mem_copy((char *)&alen, p, 8);
+            char *why = "no connection";
+            int ok = 0;
+            if (w->state == W_BUSY && !w->talking && !w->held && w->delivering < 0 && !sw_stopping && sw_deliver && alen >= 0 && alen <= len - 8) {
+                Str *spec = str_new(p + 8, alen);
+                GC_ROOT(&spec);
+                Str *first = str_new(p + 8 + alen, len - 8 - alen);
+                GC_ROOT(&first);
+                long fd = sv_give(w->conn, &why);
+                if (fd >= 0) {
+                    ok = hw_hold(fd, spec, first, &id, &why);
+                    if (!ok) sv_take_back(w->conn, fd);
+                    else w->held = 1, w->conn = -1; /* the response is not sent */
+                }
+                GC_UNROOT(2);
+            } else if (sw_stopping) {
+                why = "busy";
+            }
+            char ans[9] = {ok ? 1 : why[0] == 'b' && why[1] == 'u' ? 2 : why[0] == 'b' ? 3 : 4};
+            mem_copy(ans + 1, (char *)&id, 8);
+            vo_syscall6(SYS_sendto, w->pair, (long)ans, ok ? 9 : 1, 0x4000 | 0x40, 0, 0);
+            break;
+        }
+        case TW_HELD_OP: /* spec 071 (research R5) */
+            sw_held_answer(w, p, len);
+            if (sw_stopping && w->talking) { /* the stop byte it may have read past, as TW_PUBLISH */
+                char again = 9;
+                vo_syscall6(SYS_sendto, w->pair, (long)&again, 1, 0x4000 | 0x40, 0, 0);
+            }
+            break;
         case TW_PUBLISH: { /* spec 070: an event for every stream on the topic */
             sw_published(w, p, len);
             if (sw_stopping && w->talking) { /* the stop byte it may have read past */
@@ -750,7 +873,11 @@ static int sw_messages(Worker *w, long index, Str **failure, long *status)
             Str *text = str_new(p + 1, len - 1);
             GC_ROOT(&text);
             if (rcd_mode == 1) sw_hold(w->number, w->events);
-            if (!w->held) sv_reply_to(w->conn, text);
+            if (w->delivering >= 0) { /* spec 071: a delivery's answer: ok, or the failure's text */
+                long id = w->delivering;
+                w->delivering = -1;
+                hw_delivered(id, w->deliver_end, p[0] != 0, text);
+            } else if (!w->held) sv_reply_to(w->conn, text);
             w->held = 0;
             GC_UNROOT(1);
             w->conn = -1;
@@ -778,6 +905,18 @@ static Variant *sw_replay(void)
     rp_background();
     if (!v->tag) {
         for (long number = 0; rp_skip_setups(); number++) {
+            if (rp_next_kind() == EVK_HELD_DELIVERY) { /* spec 071: a held conversation's message, in its turn */
+                Str *raw = rp_take(EVK_HELD_DELIVERY, 0)->value.s;
+                GC_ROOT(&raw);
+                if (!rp_block_ended()) {
+                    rt_request_seed(number);
+                    long dvals[2] = {v->pay.i, (long)raw};
+                    rt_serve_call_n(sw_deliver, dvals, 2, sw_call);
+                    rp_take(EVK_SERVE_RESPONSE, 0);
+                }
+                GC_UNROOT(1);
+                continue;
+            }
             Variant *req = io_serve_next(0);
             if (rp_block_ended()) continue;
             rt_request_seed(number);
@@ -807,6 +946,8 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
     sw_call = call;
     sw_back = sw_back_next;
     sw_back_next = 0;
+    sw_deliver = sw_deliver_next;
+    sw_deliver_next = 0;
     sw_bg->state = W_NONE;
     sw_bg->req = sw_bg->ctl = sw_bg->out = sw_bg->err = sw_bg->pair = -1;
     sw_bg_again = 0;
@@ -842,11 +983,29 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
         for (long i = 0; i < sw_n; i++) {
             Worker *w = &sw[i];
             if (w->state == W_READY && !starting) {
+                long hstamp = 0, row = hw_ready_count() ? hw_ready_oldest(&hstamp) : -1;
+                long rstamp = row >= 0 ? sv_oldest_seq() : 0;
+                if (row >= 0 && (!rstamp || hstamp < rstamp)) { /* spec 071 (R4): a held conversation's message waited longer */
+                    int end = 0;
+                    w->delivering = hw_id(row);
+                    Str *d = hw_take(row, &end);
+                    GC_ROOT(&d);
+                    long head[3] = {number, d->len, 1};
+                    w->deliver_end = end;
+                    w->number = number++;
+                    w->conn = -1;
+                    w->state = W_BUSY;
+                    write_all(w->req, (char *)head, sizeof head);
+                    write_all(w->req, d->data, d->len);
+                    GC_UNROOT(1);
+                    busy++;
+                    continue;
+                }
                 Str *req;
                 long c = sv_take_ready(&req);
                 if (c >= 0) {
                     GC_ROOT(&req);
-                    long head[2] = {number, req->len};
+                    long head[3] = {number, req->len, 0};
                     w->number = number++;
                     w->conn = c;
                     w->state = W_BUSY;
@@ -874,7 +1033,10 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
                              "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n\"}\n";
                 sb_cstr(w->events, line);
                 if (rcd_mode == 1) sw_hold(w->number, w->events);
-                if (!w->held) sv_reply_to(w->conn, str_from_cstr("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+                if (w->delivering >= 0) { /* spec 071 (FR-020): its conversation closes with 1011 */
+                    hw_delivered(w->delivering, w->deliver_end, 0, str_from_cstr("the drain's limit ended the worker"));
+                    w->delivering = -1;
+                } else if (!w->held) sv_reply_to(w->conn, str_from_cstr("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
                 sw_close(&w->req);
                 sw_close(&w->ctl);
                 sw_close(&w->out);
@@ -968,7 +1130,10 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
                                  "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n\"}\n";
                     sb_cstr(w->events, line);
                     if (rcd_mode == 1) sw_hold(w->number, w->events);
-                    if (!w->held) sv_reply_to(w->conn, sw_500());
+                    if (w->delivering >= 0) { /* spec 071 (FR-020): its conversation closes with 1011 */
+                        hw_delivered(w->delivering, w->deliver_end, 0, str_from_cstr("the worker ended"));
+                        w->delivering = -1;
+                    } else if (!w->held) sv_reply_to(w->conn, sw_500());
                 }
                 sw_close(&w->req);
                 sw_close(&w->out);

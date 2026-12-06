@@ -28,6 +28,7 @@ import std.lists;
 import std.log;
 import std.metrics;
 import std.option;
+import std.websocket;
 
 # An application: its routes, the steps around every request, and error kinds beside the defaults.
 #     len(new App[int] { routes: new list[Route[int]], steps: new list[Step[int]], errors: new list[ErrorStatus] }.routes) is 0
@@ -1000,6 +1001,33 @@ export fn serve_app_background[C, E: effects, F: effects, G: effects](
 ) -> result[void] uses serve, E, F, G {
     try check_routes(app.routes);
     return http.serve_workers_background(address, workers, setup, fn(ctx, r) => without_vo_error(handle_bytes(app, ctx, r)), background);
+}
+
+# Serves app like serve_app, and hands each message of a WebSocket conversation a route held with websocket.ws_hold, and then its end, to on_message in a worker with that worker's context (as websocket.serve_held does).
+#     let setup: fn() -> result[int] = fn() => ok(0); serve_app_held("0", 1, setup, new App[int] { routes: new list[Route[int]], steps: new list[Step[int]], errors: new list[ErrorStatus] }, fn(n, c, m) => ok()) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
+export fn serve_app_held[C, E: effects, F: effects, H: effects](
+    address: str,
+    workers: int,
+    setup: fn() -> result[C] uses F,
+    app: App[C, uses E],
+    on_message: fn(C, websocket.HeldConversation, websocket.Incoming) -> result[void] uses H
+) -> result[void] uses serve, E, F, H {
+    try check_routes(app.routes);
+    return websocket.serve_held_bytes(address, workers, setup, fn(ctx, r) => without_vo_error(handle_bytes(app, ctx, r)), on_message);
+}
+
+# Serves app like serve_app_held, and runs `background` beside the workers as serve_app_background does; it may use websocket.send_to, publish_held, join_topic, leave_topic and close_held.
+#     let setup: fn() -> result[int] = fn() => ok(0); serve_app_held_background("0", 1, setup, new App[int] { routes: new list[Route[int]], steps: new list[Step[int]], errors: new list[ErrorStatus] }, fn(n, c, m) => ok(), fn(n) => ok()) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
+export fn serve_app_held_background[C, E: effects, F: effects, G: effects, H: effects](
+    address: str,
+    workers: int,
+    setup: fn() -> result[C] uses F,
+    app: App[C, uses E],
+    on_message: fn(C, websocket.HeldConversation, websocket.Incoming) -> result[void] uses H,
+    background: fn(C) -> result[void] uses G
+) -> result[void] uses serve, E, F, G, H {
+    try check_routes(app.routes);
+    return websocket.serve_held_bytes_background(address, workers, setup, fn(ctx, r) => without_vo_error(handle_bytes(app, ctx, r)), on_message, background);
 }
 
 fn check_routes[C, E: effects](routes: list[Route[C, uses E]]) -> result[void] {

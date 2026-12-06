@@ -1,0 +1,34 @@
+import std.bytes;
+import std.websocket;
+
+# A message function as a program writes it, called by a test with registered conversations.
+fn on_message(c: websocket.HeldConversation, m: websocket.Incoming) -> result[void] uses serve {
+    match m {
+        case text(t) {
+            for topic in c.topics {
+                let _ = try map_err(websocket.publish_held_except(topic, websocket.Message.text(c.text + ": " + t), c.id), websocket.held_error_text);
+            }
+        }
+        case binary(_) {
+            return err("binary messages are not taken");
+        }
+        case ended(_) {
+        }
+    }
+    return ok();
+}
+
+test "a line goes to the others in the room" uses serve {
+    let ann = websocket.scripted_held("ann", ["room:a"]);
+    let bo = websocket.scripted_held("bo", ["room:a"]);
+    expect_eq(on_message(ann, websocket.Incoming.text("hi")), ok());
+    expect_eq(websocket.held_sent(bo.id), [websocket.Message.text("ann: hi")]);
+    expect_eq(len(websocket.held_sent(ann.id)), 0);
+}
+
+test "an end sends nothing, and a binary message is an error" uses serve {
+    let ann = websocket.scripted_held("ann", ["room:a"]);
+    expect_eq(on_message(ann, websocket.Incoming.ended(websocket.Ending.client_gone)), ok());
+    expect_eq(len(websocket.held_published("room:a")), 0);
+    expect_eq(on_message(ann, websocket.Incoming.binary(bytes.from_ints([1]))), err("binary messages are not taken"));
+}

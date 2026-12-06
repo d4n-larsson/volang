@@ -1229,3 +1229,686 @@ fn finish(s: Socket[uses serve], done: result[void]) uses serve {
         }
     }
 }
+
+# ---- conversations the server holds (ws_hold, serve_held) ----
+
+# What ws_hold accepts: origins, sub-protocols and the largest message as for ws_accept, and the bound on conversations the server holds.
+#     new HoldOptions { origins: new list[str], protocols: new list[str], max_message: 0, max_held: 0 }.max_held is 0
+export record HoldOptions {
+    # The origins whose browser pages may connect, as AcceptOptions.origins.
+    origins: list[str];
+    # Sub-protocols this route speaks: the first of the client's that is here is chosen.
+    protocols: list[str];
+    # The largest message received, in bytes: 0 means 1 MiB; at most 16777216.
+    max_message: int;
+    # How many conversations the server holds at once (1 to 4096); 0: 1000.
+    max_held: int;
+}
+
+# A held conversation's id: unique for the server's run, never reused.
+#     new HeldId { value: 3 } == new HeldId { value: 3 } is true
+export record HeldId {
+    # The number; for storing, not for arithmetic.
+    value: int;
+}
+
+# What the message function is told about the conversation a message came from.
+#     new HeldConversation { id: new HeldId { value: 1 }, text: "ann", topics: ["room:a"], protocol: "" }.text is "ann"
+export record HeldConversation {
+    # The conversation's id: for send_to, join_topic, leave_topic and close_held.
+    id: HeldId;
+    # What the accepting handler attached (a user id, a player name).
+    text: str;
+    # Its topics when the message was delivered.
+    topics: list[str];
+    # The sub-protocol chosen at the handshake, or "".
+    protocol: str;
+}
+
+# Why a held conversation ended.
+#     Ending.client_gone == Ending.not_reading is false
+export variant Ending {
+    # The client closed it: its code (1005 when it gave none) and reason. Or the client broke the
+    # protocol and the server closed it: 1002, or 1007 for text that is not UTF-8, and reason "".
+    closed {
+        # The closing code.
+        code: int;
+        # The client's closing reason.
+        reason: str;
+    }
+    # The connection dropped, or the client gave no sign of life for 60 seconds.
+    client_gone;
+    # The client took nothing for 30 seconds while something waited, or more than 1 MiB waited.
+    not_reading;
+    # The client sent a message larger than the limit (closed with 1009).
+    too_large;
+    # close_held closed it, or the message function failed (closed with 1011).
+    closed_by_server;
+}
+
+# What arrives for a held conversation: a message, or its end (the last call; nothing follows it).
+#     Incoming.text("hi") == Incoming.text("hi") is true
+export variant Incoming {
+    # A text message.
+    text(str);
+    # A binary message.
+    binary(bytes);
+    # The conversation ended, and why.
+    ended(Ending);
+}
+
+# What an operation on held conversations fails with.
+#     held_error_text(HeldError.gone) is "not held (the conversation ended)"
+export variant HeldError {
+    # A topic, code, reason or message outside the limits: which.
+    invalid(str);
+    # The id is not held (the conversation ended), or no server runs.
+    gone;
+}
+
+# One ws_hold of a test, as held_accepted gives it.
+#     len(new HeldAccept { id: new HeldId { value: 1 }, text: "", topics: ["a"], first: new list[Message] }.topics) is 1
+export record HeldAccept {
+    # The id the conversation got.
+    id: HeldId;
+    # The identifying text.
+    text: str;
+    # Its topics.
+    topics: list[str];
+    # The messages sent first.
+    first: list[Message];
+}
+
+# A test's conversation now, as held_state gives it.
+#     new HeldState { topics: ["a"], closed: 0 }.closed is 0
+export record HeldState {
+    # Its topics now.
+    topics: list[str];
+    # 0 while open; else the code close_held gave.
+    closed: int;
+}
+
+# A held-conversation error as one line of text.
+#     held_error_text(HeldError.invalid("a line break or NUL in a topic")) is "invalid: a line break or NUL in a topic"
+export fn held_error_text(e: HeldError) -> str {
+    match e {
+        case invalid(why) {
+            return "invalid: " + why;
+        }
+        case gone {
+            return "not held (the conversation ended)";
+        }
+    }
+}
+
+const max_held_text = 1000;
+const max_held_message = 1048576;
+
+fn held_topic_problem(topic: str) -> option.Option[str] {
+    if len(topic) == 0 or len(topic) > 200 {
+        return option.Option.some("a topic is 1 to 200 bytes");
+    }
+    if find(topic, "\n") >= 0 or find(topic, "\r") >= 0 or find(topic, chr(0)) >= 0 {
+        return option.Option.some("a line break or NUL in a topic");
+    }
+    return option.Option.none;
+}
+
+fn distinct(names: list[str]) -> list[str] {
+    # The names, each once, in their first order.
+    let out = new list[str];
+    for n in names {
+        if not has_item(out, n) {
+            push(out, n);
+        }
+    }
+    return out;
+}
+
+fn topics_problem(topics: list[str]) -> option.Option[str] {
+    let names = distinct(topics);
+    if len(names) == 0 or len(names) > 16 {
+        return option.Option.some("a conversation has 1 to 16 topics");
+    }
+    for t in names {
+        match held_topic_problem(t) {
+            case some(why) {
+                return option.Option.some(why);
+            }
+            case none {
+            }
+        }
+    }
+    return option.Option.none;
+}
+
+fn hold_problem(options: HoldOptions, topics: list[str], text: str) -> option.Option[str] {
+    if options.max_held < 0 or options.max_held > 4096 {
+        return option.Option.some("max_held must be 0 to 4096");
+    }
+    match accept_problem(as_accept(options)) {
+        case some(why) {
+            return option.Option.some(why);
+        }
+        case none {
+        }
+    }
+    if len(text) > max_held_text or find(text, chr(0)) >= 0 {
+        return option.Option.some("the text is at most 1000 bytes, without NUL");
+    }
+    return topics_problem(topics);
+}
+
+fn as_accept(options: HoldOptions) -> AcceptOptions {
+    return new AcceptOptions { origins: options.origins, protocols: options.protocols, max_message: options.max_message, max_open: 0 };
+}
+
+fn message_frame(m: Message) -> bytes {
+    # The frame a server sends for m.
+    match m {
+        case text(t) {
+            let b = bytes.from_text(t);
+            return frame_head(1, len(b), false) + b;
+        }
+        case binary(b) {
+            return frame_head(2, len(b), false) + b;
+        }
+    }
+}
+
+fn hold_refusal(why: str) -> http.Response {
+    if why == "busy" {
+        return answer(503, "the server holds as many conversations as it may: try again later", [new http.Header { name: "Retry-After", value: "5" }]);
+    }
+    if why == "bytes after the request" {
+        return answer(400, "the client sent bytes after its request", new list[http.Header]);
+    }
+    return answer(500, "a WebSocket can only be held by a handler of a running server given a message function (serve_held)", new list[http.Header]);
+}
+
+fn request_id(r: http.Request) -> str {
+    for h in r.headers {
+        if lower(h.name) == "x-request-id" and len(h.value) <= 200 {
+            return h.value;
+        }
+    }
+    return "";
+}
+
+# Answers request r as a WebSocket conversation the server holds, in a handler of a running server given
+# a message function (serve_held; needs serve): checks the request as ws_accept does, sends the 101
+# answer and `first`, and returns at once with status 101 and `Vo-End: held`; the handler's process is
+# free for the next request. Each message the client sends, and the conversation's end, then go to the
+# server's message function with `text` and the conversation's topics (1 to 16, each 1 to 200 bytes).
+# A request that is not a WebSocket gets 400 or 426, one from an origin not allowed 403, one beyond
+# `max_held` held conversations 503; invalid options, topics or text 500. Under `vo test`, outside a
+# server, the conversation is registered for held_accepted.
+#     let r = new http.Request { method: "POST", path: "/", query: "", headers: new list[http.Header], body: "" }; ws_hold(r, new HoldOptions { origins: new list[str], protocols: new list[str], max_message: 0, max_held: 0 }, ["room"], "ann", new list[Message]).status is 400
+export fn ws_hold(
+    r: http.Request,
+    options: HoldOptions,
+    topics: list[str],
+    text: str,
+    first: list[Message]
+) -> http.Response uses serve {
+    match hold_problem(options, topics, text) {
+        case some(why) {
+            return answer(500, "invalid WebSocket hold: " + why, new list[http.Header]);
+        }
+        case none {
+        }
+    }
+    match handshake_problem(r, as_accept(options)) {
+        case some(refused) {
+            return refused;
+        }
+        case none {
+        }
+    }
+    let protocol = chosen_protocol(r, options.protocols);
+    var out = bytes.from_text(accept_text(request_value(r, "sec-websocket-key"), protocol));
+    for m in first {
+        set out = out + message_frame(m);
+    }
+    if len(out) > max_held_message {
+        return answer(500, "invalid WebSocket hold: the first messages are larger than 1 MiB", new list[http.Header]);
+    }
+    var bound = options.max_held;
+    if bound == 0 {
+        set bound = 1000;
+    }
+    var limit = options.max_message;
+    if limit == 0 {
+        set limit = default_limit;
+    }
+    let names = distinct(topics);
+    let spec = str(bound) + "\n" + str(limit) + "\n" + protocol + "\n" + request_id(r) + "\n" + str(len(first)) + "\n" + str(len(text)) + "\n" + text + join(names, "\n") + "\n";
+    match __serve_hold(5, spec, __raw_text(out)) {
+        case ok(_) {
+            return new http.Response { status: 101, headers: [new http.Header { name: "Vo-End", value: "held" }], body: "" };
+        }
+        case err(why) {
+            return hold_refusal(why);
+        }
+    }
+}
+
+fn held_status(r: result[str]) -> result[void, HeldError] {
+    match r {
+        case ok(s) {
+            if s == "ok" {
+                return ok();
+            }
+            return err(HeldError.gone);
+        }
+        case err(why) {
+            return err(HeldError.invalid(why));
+        }
+    }
+}
+
+fn held_message_problem(m: Message) -> option.Option[str] {
+    var size = 0;
+    match m {
+        case text(t) {
+            set size = len(t);
+        }
+        case binary(b) {
+            set size = len(b);
+        }
+    }
+    if size > max_held_message {
+        return option.Option.some("a message is at most 1 MiB");
+    }
+    return option.Option.none;
+}
+
+# Sends m to the held conversation id (needs serve), from a handler, the message function or the
+# background function of the server holding it; gone when it is not held. The server has taken the
+# message when this returns; it waits for no client.
+#     send_to(new HeldId { value: 1 }, Message.text("hi")) == err(HeldError.gone) is true
+export fn send_to(id: HeldId, m: Message) -> result[void, HeldError] uses serve {
+    match held_message_problem(m) {
+        case some(why) {
+            return err(HeldError.invalid(why));
+        }
+        case none {
+        }
+    }
+    return held_status(__serve_hold(6, str(id.value), __raw_text(message_frame(m))));
+}
+
+fn publish_with(topic: str, m: Message, left_out: int) -> result[int, HeldError] uses serve {
+    match held_topic_problem(topic) {
+        case some(why) {
+            return err(HeldError.invalid(why));
+        }
+        case none {
+        }
+    }
+    match held_message_problem(m) {
+        case some(why) {
+            return err(HeldError.invalid(why));
+        }
+        case none {
+        }
+    }
+    match __serve_hold(7, topic, __raw_text(bytes.from_text(str(left_out) + "\n") + message_frame(m))) {
+        case ok(n) {
+            match parse_int(n) {
+                case ok(k) {
+                    return ok(k);
+                }
+                case err(_) {
+                    return ok(0);
+                }
+            }
+        }
+        case err(why) {
+            return err(HeldError.invalid(why));
+        }
+    }
+}
+
+# Sends m to every held conversation on topic (needs serve); how many that was. 0 when none holds the
+# topic, no server runs or it is stopping. Messages one process publishes arrive in that order.
+#     publish_held("room:a", Message.text("hi")) == ok(0) is true
+#     publish_held("", Message.text("hi")) == err(HeldError.invalid("a topic is 1 to 200 bytes")) is true
+export fn publish_held(topic: str, m: Message) -> result[int, HeldError] uses serve {
+    return publish_with(topic, m, 0);
+}
+
+# Sends m like publish_held to every held conversation on topic but left_out (the sender, usually).
+#     publish_held_except("room:a", Message.text("hi"), new HeldId { value: 1 }) == ok(0) is true
+export fn publish_held_except(topic: str, m: Message, left_out: HeldId) -> result[int, HeldError] uses serve {
+    return publish_with(topic, m, left_out.value);
+}
+
+fn topic_change(op: int, id: HeldId, topic: str) -> result[void, HeldError] uses serve {
+    match held_topic_problem(topic) {
+        case some(why) {
+            return err(HeldError.invalid(why));
+        }
+        case none {
+        }
+    }
+    return held_status(__serve_hold(op, str(id.value), topic));
+}
+
+# Adds topic to the held conversation id (needs serve): later publishes to topic reach it. A
+# conversation has at most 16 topics; adding one it has changes nothing.
+#     join_topic(new HeldId { value: 1 }, "match:7") == err(HeldError.gone) is true
+export fn join_topic(id: HeldId, topic: str) -> result[void, HeldError] uses serve {
+    return topic_change(8, id, topic);
+}
+
+# Removes topic from the held conversation id (needs serve); removing one it lacks changes nothing.
+# Its last topic is not removed: err(HeldError.invalid("a conversation has 1 to 16 topics")).
+#     leave_topic(new HeldId { value: 1 }, "lobby") == err(HeldError.gone) is true
+export fn leave_topic(id: HeldId, topic: str) -> result[void, HeldError] uses serve {
+    return topic_change(9, id, topic);
+}
+
+# Closes the held conversation id with code and reason (needs serve): the client gets the close, the
+# server completes the closing exchange, and the message function gets the end (closed_by_server).
+# `code` is 1000 to 1003, 1007 to 1011 or 3000 to 4999; `reason` at most 123 bytes.
+#     close_held(new HeldId { value: 1 }, 1000, "") == err(HeldError.gone) is true
+#     close_held(new HeldId { value: 1 }, 1005, "") == err(HeldError.invalid("the code must be 1000 to 1003, 1007 to 1011 or 3000 to 4999")) is true
+export fn close_held(id: HeldId, code: int, reason: str) -> result[void, HeldError] uses serve {
+    if not code_may_be_sent(code) {
+        return err(HeldError.invalid("the code must be 1000 to 1003, 1007 to 1011 or 3000 to 4999"));
+    }
+    if len(reason) > 123 {
+        return err(HeldError.invalid("the reason is longer than 123 bytes"));
+    }
+    let payload = close_payload(code, reason);
+    return held_status(__serve_hold(10, str(id.value), __raw_text(frame_head(8, len(payload), false) + payload)));
+}
+
+# ---- reading what the runtime gives (delivery texts, the test registry) ----
+
+record Cursor {
+    b: bytes;
+    at: int;
+}
+
+fn cursor_of(text: str) -> Cursor {
+    return new Cursor { b: bytes.from_text(text), at: 0 };
+}
+
+fn take_bytes(c: Cursor, n: int) -> bytes {
+    var end = c.at + n;
+    if end > len(c.b) {
+        set end = len(c.b);
+    }
+    let out = slice(c.b, c.at, end);
+    set c.at = end;
+    return out;
+}
+
+fn text_of_bytes(b: bytes) -> str {
+    match bytes.to_text(b) {
+        case ok(t) {
+            return t;
+        }
+        case err(_) {
+            return "";
+        }
+    }
+}
+
+fn take_line(c: Cursor) -> str {
+    var end = c.at;
+    while end < len(c.b) and c.b[end] != 10 {
+        set end = end + 1;
+    }
+    let line = text_of_bytes(slice(c.b, c.at, end));
+    set c.at = end + 1;
+    return line;
+}
+
+fn take_number(c: Cursor) -> int {
+    match parse_int(take_line(c)) {
+        case ok(n) {
+            return n;
+        }
+        case err(_) {
+            return 0;
+        }
+    }
+}
+
+fn take_topics(c: Cursor) -> list[str] {
+    let out = new list[str];
+    for _ in 0..take_number(c) {
+        push(out, take_line(c));
+    }
+    return out;
+}
+
+fn frames_of(b: bytes) -> list[Message] {
+    # The text and binary messages in b, whole unmasked frames as a server sends them.
+    let out = new list[Message];
+    var at = 0;
+    while at + 2 <= len(b) {
+        let opcode = b[at] % 16;
+        var size = b[at + 1] % 128;
+        var start = at + 2;
+        if size == 126 {
+            set size = b[at + 2] * 256 + b[at + 3];
+            set start = at + 4;
+        } else if size == 127 {
+            set size = 0;
+            for k in 0..8 {
+                set size = size * 256 + b[at + 2 + k];
+            }
+            set start = at + 10;
+        }
+        let payload = slice(b, start, start + size);
+        if opcode == 1 {
+            push(out, Message.text(text_of_bytes(payload)));
+        } else if opcode == 2 {
+            push(out, Message.binary(payload));
+        }
+        set at = start + size;
+    }
+    return out;
+}
+
+fn ending_of(c: Cursor) -> Ending {
+    let word = take_line(c);
+    let code = take_number(c);
+    let reason = text_of_bytes(take_bytes(c, take_number(c)));
+    if word == "closed" {
+        return Ending.closed { code: code, reason: reason };
+    }
+    if word == "not_reading" {
+        return Ending.not_reading;
+    }
+    if word == "too_large" {
+        return Ending.too_large;
+    }
+    if word == "closed_by_server" {
+        return Ending.closed_by_server;
+    }
+    return Ending.client_gone;
+}
+
+fn deliver[S, H: effects](state: S, raw: str, f: fn(S, HeldConversation, Incoming) -> result[void] uses H) -> str uses H {
+    # One delivery from the server: the conversation, then the message or the end; "" when f returned ok.
+    let c = cursor_of(raw);
+    let id = new HeldId { value: take_number(c) };
+    let text = text_of_bytes(take_bytes(c, take_number(c)));
+    let topics = take_topics(c);
+    let protocol = take_line(c);
+    let kind = take_line(c);
+    let conversation = new HeldConversation { id: id, text: text, topics: topics, protocol: protocol };
+    var incoming = Incoming.ended(Ending.client_gone);
+    if kind == "e" {
+        set incoming = Incoming.ended(ending_of(c));
+    } else if kind == "t" {
+        set incoming = Incoming.text(text_of_bytes(take_bytes(c, len(c.b))));
+    } else {
+        set incoming = Incoming.binary(take_bytes(c, len(c.b)));
+    }
+    match f(state, conversation, incoming) {
+        case ok() {
+            return "";
+        }
+        case err(e) {
+            if e == "" {
+                return "the message function failed";
+            }
+            return e;
+        }
+    }
+}
+
+fn text_answer[S, E: effects](state: S, r: http.BytesRequest, handle: fn(S, http.Request) -> http.Response uses E) -> http.BytesResponse uses E {
+    # A text handler over the bytes server: a body that is not UTF-8 gets 400, as serve_workers answers it.
+    match bytes.to_text(r.body) {
+        case ok(body) {
+            let resp = handle(state, new http.Request { method: r.method, path: r.path, query: r.query, headers: r.headers, body: body });
+            return new http.BytesResponse { status: resp.status, headers: resp.headers, body: bytes.from_text(resp.body) };
+        }
+        case err(_) {
+            return new http.BytesResponse { status: 400, headers: new list[http.Header], body: no_bytes() };
+        }
+    }
+}
+
+# Serves requests like http.serve_workers, and hands each message of a conversation a handler held
+# with ws_hold, and then its end, to on_message in a worker with that worker's setup result: one message
+# of a conversation at a time, in the order the client sent them. When on_message fails the conversation
+# is closed with 1011. Its operations: send_to, publish_held, publish_held_except, join_topic,
+# leave_topic, close_held. A request body that is not UTF-8 gets 400 (serve_held_bytes takes any).
+#     let setup: fn() -> result[int] = fn() => ok(0); serve_held("0", 2, setup, fn(n, r) => new http.Response { status: 200, headers: new list[http.Header], body: "" }, fn(n, c, m) => ok()) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
+export fn serve_held[S, E: effects, F: effects, H: effects](
+    address: str,
+    workers: int,
+    setup: fn() -> result[S] uses F,
+    handle: fn(S, http.Request) -> http.Response uses E,
+    on_message: fn(S, HeldConversation, Incoming) -> result[void] uses H
+) -> result[void] uses serve, E, F, H {
+    return serve_held_bytes(address, workers, setup, fn(state, r) => text_answer(state, r, handle), on_message);
+}
+
+# Serves like serve_held, with request and response bodies as bytes, whatever they are.
+#     let setup: fn() -> result[int] = fn() => ok(0); serve_held_bytes("0", 2, setup, fn(n, r) => new http.BytesResponse { status: 200, headers: new list[http.Header], body: r.body }, fn(n, c, m) => ok()) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
+export fn serve_held_bytes[S, E: effects, F: effects, H: effects](
+    address: str,
+    workers: int,
+    setup: fn() -> result[S] uses F,
+    handle: fn(S, http.BytesRequest) -> http.BytesResponse uses E,
+    on_message: fn(S, HeldConversation, Incoming) -> result[void] uses H
+) -> result[void] uses serve, E, F, H {
+    # ponytail: one message function per server; per-route functions if programs need kinds of conversation apart from topics
+    let deliver_one: fn(S, str) -> str uses H = fn(state, raw) => deliver(state, raw, on_message);
+    __serve_held(deliver_one);
+    return http.serve_workers_bytes(address, workers, setup, handle);
+}
+
+# Serves like serve_held, and runs `background` beside the workers as http.serve_workers_background does;
+# it may use send_to, publish_held, join_topic, leave_topic and close_held.
+#     let setup: fn() -> result[int] = fn() => ok(0); serve_held_background("0", 2, setup, fn(n, r) => new http.Response { status: 200, headers: new list[http.Header], body: "" }, fn(n, c, m) => ok(), fn(n) => ok()) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
+export fn serve_held_background[S, E: effects, F: effects, G: effects, H: effects](
+    address: str,
+    workers: int,
+    setup: fn() -> result[S] uses F,
+    handle: fn(S, http.Request) -> http.Response uses E,
+    on_message: fn(S, HeldConversation, Incoming) -> result[void] uses H,
+    background: fn(S) -> result[void] uses G
+) -> result[void] uses serve, E, F, G, H {
+    return serve_held_bytes_background(address, workers, setup, fn(state, r) => text_answer(state, r, handle), on_message, background);
+}
+
+# Serves like serve_held_background, with request and response bodies as bytes, whatever they are.
+#     let setup: fn() -> result[int] = fn() => ok(0); serve_held_bytes_background("0", 2, setup, fn(n, r) => new http.BytesResponse { status: 200, headers: new list[http.Header], body: r.body }, fn(n, c, m) => ok(), fn(n) => ok()) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
+export fn serve_held_bytes_background[S, E: effects, F: effects, G: effects, H: effects](
+    address: str,
+    workers: int,
+    setup: fn() -> result[S] uses F,
+    handle: fn(S, http.BytesRequest) -> http.BytesResponse uses E,
+    on_message: fn(S, HeldConversation, Incoming) -> result[void] uses H,
+    background: fn(S) -> result[void] uses G
+) -> result[void] uses serve, E, F, G, H {
+    let deliver_one: fn(S, str) -> str uses H = fn(state, raw) => deliver(state, raw, on_message);
+    __serve_held(deliver_one);
+    return http.serve_workers_background(address, workers, setup, handle, background);
+}
+
+# ---- for tests: under vo test, outside a server ----
+
+# Under `vo test`, outside a server: registers a conversation on topics, as a held one the test's
+# message function can be called with; publishes and sends reach it in held_sent.
+#     scripted_held("ann", ["room:a"]).text is "ann"
+export fn scripted_held(text: str, topics: list[str]) -> HeldConversation uses serve {
+    let names = distinct(topics);
+    var value = 0;
+    match __serve_hold(11, text, join(names, "\n")) {
+        case ok(n) {
+            match parse_int(n) {
+                case ok(k) {
+                    set value = k;
+                }
+                case err(_) {
+                }
+            }
+        }
+        case err(_) {
+        }
+    }
+    return new HeldConversation { id: new HeldId { value: value }, text: text, topics: names, protocol: "" };
+}
+
+fn registry_text(op: int, a: str) -> str uses serve {
+    match __serve_hold(op, a, "") {
+        case ok(t) {
+            return t;
+        }
+        case err(_) {
+            return "";
+        }
+    }
+}
+
+# Under `vo test`, outside a server: the ws_hold calls of this test so far, in order.
+#     len(held_accepted()) is 0
+export fn held_accepted() -> list[HeldAccept] uses serve {
+    let c = cursor_of(registry_text(12, ""));
+    let out = new list[HeldAccept];
+    while c.at < len(c.b) {
+        let id = new HeldId { value: take_number(c) };
+        let text = text_of_bytes(take_bytes(c, take_number(c)));
+        let topics = take_topics(c);
+        let first = frames_of(take_bytes(c, take_number(c)));
+        push(out, new HeldAccept { id: id, text: text, topics: topics, first: first });
+    }
+    return out;
+}
+
+# Under `vo test`, outside a server: what send_to, publish_held and publish_held_except gave the
+# conversation id, in order.
+#     len(held_sent(new HeldId { value: 1 })) is 0
+export fn held_sent(id: HeldId) -> list[Message] uses serve {
+    return frames_of(bytes.from_text(registry_text(13, str(id.value))));
+}
+
+# Under `vo test`, outside a server: what this test published to topic, in order.
+#     len(held_published("room:a")) is 0
+export fn held_published(topic: str) -> list[Message] uses serve {
+    return frames_of(bytes.from_text(registry_text(14, topic)));
+}
+
+# Under `vo test`, outside a server: the registered conversation id's topics and whether close_held
+# closed it; gone for an id the test did not register.
+#     held_state(new HeldId { value: 1 }) == err(HeldError.gone) is true
+export fn held_state(id: HeldId) -> result[HeldState, HeldError] uses serve {
+    let text = registry_text(15, str(id.value));
+    if text == "" {
+        return err(HeldError.gone);
+    }
+    let c = cursor_of(text);
+    let closed = take_number(c);
+    return ok(new HeldState { topics: take_topics(c), closed: closed });
+}

@@ -192,7 +192,14 @@ Each property is a claim the review must try to break; each break is a finding.
   beyond), drops a client that has gone, takes nothing for 30 seconds or has more than 1 MiB waiting,
   and closes them all when it stops. A client cannot name a topic: the handler chooses the topics from
   the request it checked, and that choice is the only authorization of what a stream receives.
-  `publish` is open to every handler of the server and to its background function. Every frame and event is checked (masking, reserved bits,
+  `publish` is open to every handler of the server and to its background function. A WebSocket
+  conversation handed to the server (`ws_hold`, spec 071) holds no worker either: at most `max_held`
+  (1,000 by default; held streams and conversations together at most 4,096), each message at most the
+  route's limit, at most 64 messages or 1 MiB waiting to be handled before the server stops reading that
+  client (and for all clients together a quarter of `--max-memory`), 1 MiB waiting to be sent before it is dropped, a ping after 25 seconds without a word from the
+  client and a drop after 60 seconds of it. Its topics are the accepting handler's choice and its `HeldId` the
+  program's to hand out: those are the only authorization of what a conversation receives and who may
+  move or close it. A failing message function closes only its own conversation (1011). Every frame and event is checked (masking, reserved bits,
   lengths, UTF-8, close codes, sizes up to the message limit, 1 MiB by default); a peer that breaks the
   protocol gets the matching close code and the program an error value. Not covered: compression
   (none is offered; it would let an attacker who controls part of a message guess a secret beside it),

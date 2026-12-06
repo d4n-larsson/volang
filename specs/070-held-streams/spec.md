@@ -353,6 +353,6 @@ These were decided without asking and are listed for review; the first four shap
 - **HTTP/1.1 only**, one connection per stream, as spec 063. A browser's limit of six connections per
   host is the application's to mind (kvitter's three streams per page could be one stream on three
   topics; that is the reason a stream may hold several).
-- Out of scope: WebSocket rooms (the same holding, when a user needs it), presence ("who is on this
+- Out of scope: WebSocket rooms (the same holding, when a user needs it; built by spec 071), presence ("who is on this
   topic"), per-topic history and replay, publishing across hosts, compression, a browser-side script,
   more than one background function, a schedule for it.

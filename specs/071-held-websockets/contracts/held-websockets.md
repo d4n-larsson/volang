@@ -35,7 +35,7 @@ export variant Incoming {
 
 # Why a held conversation ended.
 export variant Ending {
-    closed { code: int; reason: str; }   # the client closed it (1005: no code)
+    closed { code: int; reason: str; }   # the client closed it (1005: no code), or broke the protocol (1002, 1007)
     client_gone;                         # the connection dropped, or 60 s without a sign of life
     not_reading;                         # the client took nothing for 30 s, or 1 MiB waited for it
     too_large;                           # a message over max_message (closed with 1009)
@@ -66,13 +66,13 @@ export fn join_topic(id: HeldId, topic: str) -> result[void, HeldError] uses ser
 export fn leave_topic(id: HeldId, topic: str) -> result[void, HeldError] uses serve
 export fn close_held(id: HeldId, code: int, reason: str) -> result[void, HeldError] uses serve
 
-# Serves as http.serve_workers_bytes, and hands each message of a held conversation (and its end) to
+# Serves as http.serve_workers (a body that is not UTF-8 gets 400), and hands each message of a held conversation (and its end) to
 # on_message in a worker, with that worker's setup result.
 export fn serve_held[S, E: effects, F: effects, H: effects](
     address: str,
     workers: int,
     setup: fn() -> result[S] uses F,
-    handle: fn(S, http.BytesRequest) -> http.BytesResponse uses E,
+    handle: fn(S, http.Request) -> http.Response uses E,
     on_message: fn(S, HeldConversation, Incoming) -> result[void] uses H
 ) -> result[void] uses serve, E, F, H
 
@@ -82,7 +82,7 @@ export fn serve_held_background[S, E: effects, F: effects, G: effects, H: effect
     address: str,
     workers: int,
     setup: fn() -> result[S] uses F,
-    handle: fn(S, http.BytesRequest) -> http.BytesResponse uses E,
+    handle: fn(S, http.Request) -> http.Response uses E,
     on_message: fn(S, HeldConversation, Incoming) -> result[void] uses H,
     background: fn(S) -> result[void] uses G
 ) -> result[void] uses serve, E, F, G, H
@@ -130,7 +130,7 @@ export fn held_state(id: HeldId) -> result[HeldState, HeldError] uses serve
 |---|---|---|
 | taken by the server | `ok()` | `ok(n)`: n conversations got it |
 | the id is not held | `err(gone)` | (a left-out id not held: ignored) |
-| a topic outside the limits; a code not allowed to be sent (as `close_socket`); a reason over 123 bytes; a message over 1 MiB | `err(invalid(what))` | `err(invalid(what))` |
+| a topic outside the limits; a conversation's last topic left, or a 17th joined; a code not allowed to be sent (as `close_socket`); a reason over 123 bytes; a message over 1 MiB (its bytes, not the frame) | `err(invalid(what))` | `err(invalid(what))` |
 | no server runs, not under `vo test`; the server is stopping | `err(gone)` | `ok(0)` |
 | under `vo test`, outside a server | on the registry | `ok(n)` over the registry |
 
@@ -173,7 +173,7 @@ Metric: `http_conversations_open` counts held conversations with held streams an
 handlers keep.
 
 On the wire a held conversation is RFC 6455 as spec 063 speaks it: the same 101 answer, unmasked server
-frames, a ping every 25 s of quiet, the close codes of the table in research R3.
+frames, a ping after 25 s without a frame from the client, the close codes of the table in research R3.
 
 ## Internal
 

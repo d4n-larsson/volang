@@ -1,0 +1,29 @@
+# vo effects record: update with `vo effects --update`
+game.vo:start pure
+game.vo:take pure
+game.vo:taken pure
+game.vo:test "moves outside the rules are refused" pure
+game.vo:test "the second player moves after the first" pure
+game.vo:test "whoever takes the last stone loses" pure
+lobby.vo:announce uses serve
+lobby.vo:finish uses serve, D
+lobby.vo:join_lobby uses serve
+lobby.vo:leave_now uses serve, D
+lobby.vo:lobby_app pure
+lobby.vo:memory pure
+lobby.vo:move_now uses serve, D
+lobby.vo:move_to uses serve
+lobby.vo:on_message uses serve, D
+lobby.vo:open_lobby uses file.read("data/"), file.write("data/")
+lobby.vo:play_now uses serve, D
+lobby.vo:player_name pure
+lobby.vo:prepare uses D
+lobby.vo:reset uses file.read("data/"), file.write("data/")
+lobby.vo:seat_of uses D
+lobby.vo:talk uses serve, D
+lobby.vo:tell uses serve
+lobby.vo:test "a player who leaves ends the match for the other" uses serve
+lobby.vo:test "moves go to both players, and a move out of turn only to its player" uses serve
+lobby.vo:test "the first player waits, the second starts a match with the first" uses serve
+lobby.vo:test "whoever takes the last stone loses, and both go back to the lobby" uses serve
+main.vo:main uses console, file.read("data/"), file.write("data/"), serve("8093")

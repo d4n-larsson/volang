@@ -1,0 +1,92 @@
+import std.bytes;
+import std.http;
+import std.websocket;
+
+# Every refusal that needs no server: invalid options, topics and text answer 500 with the reason; the
+# operations give HeldError.invalid with the reason.
+fn hold(options: websocket.HoldOptions, topics: list[str], text: str, first: list[websocket.Message]) -> str uses serve {
+    let headers = [
+        new http.Header { name: "Upgrade", value: "websocket" },
+        new http.Header { name: "Connection", value: "Upgrade" },
+        new http.Header { name: "Sec-WebSocket-Version", value: "13" },
+        new http.Header { name: "Sec-WebSocket-Key", value: "dGhlIHNhbXBsZSBub25jZQ==" }
+    ];
+    let r = new http.Request { method: "GET", path: "/", query: "", headers: headers, body: "" };
+    let resp = websocket.ws_hold(r, options, topics, text, first);
+    return str(resp.status) + " " + trim(resp.body);
+}
+
+fn opts(max_message: int, max_held: int) -> websocket.HoldOptions {
+    return new websocket.HoldOptions { origins: new list[str], protocols: new list[str], max_message: max_message, max_held: max_held };
+}
+
+fn many(c: str, n: int) -> str {
+    var out = "";
+    for _ in 0..n {
+        set out = out + c;
+    }
+    return out;
+}
+
+fn names(n: int) -> list[str] {
+    let out = new list[str];
+    for i in 0..n {
+        push(out, "t" + str(i));
+    }
+    return out;
+}
+
+fn show(r: result[void, websocket.HeldError]) -> str {
+    match r {
+        case ok() {
+            return "ok";
+        }
+        case err(e) {
+            return websocket.held_error_text(e);
+        }
+    }
+}
+
+fn show_count(r: result[int, websocket.HeldError]) -> str {
+    match r {
+        case ok(n) {
+            return "ok " + str(n);
+        }
+        case err(e) {
+            return websocket.held_error_text(e);
+        }
+    }
+}
+
+fn big() -> websocket.Message {
+    let xs = new list[int];
+    for _ in 0..1048577 {
+        push(xs, 7);
+    }
+    return websocket.Message.binary(bytes.from_ints(xs));
+}
+
+fn main() uses console, serve {
+    let none = new list[websocket.Message];
+    print(hold(opts(0, 0), new list[str], "", none));
+    print(hold(opts(0, 0), names(17), "", none));
+    print(hold(opts(0, 0), [""], "", none));
+    print(hold(opts(0, 0), [many("x", 201)], "", none));
+    print(hold(opts(0, 0), ["a\nb"], "", none));
+    print(hold(opts(0, 0), ["a"], many("x", 1001), none));
+    print(hold(opts(0, 0), ["a"], "a" + chr(0), none));
+    print(hold(opts(0, -1), ["a"], "", none));
+    print(hold(opts(0, 4097), ["a"], "", none));
+    print(hold(opts(-1, 0), ["a"], "", none));
+    print(hold(opts(16777217, 0), ["a"], "", none));
+    print(hold(opts(0, 0), ["a"], "", [big()]));
+    print(hold(opts(0, 0), ["a"], many("x", 1000), none));
+    let id = new websocket.HeldId { value: 1 };
+    print(show_count(websocket.publish_held("", websocket.Message.text("x"))));
+    print(show_count(websocket.publish_held("a" + chr(13), websocket.Message.text("x"))));
+    print(show_count(websocket.publish_held("a", big())));
+    print(show(websocket.send_to(id, big())));
+    print(show(websocket.join_topic(id, many("x", 201))));
+    print(show(websocket.close_held(id, 1005, "")));
+    print(show(websocket.close_held(id, 1000, many("r", 124))));
+}

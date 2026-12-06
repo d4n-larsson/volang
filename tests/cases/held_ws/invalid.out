@@ -1,0 +1,20 @@
+500 invalid WebSocket hold: a conversation has 1 to 16 topics
+500 invalid WebSocket hold: a conversation has 1 to 16 topics
+500 invalid WebSocket hold: a topic is 1 to 200 bytes
+500 invalid WebSocket hold: a topic is 1 to 200 bytes
+500 invalid WebSocket hold: a line break or NUL in a topic
+500 invalid WebSocket hold: the text is at most 1000 bytes, without NUL
+500 invalid WebSocket hold: the text is at most 1000 bytes, without NUL
+500 invalid WebSocket hold: max_held must be 0 to 4096
+500 invalid WebSocket hold: max_held must be 0 to 4096
+500 invalid WebSocket hold: max_message must be 0 or 1 to 16777216
+500 invalid WebSocket hold: max_message must be 0 or 1 to 16777216
+500 invalid WebSocket hold: the first messages are larger than 1 MiB
+500 a WebSocket can only be held by a handler of a running server given a message function (serve_held)
+invalid: a topic is 1 to 200 bytes
+invalid: a line break or NUL in a topic
+invalid: a message is at most 1 MiB
+invalid: a message is at most 1 MiB
+invalid: a topic is 1 to 200 bytes
+invalid: the code must be 1000 to 1003, 1007 to 1011 or 3000 to 4999
+invalid: the reason is longer than 123 bytes

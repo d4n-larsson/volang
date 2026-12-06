@@ -131,7 +131,9 @@ and nothing else happens.
 ## R8. Liveness, once a second
 
 **Decision**: `held_tick` gains, for conversation rows: a ping (an empty ping frame) when nothing was
-written for 25 s; drop as `client_gone` when nothing was received for 60 s; a closing conversation whose
+received for 25 s and no ping was sent for as long; drop as `client_gone` when nothing was received for
+60 s (the implementation first pinged after 25 s without writing: a client that only reads while messages
+keep coming was then never asked and was dropped after 60 s, which the stress run showed); a closing conversation whose
 client has not answered the close in 5 s is closed. Streams keep their comment and drop rules.
 
 ## R9. Topics, the bound and the gauge

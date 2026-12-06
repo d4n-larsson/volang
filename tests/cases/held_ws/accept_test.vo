@@ -1,0 +1,49 @@
+import std.bytes;
+import std.http;
+import std.websocket;
+
+# A handler that holds its request as a WebSocket conversation: under `vo test` the conversation is
+# registered, and the handler gets the response a server that held it would give.
+fn chat(r: http.Request) -> http.Response uses serve {
+    let options = new websocket.HoldOptions { origins: new list[str], protocols: ["chat"], max_message: 0, max_held: 50 };
+    let first = [websocket.Message.text("welcome"), websocket.Message.binary(bytes.from_ints([0, 1, 2]))];
+    return websocket.ws_hold(r, options, ["room:a", "everyone", "room:a"], "ann", first);
+}
+
+fn handshake() -> http.Request {
+    let headers = [
+        new http.Header { name: "Upgrade", value: "websocket" },
+        new http.Header { name: "Connection", value: "Upgrade" },
+        new http.Header { name: "Sec-WebSocket-Version", value: "13" },
+        new http.Header { name: "Sec-WebSocket-Key", value: "dGhlIHNhbXBsZSBub25jZQ==" },
+        new http.Header { name: "Sec-WebSocket-Protocol", value: "chat" }
+    ];
+    return new http.Request { method: "GET", path: "/room/a", query: "", headers: headers, body: "" };
+}
+
+test "a held conversation is registered with its topics, text and first messages" uses serve {
+    let resp = chat(handshake());
+    expect_eq(resp.status, 101);
+    expect_eq(resp.headers[0].name, "Vo-End");
+    expect_eq(resp.headers[0].value, "held");
+    let held = websocket.held_accepted();
+    expect_eq(len(held), 1);
+    expect_eq(held[0].id.value, 1);
+    expect_eq(held[0].text, "ann");
+    expect_eq(held[0].topics, ["room:a", "everyone"]);
+    expect_eq(held[0].first, [websocket.Message.text("welcome"), websocket.Message.binary(bytes.from_ints([0, 1, 2]))]);
+}
+
+test "two holds are two, in order, with their own ids" uses serve {
+    let _ = chat(handshake());
+    let _ = chat(handshake());
+    let held = websocket.held_accepted();
+    expect_eq(len(held), 2);
+    expect_eq(held[1].id.value, 2);
+}
+
+test "a request that is not a handshake gets what ws_accept gives, and nothing is held" uses serve {
+    let r = new http.Request { method: "GET", path: "/room/a", query: "", headers: new list[http.Header], body: "" };
+    expect_eq(chat(r).status, 426);
+    expect_eq(len(websocket.held_accepted()), 0);
+}

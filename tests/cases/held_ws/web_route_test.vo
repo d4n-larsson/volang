@@ -1,0 +1,30 @@
+import std.http;
+import std.web;
+import std.websocket;
+
+# A std.web route that holds the request's WebSocket: under `vo test` the app answers 101 with
+# Vo-End: held and the conversation is registered.
+fn play(n: int, r: http.Request, vars: map[str, str]) -> result[http.Response] uses serve {
+    let options = new websocket.HoldOptions { origins: new list[str], protocols: new list[str], max_message: 0, max_held: 0 };
+    return ok(websocket.ws_hold(r, options, ["lobby"], vars["name"], [websocket.Message.text("hi")]));
+}
+
+fn handshake() -> list[http.Header] {
+    return [
+        new http.Header { name: "Upgrade", value: "websocket" },
+        new http.Header { name: "Connection", value: "Upgrade" },
+        new http.Header { name: "Sec-WebSocket-Version", value: "13" },
+        new http.Header { name: "Sec-WebSocket-Key", value: "dGhlIHNhbXBsZSBub25jZQ==" }
+    ];
+}
+
+test "a route holds the conversation" uses serve {
+    let app = web.web_app([web.on_request("GET", "/play/{name}", play)]);
+    let r = new http.Request { method: "GET", path: "/play/ann", query: "", headers: handshake(), body: "" };
+    let resp = web.handle_request(app, 0, r);
+    expect(resp.status == 101);
+    let held = websocket.held_accepted();
+    expect(len(held) == 1);
+    expect(held[0].text == "ann");
+    expect(held[0].topics == ["lobby"]);
+}

@@ -1149,46 +1149,46 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 
 ## Standard library and packages
 
-`import std.MODULE;` imports a standard library module (written in vo, built into `vo`), its items written `MODULE.NAME`. Items are not listed here: `vo doc` prints every module and builtin, `vo doc std.json` one module, and `vo doc std.json.parse_json` one item with its signature, effects and an example (`--json` gives records).
+`import std.MODULE;` imports a standard library module (built into `vo`), its items written `MODULE.NAME`. Items are not listed here: `vo doc` prints every module and builtin, `vo doc std.json` one module, and `vo doc std.json.parse_json` one item (`--json` gives records).
 
 | Module | Contents |
 |---|---|
 | std.json | `Json` values: `parse_json`, `write_json`, `write_json_pretty`, field readers; `to_json(v)`, `from_json(j)` for any `T: json` |
 | std.time | calendar times in UTC and zones (`load_zone`, `in_zone`), ISO 8601 text, durations (ms), `sleep` (clock); `expiring(value, until)`: read only by `.value_at(now)` |
-| std.text | `replace`, `contains`, `pad_left`, `lines`, `words`, `char_count`, ... |
+| std.text | `replace`, `contains`, `pad_left`, `lines`, `char_count`, ... |
 | std.random | `unit`, `pick`, `shuffled` (random) |
 | std.http | clients `get`, `post`, `send`, `send_stream` (net); servers `serve`, `serve_workers` (serve); `*_bytes` forms |
 | std.collections | neighbors (an `Option`) and ranges of the ordered collections, set algebra, deque fronts, `_by(cmp)` orders |
 | std.fs | `info`, `list_dir`, `walk`, `read_bytes`, `each_line` (file.read); `append_file`, `write_bytes`, `make_dir` (file.write); `delete`, `rename` (file.delete) |
 | std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms): a program run, no shell (process) |
 | std.bytes | text, ints, hex and base64 to and from `bytes`; `read_stdin`, `write_stdout` |
-| std.decimal | exact amounts: `parse_decimal`, arithmetic, `round_to`, `split_evenly`, ... |
+| std.decimal | exact amounts: `parse_decimal`, arithmetic, `round_to`, `split_evenly` |
 | std.bits | `bit_and`, `shift_left`, `parse_hex`, ... on the 64-bit form of an `int` |
 | std.math | `sqrt`, `pow`, `exp`, `log`, trigonometry; `floor`, `ceil`, `round` to `int` |
 | std.regex | `regex("...")` (checked), `parse_regex`, matching, `replace_matches` (`$1`), `split_on`: linear time |
-| std.sqlite | `open`, `open_readonly`, `open_memory` give a `Database[E]` (`E`: its file effects); `exec`, `query` with `sql("...")` (checked) and `?` parameters; `transaction`; `query_as`, `row_as`: rows as records (`bool` from 0 or 1, `Option[V]` for NULL); `int_column`, ... |
+| std.sqlite | `open`, `open_readonly`, `open_memory` give a `Database[E]` (`E`: its file effects); `exec`, `query` with `sql("...")` (checked) and `?` parameters; `transaction`; `query_as`, `row_as`: rows as records (`bool` from 0 or 1, `Option[V]` for NULL) |
 | std.crypto | `sha256`, `hmac_sha256`, `same_bytes` (constant time); `random_bytes(n)`, `hash_password` (entropy); `verify_password` |
 | std.tcp | TCP as `bytes`: `connect`, `connect_tls`, `start_tls` (net), `listen`, `accept` (serve); `write_all`, `read`, `read_until`, `close_conn` on a `Conn[E]`; `timeout_ms` per wait; `TcpError` |
 | std.option | `Option[T]` (`some`, `none`) for absence, `or_else`, `is_some`, `to_result` |
-| std.web | APIs over `serve_workers`: `web_app`, `on_get` (etc.), `on_upload`, `bytes_reply`, `serve_app`, `serve_app_background`, steps (`request_logs`, `request_metrics`), `metrics_route`, `health_routes`, `load_settings` |
+| std.web | APIs over `serve_workers`: `web_app`, `on_get` (etc.), `on_upload`, `bytes_reply`, `serve_app` (`_background`, `_held` forms), steps (`request_logs`, `request_metrics`), `metrics_route`, `health_routes`, `load_settings` |
 | std.image | `image_info`, `fit(b, max_w, max_h, "jpeg")`: uploads made small, upright, metadata-free |
 | std.log | JSON log records (`log`): `log_info(message, [field(name, v)])`, `log_warn`, `logged()` in tests; secret-like names redacted |
 | std.metrics | `counter`, `gauge`, `histogram`; `add_to`, `set_to`, `observe` (`log`); `metrics_text` |
 | std.security | access control for `std.web`: `policy(rules, ways, now)`, `rule(path, Access.signed_in)`, `secure`, ways `tokens`, `basic`, `browser(b)` (session cookie); `require_user` |
-| std.lists | `has_item`, `index_of`, `reversed`, `sort_by_desc`, `min_by`, `sum`, `group_by`, ... |
+| std.lists | `has_item`, `index_of`, `reversed`, `sort_by_desc`, `sum`, `group_by`, ... |
 | std.sse | event streams: `read_events` (net) calls `f` per event; `serve_events(r, options, f)` answers with one (serve), `subscribe(r, options, topics, first)` has the server hold it, `publish(topic, e)` reaches a topic's streams |
-| std.websocket | `ws_connect` (net), `ws_accept(r, options, f)` (serve); `send_text`, `receive_message`, `close_socket` on a `Socket[E]` |
+| std.websocket | `ws_connect` (net), `ws_accept(r, options, f)` (serve); `send_text`, `receive_message`, `close_socket` on a `Socket[E]`; `ws_hold(r, options, topics, text, first)` has the server hold it, messages going to `serve_held`'s function; `send_to`, `publish_held`, `join_topic`, `close_held` by `HeldId` |
 | std.workers | processes beside the program: `start_worker(f)`, `tell`, `receive(w, Wait.forever)`, `receive_first`, `stop_worker`, `with_deadline(ms, f)`; inside: `next_message`, `emit` |
 
 - A library function's effects work like a builtin's: the caller declares them, with any scope (E0501 otherwise), and the call runs with the caller's grant, so `uses net("localhost")` limits `std.http.get` to that host at run time (R0010). Library functions are not listed in `vo.effects`.
-- `https://` URLs are verified: the server's certificate must lead to an authority in the machine's trust store (or a file given with `--ca-file`), be valid and name the host, else an `err`. Nothing turns verification off. TLS 1.3 and 1.2 only. Replay needs no network.
+- `https://` URLs are verified: the server's certificate must lead to an authority in the machine's trust store (or a file given with `--ca-file`), be valid and name the host, else an `err`. Nothing turns verification off. TLS 1.3 and 1.2 only.
 - `std.http.serve(address, handle)` calls `handle(request) -> Response` for one request at a time, in the order they arrive complete, until Ctrl-C or SIGTERM, then returns `ok()`. A handler's runtime error answers 500 and the server goes on; `--timeout` limits each handler call, not the server.
 - `serve_workers(address, workers, setup, handle)` handles up to `workers` requests at once (1 to 64; `vo run --workers N` overrides it): each worker is a process that runs `setup() -> result[S]` once (open the database there), then `handle(state, request)` for one request at a time. Requests share no memory: keep state in a database.
 - `std.web`: an app is `web_app([on_get("/notes/{id}", show), ...])` (or a `new App` with steps and error kinds); an operation is `fn(ctx: C, input: I) -> result[Response]`, `I` a record whose fields take the path variable of their name, the JSON body (field `body`), a header (`@header("Name")`) or the query parameter of their name, checked by its annotations (else a 400/415/422 problem whose `errors` each have `field`, `reason`, a stable `code` and its `params`). `err("not_found: detail")` answers 404 (also `bad_request`, `unauthorized`, `forbidden`, `conflict`, `gone`, `unprocessable`, and `App.errors`; `not_found[no_note]` adds `"code":"no_note"` for clients that translate); other errors 500. An operation with a typed error is wrapped, `typed(op, answer)`, `answer` mapping each error to a `Problem { status, detail }`. Patterns are checked literals (E0330, E0331). `serve_app(address, workers, setup, app)` serves it; tests call `handle_request(app, ctx, request(method, path, body))`. Answers: `ok(json_reply(200, note))`, `created("/notes/7", note)`, `no_content()`. Bodies are JSON or an HTML form, whose fields bind like query parameters. Cookies: `read_cookie(header, name)`, `with_cookie(resp, cookie(name, value))` (HttpOnly, Secure, SameSite=Lax unless changed).
 - `std.process.run(program, args)` runs a program with no shell, no input and an empty environment, returning `Output { code, stdout, stderr }`; `run_with` adds input text, `NAME=value` variables and a working directory (`"./"`, or inside a `file.read` scope). A non-zero exit is `ok`. `--timeout` covers the program and everything it starts. A started program is not confined: `process("git")` grants whatever `git` can do.
 - `parse_X` reads text, `from_X` decodes (`from_hex`); a failure is `err("invalid X: ...")`.
 - Large inputs come in pieces: `each_line(path, f)`, `each_chunk`, `send_stream` and `run_lines` call `f` per piece; `f` returns `ok(true)` to go on, `ok(false)` to stop.
-- File operations fail with `err` values (`"not found"`, `"already exists"`, `"not empty"`, ...; reading one: `"cannot read PATH"`); `info` reports `missing` as a value. `delete` and `rename` never remove a scope directory.
+- File operations fail with `err` values (`"not found"`, `"already exists"`, `"not empty"`, `"cannot read PATH"`, ...); `info` reports `missing` as a value. `delete` and `rename` never remove a scope directory.
 - Packages: `vo.packages` (found like `vo.effects`) has one `NAME DIRECTORY sha256:HASH [SOURCE@VERSION [indirect]]` line per package; `import NAME.a.b;` loads `DIRECTORY/a/b.vo`. A directory whose `.vo` files no longer match the hash stops check and run (E0701). `vo package ENTRY NAME DIRECTORY` pins one; `https://HOST/REPO[@VERSION]` fetches that git tag and what its own `vo.packages` requires (`indirect`), each at the highest compatible version any manifest asks. `--update`/`--outdated` find newer versions; `--repair` completes a manifest (E0709). Package functions are `@NAME/path.vo:fn` in `vo.effects`; `vo doc NAME.module` documents them. A line `vo 0.9.0` pins the toolchain: an older one refuses the program (E0712), one a minor version newer warns (W0707).
 
 ```vo

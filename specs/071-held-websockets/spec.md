@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-05
 
-**Status**: Planned
+**Status**: Implemented
 
 **Input**: User description: "Held WebSockets: conversations the server holds, not a worker (std.websocket
 rooms). Today (spec 063) ws_accept keeps the handler, and so one serving process, busy for as long as the
@@ -151,8 +151,9 @@ the end calls, the gauge, the log lines and the stop.
 
 **Acceptance Scenarios**:
 
-1. **Given** a held conversation with no traffic, **When** time passes, **Then** the server pings it at
-   least every 25 seconds and answers the client's pings; no message reaches the program for either.
+1. **Given** a held conversation whose client sends nothing, **When** time passes, **Then** the server
+   pings it every 25 seconds (whether or not messages go to it) and answers the client's pings; no
+   message reaches the program for either.
 2. **Given** a client that answers no ping and sends nothing for 60 seconds, **When** that time passes,
    **Then** the conversation is dropped as `client_gone`.
 3. **Given** a client that takes nothing while messages are published to it, **When** 30 seconds pass
@@ -297,8 +298,10 @@ process and compares what each produced; a recording of story 2's lobby replayed
   was handled, and nothing after it.
 - **FR-008**: A message function that fails (error value, runtime error, time limit, its process
   ending) MUST be logged, and its conversation closed with 1011; other conversations are not affected.
-- **FR-009**: Messages waiting to be handled MUST be bounded per conversation (64 messages or 1 MiB);
-  beyond that the server reads nothing more from that client until they drop below.
+- **FR-009**: Messages waiting to be handled MUST be bounded per conversation (64 messages or 1 MiB)
+  and for all conversations together (a quarter of the memory limit, as messages waiting to be sent);
+  beyond that the server reads nothing more from that client until they drop below. A client not read
+  for this reason is not dropped as silent.
 
 **Sending, publishing, moving**
 
@@ -317,8 +320,8 @@ process and compares what each produced; a recording of story 2's lobby replayed
 
 **Holding**
 
-- **FR-014**: The server MUST keep held conversations alive: answer pings, ping a quiet conversation at
-  least every 25 seconds, complete closing handshakes, and enforce the largest message (1009).
+- **FR-014**: The server MUST keep held conversations alive: answer pings, ping a conversation whose
+  client sent nothing for 25 seconds (at most once in 25 seconds), complete closing handshakes, and enforce the largest message (1009).
 - **FR-015**: A held conversation MUST be dropped when its client has gone (no answer and no message
   for 60 seconds, or the connection closed), when the client took nothing for 30 seconds while something
   waited for it, or when more than 1 MiB waits for it. Dropping one MUST NOT affect another.

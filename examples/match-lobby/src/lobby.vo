@@ -1,0 +1,321 @@
+# The lobby: players connect to GET /play?name=NAME and wait on the topic `lobby`; "play" pairs two of
+# them into a match on its own topic, where "take N" plays the game (game.vo) and "say ..." talks to the
+# other player. The waiting players and the open matches are kept in SQLite, shared by every worker; the
+# conversations are the server's (websocket.ws_hold), so a waiting player holds no worker.
+import game;
+import std.http;
+import std.sqlite;
+import std.web;
+import std.websocket;
+
+# Where the lobby is kept: the database in data/, read and written.
+const data_dir = "data/";
+
+export effects Storage = file.read(data_dir), file.write(data_dir);
+
+# Each worker's context: its connection to the lobby's database.
+export record Lobby[D: effects] {
+    db: sqlite.Database[uses D];
+}
+
+# The tables of waiting players and open matches.
+export fn prepare[D: effects](db: sqlite.Database[uses D]) -> result[void] uses D {
+    let _ = try sqlite.exec(db, sqlite.sql("create table if not exists waiting (player integer primary key, name text not null)"), []);
+    let _ = try sqlite.exec(db, sqlite.sql("create table if not exists matches (id integer primary key, a integer not null, a_name text not null, b integer not null, b_name text not null, heap integer not null, turn integer not null)"), []);
+    return ok();
+}
+
+# A worker's context: the lobby's database, opened.
+export fn open_lobby() -> result[Lobby[uses Storage]] uses Storage {
+    let db = try sqlite.open(data_dir + "lobby.db");
+    try prepare(db);
+    return ok(new Lobby { db: db });
+}
+
+# Before serving: nobody waits and no match is open (conversation ids start again with each run).
+export fn reset() -> result[void] uses Storage {
+    let db = try sqlite.open(data_dir + "lobby.db");
+    try prepare(db);
+    let _ = try sqlite.exec(db, sqlite.sql("delete from waiting"), []);
+    let _ = try sqlite.exec(db, sqlite.sql("delete from matches"), []);
+    sqlite.close(db);
+    return ok();
+}
+
+# The player's name from the query `name=NAME`: 1 to 20 letters and digits, else "".
+#     player_name("name=ann") is "ann"
+#     player_name("name=a b") is ""
+export fn player_name(query: str) -> str {
+    if len(query) < 6 or len(query) > 25 or slice(query, 0, 5) != "name=" {
+        return "";
+    }
+    let name = slice(query, 5, len(query));
+    for c in name {
+        if not ((c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9")) {
+            return "";
+        }
+    }
+    return name;
+}
+
+fn join_lobby[D: effects](l: Lobby[uses D], r: http.Request, vars: map[str, str]) -> result[http.Response] uses serve {
+    let name = player_name(r.query);
+    if name == "" {
+        return ok(new http.Response { status: 400, headers: new list[http.Header], body: "name: 1 to 20 letters and digits\n" });
+    }
+    let options = new websocket.HoldOptions { origins: ["*"], protocols: new list[str], max_message: 1000, max_held: 0 };
+    return ok(websocket.ws_hold(r, options, ["lobby"], name, [websocket.Message.text("welcome " + name + ": send play")]));
+}
+
+# GET /play holds the player's conversation on the topic `lobby`.
+export fn lobby_app[D: effects]() -> web.App[Lobby[uses D], uses serve] {
+    let play_route: fn(Lobby[uses D], http.Request, map[str, str]) -> result[http.Response] uses serve = join_lobby;
+    return web.web_app([web.on_request("GET", "/play", play_route)]);
+}
+
+fn tell(id: int, line: str) uses serve {
+    # (a player who left meanwhile is no error)
+    match websocket.send_to(new websocket.HeldId { value: id }, websocket.Message.text(line)) {
+        case ok() {
+        }
+        case err(_) {
+        }
+    }
+}
+
+fn announce(topic: str, line: str) uses serve {
+    match websocket.publish_held(topic, websocket.Message.text(line)) {
+        case ok(_) {
+        }
+        case err(_) {
+        }
+    }
+}
+
+fn move_to(id: int, from: str, to: str) uses serve {
+    let held = new websocket.HeldId { value: id };
+    # (joined first: a conversation's last topic is not left)
+    match websocket.join_topic(held, to) {
+        case ok() {
+        }
+        case err(_) {
+        }
+    }
+    match websocket.leave_topic(held, from) {
+        case ok() {
+        }
+        case err(_) {
+        }
+    }
+}
+
+record Seat {
+    id: int;
+    a: int;
+    a_name: str;
+    b: int;
+    b_name: str;
+    heap: int;
+    turn: int;
+}
+
+fn seat_of[D: effects](l: Lobby[uses D], player: int) -> result[list[Seat]] uses D {
+    let rows = try sqlite.query(l.db, sqlite.sql("select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?"), [sqlite.Value.integer(player), sqlite.Value.integer(player)]);
+    let out = new list[Seat];
+    for row in rows {
+        push(out, try sqlite.row_as(row));
+    }
+    return ok(out);
+}
+
+fn play_now[D: effects](l: Lobby[uses D], c: websocket.HeldConversation) -> result[void] uses serve, D {
+    let me = c.id.value;
+    if len(try seat_of(l, me)) > 0 {
+        tell(me, "you are in a match");
+        return ok();
+    }
+    let rows = try sqlite.query(l.db, sqlite.sql("select player, name from waiting where player != ? order by player limit 1"), [sqlite.Value.integer(me)]);
+    if len(rows) == 0 {
+        let _ = try sqlite.exec(l.db, sqlite.sql("insert or ignore into waiting (player, name) values (?, ?)"), [sqlite.Value.integer(me), sqlite.Value.text(c.text)]);
+        tell(me, "waiting for a player");
+        return ok();
+    }
+    let other = try sqlite.int_column(rows[0], "player");
+    let other_name = try sqlite.text_column(rows[0], "name");
+    let _ = try sqlite.exec(l.db, sqlite.sql("delete from waiting where player = ? or player = ?"), [sqlite.Value.integer(other), sqlite.Value.integer(me)]);
+    let made = try sqlite.exec(l.db, sqlite.sql("insert into matches (a, a_name, b, b_name, heap, turn) values (?, ?, ?, ?, ?, 0)"), [
+        sqlite.Value.integer(other),
+        sqlite.Value.text(other_name),
+        sqlite.Value.integer(me),
+        sqlite.Value.text(c.text),
+        sqlite.Value.integer(game.start())
+    ]);
+    let topic = "match:" + str(made.last_id);
+    move_to(other, "lobby", topic);
+    move_to(me, "lobby", topic);
+    announce(topic, "start: " + other_name + " against " + c.text + ", " + str(game.start()) + " stones, " + other_name + " to move");
+    return ok();
+}
+
+fn finish[D: effects](l: Lobby[uses D], s: Seat, line: str) -> result[void] uses serve, D {
+    let topic = "match:" + str(s.id);
+    let _ = try sqlite.exec(l.db, sqlite.sql("delete from matches where id = ?"), [sqlite.Value.integer(s.id)]);
+    announce(topic, line);
+    move_to(s.a, topic, "lobby");
+    move_to(s.b, topic, "lobby");
+    return ok();
+}
+
+fn move_now[D: effects](l: Lobby[uses D], c: websocket.HeldConversation, n: int) -> result[void] uses serve, D {
+    let seats = try seat_of(l, c.id.value);
+    if len(seats) == 0 {
+        tell(c.id.value, "not in a match: send play");
+        return ok();
+    }
+    let s = seats[0];
+    var player = 0;
+    var other = s.a_name;
+    if s.b == c.id.value {
+        set player = 1;
+    } else {
+        set other = s.b_name;
+    }
+    match game.take(s.heap, s.turn, player, n) {
+        case ok(m) {
+            match m {
+                case took(t) {
+                    let _ = try sqlite.exec(l.db, sqlite.sql("update matches set heap = ?, turn = ? where id = ?"), [sqlite.Value.integer(t.heap), sqlite.Value.integer(t.next), sqlite.Value.integer(s.id)]);
+                    announce("match:" + str(s.id), c.text + " took " + str(n) + ": " + str(t.heap) + " left, " + other + " to move");
+                }
+                case lost {
+                    try finish(l, s, c.text + " took the last stone and lost: " + other + " wins");
+                }
+            }
+        }
+        case err(why) {
+            tell(c.id.value, why);
+        }
+    }
+    return ok();
+}
+
+fn talk[D: effects](l: Lobby[uses D], c: websocket.HeldConversation, line: str) -> result[void] uses serve, D {
+    let seats = try seat_of(l, c.id.value);
+    if len(seats) == 0 {
+        tell(c.id.value, "not in a match: send play");
+        return ok();
+    }
+    match websocket.publish_held_except("match:" + str(seats[0].id), websocket.Message.text(c.text + ": " + line), c.id) {
+        case ok(_) {
+        }
+        case err(e) {
+            tell(c.id.value, websocket.held_error_text(e));
+        }
+    }
+    return ok();
+}
+
+fn leave_now[D: effects](l: Lobby[uses D], c: websocket.HeldConversation) -> result[void] uses serve, D {
+    let _ = try sqlite.exec(l.db, sqlite.sql("delete from waiting where player = ?"), [sqlite.Value.integer(c.id.value)]);
+    for s in try seat_of(l, c.id.value) {
+        try finish(l, s, c.text + " left: the match is over");
+    }
+    return ok();
+}
+
+# The message function: one message of one player at a time. A pairing, a move and a departure each run
+# in one transaction, so two workers never pair one player twice or play one move twice.
+export fn on_message[D: effects](l: Lobby[uses D], c: websocket.HeldConversation, m: websocket.Incoming) -> result[void] uses serve, D {
+    match m {
+        case text(t) {
+            if t == "play" {
+                return sqlite.atomically(l.db, fn() => play_now(l, c));
+            }
+            if len(t) > 4 and slice(t, 0, 4) == "say " {
+                return talk(l, c, slice(t, 4, len(t)));
+            }
+            match game.taken(t) {
+                case ok(n) {
+                    return sqlite.atomically(l.db, fn() => move_now(l, c, n));
+                }
+                case err(why) {
+                    tell(c.id.value, why);
+                    return ok();
+                }
+            }
+        }
+        case binary(_) {
+            tell(c.id.value, "send text");
+            return ok();
+        }
+        case ended(_) {
+            return sqlite.atomically(l.db, fn() => leave_now(l, c));
+        }
+    }
+}
+
+fn memory() -> Lobby {
+    let db = sqlite.open_memory();
+    match prepare(db) {
+        case ok() {
+        }
+        case err(_) {
+        }
+    }
+    return new Lobby { db: db };
+}
+
+test "the first player waits, the second starts a match with the first" uses serve {
+    let l = memory();
+    let ann = websocket.scripted_held("ann", ["lobby"]);
+    let bo = websocket.scripted_held("bo", ["lobby"]);
+    expect(on_message(l, ann, websocket.Incoming.text("play")) == ok());
+    expect(websocket.held_sent(ann.id) == [websocket.Message.text("waiting for a player")]);
+    expect(on_message(l, bo, websocket.Incoming.text("play")) == ok());
+    expect(websocket.held_state(ann.id) == ok(new websocket.HeldState { topics: ["match:1"], closed: 0 }));
+    expect(websocket.held_published("match:1") == [websocket.Message.text("start: ann against bo, 21 stones, ann to move")]);
+}
+
+test "moves go to both players, and a move out of turn only to its player" uses serve {
+    let l = memory();
+    let ann = websocket.scripted_held("ann", ["lobby"]);
+    let bo = websocket.scripted_held("bo", ["lobby"]);
+    expect(on_message(l, ann, websocket.Incoming.text("play")) == ok());
+    expect(on_message(l, bo, websocket.Incoming.text("play")) == ok());
+    expect(on_message(l, ann, websocket.Incoming.text("take 3")) == ok());
+    expect(on_message(l, ann, websocket.Incoming.text("take 1")) == ok());
+    expect(websocket.held_published("match:1")[1] == websocket.Message.text("ann took 3: 18 left, bo to move"));
+    expect(websocket.held_sent(ann.id)[3] == websocket.Message.text("not your turn"));
+}
+
+test "whoever takes the last stone loses, and both go back to the lobby" uses serve {
+    let l = memory();
+    let ann = websocket.scripted_held("ann", ["lobby"]);
+    let bo = websocket.scripted_held("bo", ["lobby"]);
+    expect(on_message(l, ann, websocket.Incoming.text("play")) == ok());
+    expect(on_message(l, bo, websocket.Incoming.text("play")) == ok());
+    let moves = [3, 3, 3, 3, 3, 3, 2];
+    for i, n in moves {
+        var who = ann;
+        if i % 2 == 1 {
+            set who = bo;
+        }
+        expect(on_message(l, who, websocket.Incoming.text("take " + str(n))) == ok());
+    }
+    expect(on_message(l, bo, websocket.Incoming.text("take 1")) == ok());
+    let said = websocket.held_published("match:1");
+    expect(said[len(said) - 1] == websocket.Message.text("bo took the last stone and lost: ann wins"));
+    expect(websocket.held_state(bo.id) == ok(new websocket.HeldState { topics: ["lobby"], closed: 0 }));
+}
+
+test "a player who leaves ends the match for the other" uses serve {
+    let l = memory();
+    let ann = websocket.scripted_held("ann", ["lobby"]);
+    let bo = websocket.scripted_held("bo", ["lobby"]);
+    expect(on_message(l, ann, websocket.Incoming.text("play")) == ok());
+    expect(on_message(l, bo, websocket.Incoming.text("play")) == ok());
+    expect(on_message(l, bo, websocket.Incoming.ended(websocket.Ending.client_gone)) == ok());
+    let said = websocket.held_published("match:1");
+    expect(said[len(said) - 1] == websocket.Message.text("bo left: the match is over"));
+    expect(websocket.held_state(ann.id) == ok(new websocket.HeldState { topics: ["lobby"], closed: 0 }));
+}

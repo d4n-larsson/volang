@@ -40,7 +40,8 @@ static const char *const ev_names[] = {0,         "read_line", "read_all",    "r
                                        "worker", /* spec 047 */
                                        "local_tz", /* spec 048 */
                                        "serve_take", /* spec 063 */
-                                       "serve_hold", "serve_publish", "background_output"}; /* spec 070 */
+                                       "serve_hold", "serve_publish", "background_output", /* spec 070 */
+                                       "held_accept", "held_delivery", "held_op"}; /* spec 071 */
 static const char *const ev_results[] = {"ok", "err", "denied"};
 static Str *run_desc(Str *program, Str *joined, Str *dir);
 static Str *rt_id;     /* spec 054: the replayed test's FILE::NAME (0 outside tests) */
@@ -89,7 +90,10 @@ static const char *const d_table[] = {0,
                                       "takes its request's connection",
                                       "subscribes its request to topics",
                                       "publishes to the topic `$1`",
-                                      "the background function's output"};
+                                      "the background function's output",
+                                      "holds its request as a WebSocket conversation",
+                                      "a held conversation's message `$1`",
+                                      "asks for `$1` on held conversations"};
 static const char *const n_table[] = {0,
                                       "a line of stdin",
                                       "the rest of stdin",
@@ -128,7 +132,10 @@ static const char *const n_table[] = {0,
                                       "a connection taken by its handler",
                                       "a subscribe",
                                       "a publish to the topic `$1`",
-                                      "output of the background function"};
+                                      "output of the background function",
+                                      "a WebSocket hold",
+                                      "a held conversation's message",
+                                      "an operation on held conversations"};
 
 #define J_HEAD "{\"v\":1,\"kind\":\""
 #define J_CLOSE "}\n"
@@ -1330,7 +1337,7 @@ void rp_check_event(Event *e)
         if (e->result == EVR_ERR && !e->value.p) rp_bad();
         return;
     }
-    if (e->kind == EVK_SERVE_REQUEST || e->kind == EVK_SERVE_RESPONSE) { /* the bytes ("" for a stop) */
+    if (e->kind == EVK_SERVE_REQUEST || e->kind == EVK_SERVE_RESPONSE || e->kind == EVK_HELD_DELIVERY) { /* the bytes ("" for a stop) */
         if (rf_isint || !e->value.p) rp_bad();
         return;
     }
@@ -1562,6 +1569,12 @@ void io_serve_reply(Str *text)
 }
 
 /* ---- spec 028: recordings of servers with workers ---- */
+
+/* Spec 071: the kind of the next recorded event, or -1 at the end (a request's block or a delivery's). */
+long rp_next_kind(void)
+{
+    return rp_next < rp_events->n ? ((Event *)vec_get(rp_events, rp_next))->kind : -1;
+}
 
 /* In replay: past any `setup` blocks (the other workers' setups, R9); 1 when an event follows. */
 int rp_skip_setups(void)

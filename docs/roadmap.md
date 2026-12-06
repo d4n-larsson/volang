@@ -725,7 +725,8 @@ opened a plain connection before every `https://` one and left it open; `vo test
 `std.tcp` connections open until the end of the run.
 
 - **Not done (on purpose):** broadcast to every connected WebSocket (it needs serving processes that
-  exchange messages: "Workers in tasks and servers" below; event streams got it in spec 070),
+  exchange messages: "Workers in tasks and servers" below; event streams got it in spec 070, WebSockets
+  in spec 071),
   automatic reconnection, compression, fragments in the program's hands, HTTP/2.
 
 ### 070: event streams the server holds (implemented)
@@ -744,8 +745,27 @@ growing pause when it ends. `vo test` remembers subscribes and publishes (`subsc
 a recording holds their answers and the background function's output.
 
 - **Not done (on purpose):** stored events for a client that connects again, WebSocket rooms (the
-  same holding, when a user needs it), presence, publishing across hosts, more than one background
-  function. A replay does not run the background function.
+  same holding, when a user needs it: spec 071), presence, publishing across hosts, more than one
+  background function. A replay does not run the background function.
+
+### 071: WebSocket conversations the server holds (implemented)
+
+Measured on 2026-12-05, a server held at most 63 WebSocket conversations, each a worker process of
+about 615 KiB, which rules out games, chats and shared boards. `websocket.ws_hold` hands a request's
+conversation to the server process under 1 to 16 topics with a text naming who it is, as spec 070
+hands streams over; the server reads its frames (spec 063's rules, in C) and gives each message to the
+one message function of `serve_held` (and `web.serve_app_held`), in a worker like a request, one at a
+time per conversation, in order, and a last call when it ends. Any handler, the message function and
+the background function `send_to` a conversation by its `HeldId`, `publish_held` to a topic (leaving
+the sender out if asked), `join_topic`, `leave_topic` and `close_held`. The server pings clients
+it has not heard from, drops silent and non-reading clients, stops reading a client whose messages wait,
+closes them all with 1001 at the stop, logs each once (`held_ended`) and counts them in
+`http_conversations_open`. Tests call the message function with `scripted_held` conversations; a
+recording keeps the holds, the operations and the deliveries, and a replay runs the deliveries again
+in their turn.
+
+- **Not done (on purpose):** state kept per room and a tick loop (rooms with game state: the next
+  step), presence lists, publishing across hosts, UDP, binary encodings, compression.
 
 ### 064: checked requirements (implemented)
 

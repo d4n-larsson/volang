@@ -25,7 +25,7 @@ static int is_ok_or_err(Node *n); /* spec 056 */
 #define B_MIN 34
 #define B_MAX 35
 #define B_SERVE_CALL 59 /* spec 011 */
-#define B_COUNT 124 /* names up to here (50, 51 and 83 are internal and unnamed) */
+#define B_COUNT 125 /* names up to here (50, 51 and 83 are internal and unnamed) */
 
 static const char *const builtin_names[B_COUNT + 1] = {
     0,          "print",       "write",     "eprint",  "read_line",    "read_all",     "read_file",
@@ -58,6 +58,7 @@ static const char *const builtin_names[B_COUNT + 1] = {
     "__ws", "__serve_take", /* spec 063 */
     "__image", /* spec 068 */
     "__serve_hold", "__serve_background", /* spec 070 */
+    "__serve_held", /* spec 071 */
 };
 
 /* Fixed signatures: argument codes, '>', result code. i int, f float, b bool, s str, v void,
@@ -422,7 +423,7 @@ Type *check_builtin(Node *call, long id, Type *expected)
         }
         return ty_result(t_void);
     }
-    if (id == B_SERVE_BACKGROUND) { /* spec 070: __serve_background(f): f's effects become the caller's.
+    if (id == B_SERVE_BACKGROUND || id == B_SERVE_HELD) { /* spec 070: __serve_background(f): f's effects become the caller's.
                                        ponytail: typed loosely (std.http's wrapper declares the type) */
         if (!check_argc(call, 1)) return t_error;
         Type *ft = check_arg(call, 0, 0);

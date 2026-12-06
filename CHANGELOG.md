@@ -6,6 +6,18 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **What may stop or change a program written for 0.13.1**: nothing known.
+- std.websocket: conversations the server holds. `ws_hold(r, options, topics, text, first)` hands a
+  request's WebSocket to the server process, which holds it without a worker; each message goes to the
+  message function given to `serve_held` (or `serve_held_background`, `serve_held_bytes`, and
+  `web.serve_app_held`), one at a time per conversation, with an `Incoming.ended` last call. `send_to`,
+  `publish_held`, `publish_held_except`, `join_topic`, `leave_topic` and `close_held` act on
+  conversations by `HeldId`; `scripted_held` and `held_sent`, `held_published`, `held_state`,
+  `held_accepted` test them. Up to 4,096 per server (held streams included) instead of 63.
+- Diagnostics: `if p > LIMIT {` with a constant written in capitals is E0207 with the snake_case fix
+  (it was E0110 with the fix `new LIMIT`); `time.now()` gets E0214's fix (`now_ms()`), and a function
+  with an undefined name gets no W0501 for the effect the name needed.
+
 ## 0.13.1
 
 - **What may stop or change a program written for 0.13.0**: nothing known.
