@@ -6,6 +6,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+## 0.16.0
+
 - **What may stop or change a program written for 0.15.0**: nothing known.
 - std.websocket: rooms with state and a tick. `with_rooms(on_message, on_room)` wraps the message
   function of `serve_held` and every form that takes one; `open_room(name, state, members, tick_ms)`,
