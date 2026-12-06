@@ -70,6 +70,13 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [063](../specs/063-events/) | Events: `std.sse` (reading event streams, answering a request with one) and `std.websocket` (connecting and accepting), on `std.tcp` and `std.http`; a handler takes its request's connection; a bound on open conversations per route; a clean stop with 1001; record and replay of all four roles | **Implemented** ([results](../specs/063-events/results.md)) |
 | [064](../specs/064-checked-requirements/) | Checked requirements: `vo.spec` lists what a program must do; IDs in `@spec` (now also on functions) and in holes are checked against it; `vo spec status` derives each requirement's state from holes and tests; budgets bound the effects of a requirement's functions | **Implemented** ([results](../specs/064-checked-requirements/results.md)) |
 | [065](../specs/065-expiring-values/) | Values that expire: `std.time`'s `Expiring[T]`, a value kept with the moment it stops being valid and read only with a time, as a result | **Implemented** |
+| [066](../specs/066-richer-doc-comments/) | Richer doc comments without new syntax: example lines (`#     EXPR is VALUE`) run as tests by `vo test`, and `vo doc` shows them | **Implemented** ([results](../specs/066-richer-doc-comments/results.md)) |
+| [067](../specs/067-examples-in-queries/) | Queries and edits see the names in doc examples: `vo query refs`, `type-at` and `vo edit rename` cover example lines | **Implemented** ([results](../specs/067-examples-in-queries/results.md)) |
+| [068](../specs/068-image-uploads/) | Image uploads: `std.image` decodes, checks and re-encodes what a client sends (vendored Wuffs and stb_image_write), the same bytes on every platform | **Implemented** ([results](../specs/068-image-uploads/results.md)) |
+| [069](../specs/069-postgres-notifications/) | Postgres notifications: the `postgres` package's `wait_notification`, so a background function can relay what other instances publish | **Implemented** ([results](../specs/069-postgres-notifications/results.md)) |
+| [070](../specs/070-held-streams/) | Event streams the server holds (vo 0.11.0): `sse.subscribe` hands a stream to the server process, `publish` reaches every stream on a topic, a background function beside the workers | **Implemented** ([results](../specs/070-held-streams/results.md)) |
+| [071](../specs/071-held-websockets/) | WebSocket conversations the server holds (vo 0.14.0): `ws_hold`, one message function in the workers, topics as rooms, `send_to`, `publish_held`, `join_topic`; 4,096 per server instead of 63 | **Implemented** ([results](../specs/071-held-websockets/results.md)) |
+| [072](../specs/072-server-teardown/) | Cleanup when a server stops (vo 0.15.0): `http.with_teardown` runs each worker's teardown; held conversations get `Ending.stopping`; the background function is told (`http.stopping()`) and waited for; all within `--drain` | **Implemented** ([results](../specs/072-server-teardown/results.md)) |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code
@@ -823,14 +830,20 @@ The open gaps, ordered by the question vo's target sets (decided 2026-11-23, spe
 an agent-written network service easier to write, review or operate?** Each becomes a spec when it is
 next; anything that reaches the outside world gets an effect, scopes, and record and replay.
 
+**Next (as of vo 0.15.0, 2026-12-06): rooms with state and a tick loop.** Specs 070 to 072 made a
+server hold thousands of streams and conversations and stop them in order; what a game, a live board or
+a collaborative editor still writes by hand is the state of a room and the time that passes in it.
+
 | Gap | What is missing | Notes |
 |---|---|---|
+| Rooms with state and a tick loop | a room's state lives in the program's database and changes only when a message arrives; nothing runs per room on a timer (a turn's clock, a game's step, a board's autosave) | spec 071's stated next step: a small state per room kept by the server, the program's function run for each room at a fixed rate and on each message, one at a time per room, recorded and replayed; the 2026-12-05 measurement says to keep such state small while the collector's pauses grow with live memory |
 | Shared request fields | the same `@header("X-Identity")` field is copied into each request record | record embedding or a shared field set; a language change, when a second use shows up |
 | Schema migrations | a database's tables change by hand | for `std.sqlite` and the `postgres` package alike |
 | Serving over HTTPS | `std.http.serve` answers plain HTTP only; a public server needs a proxy in front | spec 019 follow-up: certificate and key under the program's grants |
 | Rate limiting | refusals are events (spec 045, 052), nothing slows a caller | sign-in first |
 | Benchmark v2 run | whether vo helps agents is still unmeasured | see Benchmarks; service-shaped tasks first |
-| Workers in tasks and servers | `start_worker` and `with_deadline` only in the program's own process (spec 047) | a table of workers per process; also what broadcast to every connected WebSocket needs (spec 063) |
+| Publishing across hosts | held streams and conversations reach only their own instance; across instances a background function relays by hand (spec 069's Postgres notifications) | a relay in the library when doing it by hand proves error-prone |
+| Workers in tasks and servers | `start_worker` and `with_deadline` only in the program's own process (spec 047) | a table of workers per process (broadcasting to WebSockets no longer needs it: spec 071) |
 | Confined child programs | a program started under `process` runs with the user's full rights | opt-in confinement to the grant (Landlock); spec 017 follow-up |
 | UDP, IPv6 | TCP over IPv4 only (spec 039) | when a program needs them; IPv6 for the HTTP client and `std.tcp` together |
 | A registry | versions and dependencies are resolved from git repositories and their tags (spec 061); there is no index to search or to publish to | when there are enough packages that finding them is the problem |
