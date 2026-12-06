@@ -767,6 +767,21 @@ in their turn.
 - **Not done (on purpose):** state kept per room and a tick loop (rooms with game state: the next
   step), presence lists, publishing across hosts, UDP, binary encodings, compression.
 
+### 072: teardown, cleanup when a server stops (implemented)
+
+A worker had a setup and no teardown: at the stop it exited after the drain, the background function
+was ended mid-step and held conversations got no end call, so every deploy could leave a service's
+state wrong. `http.with_teardown(setup, teardown)` wraps the setup of any serve form (none was
+duplicated): each worker runs `teardown(state)` after its last request, and the background process after
+each run of its function. Giving one also gives each held conversation its end call (`Ending.stopping`),
+tells the background function (`http.stopping()`; its sleep ends) and waits for it, all within
+`--drain`, whose last third (at most 10 s) is kept for the cleanup; the `stopped` record says what each
+step did. Without a teardown a server stops as before.
+
+- **Not done (on purpose):** hooks for a runtime error in `main`, `exit`, `--timeout`, a second signal
+  or a crash; signals other than SIGTERM and SIGINT; a teardown for tasks and `workers.spawn` workers;
+  limits per step of the stop.
+
 ### 064: checked requirements (implemented)
 
 Requirements get a home the toolchain reads: `vo.spec`, one line per requirement (`ID sentence`), found

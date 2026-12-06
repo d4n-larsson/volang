@@ -46,6 +46,7 @@ cases() {
     events) echo "sse websocket web serve_workers_steps tcp doc" ;; # spec 063
     held) echo "held sse serve serve_concurrent serve_workers_steps doc" ;; # spec 070
     held_ws) echo "held_ws held websocket serve_workers_steps doc" ;; # spec 071
+    teardown) echo "teardown held_ws serve_workers_steps doc" ;; # spec 072
     zones) echo "time sleep_steps run check effects replay cli doc" ;; # spec 048
     bytes) echo "bytes bytes_steps run doc" ;;
     float) echo "math json run text doc" ;;
@@ -103,6 +104,7 @@ scripts() { # one per line, with arguments
     events) printf '%s\n' doc_conformance.py std_names.py "events.py --quick" ;; # spec 063
     held) printf '%s\n' doc_conformance.py std_names.py "held.py --quick" ;; # spec 070
     held_ws) printf '%s\n' doc_conformance.py std_names.py "held_ws.py --quick" ;; # spec 071
+    teardown) printf '%s\n' doc_conformance.py std_names.py "teardown.py --quick" ;; # spec 072
     zones) printf '%s\n' ref_examples.py doc_conformance.py time_check.py zones.py ;; # spec 048
     bytes) echo doc_conformance.py ;;
     float) printf '%s\n' math_vectors.py json_corpus.py json_stream.py ref_examples.py doc_conformance.py ;;
@@ -133,7 +135,7 @@ area_of() {
     src/regex.c|src/check_regex.c|std/regex.vo|tests/regex_*.py) echo regex ;; # spec 025
     src/sqlite_*.c|src/check_sqlite.c|std/sqlite.vo|third_party/sqlite/*|tests/sqlite_*.py) echo sqlite ;; # spec 026
     src/check_structure.c|tests/structure_*.py|tests/structure_seeds/*) echo structure ;; # spec 027
-    src/serve.c|src/serve_workers.c|std/http.vo|tests/serve_workers*.py) echo serve_workers ;; # spec 028
+    src/serve.c|src/serve_workers.c|std/http.vo|tests/serve_workers*.py) echo serve_workers teardown ;; # spec 028
     std/security.vo|tests/web_security.py) echo web_security ;; # spec 045
     src/libchange.c|tests/std_names.py|tests/libchange_rows.py|tests/message_style.py|tests/migrate_056.py|tools/vo_fix.vo) echo consistency ;; # spec 056
     src/rt_log.c|src/rt_metrics.c|src/check_ops.c|std/log.vo|std/metrics.vo|tests/operations.py) echo ops ;; # spec 055
@@ -153,6 +155,7 @@ area_of() {
     src/workers.c|std/workers.vo|tests/workers.py) echo workers ;; # spec 047
     src/held.c|tests/held.py) echo held ;; # spec 070
     src/held_ws.c|tests/held_ws.py) echo held_ws ;; # spec 071
+    tests/teardown.py) echo teardown ;; # spec 072
     src/ws.c|std/sse.vo|std/websocket.vo|tests/events.py|tests/ws_peer.py) echo events ;; # spec 063
     std/decimal.vo|tests/decimals.py) echo decimal ;; # spec 044
     src/fs.c|src/process.c|std/fs.vo|std/process.vo|tests/stream.py) echo stream fs ;; # spec 040

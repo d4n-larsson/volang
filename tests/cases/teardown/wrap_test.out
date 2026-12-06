@@ -1,0 +1,4 @@
+PASS the wrapped setup gives the setup's result (0ms)
+PASS a setup's error passes through (0ms)
+PASS the teardown is an ordinary function a test can call (0ms)
+3 passed, 0 failed

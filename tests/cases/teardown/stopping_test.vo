@@ -1,0 +1,18 @@
+import std.http;
+
+# Under vo test, stopping() answers what scripted_stopping set in this test, false at its start.
+test "no stop by default" uses serve {
+    expect_eq(http.stopping(), false);
+}
+
+test "scripted_stopping sets the answer" uses serve {
+    http.scripted_stopping(true);
+    expect_eq(http.stopping(), true);
+    http.scripted_stopping(false);
+    expect_eq(http.stopping(), false);
+    http.scripted_stopping(true);
+}
+
+test "each test starts with false" uses serve {
+    expect_eq(http.stopping(), false);
+}

@@ -1,0 +1,8 @@
+old_match.vo:4:4: error[E0403]: `reason` can reach its end without returning a value.
+   4 | fn reason(e: websocket.Ending) -> str {
+     |    ^^^^^^
+old_match.vo:5:5: error[E0401]: This `match` is missing cases: `stopping`.
+   5 |     match e {
+     |     ^^^^^^^
+  fix: insert `case stopping {\n}\n`
+2 errors, 0 warnings

@@ -1,4 +1,4 @@
-{"v":1,"kind":"recording","program":"main.vo","fingerprint":"685f2a10757b076c","seed":1,"clock_ms":0,"test":"main.vo::reads a file and a variable","redact":[]}
+{"v":1,"kind":"recording","program":"main.vo","fingerprint":"9e48548bbd295d0c","seed":1,"clock_ms":0,"test":"main.vo::reads a file and a variable","redact":[]}
 {"v":1,"kind":"read_file","path":"data/in.txt","result":"ok","value":"hello from a file\u000a"}
 {"v":1,"kind":"env","name":"GREETING","result":"ok","value":"hej"}
 {"v":1,"kind":"end","status":0}

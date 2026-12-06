@@ -245,6 +245,11 @@ instance tells every stream, where a stream per handler needs a connection and a
 function returns or fails, the server writes a log record (`background_ended`, with the error) and
 starts it again after a pause that grows from 1 to 30 seconds; requests are answered throughout.
 
+When the server stops, the background function is ended where it is, unless the server was given a
+teardown ([Stopping](operating.md#stopping)). Then it is told instead: `http.stopping()` turns true and
+the sleep it is in ends at once, so a loop written `while not http.stopping() { ... }` finishes its step
+and returns, and the server waits for it until the end of the stop's time.
+
 ## Accepting a WebSocket
 
 `ws_accept(request, options, f)` checks the request, answers the handshake, calls `f` with the socket,
@@ -342,7 +347,10 @@ too much, or the program closed it). Any handler, the message function and the b
 `leave_topic`, and `close_held` it. A lobby keeps waiting players on one topic and moves two of them to
 a match's topic; the ids and the state of the match are the program's to keep, in its database.
 
-When the message function fails, its conversation is closed with 1011. The server answers pings, pings
+When the server stops, every held conversation is closed with 1001. In a server given a teardown
+([Stopping](operating.md#stopping)) the message function also gets each conversation's end,
+`Ending.stopping`, before the workers clean up, so it can mark the player offline or record the match
+as interrupted. When the message function fails, its conversation is closed with 1011. The server answers pings, pings
 a client it has not heard from for 25 seconds, drops a client silent for 60 seconds or that reads nothing for
 30, and stops reading a client whose messages wait (64 of them, or 1 MiB) until they are handled.
 `web.serve_app_held` serves an app this way.
@@ -492,8 +500,9 @@ server, the recording holds each conversation with its request, and the handler 
 A conversation's part of a recording grows until it ends, so record conversations of bounded length.
 A subscribe and a publish are recorded with their answers, and a replay holds no stream; so are a
 hold and every operation on held conversations, and each message a conversation delivered runs the
-message function again in its turn. A replay does
-not run a server's background function; what it wrote is in the recording and is written again.
+message function again in its turn, the stop's ends included. A replay runs the teardown once, at its
+end. A replay does not run a server's background function; what it wrote is in the recording and is
+written again.
 
 ## What is left out
 

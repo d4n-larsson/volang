@@ -350,12 +350,17 @@ void held_tick(long now)
     GC_UNROOT(1);
 }
 
-/* Every stream ends (the server stops). */
-void held_close_all(char *why)
+/* Every stream ends (the server stops). Conversations are closed with 1001: with cleanup (spec 072, a
+ * teardown was given) each gets its end call (stopping), else none (spec 071). */
+void held_close_all(char *why, int cleanup)
 {
     for (long i = 0; i < h_hi; i++) {
-        if (h_kind[i] == 2) hw_stop(i); /* spec 071: closed with 1001, no end call */
-        else if (h_kind[i]) held_drop(i, why);
+        if (h_kind[i] == 2) {
+            if (cleanup) hw_stop_ending(i);
+            else hw_stop(i);
+        } else if (h_kind[i]) {
+            held_drop(i, why);
+        }
     }
 }
 
@@ -379,10 +384,12 @@ void held_child_close(void)
 static SB *ht_subs; /* per subscribe: the number of topics, the topics, the length of the first text, the text */
 static SB *ht_pubs; /* per publish: the topic, the length of the text (each a line), the text */
 int held_in_test;   /* 1 from the first test's start on */
+int held_stopping_scripted; /* spec 072: what stopping() answers in this test */
 
 void held_test_reset(void)
 {
     held_in_test = 1;
+    held_stopping_scripted = 0;
     ht_subs = ht_pubs = 0;
     held_ws_test_reset(); /* spec 071 */
 }

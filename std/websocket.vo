@@ -1284,6 +1284,8 @@ export variant Ending {
     too_large;
     # close_held closed it, or the message function failed (closed with 1011).
     closed_by_server;
+    # The server stopped (closed with 1001). Only in a server given a teardown (http.with_teardown).
+    stopping;
 }
 
 # What arrives for a held conversation: a message, or its end (the last call; nothing follows it).
@@ -1730,6 +1732,9 @@ fn ending_of(c: Cursor) -> Ending {
     }
     if word == "closed_by_server" {
         return Ending.closed_by_server;
+    }
+    if word == "stopping" {
+        return Ending.stopping;
     }
     return Ending.client_gone;
 }

@@ -18,8 +18,9 @@
 #define TM_COUNTS 6
 
 enum { TW_READY = 20, TW_SETUP_FAILED, TW_RESPONSE, TW_TAKE, TW_HOLD, TW_PUBLISH, TW_BACK_END, /* the last three: spec 070 */
-       TW_HOLD_WS, TW_HELD_OP }; /* spec 071 */
-enum { W_NONE, W_STARTING, W_READY, W_BUSY, W_BACK };
+       TW_HOLD_WS, TW_HELD_OP, /* spec 071 */
+       TW_TEARDOWN }; /* spec 072: a teardown's result (ok byte, the error's text) */
+enum { W_NONE, W_STARTING, W_READY, W_BUSY, W_BACK, W_TEARING }; /* W_TEARING: spec 072, it runs its teardown */
 
 typedef struct Worker {
     long pid;
@@ -32,6 +33,7 @@ typedef struct Worker {
     int held;    /* spec 070: its request's connection became a held stream: the response goes nowhere */
     long delivering; /* spec 071: the id of the held conversation whose message it handles, -1 */
     int deliver_end; /* that delivery is the conversation's end */
+    int torn;        /* spec 072: its teardown's result came (TW_TEARDOWN) */
     SB *msgs, *obuf, *ebuf, *events; /* (globals are collector roots) */
 } Worker;
 
@@ -47,7 +49,16 @@ static Node *sw_call;
 static long sw_state; /* in a worker: the setup's result */
 static long sw_answered; /* spec 055: responses relayed (the stop record's count of those drained) */
 static int sw_pair = -1; /* spec 063: in a worker, its end of the socket pair (-1 elsewhere) */
+static Closure *sw_teardown; /* spec 072: in a worker or the background process, its teardown (or 0) */
+static int sw_stop_seen;     /* spec 072: in a worker or the background process, a stop byte was read */
+static int sw_i_am_bg;       /* spec 072: this process is the background process */
+static int sw_sleep_woken;   /* spec 072: the stop ended one of its sleeps (or its function's run is over) */
+static int sw_teardown_blocks; /* spec 072: teardown blocks recorded in this server's stop */
+static int sw_bg_failed;     /* spec 072: the background function's last run failed */
+static int sw_cleanup;       /* spec 072: in the server, a worker's setup registered a teardown */
+static StopCounts sw_counts; /* spec 072: what the stop's cleanup did */
 static void worker_flush_events(void);
+static void sw_write_all_held(void);
 static void sw_held_answer(Worker *w, char *p, long len);
 static int read_full(int fd, char *p, long n);
 
@@ -109,8 +120,44 @@ static void sw_gauge(void)
 static void sw_wake_talking(void)
 {
     char stop = 9;
-    for (long i = 0; i < sw_n; i++)
-        if (sw[i].state == W_BUSY && sw[i].talking) vo_syscall6(SYS_sendto, sw[i].pair, (long)&stop, 1, 0x4000 | 0x40, 0, 0);
+    for (long i = 0; i < sw_n; i++) /* spec 072 (R6): every worker, so stopping() can tell */
+        if (sw[i].state != W_NONE && sw[i].pair >= 0) vo_syscall6(SYS_sendto, sw[i].pair, (long)&stop, 1, 0x4000 | 0x40, 0, 0);
+}
+
+/* Spec 072 (R7): a teardown's result (TW_TEARDOWN at p) from worker `number` (1-based; 0 the background
+ * process): counted, and a record when it failed. */
+static void sw_torn(Worker *w, long number, char *p, long len)
+{
+    w->torn = 1;
+    if (rcd_mode == 1 && number > 0) { /* research R9: a block after every request's (the stop is last) */
+        if (!sw_teardown_blocks++) sw_write_all_held(); /* (the held request blocks before the first) */
+        Str *name = str_from_cstr("teardown");
+        GC_ROOT(&name);
+        rcd_event(EVK_TEARDOWN, 0, -1, 0, number - 1);
+        rcd_take(w->events->ptr, w->events->len);
+        w->events->len = 0;
+        int ok = len >= 1 && p[0];
+        rcd_event(EVK_TEARDOWN_END, name, ok ? EVR_OK : EVR_ERR, str_new(len >= 1 ? p + 1 : "", len >= 1 ? len - 1 : 0), 0);
+        GC_UNROOT(1);
+    }
+    if (len >= 1 && p[0]) {
+        sw_counts.torn++;
+        return;
+    }
+    sw_counts.torn_failed++;
+    Str *text = str_new(len >= 1 ? p + 1 : "", len >= 1 ? len - 1 : 0);
+    GC_ROOT(&text);
+    SB *sb = sb_new();
+    GC_ROOT(&sb);
+    sb_cstr(sb, "\"worker\":");
+    sb_str(sb, int_to_str(number));
+    sb_cstr(sb, ",\"error\":");
+    json_str_into(sb, text);
+    Str *fields = sb_finish(sb);
+    GC_ROOT(&fields);
+    rt_log_write(2, str_from_cstr("\"teardown_failed\""), fields);
+    out_flush();
+    GC_UNROOT(3);
 }
 
 /* Sends one byte (1 granted, else the refusal: 2 busy, 3 bytes after the request) and, when granted, fd. */
@@ -137,6 +184,7 @@ long sw_take(long kind, long max_open, char **why)
     do n = vo_syscall3(SYS_recvmsg, sw_pair, (long)&m, 0x40000000 /* MSG_CMSG_CLOEXEC */);
     while (n == -4);
     while (n == 1 && what == 9) { /* a stop byte meant for the handler before: not the answer */
+        sw_stop_seen = 1;
         do n = vo_syscall3(SYS_recvmsg, sw_pair, (long)&m, 0x40000000);
         while (n == -4);
     }
@@ -155,10 +203,16 @@ static int sw_stopping; /* in the server: the first stop signal came */
 static int sw_answer_byte(void)
 {
     char what = 9;
+    int read = 0;
     while (what == 9) {
+        if (read) sw_stop_seen = 1; /* spec 072: the stop byte came before the answer */
         long n = sys_read(sw_pair, &what, 1);
-        if (n == -4) what = 9;
-        else if (n != 1) return 0;
+        if (n == -4) {
+            what = 9;
+            continue;
+        }
+        if (n != 1) return 0;
+        read = 1;
     }
     return what;
 }
@@ -264,10 +318,40 @@ static void worker_flush_events(void)
     worker_flush();
 }
 
+/* Spec 072 (research R2, R7): this process's teardown, when its setup registered one, run as a handler is
+ * (the recovery point, --timeout); its result sent: TW_TEARDOWN, 1, or 0 and the error's text. */
+static void sw_run_teardown(void)
+{
+    if (!sw_teardown) return;
+    Variant *r = rt_serve_call_n(sw_teardown, 0, 0, sw_call);
+    Variant *inner = r->tag ? 0 : (Variant *)r->pay.p;
+    int ok = !r->tag && !inner->tag;
+    Str *text = r->tag ? r->pay.s : inner->tag ? inner->pay.s : str_new("", 0);
+    GC_ROOT(&text);
+    worker_flush();
+    SB *sb = sb_new();
+    GC_ROOT(&sb);
+    sb_byte(sb, (char)ok);
+    sb_bytes(sb, text->data, text->len);
+    task_send(TW_TEARDOWN, sb->ptr, sb->len);
+    GC_UNROOT(2);
+}
+
+/* The stop's teardown phase told this worker to end (a header of kind 2): its teardown, then its end. A
+ * request pipe that just closes ends it without one (a stop without the cleanup). */
+static void sw_worker_end(void) NORETURN;
+static void sw_worker_end(void)
+{
+    sw_run_teardown();
+    vo_syscall1(SYS_exit_group, 0);
+    __builtin_unreachable();
+}
+
 static void worker_run(Worker *w, int *p, long listener, long parent) NORETURN;
 static void worker_run(Worker *w, int *p, long listener, long parent)
 {
     sys_die_with_parent(parent);
+    sw_i_am_bg = w == sw_bg; /* spec 072 */
     workers_forget(); /* spec 047: the program's workers are not this process's */
     sv_child_close(listener);
     for (int i = 0; i <= WORKER_MAX; i++) { /* the other workers' pipes */
@@ -300,7 +384,8 @@ static void worker_run(Worker *w, int *p, long listener, long parent)
     if (w == sw_bg) { /* spec 070 (research R7): no requests; the background function, once */
         int how = 1; /* 0 it returned ok, 1 an error value (its setup's too), 2 a runtime error (its code) */
         Str *text = v->pay.s;
-        if (!v->tag) {
+        int setup_ok = !v->tag; /* (v is not rooted across the function's run) */
+        if (setup_ok) {
             sw_state = v->pay.i;
             opt_timeout = 0; /* it runs for as long as the server: --timeout is for handlers */
             Variant *r = rt_serve_call_n(sw_back, &sw_state, 1, sw_call);
@@ -309,6 +394,8 @@ static void worker_run(Worker *w, int *p, long listener, long parent)
             text = r->tag ? r->pay.s : inner->tag ? inner->pay.s : str_new("", 0);
         }
         GC_ROOT(&text);
+        sw_sleep_woken = 1; /* (the stop's early end was its function's, not its teardown's) */
+        if (setup_ok) sw_run_teardown(); /* spec 072 (R2): its run ended: its own setup's teardown */
         worker_flush();
         SB *sb = sb_new();
         sb_byte(sb, (char)how);
@@ -322,10 +409,12 @@ static void worker_run(Worker *w, int *p, long listener, long parent)
         vo_syscall1(SYS_exit_group, 0);
     }
     sw_state = v->pay.i;
-    task_send(TW_READY, 0, 0);
+    char has = sw_teardown != 0; /* spec 072 (R3): the server learns that the stop cleans up */
+    task_send(TW_READY, &has, 1);
     for (;;) {
         long head[3]; /* number, length, kind (spec 071: 0 a request, 1 a held conversation's delivery) */
         if (!read_full(req, (char *)head, sizeof head)) vo_syscall1(SYS_exit_group, 0); /* the server stops */
+        if (head[2] == 2) sw_worker_end(); /* spec 072: the stop's teardown phase: the teardown, then the end */
         Str *raw = str_new("", 0);
         if (head[1] > 0) {
             raw = alloc_obj(OBJ_STR, head[1] + 9);
@@ -664,6 +753,8 @@ static void sw_bg_round(long listener, int stopping)
         } else if (kind == TW_HOLD || kind == TW_TAKE || kind == TW_HOLD_WS) { /* it has no request */
             char no = 4;
             vo_syscall6(SYS_sendto, w->pair, (long)&no, 1, 0x4000 | 0x40, 0, 0);
+        } else if (kind == TW_TEARDOWN) { /* spec 072: its own setup's teardown */
+            sw_torn(w, 0, p, len);
         } else if (kind == TW_BACK_END && len >= 1) {
             how = p[0];
             text = str_new(p + 1, len - 1);
@@ -689,6 +780,12 @@ static void sw_bg_round(long listener, int stopping)
         long pause = sw_bg_pause;
         sw_bg_pause = pause * 2 > 30 ? 30 : pause * 2;
         if (!stopping) sw_bg_again = now + pause * 1000;
+        int quiet = 0;
+        sw_bg_failed = how != 0; /* spec 072 */
+        if (stopping && sw_counts.cleanup) { /* spec 072 (R7): its end at the stop is the stop record's */
+            sw_counts.background = how ? "failed" : "returned";
+            quiet = !how;
+        }
         SB *sb = sb_new();
         GC_ROOT(&sb);
         sb_cstr(sb, "\"error\":");
@@ -699,7 +796,7 @@ static void sw_bg_round(long listener, int stopping)
         sb_str(sb, int_to_str(pause));
         Str *fields = sb_finish(sb);
         GC_ROOT(&fields);
-        rt_log_write(how ? 2 : 1, str_from_cstr("\"background_ended\""), fields);
+        if (!quiet) rt_log_write(how ? 2 : 1, str_from_cstr("\"background_ended\""), fields);
         out_flush();
         GC_UNROOT(2);
     }
@@ -710,6 +807,63 @@ static void sw_bg_round(long listener, int stopping)
 void rt_serve_background(void *f)
 {
     sw_back_next = f;
+}
+
+/* Spec 072: __serve_teardown(f): this process's teardown (a worker's or the background process's), run
+ * when it ends in order; elsewhere nothing. */
+void rt_serve_teardown(void *f)
+{
+    if (sw_in_worker() || rcd_mode == 2) sw_teardown = f; /* (a replay runs it at its end, research R9) */
+}
+
+/* Spec 072: net.c read the stop byte off this worker's pair (a taken connection's wait). */
+void sw_stop_consumed(void)
+{
+    sw_stop_seen = 1;
+}
+
+/* In a worker or the background process: whether the stop byte came (read before, or waiting on the pair). */
+static int sw_stop_noticed(void)
+{
+    if (!sw_stop_seen && sw_pair >= 0) {
+        char b = 0;
+        long n = vo_syscall6(SYS_recvfrom, sw_pair, (long)&b, 1, 0x40 | 0x2 /* MSG_DONTWAIT | MSG_PEEK */, 0, 0);
+        if (n == 1 && b == 9) sw_stop_seen = 1;
+    }
+    return sw_stop_seen;
+}
+
+/* Spec 072: __serve_stopping(op): 0 whether the server this code runs in is stopping; 1 and 2 set what a
+ * test is answered (research R6, R8). */
+int rt_serve_stopping(long op)
+{
+    if (op == 1 || op == 2) {
+        held_stopping_scripted = op == 1;
+        return 0;
+    }
+    Str *name = str_from_cstr("stopping");
+    GC_ROOT(&name);
+    int yes;
+    if (rcd_mode == 2 && !held_in_test) { /* research R9: an input, replayed */
+        yes = str_eq_cstr(rp_take(EVK_SERVE_STOPPING, name)->value.s, "true");
+    } else {
+        yes = sw_in_worker() ? sw_stop_noticed() : sv_drain_began ? 1 : held_in_test ? held_stopping_scripted : 0;
+        if (rcd_mode == 1 && !held_in_test && !sw_i_am_bg) /* (the background function is not replayed) */
+            rcd_event(EVK_SERVE_STOPPING, name, EVR_OK, str_from_cstr(yes ? "true" : "false"), 0);
+    }
+    GC_UNROOT(1);
+    return yes;
+}
+
+/* Spec 072 (R6): what a sleep also waits on: in the background process of a server given a teardown, its
+ * pair; -2 when the stop byte came, for one sleep (the one it ends, or the next one): it ends at once, and
+ * later sleeps wait as asked (a function that ignores the stop does not spin until it is ended); else -1. */
+int sw_sleep_pair(void)
+{
+    if (!sw_i_am_bg || !sw_teardown || rcd_mode == 2 || sw_sleep_woken) return -1;
+    if (!sw_stop_noticed()) return sw_pair;
+    sw_sleep_woken = 1;
+    return -2;
 }
 
 /* __serve_held(f): the next server of this program hands held conversations' messages to f (spec 071). */
@@ -758,6 +912,12 @@ static int sw_messages(Worker *w, long index, Str **failure, long *status)
         case TM_RECORD: sb_bytes(w->events, p, len); break;
         case TM_COUNTS: break;
         case TM_EXIT: /* the recording gets what is finished, then this worker's events */
+            if (w->state == W_TEARING) { /* spec 072: exit in a teardown ends that worker, not the program */
+                sw_output(w);
+                char failed[] = "\0the teardown ended the process";
+                sw_torn(w, index + 1, failed, sizeof failed - 1);
+                break;
+            }
             mem_copy((char *)status, p, 8);
             sw_output(w);
             if (rcd_mode == 1) {
@@ -771,6 +931,11 @@ static int sw_messages(Worker *w, long index, Str **failure, long *status)
             sw_output(w);
             sw_setup_block(w, index, 1);
             w->state = W_READY;
+            if (len >= 1 && p[0]) sw_cleanup = 1; /* spec 072 (R3) */
+            break;
+        case TW_TEARDOWN: /* spec 072 */
+            sw_output(w);
+            sw_torn(w, index + 1, p, len);
             break;
         case TW_SETUP_FAILED:
             sw_output(w);
@@ -864,7 +1029,7 @@ static int sw_messages(Worker *w, long index, Str **failure, long *status)
             break;
         }
         case TW_RESPONSE: {
-            sw_answered++;
+            sw_answered += w->delivering < 0; /* (requests: a delivery is not one, spec 072) */
             if (w->talking) {
                 w->talking = 0;
                 sw_gauge();
@@ -874,6 +1039,7 @@ static int sw_messages(Worker *w, long index, Str **failure, long *status)
             GC_ROOT(&text);
             if (rcd_mode == 1) sw_hold(w->number, w->events);
             if (w->delivering >= 0) { /* spec 071: a delivery's answer: ok, or the failure's text */
+                if (sw_stopping && w->deliver_end) sw_counts.ends++; /* spec 072 */
                 long id = w->delivering;
                 w->delivering = -1;
                 hw_delivered(id, w->deliver_end, p[0] != 0, text);
@@ -905,6 +1071,7 @@ static Variant *sw_replay(void)
     rp_background();
     if (!v->tag) {
         for (long number = 0; rp_skip_setups(); number++) {
+            if (rp_next_kind() == EVK_TEARDOWN) break; /* spec 072: the stop's teardowns come last */
             if (rp_next_kind() == EVK_HELD_DELIVERY) { /* spec 071: a held conversation's message, in its turn */
                 Str *raw = rp_take(EVK_HELD_DELIVERY, 0)->value.s;
                 GC_ROOT(&raw);
@@ -924,11 +1091,64 @@ static Variant *sw_replay(void)
             Variant *r = rt_serve_call_n(sw_answer, vals, 2, sw_call);
             io_serve_reply(r->tag ? sw_500() : r->pay.s);
         }
+        if (rp_next_kind() == EVK_TEARDOWN) { /* spec 072 (R9): its teardown, on the first block; the others skipped */
+            rp_take(EVK_TEARDOWN, 0);
+            if (sw_teardown) rt_serve_call_n(sw_teardown, 0, 0, sw_call);
+            rp_take(EVK_TEARDOWN_END, str_from_cstr("teardown"));
+            rp_skip_teardowns();
+        }
         serve_deadline(1);
         v = make_result(0, 0);
     }
     GC_UNROOT(1);
     return v;
+}
+
+/* A worker is ended at once (spec 072: at the stop's limits). */
+static void sw_kill(Worker *w)
+{
+    int st;
+    sys_kill(w->pid);
+    sys_wait(w->pid, &st);
+    sw_output(w);
+    sw_close(&w->req);
+    sw_close(&w->ctl);
+    sw_close(&w->out);
+    sw_close(&w->err);
+    w->state = W_NONE;
+    sw_close(&w->pair);
+}
+
+/* The drain's limit (spec 055): workers busy with a request (which 1), a delivery (2) or either (0) are
+ * ended. A request is answered 503 (and recorded so); a delivery's conversation closes with 1011 (0), or is
+ * left to hw_cut_ends (2, spec 072). How many. */
+static long sw_cut_busy(int which)
+{
+    long n = 0;
+    for (long i = 0; i < sw_n; i++) {
+        Worker *w = &sw[i];
+        if (w->state != W_BUSY || (which == 1 && w->delivering >= 0) || (which == 2 && w->delivering < 0)) continue;
+        int st;
+        sys_kill(w->pid);
+        sys_wait(w->pid, &st);
+        sw_output(w);
+        char *line = "{\"v\":1,\"kind\":\"worker_ended\"}\n{\"v\":1,\"kind\":\"response\",\"value\":\"HTTP/1.1 503 Service Unavailable\\r\\n"
+                     "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n\"}\n";
+        sb_cstr(w->events, line);
+        if (rcd_mode == 1) sw_hold(w->number, w->events);
+        if (w->delivering >= 0) { /* spec 071 (FR-020): its conversation closes with 1011 */
+            if (!which) hw_delivered(w->delivering, w->deliver_end, 0, str_from_cstr("the drain's limit ended the worker"));
+            w->delivering = -1;
+        } else if (!w->held) sv_reply_to(w->conn, str_from_cstr("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+        sw_close(&w->req);
+        sw_close(&w->ctl);
+        sw_close(&w->out);
+        sw_close(&w->err);
+        w->state = W_NONE;
+        sw_close(&w->pair);
+        n++;
+    }
+    return n;
 }
 
 /* result[void]: serves on the listener the program opened last (__serve_listen) with `workers`
@@ -958,6 +1178,9 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
     sw_n = workers;
     sw_written = 0;
     sw_stopping = 0;
+    sw_cleanup = 0; /* spec 072 */
+    sw_counts = (StopCounts){0};
+    sw_teardown_blocks = sw_bg_failed = 0;
     sw_pipe_signals(1);
     for (long i = 0; i < sw_n; i++)
         if (!sw_spawn(&sw[i], listener)) {
@@ -968,6 +1191,8 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
     int starting = 1; /* until every first worker is ready */
     int stopping = 0, hard = 0, signalled = 0; /* hard: a second signal */
     long drain_end = 0, answered_before = 0, cut = 0; /* spec 055 */
+    long ends_end = 0, stop_end = 0, cleanup_t0 = 0; /* spec 072: the end calls' and the stop's limits */
+    int cleaning = 0, phase = 0; /* spec 072: the stop cleans up; 0 requests, 1 end calls, 2 teardowns */
     long number = 0; /* the next request's arrival number */
     Str *failure = 0;
     GC_ROOT(&failure);
@@ -1016,39 +1241,80 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
             }
             busy += w->state == W_BUSY;
         }
-        if (signalled && !drain_end) { /* spec 055: the drain is bounded by --drain seconds */
-            drain_end = sys_clock_ms() + opt_drain * 1000;
+        if (signalled && !drain_end) { /* spec 055: the drain is bounded by --drain seconds; spec 072 (R4): with a
+                                            teardown, its last third (at most 10 s) is kept for the cleanup */
+            long now = sys_clock_ms(), d = opt_drain * 1000;
+            cleaning = sw_counts.cleanup;
+            /* ponytail: fixed fractions of --drain (end calls get at most the first half of the share); limits per
+             * step if operators need them */
+            long share = cleaning ? (d / 3 < 10000 ? d / 3 : 10000) : 0;
+            drain_end = now + d - share;
+            ends_end = now + d - share / 2;
+            stop_end = now + d;
             sv_wake_at = drain_end;
             answered_before = sw_answered;
         }
-        if (drain_end && sys_clock_ms() >= drain_end && (busy || sv_pending())) { /* the limit: cut off */
-            for (long i = 0; i < sw_n; i++) {
-                Worker *w = &sw[i];
-                if (w->state != W_BUSY) continue;
-                int st;
-                sys_kill(w->pid);
-                sys_wait(w->pid, &st);
-                sw_output(w);
-                char *line = "{\"v\":1,\"kind\":\"worker_ended\"}\n{\"v\":1,\"kind\":\"response\",\"value\":\"HTTP/1.1 503 Service Unavailable\\r\\n"
-                             "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n\"}\n";
-                sb_cstr(w->events, line);
-                if (rcd_mode == 1) sw_hold(w->number, w->events);
-                if (w->delivering >= 0) { /* spec 071 (FR-020): its conversation closes with 1011 */
-                    hw_delivered(w->delivering, w->deliver_end, 0, str_from_cstr("the drain's limit ended the worker"));
-                    w->delivering = -1;
-                } else if (!w->held) sv_reply_to(w->conn, str_from_cstr("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
-                sw_close(&w->req);
-                sw_close(&w->ctl);
-                sw_close(&w->out);
-                sw_close(&w->err);
-                w->state = W_NONE;
-                sw_close(&w->pair);
-                cut++;
+        if (!cleaning) {
+            if (drain_end && sys_clock_ms() >= drain_end && (busy || sv_pending())) { /* the limit: cut off */
+                cut += sw_cut_busy(0);
+                cut += sv_refuse_ready();
+                break;
             }
-            cut += sv_refuse_ready();
-            break;
+            if (stopping && !busy && !sv_pending()) break;
+        } else { /* spec 072 (R4): requests and end calls, then end calls only, then the teardowns */
+            long now = sys_clock_ms(), req_busy = 0, ends_busy = 0;
+            for (long i = 0; i < sw_n; i++) {
+                if (sw[i].state != W_BUSY) continue;
+                if (sw[i].delivering >= 0) ends_busy++;
+                else req_busy++;
+            }
+            if (phase == 0 && (now >= drain_end || (!req_busy && !sv_pending()))) {
+                if (req_busy || sv_pending()) {
+                    cut += sw_cut_busy(1);
+                    cut += sv_refuse_ready();
+                }
+                phase = 1;
+                cleanup_t0 = now;
+            }
+            if (phase == 1 && (now >= ends_end || (!ends_busy && !hw_ready_count()))) {
+                if (ends_busy || hw_ready_count()) {
+                    sw_cut_busy(2);
+                    sw_counts.ends_cut += hw_cut_ends();
+                }
+                phase = 2;
+                for (long i = 0; i < sw_n; i++) {
+                    Worker *w = &sw[i];
+                    if (w->state == W_READY) { /* it is told: it runs its teardown and ends */
+                        long head[3] = {0, 0, 2};
+                        write_all(w->req, (char *)head, sizeof head);
+                        sw_close(&w->req);
+                        w->state = W_TEARING;
+                        w->torn = 0;
+                    } else if (w->state == W_STARTING) { /* its setup has not finished: no teardown */
+                        sw_kill(w);
+                    }
+                }
+            }
+            if (phase == 2) {
+                long tearing = 0;
+                for (long i = 0; i < sw_n; i++) tearing += sw[i].state == W_TEARING;
+                if (now >= stop_end) { /* the limit: what still runs is ended */
+                    for (long i = 0; i < sw_n; i++)
+                        if (sw[i].state == W_TEARING) {
+                            sw_kill(&sw[i]);
+                            sw_counts.torn_cut++;
+                        }
+                    if (sw_bg->state != W_NONE) { /* (its teardown, which a cleanup implies, does not run either) */
+                        sw_bg_end();
+                        sw_counts.background = "ended";
+                        sw_counts.torn_cut++;
+                    }
+                    tearing = 0;
+                }
+                if (!tearing && sw_bg->state == W_NONE) break;
+            }
+            sv_wake_at = phase == 0 ? drain_end : phase == 1 ? ends_end : stop_end;
         }
-        if (stopping && !busy && !sv_pending()) break;
         long n = 0;
         for (long i = 0; i < sw_n; i++) {
             Worker *w = &sw[i];
@@ -1081,9 +1347,17 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
             stopping = signalled = 1;
             sw_stopping = 1;
             sv_drop_partial();
-            sw_wake_talking(); /* spec 063 */
-            held_close_all("stopping"); /* spec 070: held streams are not drained */
-            sw_bg_end(); /* nor is the background process waited for */
+            sw_counts = (StopCounts){0}; /* spec 072 */
+            sw_counts.cleanup = sw_cleanup;
+            sw_counts.has_ends = sw_deliver != 0;
+            sw_counts.background = !sw_cleanup || !sw_back ? 0 : sw_bg->state == W_NONE && sw_bg_failed ? "failed" : "returned";
+            sw_wake_talking(); /* spec 063; spec 072: every worker */
+            held_close_all("stopping", sw_cleanup); /* spec 070: held streams are not drained; spec 072: conversations get their end */
+            if (!sw_cleanup) sw_bg_end(); /* nor is the background process waited for, without a teardown */
+            else if (sw_bg->state != W_NONE) { /* spec 072 (R6): it is told */
+                char stop9 = 9;
+                vo_syscall6(SYS_sendto, sw_bg->pair, (long)&stop9, 1, 0x4000 | 0x40, 0, 0);
+            }
             sv_wake_at = 0;
         }
         for (long k = 0; k < n; k++)
@@ -1120,6 +1394,21 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
                 stopping = 1;
                 continue;
             }
+            if (w->ctl < 0 && w->state == W_TEARING) { /* spec 072: it ran its teardown and ended */
+                int st;
+                sys_wait(w->pid, &st);
+                sw_output(w);
+                if (!w->torn) {
+                    char failed[] = "\0the worker ended in its teardown";
+                    sw_torn(w, i + 1, failed, sizeof failed - 1);
+                }
+                sw_close(&w->req);
+                sw_close(&w->out);
+                sw_close(&w->err);
+                w->state = W_NONE;
+                sw_close(&w->pair);
+                continue;
+            }
             if (w->ctl < 0) { /* it ended without a word: its request answered 500, a new worker */
                 int st;
                 sys_kill(w->pid);
@@ -1153,9 +1442,10 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
             }
         }
     }
-    Variant *r = sw_finish(listener, hard || cut, failure);
+    Variant *r = sw_finish(listener, hard || (cut && !cleaning), failure);
     GC_ROOT(&r); /* the `stopped` record allocates: the result was collected under it */
-    if (signalled) sv_stopped(sw_answered - answered_before, cut);
+    if (cleaning) sw_counts.cleanup_ms = phase ? sys_clock_ms() - cleanup_t0 : 0;
+    if (signalled) sv_stopped(sw_answered - answered_before, cut, cleaning ? &sw_counts : 0);
     sv_wake_at = 0;
     GC_UNROOT(2);
     return r;

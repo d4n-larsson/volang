@@ -1,0 +1,5 @@
+start vo run --log-level warn main.vo
+request GET /a
+request GET /b
+signal TERM
+no-children

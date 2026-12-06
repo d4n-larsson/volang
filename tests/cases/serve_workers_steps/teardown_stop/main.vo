@@ -1,0 +1,22 @@
+# Two workers with a teardown (spec 072): at the stop each answers its last request, then runs the
+# teardown once, before serve_workers returns.
+import std.http;
+
+fn setup() -> result[int] {
+    return ok(0);
+}
+
+fn teardown(n: int) -> result[void] uses console {
+    print("bye");
+    return ok();
+}
+
+fn handle(n: int, r: http.Request) -> http.Response {
+    return new http.Response { status: 200, headers: new list[http.Header], body: r.path };
+}
+
+fn main() -> result[void] uses console, serve("{vport}") {
+    try http.serve_workers("{vport}", 2, http.with_teardown(setup, teardown), handle);
+    print("stopped");
+    return ok();
+}

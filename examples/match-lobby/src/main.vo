@@ -4,12 +4,20 @@
 #   vo test src/main.vo           the game and the lobby, with scripted conversations
 #   vo replay recordings/demo.jsonl     a saved session, offline (from the example's folder)
 import lobby;
+import std.http;
 import std.web;
+import store;
 
-fn main() -> result[void] uses console, serve("8093"), lobby.Storage {
-    try lobby.reset();
+fn main() -> result[void] uses console, serve("8093"), store.Storage {
+    try store.reset();
     print("the lobby on ws://localhost:8093/play?name=NAME (Ctrl-C stops)");
-    try web.serve_app_held("8093", 4, lobby.open_lobby, lobby.lobby_app(), lobby.on_message);
+    try web.serve_app_held(
+        "8093",
+        4,
+        http.with_teardown(store.open_lobby, store.close_lobby),
+        lobby.lobby_app(),
+        lobby.on_message
+    );
     print("stopped");
     return ok();
 }

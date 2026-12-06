@@ -1,0 +1,26 @@
+import std.websocket;
+
+# A match on Ending written for 0.14.0, listing its five cases: it misses `stopping` (E0401 with the fix).
+fn reason(e: websocket.Ending) -> str {
+    match e {
+        case closed(_) {
+            return "closed";
+        }
+        case client_gone {
+            return "client_gone";
+        }
+        case not_reading {
+            return "not_reading";
+        }
+        case too_large {
+            return "too_large";
+        }
+        case closed_by_server {
+            return "closed_by_server";
+        }
+    }
+}
+
+fn main() uses console {
+    print(reason(websocket.Ending.client_gone));
+}

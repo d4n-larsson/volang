@@ -168,7 +168,7 @@ static void hw_release(long i)
  * the end queued for the message function. reason: the Ending case; code: for the case and the log. */
 static void hw_end(long i, char *reason, long code, Str *close_frame, int wait)
 {
-    int drop = wait || code == 1011; /* the program closed it, or its message function failed */
+    int drop = wait || code == 1011 || code == 1001; /* the program closed it, its message function failed, or the server stops */
     if (hw_ended[i]) {
         if (!wait) {
             held_close_row(i);
@@ -427,6 +427,37 @@ void hw_tick(long i, long now)
         Str *ping = hw_frame(9, "", 0);
         held_send(i, ping, 0);
     }
+}
+
+/* held.c, the server stops with a teardown (spec 072, R5): closed with 1001 at once (no closing exchange),
+ * logged as today, waiting messages dropped, the end (stopping) queued for the message function. A row
+ * already ended keeps its one end item; one waiting for the client's close stops waiting. */
+void hw_stop_ending(long i)
+{
+    if (hw_ended[i]) {
+        if (hw_closing[i]) {
+            hw_closing[i] = 0;
+            held_close_row(i);
+            hw_release(i);
+        }
+        return;
+    }
+    char c[2] = {0x03, (char)0xE9}; /* 1001 */
+    Str *f = hw_frame(8, c, 2);
+    hw_end(i, "stopping", 1001, f, 0);
+}
+
+/* Spec 072: the stop's end-call window passed: every conversation row whose end was not delivered is
+ * freed without it (as hw_stop); how many. */
+long hw_cut_ends(void)
+{
+    long n = 0;
+    for (long i = 0; i < HELD_MAX; i++) {
+        if (h_kind[i] != 2 || hw_end_done[i]) continue;
+        n++;
+        hw_stop(i);
+    }
+    return n;
 }
 
 /* held.c, the server stops (FR-018): closed with 1001, logged, no end call, the row free at once. */

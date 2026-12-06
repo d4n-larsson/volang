@@ -1,0 +1,24 @@
+import std.websocket;
+
+# The stop's end reaches a message function as any end does: a test gives it Ending.stopping.
+fn on_message(n: int, c: websocket.HeldConversation, m: websocket.Incoming) -> result[void] uses console {
+    match m {
+        case text(_) {
+            return ok();
+        }
+        case binary(_) {
+            return ok();
+        }
+        case ended(e) {
+            if e == websocket.Ending.stopping {
+                print("stopping " + c.text);
+            }
+            return ok();
+        }
+    }
+}
+
+test "the stop's end" uses serve, console {
+    let ann = websocket.scripted_held("ann", ["room"]);
+    expect_eq(on_message(0, ann, websocket.Incoming.ended(websocket.Ending.stopping)), ok());
+}

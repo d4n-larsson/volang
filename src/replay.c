@@ -41,7 +41,8 @@ static const char *const ev_names[] = {0,         "read_line", "read_all",    "r
                                        "local_tz", /* spec 048 */
                                        "serve_take", /* spec 063 */
                                        "serve_hold", "serve_publish", "background_output", /* spec 070 */
-                                       "held_accept", "held_delivery", "held_op"}; /* spec 071 */
+                                       "held_accept", "held_delivery", "held_op", /* spec 071 */
+                                       "serve_stopping", "teardown", "teardown_end"}; /* spec 072 */
 static const char *const ev_results[] = {"ok", "err", "denied"};
 static Str *run_desc(Str *program, Str *joined, Str *dir);
 static Str *rt_id;     /* spec 054: the replayed test's FILE::NAME (0 outside tests) */
@@ -267,7 +268,7 @@ void rcd_event(long kind, Str *name, long result, Str *value, long int_value)
         rw((char *)ev_results[result]);
         rw("\"");
     }
-    if (kind == EVK_SETUP) { /* spec 028: the worker's number */
+    if (kind == EVK_SETUP || kind == EVK_TEARDOWN) { /* spec 028, 072: the worker's number */
         rw(",\"worker\":");
         rw_dec(int_value);
     } else if (kind == EVK_NOW_MS || (kind == EVK_SERVE_LISTEN && result == EVR_OK)) { /* spec 011: the listener */
@@ -1319,7 +1320,7 @@ void rp_read(char *text, long len)
  * there is one, a str value for ok/err results and read_all, an integer for now_ms. */
 void rp_check_event(Event *e)
 {
-    if (e->kind == EVK_SETUP || e->kind == EVK_SETUP_END || e->kind == EVK_WORKER_ENDED) return; /* spec 028: markers */
+    if (e->kind == EVK_SETUP || e->kind == EVK_SETUP_END || e->kind == EVK_WORKER_ENDED || e->kind == EVK_TEARDOWN) return; /* spec 028, 072: markers */
     if (e->kind == EVK_ENTROPY || e->kind == EVK_LOCAL_TZ) { /* spec 035, 048: the bytes */
         if (rf_isint || !e->value.p) rp_bad();
         return;
@@ -1586,6 +1587,17 @@ int rp_skip_setups(void)
         rp_background();
     }
     return rp_next < rp_events->n;
+}
+
+/* Spec 072 (R9): past the `teardown` blocks of the workers whose teardown a replay does not run. */
+void rp_skip_teardowns(void)
+{
+    rp_background();
+    while (rp_next < rp_events->n && ((Event *)vec_get(rp_events, rp_next))->kind == EVK_TEARDOWN) {
+        while (rp_next < rp_events->n && ((Event *)vec_get(rp_events, rp_next))->kind != EVK_TEARDOWN_END) rp_next++;
+        rp_next++;
+        rp_background();
+    }
 }
 
 /* Spec 070 (research R10): what a server's background process wrote, recorded between the blocks, is

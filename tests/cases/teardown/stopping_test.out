@@ -1,0 +1,4 @@
+PASS no stop by default (0ms)
+PASS scripted_stopping sets the answer (0ms)
+PASS each test starts with false (0ms)
+3 passed, 0 failed

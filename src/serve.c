@@ -657,24 +657,52 @@ long sv_refuse_ready(void)
     return n;
 }
 
+static void sv_field(SB *sb, char *name, long n)
+{
+    sb_cstr(sb, ",\"");
+    sb_cstr(sb, name);
+    sb_cstr(sb, "\":");
+    sb_str(sb, int_to_str(n));
+}
+
 /* The record a stopped server writes (research R11): the limit in force, requests answered while draining,
- * requests cut off at the limit (level warn when any). */
-void sv_stopped(long drained, long cut)
+ * requests cut off at the limit (level warn when any). Spec 072: with a teardown (c->cleanup), what the
+ * stop's cleanup did, warn when anything failed or was cut off. */
+void sv_stopped(long drained, long cut, StopCounts *c)
 {
     sv_wake_at = 0;
+    int warn = cut != 0;
     SB *sb = sb_new();
     GC_ROOT(&sb);
     sb_cstr(sb, "\"drain_s\":");
     sb_str(sb, int_to_str(opt_drain));
-    sb_cstr(sb, ",\"drained\":");
-    sb_str(sb, int_to_str(drained));
-    sb_cstr(sb, ",\"cut_off\":");
-    sb_str(sb, int_to_str(cut));
+    sv_field(sb, "drained", drained);
+    sv_field(sb, "cut_off", cut);
+    if (c && c->cleanup) {
+        sv_field(sb, "teardowns", c->torn);
+        sv_field(sb, "teardowns_failed", c->torn_failed);
+        sv_field(sb, "teardowns_cut_off", c->torn_cut);
+        warn |= c->torn_failed || c->torn_cut;
+        if (c->has_ends) {
+            sv_field(sb, "ends", c->ends);
+            sv_field(sb, "ends_cut_off", c->ends_cut);
+            warn |= c->ends_cut != 0;
+        }
+        if (c->background) {
+            sb_cstr(sb, ",\"background\":\"");
+            sb_cstr(sb, c->background);
+            sb_cstr(sb, "\"");
+            warn |= c->background[0] != 'r';
+        }
+        sv_field(sb, "cleanup_ms", c->cleanup_ms);
+    }
     Str *fields = sb_finish(sb);
     GC_ROOT(&fields);
-    rt_log_write(cut ? 2 : 1, str_from_cstr("\"stopped\""), fields);
+    rt_log_write(warn ? 2 : 1, str_from_cstr("\"stopped\""), fields);
     GC_UNROOT(2);
 }
+
+int sv_drain_began;
 
 /* Requests still to answer: complete, being handled, or being written. */
 long sv_pending(void)
@@ -699,7 +727,7 @@ void sv_drop_partial(void)
 /* The end of serving: queued responses finished, the rest closed, the listener and the signals back. */
 void sv_end(long listener)
 {
-    held_close_all("stopping"); /* spec 070 */
+    held_close_all("stopping", 0); /* spec 070 */
     conns_stop();
     sv_stop(listener);
 }
@@ -752,8 +780,9 @@ Variant *rt_serve_next(long listener)
             vo_syscall3(SYS_read, sv_sig, (long)info, sizeof info);
             drain_end = sys_clock_ms() + opt_drain * 1000;
             sv_wake_at = drain_end;
+            sv_drain_began = 1; /* spec 072 */
             sv_drop_partial();
-            held_close_all("stopping"); /* spec 070: held streams are not drained */
+            held_close_all("stopping", 0); /* spec 070: held streams are not drained */
             continue;
         }
         if (drain_end && sys_clock_ms() >= drain_end) {
@@ -772,15 +801,17 @@ Variant *rt_serve_next(long listener)
             if (drain_end) break; /* a second signal: stop at once */
             drain_end = sys_clock_ms() + opt_drain * 1000;
             sv_wake_at = drain_end;
+            sv_drain_began = 1; /* spec 072 */
             sv_drop_partial();
-            held_close_all("stopping");
+            held_close_all("stopping", 0);
         }
     }
-    held_close_all("stopping");
+    held_close_all("stopping", 0);
     conns_stop();
     sv_stop(listener);
-    sv_stopped(drained, cut);
+    sv_stopped(drained, cut, 0);
     drain_end = drained = 0;
+    sv_drain_began = 0;
     return make_result(0, (long)str_from_cstr(""));
 }
 

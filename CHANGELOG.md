@@ -6,6 +6,19 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **What may stop or change a program written for 0.14.0**: a `match` on `websocket.Ending` that lists
+  every case needs one more arm, `case stopping`; `vo check` says so (E0401) with the fix that inserts it.
+- Cleanup when a server stops: `http.with_teardown(setup, teardown)` wraps the setup of `serve_workers`
+  and every serve form built on it, and each worker runs `teardown(state)` once at the stop, after its
+  last request (and the background process after each run of its function). Giving a teardown also
+  gives held conversations their end call (`Ending.stopping`), tells the background function
+  (`http.stopping()`, and its sleep ends) and waits for it, and keeps the last third of `--drain` (at
+  most 10 s) for that cleanup; the `stopped` record counts what each step did, and a failing teardown is
+  logged (`teardown_failed`). Without a teardown a server stops as before. `scripted_stopping` sets what
+  `stopping()` answers in a test.
+- The `stopped` record's `drained` counts requests only; since 0.14.0 it had also counted messages
+  delivered to held conversations during the drain.
+
 ## 0.14.0
 
 - **What may stop or change a program written for 0.13.1**: nothing known.

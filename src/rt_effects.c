@@ -176,10 +176,13 @@ void rt_sleep(long ms, Node *node)
     long target = ms > 9223372036854775807L - now ? 9223372036854775807L : now + ms;
     while (now < target) {
         if (deadline_ms && now >= deadline_ms) rt_timeout(std_user_call(node));
+        int pair = sw_sleep_pair(); /* spec 072: the background function's sleep ends at the stop */
+        if (pair == -2) return;
         long until = deadline_ms && deadline_ms < target ? deadline_ms : target;
         long wait = until - now > 1000 ? 1000 : until - now;
         long ts[2] = {wait / 1000, wait % 1000 * 1000000};
-        vo_syscall5(SYS_ppoll, 0, 0, (long)ts, 0, 8); /* no descriptors: a timeout, or a signal */
+        struct { int fd; short events, revents; } pfd = {pair, 1 /* POLLIN */, 0};
+        vo_syscall5(SYS_ppoll, pair >= 0 ? (long)&pfd : 0, pair >= 0, (long)ts, 0, 8); /* a timeout, a signal, or the stop byte */
         now = sys_clock_ms();
     }
 }

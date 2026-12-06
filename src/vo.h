@@ -455,7 +455,9 @@
 #define B_SERVE_HOLD (123) /* spec 070: __serve_hold(op, a, b) -> result[str], serve: held streams (src/held.c) */
 #define B_SERVE_BACKGROUND (124) /* __serve_background(f): the next __serve_workers runs f beside its workers */
 #define B_SERVE_HELD (125) /* spec 071: __serve_held(f): the next __serve_workers hands held conversations' messages to f */
-#define B_LAST (125) /* the last builtin id with a btab entry */
+#define B_SERVE_TEARDOWN (126) /* spec 072: __serve_teardown(f): this process runs f when it ends in order */
+#define B_SERVE_STOPPING (127) /* spec 072: __serve_stopping(op) -> bool, serve: 0 asks whether the server stops; 1, 2 set a test's answer */
+#define B_LAST (127) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -824,7 +826,10 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_HELD_ACCEPT (39) /* spec 071: a handler's ws_hold (the id, or the refusal) */
 #define EVK_HELD_DELIVERY (40) /* starts a held conversation's delivery block (value: the delivery text) */
 #define EVK_HELD_OP (41) /* an operation on held conversations and its answer */
-#define EVK_LAST (41)
+#define EVK_SERVE_STOPPING (42) /* spec 072: what stopping() answered (value: "true" or "false") */
+#define EVK_TEARDOWN (43) /* starts a worker's teardown block (index: the worker) */
+#define EVK_TEARDOWN_END (44) /* ends it (value: "" when it returned ok, else its error) */
+#define EVK_LAST (44)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)
@@ -1830,7 +1835,17 @@ extern long sv_listener, opt_workers;
 extern long opt_log_level, opt_drain; /* spec 055 */
 extern long sv_wake_at;
 extern long sv_refuse_ready(void);
-extern void sv_stopped(long drained, long cut);
+/* Spec 072: what the stop's cleanup did, for the `stopped` record (written only with `cleanup`). */
+typedef struct StopCounts {
+    int cleanup;        /* a teardown was given */
+    long torn, torn_failed, torn_cut;
+    int has_ends;       /* the server has a message function */
+    long ends, ends_cut;
+    char *background;   /* "returned", "failed", "ended"; 0 without a background function */
+    long cleanup_ms;
+} StopCounts;
+extern void sv_stopped(long drained, long cut, StopCounts *c);
+extern int sv_drain_began; /* spec 072: plain serve's drain began (its stopping()) */
 /* src/rt_log.c, src/rt_metrics.c (spec 055) */
 extern long clock_stamp;
 extern int secret_like(char *p, long n, int extra);
@@ -1843,6 +1858,7 @@ extern void rt_metrics_reset(void);
 extern void rt_metrics_share(Node *call);
 extern void sv_note(Str *m);
 extern int rp_skip_setups(void);
+extern void rp_skip_teardowns(void); /* spec 072 */
 extern long utf8_chars(Str *s);                 /* spec 029: check_annot.c */
 extern int ty_enum_like(Type *t);
 extern void check_field_annotations(Node *record);
@@ -2801,6 +2817,8 @@ extern Variant *rt_serve_take(long kind, long max_open); /* spec 063: src/serve.
 extern Variant *rt_serve_hold(long op, Str *a, Str *b); /* spec 070: src/serve.c */
 extern void rt_serve_background(void *f); /* spec 070: src/serve_workers.c */
 extern void rt_serve_held(void *f);       /* spec 071: src/serve_workers.c */
+extern void rt_serve_teardown(void *f);   /* spec 072: src/serve_workers.c */
+extern int rt_serve_stopping(long op);    /* spec 072: src/serve_workers.c */
 /* spec 070: held event streams (src/held.c) */
 extern long held_count(void);
 extern long held_poll_fd(void);
@@ -2837,7 +2855,12 @@ extern long rp_next_kind(void); /* replay.c */
 extern long held_publish(Str *topic, Str *text);
 extern void held_service(void);
 extern void held_tick(long now);
-extern void held_close_all(char *why);
+extern void held_close_all(char *why, int cleanup);
+extern int held_stopping_scripted; /* spec 072: what stopping() answers in a test */
+extern void hw_stop_ending(long i); /* spec 072: the stop's end of a conversation (src/held_ws.c) */
+extern long hw_cut_ends(void);      /* spec 072: rows whose end was not delivered in time, freed; how many */
+extern int sw_sleep_pair(void);     /* spec 072: the descriptor a sleep also waits on, or -1 */
+extern void sw_stop_consumed(void); /* spec 072: net.c read the stop byte off a worker's pair */
 extern void held_child_close(void);
 extern int held_in_test;
 extern void held_test_reset(void);

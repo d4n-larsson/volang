@@ -5,7 +5,7 @@ Every program under tests/cases/spec, tests/cases/annotations, tests/cases/hole,
 examples/ is copied without its `vo.spec` and run through `check`, `test` and `query specs` (text and
 --json) with bin/vo and with a build from before spec 064; stdout, stderr and the exit status must be
 equal. Programs that use what the spec newly accepts (`@spec` above a `fn`, `todo(id, what)`) are left
-out: the old build refuses them.
+out: the old build refuses them, as are programs using a std item the old build lacks.
 
 The old build is $VO_BEFORE, or build-base/vo-before-064 (a copy of build/vo made at commit 841fbfd:
 `git worktree add /tmp/before 841fbfd && make -C /tmp/before && cp /tmp/before/build/vo
@@ -62,6 +62,9 @@ def main():
         with tempfile.TemporaryDirectory() as tmp:
             work = os.path.join(tmp, "p")
             shutil.copytree(d, work, ignore=shutil.ignore_patterns("vo.spec", "expected", "recordings"))
+            if b"has no item" in b"".join(run(OLD, work, ["check", name])[1:]):  # (a std item added after spec 064)
+                skipped += 1
+                continue
             for args in COMMANDS:
                 a, b = run(OLD, work, args + [name]), run(NEW, work, args + [name])
                 if a != b:

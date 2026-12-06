@@ -25,7 +25,7 @@ static int is_ok_or_err(Node *n); /* spec 056 */
 #define B_MIN 34
 #define B_MAX 35
 #define B_SERVE_CALL 59 /* spec 011 */
-#define B_COUNT 125 /* names up to here (50, 51 and 83 are internal and unnamed) */
+#define B_COUNT 127 /* names up to here (50, 51 and 83 are internal and unnamed) */
 
 static const char *const builtin_names[B_COUNT + 1] = {
     0,          "print",       "write",     "eprint",  "read_line",    "read_all",     "read_file",
@@ -59,6 +59,7 @@ static const char *const builtin_names[B_COUNT + 1] = {
     "__image", /* spec 068 */
     "__serve_hold", "__serve_background", /* spec 070 */
     "__serve_held", /* spec 071 */
+    "__serve_teardown", "__serve_stopping", /* spec 072 */
 };
 
 /* Fixed signatures: argument codes, '>', result code. i int, f float, b bool, s str, v void,
@@ -86,6 +87,7 @@ static const char *const builtin_sigs[B_COUNT + 1] = {
     [120] = "iyy>y", [121] = "ii>n", /* spec 063 */
     [122] = "iyi>Y", /* spec 068 */
     [123] = "iss>r", /* spec 070 */
+    [127] = "i>b", /* spec 072 */
 };
 
 #define M_NO_FIELD "`$1` has no field `$2`."
@@ -423,7 +425,7 @@ Type *check_builtin(Node *call, long id, Type *expected)
         }
         return ty_result(t_void);
     }
-    if (id == B_SERVE_BACKGROUND || id == B_SERVE_HELD) { /* spec 070: __serve_background(f): f's effects become the caller's.
+    if (id == B_SERVE_BACKGROUND || id == B_SERVE_HELD || id == B_SERVE_TEARDOWN) { /* spec 070: __serve_background(f): f's effects become the caller's.
                                        ponytail: typed loosely (std.http's wrapper declares the type) */
         if (!check_argc(call, 1)) return t_error;
         Type *ft = check_arg(call, 0, 0);

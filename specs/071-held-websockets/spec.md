@@ -431,6 +431,7 @@ These were decided without asking and are listed for review; the first five shap
 - **End calls are part of the feature**, not optional: without them presence, matchmaking and
   disconnection handling cannot be written. No end calls are made when the server stops: the stop must
   stay fast (FR-018), and a program that must record state at stop does so in its own stop path.
+  (Spec 072: a server given a teardown makes them, `Ending.stopping`, within `--drain`.)
 - **A failing message function closes its conversation (1011)**, as `ws_accept` does when its function
   fails; a program that wants to survive bad input handles it and returns normally.
 - **Topics of held conversations and of held event streams are separate** (FR-013): a publish names one

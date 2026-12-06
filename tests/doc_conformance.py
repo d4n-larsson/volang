@@ -353,7 +353,10 @@ def main():
                     show, want = expr, json.loads(value)
                 else:
                     show, want = f"str({expr})", value
-                eff = sorted(set(["console"] + [e for e in r.get("effects", []) if not re.fullmatch(r"[A-Z]", e)]),
+                # an example may call the function an item returns: the concrete effects of its type too
+                ret_uses = re.fullmatch(r"fn\(.*\) -> .* uses ([\w., ]+)", r.get("returns", "") or "")
+                ret_eff = [e.strip() for e in ret_uses.group(1).split(",")] if ret_uses else []
+                eff = sorted(set(["console"] + [e for e in r.get("effects", []) + ret_eff if not re.fullmatch(r"[A-Z]", e)]),
                              key=["console", "input", "file.read", "file.write", "file.delete", "net", "clock", "random",
                                   "env", "serve", "process", "entropy", "log"].index)  # effect parameters (E) are not effects to declare
                 # spec 021: an example in another module may make its bytes with std.bytes functions

@@ -92,6 +92,55 @@ waits 30 s by default before it kills); `drain_s` shows the limit in force. Plai
 request at a time and checks the limit between requests, so a handler that never returns is not cut
 off. A second signal stops at once.
 
+### Cleaning up
+
+Code after the serve call runs once, in the main process. What each worker opened in `setup` is closed
+by a teardown: wrap the setup with `http.with_teardown(setup, teardown)`, and every worker runs
+`teardown(state)` once with its own setup's result, after its last request.
+
+```vo
+import std.http;
+import std.log;
+
+record Batch {
+    lines: list[str];
+}
+
+fn open_batch() -> result[Batch] {
+    return ok(new Batch { lines: new list[str] });
+}
+
+fn flush(b: Batch) -> result[void] uses log {
+    log.log_info("worker closed", [log.field("unsent", len(b.lines))]);
+    return ok();
+}
+
+fn handle(b: Batch, r: http.Request) -> http.Response {
+    return new http.Response { status: 200, headers: new list[http.Header], body: "ok" };
+}
+
+fn main() -> result[void] uses log, serve("8000") {
+    return http.serve_workers("8000", 4, http.with_teardown(open_batch, flush), handle);
+}
+```
+
+A teardown also runs in the background process, for its own setup's result, whenever its function's
+run ends. It does not run for a worker that crashed or was ended at a limit. One that fails is logged
+(`teardown_failed`, with `worker` and `error`) and the others still run.
+
+Giving a teardown turns on the rest of the cleanup: held conversations get their end call
+(`Ending.stopping`), the background function is told (`http.stopping()`) and waited for, and the last
+third of `--drain` (at most 10 s) is kept for all of it. With the default 30 s, requests already read
+are answered for 20 s, end calls are made until 25 s, and teardowns run until 30 s; each step starts as
+soon as the one before is done, and whatever still runs at 30 s is ended, so the stop stays within the
+platform's grace period. The `stopped` record then says what each step did:
+
+```text
+{"time":"…","level":"info","message":"stopped","drain_s":30,"drained":12,"cut_off":0,"teardowns":4,"teardowns_failed":0,"teardowns_cut_off":0,"ends":180,"ends_cut_off":0,"cleanup_ms":412}
+```
+
+It is `warn` when a teardown failed or something was cut off. Without a teardown the stop is as above.
+
 ## Replay
 
 A record's time is an output, not a value the program reads: it is not recorded, and a replay's stderr

@@ -1,0 +1,30 @@
+import std.http;
+
+# Under vo test, outside a server, the setup with_teardown returns runs the setup only: its result
+# passes through, and the teardown does not run.
+fn setup() -> result[int] {
+    return ok(7);
+}
+
+fn failing() -> result[int] {
+    return err("no database");
+}
+
+fn teardown(n: int) -> result[void] uses console {
+    print("teardown " + str(n));
+    return ok();
+}
+
+test "the wrapped setup gives the setup's result" uses serve, console {
+    let wrapped = http.with_teardown(setup, teardown);
+    expect_eq(wrapped(), ok(7));
+}
+
+test "a setup's error passes through" uses serve, console {
+    let wrapped = http.with_teardown(failing, teardown);
+    expect_eq(wrapped(), err("no database"));
+}
+
+test "the teardown is an ordinary function a test can call" uses console {
+    expect_eq(teardown(7), ok());
+}

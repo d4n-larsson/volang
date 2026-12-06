@@ -1,0 +1,18 @@
+import std.http;
+
+# A program that serves nothing: stopping() is false, and the wrapped setup runs the setup only.
+fn setup() -> result[int] uses console {
+    print("setup");
+    return ok(3);
+}
+
+fn teardown(n: int) -> result[void] uses console {
+    print("teardown");
+    return ok();
+}
+
+fn main() uses console, serve {
+    print(str(http.stopping()));
+    let wrapped = http.with_teardown(setup, teardown);
+    print(str(wrapped() == ok(3)));
+}

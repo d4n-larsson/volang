@@ -95,6 +95,7 @@ const unsigned short builtin_effects[B_LAST + 1] = {
     [B_SERVE_TAKE] = EF_SERVE, /* spec 063 */
     [B_SERVE_HOLD] = EF_SERVE, [B_SERVE_BACKGROUND] = EF_SERVE, /* spec 070 */
     [B_SERVE_HELD] = EF_SERVE, /* spec 071 */
+    [B_SERVE_TEARDOWN] = EF_SERVE, [B_SERVE_STOPPING] = EF_SERVE, /* spec 072 */
     [B_FS_BLOCK] = EF_FREAD, [B_FS_LINES] = EF_FREAD, [B_PROC_START] = EF_PROCESS, /* spec 040 */
     [B_RUN] = EF_PROCESS, /* spec 017; __fs's effect depends on the operation: checked in src/fs.c */
 };

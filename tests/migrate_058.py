@@ -167,8 +167,8 @@ def module_form(src):
     if not items:
         return src
     parts = re.split(r'("(?:[^"\\\n]|\\.)*"|`[^`]*`|#[^\n]*|\buses [^{;=]*|^import [^\n]*)', src, flags=re.M)
-    for i in range(0, len(parts), 2):
-        parts[i] = re.sub(r"(?<![\w.])([A-Za-z_]\w*)\b(?!\s*:(?!:))",
+    for i in range(0, len(parts), 2):  # (a variant's case name after `case ` is not an item)
+        parts[i] = re.sub(r"(?<![\w.])(?<!case )([A-Za-z_]\w*)\b(?!\s*:(?!:))",
                           lambda m: f"{items[m.group(1)]}.{m.group(1)}" if m.group(1) in items else m.group(1),
                           parts[i])
     return "".join(parts)

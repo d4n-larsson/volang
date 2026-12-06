@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-06
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Teardown: cleanup when a server stops. Today (vo 0.14.0) on SIGTERM or
 SIGINT a server drains (--drain, default 30 s), writes the `stopped` record and the serve call returns

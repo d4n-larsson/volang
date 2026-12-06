@@ -1,0 +1,25 @@
+# A background function at the stop of a server without a teardown: it is ended at once, without a
+# background_ended record, and the stop is as before.
+import std.http;
+import std.time;
+
+fn handle(n: int, r: http.BytesRequest) -> http.BytesResponse {
+    return new http.BytesResponse { status: 200, headers: new list[http.Header], body: r.body };
+}
+
+fn relay(n: int) -> result[void] uses console, clock {
+    print("relay started");
+    while true {
+        time.sleep(60000);
+    }
+}
+
+fn setup() -> result[int] {
+    return ok(0);
+}
+
+fn main() -> result[void] uses console, clock, serve("{vport}") {
+    try http.serve_workers_background("{vport}", 2, setup, handle, relay);
+    print("stopped");
+    return ok();
+}

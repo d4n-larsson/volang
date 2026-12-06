@@ -712,6 +712,35 @@ export fn serve_workers_background[S, E: effects, F: effects, G: effects](
     return __serve_workers(workers, setup, serve_one);
 }
 
+# Returns a setup for serve_workers and every serve form built on it: it runs `setup`, and when that succeeds the server runs `teardown` with its result once in that process when the process ends in order: in each worker at the stop, after its last request, and in the background process when its function's run ended. Not when a process crashed or was ended at a limit. Giving a teardown also turns on the rest of the stop's cleanup: held conversations get their end call (websocket.Ending.stopping), the background function is told (stopping) and waited for, and the last third of --drain (at most 10 s) is kept for that cleanup. Under vo test, outside a server, the returned setup runs `setup` only.
+#     let setup: fn() -> result[int] = fn() => ok(7); let teardown: fn(int) -> result[void] = fn(n) => ok(); with_teardown(setup, teardown)() == ok(7) is true
+export fn with_teardown[S, F: effects, T: effects](
+    setup: fn() -> result[S] uses F,
+    teardown: fn(S) -> result[void] uses T
+) -> fn() -> result[S] uses F, T, serve {
+    return fn() {
+        let state = try setup();
+        __serve_teardown(fn() => teardown(state));
+        return ok(state);
+    };
+}
+
+# Whether the server this code runs in is stopping: true from the first SIGTERM or SIGINT on, in every worker, the background process and serve's handlers; false before, outside a server, and under vo test unless scripted_stopping(true) was called. A background function of a server given a teardown checks it between steps (its sleep ends at the stop). Recorded and replayed.
+#     stopping() is false
+export fn stopping() -> bool uses serve {
+    return __serve_stopping(0);
+}
+
+# Under vo test: what stopping() answers for the rest of this test; each test starts with false. Outside a test it changes nothing.
+#     let before = stopping(); scripted_stopping(true); stopping() == before is true
+export fn scripted_stopping(yes: bool) uses serve {
+    if yes {
+        let _ = __serve_stopping(1);
+    } else {
+        let _ = __serve_stopping(2);
+    }
+}
+
 fn answer_bytes[E: effects](raw: str, handle: fn(BytesRequest) -> BytesResponse uses E) -> str
     uses E {
     match parse_request(raw) {

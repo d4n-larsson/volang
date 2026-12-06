@@ -9,6 +9,7 @@ import base64
 import os
 import random
 import selectors
+import signal
 import socket
 import struct
 import sys
@@ -73,7 +74,13 @@ def main():
     ap.add_argument("--port", type=int, default=8093)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--timeout", type=float, default=120)
+    ap.add_argument("--stop-after", type=float, default=0, help="SIGTERM to --pid after this many seconds, mid-match")
+    ap.add_argument("--pid", type=int, default=0, help="the server's process (for --stop-after)")
     args = ap.parse_args()
+    if args.stop_after and not args.pid:
+        ap.error("--stop-after needs --pid (the server's process)")
+    if args.stop_after:
+        args.timeout = args.stop_after
     rng = random.Random(args.seed)
     players = [Player(args.port, f"p{i}") for i in range(args.players)]
     refused = sum(p.status != 101 for p in players)
@@ -97,6 +104,20 @@ def main():
                     played[p.name] += 1
                 if m.endswith(f" {p.name} to move"):
                     p.send(f"take {rng.randint(1, min(3, p.heap))}")
+    if args.stop_after:  # the server stops while matches are being played; the players stay connected
+        os.kill(args.pid, signal.SIGTERM)
+        closed = 0
+        for p in players:
+            p.sock.setblocking(True)
+            p.sock.settimeout(10)
+            try:
+                while p.sock.recv(65536):
+                    pass
+                closed += 1
+            except OSError:
+                pass
+        print(f"players {args.players}, refused {refused}, matches finished {len(finished)}, closed by the stop {closed}")
+        return 0 if refused == 0 and closed == len(players) else 1
     print(f"players {args.players}, refused {refused}, matches finished {len(finished)} of {(args.players - refused) // 2}")
     for p in players:
         p.sock.close()

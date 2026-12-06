@@ -155,6 +155,9 @@ fn ending_text(e: websocket.Ending) -> str {
         case closed_by_server {
             return "closed_by_server";
         }
+        case stopping {
+            return "stopping";
+        }
     }
 }
 

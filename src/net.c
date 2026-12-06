@@ -67,6 +67,7 @@ int net_wake_check(void)
     if (net_wake_consume) {
         char b;
         sys_read(net_wake_fd, &b, 1);
+        sw_stop_consumed(); /* spec 072: stopping() still says so */
     }
     return 1;
 }
@@ -91,6 +92,7 @@ static long net_wait_both(long fd, int events, long ms)
         if (net_wake_consume) {
             char b;
             sys_read(net_wake_fd, &b, 1);
+            sw_stop_consumed(); /* spec 072 */
         }
         return -1;
     }
