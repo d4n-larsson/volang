@@ -264,7 +264,9 @@ and exit status with the network off.
 - **FR-003**: At a stop by SIGTERM or SIGINT, each worker whose setup succeeded and that was not ended
   by the drain's limit MUST run the teardown exactly once, after its last request or message, before it
   exits. A worker that crashed, was killed, was cut off by the drain, or whose setup failed or had not
-  finished MUST NOT run it.
+  finished MUST NOT run it. The background process, which runs its own setup, MUST run the teardown with
+  that result when its function's run ended and the process ends in order (at the stop, or before it is
+  started again); not when it is ended at a limit (plan R2).
 - **FR-004**: A teardown that returns an error value, stops with a runtime error, exceeds its time or
   ends its process MUST be logged (record `teardown_failed`, with the worker's number and the error),
   MUST NOT stop the other workers' teardowns, and MUST NOT change the serve call's result.
@@ -355,8 +357,9 @@ and exit status with the network off.
   stops with the same output, the same `stopped` record and within 50 ms of the same time as before.
 - **SC-006**: 50 recordings of servers stopped with teardowns, held conversations and a background
   function replay to the output and exit status of their run with the network off.
-- **SC-007**: `examples/match-lobby` marks players offline at the stop: after a stop with 100 players
-  in matches, its database says no one is online and every interrupted match is recorded as interrupted.
+- **SC-007**: `examples/match-lobby` cleans up at the stop: after a stop with 100 players in matches,
+  its database has no one waiting and no match open, and every match that was being played is recorded
+  as interrupted.
 - **SC-008**: Every doc example passes; the full suite passes on x86-64 and the feature's cases on ARM64
   and RISC-V.
 
