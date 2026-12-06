@@ -25,7 +25,7 @@ static int is_ok_or_err(Node *n); /* spec 056 */
 #define B_MIN 34
 #define B_MAX 35
 #define B_SERVE_CALL 59 /* spec 011 */
-#define B_COUNT 127 /* names up to here (50, 51 and 83 are internal and unnamed) */
+#define B_COUNT 129 /* names up to here (50, 51 and 83 are internal and unnamed) */
 
 static const char *const builtin_names[B_COUNT + 1] = {
     0,          "print",       "write",     "eprint",  "read_line",    "read_all",     "read_file",
@@ -60,6 +60,7 @@ static const char *const builtin_names[B_COUNT + 1] = {
     "__serve_hold", "__serve_background", /* spec 070 */
     "__serve_held", /* spec 071 */
     "__serve_teardown", "__serve_stopping", /* spec 072 */
+    "__serve_rooms", "__room_state", /* spec 073 */
 };
 
 /* Fixed signatures: argument codes, '>', result code. i int, f float, b bool, s str, v void,
@@ -358,7 +359,7 @@ Type *check_builtin(Node *call, long id, Type *expected)
     }
     if (id == B_FORMAT) return check_format_call(call); /* spec 024: src/check_format.c */
     if (builtin_sigs[id]) return check_sig_builtin(call, (char *)builtin_sigs[id]);
-    if (id == B_COLL || id == B_WORKER) { /* spec 047: __worker likewise (std.workers only); spec 014: __coll(OP, ...): OP an int literal; the result takes the expected type.
+    if (id == B_COLL || id == B_WORKER || id == B_ROOM_STATE) { /* spec 047: __worker likewise (std.workers only); spec 014: __coll(OP, ...): OP an int literal; the result takes the expected type.
                            ponytail: typed loosely (std.collections only, whose wrappers declare the
                            public types); typed primitives if the library grows */
         Vec *args = call->b.v;
@@ -424,6 +425,15 @@ Type *check_builtin(Node *call, long id, Type *expected)
             fx_value_call(ft->decl.p);
         }
         return ty_result(t_void);
+    }
+    if (id == B_SERVE_ROOMS) { /* spec 073: __serve_rooms(f, bytes, rooms): f's effects become the caller's */
+        if (!check_argc(call, 3)) return t_error;
+        Type *ft = check_arg(call, 0, 0);
+        check_arg(call, 1, t_int);
+        check_arg(call, 2, t_int);
+        if (ty_bad(ft) || ft->kind != TY_FUNC) return t_error;
+        fx_value_call(ft->decl.p);
+        return t_void;
     }
     if (id == B_SERVE_BACKGROUND || id == B_SERVE_HELD || id == B_SERVE_TEARDOWN) { /* spec 070: __serve_background(f): f's effects become the caller's.
                                        ponytail: typed loosely (std.http's wrapper declares the type) */

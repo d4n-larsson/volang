@@ -1917,3 +1917,329 @@ export fn held_state(id: HeldId) -> result[HeldState, HeldError] uses serve {
     let closed = take_number(c);
     return ok(new HeldState { topics: take_topics(c), closed: closed });
 }
+
+# ---- rooms: state kept by the server, a tick ----
+
+# A room on this server, by its name.
+#     new Room { name: "match:1" }.name is "match:1"
+export record Room {
+    # Its name: unique among the server's open rooms, and the topic its members are on.
+    name: str;
+}
+
+# Why a room's last call is made.
+#     RoomEnd.closed == RoomEnd.stopping is false
+export variant RoomEnd {
+    # close_room closed it.
+    closed;
+    # The server stops (a server given a teardown: http.with_teardown).
+    stopping;
+}
+
+# What a room's call is about.
+#     RoomEvent.closing(RoomEnd.closed) == RoomEvent.closing(RoomEnd.closed) is true
+export variant RoomEvent {
+    # A member joined (open_room's members, join_room).
+    joined(HeldConversation);
+    # A member sent a message.
+    message {
+        # The member that sent it.
+        from: HeldConversation;
+        # What it sent.
+        message: Message;
+    }
+    # leave_room, or a join to another room, took a member out; it is still held.
+    left(HeldConversation);
+    # A member's conversation ended: it is no longer held.
+    gone {
+        # The member.
+        who: HeldConversation;
+        # Why it ended.
+        why: Ending;
+    }
+    # The room's tick.
+    tick {
+        # Its time, as now_ms gives it.
+        at_ms: int;
+        # Ticks skipped just before it, because a call ran or a tick waited.
+        skipped: int;
+    }
+    # The room's last call: return what it should be saved as.
+    closing(RoomEnd);
+}
+
+# What an operation on rooms fails with.
+#     room_error_text(RoomError.taken) is "taken: an open room has this name"
+export variant RoomError {
+    # A name, a tick period, a state over the limit or a member that is not held: which.
+    invalid(str);
+    # An open room has this name.
+    taken;
+    # The server holds its limit of rooms.
+    full;
+    # No such open room, or no server runs.
+    gone;
+}
+
+# Under vo test: a registered room's members, its tick and whether it is open.
+#     new RoomState { members: new list[HeldId], tick_ms: 0, open: true }.open is true
+export record RoomState {
+    # Its members' ids.
+    members: list[HeldId];
+    # Its tick period in ms; 0 for none.
+    tick_ms: int;
+    # Whether it is open.
+    open: bool;
+}
+
+# A room error as one line of text.
+#     room_error_text(RoomError.invalid("no name")) is "invalid: no name"
+export fn room_error_text(e: RoomError) -> str {
+    match e {
+        case invalid(why) {
+            return "invalid: " + why;
+        }
+        case taken {
+            return "taken: an open room has this name";
+        }
+        case full {
+            return "full: the server holds its limit of rooms";
+        }
+        case gone {
+            return "gone: no such open room";
+        }
+    }
+}
+
+fn room_name_problem(name: str) -> option.Option[str] {
+    if len(name) == 0 or len(name) > 200 {
+        return option.Option.some("a room's name is 1 to 200 bytes");
+    }
+    if find(name, "\n") >= 0 or find(name, "\r") >= 0 or find(name, chr(0)) >= 0 {
+        return option.Option.some("a line break or NUL in a room's name");
+    }
+    return option.Option.none;
+}
+
+fn tick_problem(tick_ms: int) -> option.Option[str] {
+    if tick_ms != 0 and (tick_ms < 10 or tick_ms > 3600000) {
+        return option.Option.some("a tick is 0 (none) or 10 to 3600000 ms");
+    }
+    return option.Option.none;
+}
+
+fn room_status(r: result[str]) -> result[void, RoomError] {
+    match r {
+        case ok(s) {
+            if s == "ok" {
+                return ok();
+            }
+            if s == "taken" {
+                return err(RoomError.taken);
+            }
+            if s == "full" {
+                return err(RoomError.full);
+            }
+            return err(RoomError.gone);
+        }
+        case err(why) {
+            return err(RoomError.invalid(why));
+        }
+    }
+}
+
+fn conversation_of(c: Cursor) -> HeldConversation {
+    # A conversation as a delivery text gives it: id, text, topics, protocol.
+    let id = new HeldId { value: take_number(c) };
+    let text = text_of_bytes(take_bytes(c, take_number(c)));
+    let topics = take_topics(c);
+    return new HeldConversation { id: id, text: text, topics: topics, protocol: take_line(c) };
+}
+
+fn event_of(c: Cursor) -> RoomEvent {
+    # A room call's event, after its state.
+    let kind = take_line(c);
+    if kind == "tick" {
+        let at = take_number(c);
+        return RoomEvent.tick { at_ms: at, skipped: take_number(c) };
+    }
+    if kind == "closing" {
+        if take_line(c) == "stopping" {
+            return RoomEvent.closing(RoomEnd.stopping);
+        }
+        return RoomEvent.closing(RoomEnd.closed);
+    }
+    let who = conversation_of(c);
+    if kind == "joined" {
+        return RoomEvent.joined(who);
+    }
+    if kind == "left" {
+        return RoomEvent.left(who);
+    }
+    let k = take_line(c);
+    if k == "e" {
+        return RoomEvent.gone { who: who, why: ending_of(c) };
+    }
+    if k == "t" {
+        return RoomEvent.message { from: who, message: Message.text(text_of_bytes(take_bytes(c, len(c.b)))) };
+    }
+    return RoomEvent.message { from: who, message: Message.binary(take_bytes(c, len(c.b))) };
+}
+
+fn room_call[S: json, C, H: effects](ctx: C, raw: bytes, on_room: fn(C, Room, S, RoomEvent) -> result[S] uses H) -> bytes uses H {
+    # One room call from the server: "1" and the next state, or "0" and why there is none. (bytes: a state
+    # is not text, and a trace shows bytes escaped.)
+    let c = new Cursor { b: raw, at: 0 };
+    let room = new Room { name: take_line(c) };
+    let state: S = __room_state(2, take_bytes(c, take_number(c)));
+    match on_room(ctx, room, state, event_of(c)) {
+        case ok(next) {
+            let b: bytes = __room_state(1, next);
+            return bytes.from_text("1") + b;
+        }
+        case err(e) {
+            if e == "" {
+                return bytes.from_text("0the room function failed");
+            }
+            return bytes.from_text("0" + e);
+        }
+    }
+}
+
+# The message function with rooms, for serve_held and every form that takes one (call it in main, before
+# the serve call): messages and ends of a room's members, its ticks, joins, leaves and its closing go to
+# on_room with the room's state, one call at a time per room, and the state it returns is the room's
+# next; a failed call leaves the state as it was. Messages of conversations in no room go to on_message.
+# A room's state is at most 64 KiB (as it crosses between processes), and a server holds at most 1,024
+# rooms (with_rooms_limited sets other limits).
+#     let f: fn(int, HeldConversation, Incoming) -> result[void] = fn(n, c, m) => ok(); let g: fn(int, Room, int, RoomEvent) -> result[int] = fn(n, r, s, e) => ok(s + 1); with_rooms(f, g)(0, new HeldConversation { id: new HeldId { value: 1 }, text: "", topics: ["a"], protocol: "" }, Incoming.text("hi")) == ok() is true
+export fn with_rooms[S: json, C, H: effects, R: effects](
+    on_message: fn(C, HeldConversation, Incoming) -> result[void] uses H,
+    on_room: fn(C, Room, S, RoomEvent) -> result[S] uses R
+) -> fn(C, HeldConversation, Incoming) -> result[void] uses H uses serve, R {
+    return with_rooms_limited(on_message, on_room, 65536, 1024);
+}
+
+# As with_rooms, with the limits: state_bytes 1,024 to 1,048,576 per room's state, rooms 1 to 4,096 per
+# server (taken to the nearest bound when outside).
+#     let f: fn(int, HeldConversation, Incoming) -> result[void] = fn(n, c, m) => ok(); let g: fn(int, Room, int, RoomEvent) -> result[int] = fn(n, r, s, e) => ok(s); with_rooms_limited(f, g, 4096, 10)(0, new HeldConversation { id: new HeldId { value: 1 }, text: "", topics: ["a"], protocol: "" }, Incoming.text("hi")) == ok() is true
+export fn with_rooms_limited[S: json, C, H: effects, R: effects](
+    on_message: fn(C, HeldConversation, Incoming) -> result[void] uses H,
+    on_room: fn(C, Room, S, RoomEvent) -> result[S] uses R,
+    state_bytes: int,
+    rooms: int
+) -> fn(C, HeldConversation, Incoming) -> result[void] uses H uses serve, R {
+    let room_one: fn(C, bytes) -> bytes uses R = fn(ctx, raw) => room_call(ctx, raw, on_room);
+    __serve_rooms(room_one, max(1024, min(state_bytes, 1048576)), max(1, min(rooms, 4096)));
+    return on_message;
+}
+
+# Opens a room (needs serve): its name (1 to 200 bytes, no CR, LF or NUL; unique among the server's open
+# rooms), its first state, its members (each leaves any room it is in; each gets a joined call) and its
+# tick in ms (0 for none, else 10 to 3,600,000). The room is also a topic: publish_held(room.name, m)
+# reaches its members.
+#     open_room("match:1", 0, new list[HeldId], 0) == err(RoomError.gone) is true
+#     open_room("", 0, new list[HeldId], 0) == err(RoomError.invalid("a room's name is 1 to 200 bytes")) is true
+export fn open_room[S: json](name: str, state: S, members: list[HeldId], tick_ms: int) -> result[Room, RoomError] uses serve {
+    match room_name_problem(name) {
+        case some(why) {
+            return err(RoomError.invalid(why));
+        }
+        case none {
+        }
+    }
+    match tick_problem(tick_ms) {
+        case some(why) {
+            return err(RoomError.invalid(why));
+        }
+        case none {
+        }
+    }
+    var head = str(len(members)) + "\n";
+    for m in members {
+        set head = head + str(m.value) + "\n";
+    }
+    let b: bytes = __room_state(1, state);
+    try room_status(__serve_hold(16, name + "\n" + str(tick_ms), __raw_text(bytes.from_text(head) + b)));
+    return ok(new Room { name: name });
+}
+
+# Adds the held conversation id to room (needs serve); it leaves any other room first.
+#     join_room(new Room { name: "match:1" }, new HeldId { value: 1 }) == err(RoomError.gone) is true
+export fn join_room(room: Room, id: HeldId) -> result[void, RoomError] uses serve {
+    return room_status(__serve_hold(17, room.name, str(id.value)));
+}
+
+# Takes the held conversation id out of room (needs serve): it stays held, and its messages go to the
+# message function again.
+#     leave_room(new Room { name: "match:1" }, new HeldId { value: 1 }) == err(RoomError.gone) is true
+export fn leave_room(room: Room, id: HeldId) -> result[void, RoomError] uses serve {
+    return room_status(__serve_hold(18, room.name, str(id.value)));
+}
+
+# Closes room (needs serve): its last call (closing) follows, then its members go back to the message
+# function and its name may be used again.
+#     close_room(new Room { name: "match:1" }) == err(RoomError.gone) is true
+export fn close_room(room: Room) -> result[void, RoomError] uses serve {
+    return room_status(__serve_hold(19, room.name, ""));
+}
+
+# Sets room's tick period in ms (needs serve): 0 stops it, else 10 to 3,600,000; counted from now.
+#     set_tick(new Room { name: "match:1" }, 5) == err(RoomError.invalid("a tick is 0 (none) or 10 to 3600000 ms")) is true
+export fn set_tick(room: Room, tick_ms: int) -> result[void, RoomError] uses serve {
+    match tick_problem(tick_ms) {
+        case some(why) {
+            return err(RoomError.invalid(why));
+        }
+        case none {
+        }
+    }
+    return room_status(__serve_hold(20, room.name, str(tick_ms)));
+}
+
+# Under `vo test`, outside a server: a room registered with these members (put on its topic), for calling
+# the room function with; join_room, leave_room, set_tick and close_room change it (room_state).
+#     scripted_room("match:1", new list[HeldId]).name is "match:1"
+export fn scripted_room(name: str, members: list[HeldId]) -> Room uses serve {
+    var ids = "";
+    for m in members {
+        set ids = ids + str(m.value) + "\n";
+    }
+    match __serve_hold(21, name, ids) {
+        case ok(_) {
+        }
+        case err(_) {
+        }
+    }
+    return new Room { name: name };
+}
+
+# Under `vo test`, outside a server: a registered room's members, tick and whether it is open; gone for a
+# room the test did not register or open.
+#     room_state(new Room { name: "match:1" }) == err(RoomError.gone) is true
+export fn room_state(room: Room) -> result[RoomState, RoomError] uses serve {
+    let text = registry_text(22, room.name);
+    if text == "" {
+        return err(RoomError.gone);
+    }
+    let c = cursor_of(text);
+    let open = take_number(c) == 1;
+    let tick = take_number(c);
+    let members = new list[HeldId];
+    for _ in 0..take_number(c) {
+        push(members, new HeldId { value: take_number(c) });
+    }
+    return ok(new RoomState { members: members, tick_ms: tick, open: open });
+}
+
+# Under `vo test`, outside a server: the first states of the rooms open_room opened in this test, in order.
+#     let opened: list[int] = room_opened(); len(opened) is 0
+export fn room_opened[S: json]() -> list[S] uses serve {
+    let c = cursor_of(registry_text(23, ""));
+    let out = new list[S];
+    for _ in 0..take_number(c) {
+        let s: S = __room_state(2, take_bytes(c, take_number(c)));
+        push(out, s);
+    }
+    return out;
+}

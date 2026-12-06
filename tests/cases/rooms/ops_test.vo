@@ -1,0 +1,49 @@
+import std.websocket;
+
+# The operations on rooms under vo test, on the registry.
+record Board {
+    cells: list[int];
+}
+
+test "open_room registers the room and its first state" uses serve {
+    let a = websocket.scripted_held("ann", ["lobby"]);
+    let room = new websocket.Room { name: "b1" };
+    expect_eq(websocket.open_room("b1", new Board { cells: [1, 2] }, [a.id], 50), ok(room));
+    let opened: list[Board] = websocket.room_opened();
+    expect_eq(opened, [new Board { cells: [1, 2] }]);
+    expect_eq(websocket.room_state(room), ok(new websocket.RoomState { members: [a.id], tick_ms: 50, open: true }));
+    expect_eq(websocket.held_state(a.id), ok(new websocket.HeldState { topics: ["lobby", "b1"], closed: 0 }));
+    expect_eq(websocket.open_room("b1", new Board { cells: new list[int] }, new list[websocket.HeldId], 0), err(websocket.RoomError.taken));
+}
+
+test "join, leave, tick and close change the room" uses serve {
+    let a = websocket.scripted_held("ann", ["lobby"]);
+    let b = websocket.scripted_held("bo", ["lobby"]);
+    let room = websocket.scripted_room("m1", [a.id]);
+    expect_eq(websocket.join_room(room, b.id), ok());
+    expect_eq(websocket.leave_room(room, a.id), ok());
+    expect_eq(websocket.set_tick(room, 1000), ok());
+    expect_eq(websocket.room_state(room), ok(new websocket.RoomState { members: [b.id], tick_ms: 1000, open: true }));
+    expect_eq(websocket.close_room(room), ok());
+    expect_eq(websocket.room_state(room), ok(new websocket.RoomState { members: new list[websocket.HeldId], tick_ms: 1000, open: false }));
+    expect_eq(websocket.join_room(room, a.id), err(websocket.RoomError.gone));
+}
+
+test "joining one room leaves the other" uses serve {
+    let x = websocket.scripted_held("x", ["lobby"]);
+    let a = websocket.scripted_room("a", [x.id]);
+    let b = websocket.scripted_room("b", new list[websocket.HeldId]);
+    expect_eq(websocket.join_room(b, x.id), ok());
+    expect_eq(websocket.room_state(a), ok(new websocket.RoomState { members: new list[websocket.HeldId], tick_ms: 0, open: true }));
+    expect_eq(websocket.held_state(x.id), ok(new websocket.HeldState { topics: ["lobby", "b"], closed: 0 }));
+}
+
+test "names and ticks outside the limits" uses serve {
+    let none = new list[websocket.HeldId];
+    expect_eq(websocket.open_room("", 0, none, 0), err(websocket.RoomError.invalid("a room's name is 1 to 200 bytes")));
+    expect_eq(websocket.open_room("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 0, none, 0), err(websocket.RoomError.invalid("a room's name is 1 to 200 bytes")));
+    expect_eq(websocket.open_room("a\nb", 0, none, 0), err(websocket.RoomError.invalid("a line break or NUL in a room's name")));
+    expect_eq(websocket.open_room("r", 0, none, 5), err(websocket.RoomError.invalid("a tick is 0 (none) or 10 to 3600000 ms")));
+    expect_eq(websocket.open_room("r", 0, none, 3600001), err(websocket.RoomError.invalid("a tick is 0 (none) or 10 to 3600000 ms")));
+    expect_eq(websocket.set_tick(new websocket.Room { name: "r" }, 9), err(websocket.RoomError.invalid("a tick is 0 (none) or 10 to 3600000 ms")));
+}

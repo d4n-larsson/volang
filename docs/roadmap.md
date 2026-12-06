@@ -76,6 +76,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [069](../specs/069-postgres-notifications/) | Postgres notifications: the `postgres` package's `wait_notification`, so a background function can relay what other instances publish | **Implemented** ([results](../specs/069-postgres-notifications/results.md)) |
 | [070](../specs/070-held-streams/) | Event streams the server holds (vo 0.11.0): `sse.subscribe` hands a stream to the server process, `publish` reaches every stream on a topic, a background function beside the workers | **Implemented** ([results](../specs/070-held-streams/results.md)) |
 | [071](../specs/071-held-websockets/) | WebSocket conversations the server holds (vo 0.14.0): `ws_hold`, one message function in the workers, topics as rooms, `send_to`, `publish_held`, `join_topic`; 4,096 per server instead of 63 | **Implemented** ([results](../specs/071-held-websockets/results.md)) |
+| [073](../specs/073-rooms-with-state/) | Rooms with state and a tick loop: `websocket.with_rooms`, `open_room`, `set_tick`; the server keeps each room's state between calls, one call at a time per room, ticks skipped not queued, closing calls at the stop | **Implemented** ([results](../specs/073-rooms-with-state/results.md)) |
 | [072](../specs/072-server-teardown/) | Cleanup when a server stops (vo 0.15.0): `http.with_teardown` runs each worker's teardown; held conversations get `Ending.stopping`; the background function is told (`http.stopping()`) and waited for; all within `--drain` | **Implemented** ([results](../specs/072-server-teardown/results.md)) |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
@@ -774,6 +775,22 @@ in their turn.
 - **Not done (on purpose):** state kept per room and a tick loop (rooms with game state: the next
   step), presence lists, publishing across hosts, UDP, binary encodings, compression.
 
+### 073: rooms with state and a tick loop (implemented)
+
+A room's state (a match's board, a lobby's seats) had to be read from the database and written back in
+a transaction on every message, and nothing happened in a room unless a message arrived.
+`websocket.with_rooms(on_message, on_room)` wraps the message function (no serve form duplicated): the
+server keeps each room's state as bytes, and hands one event at a time (a member's message, its end, a
+join, a leave, a tick, the room's closing) to `on_room` in a worker with the state; the state it returns
+is the room's next, a failed call leaves it as it was. Rooms are topics; `open_room`, `join_room`,
+`leave_room`, `set_tick`, `close_room` act on them from any handler. A tick due while a call runs is
+skipped and counted, not queued. States are at most 64 KiB, rooms at most 1,024 per server, so the
+collector's pauses stay small (the 2026-12-05 measurement); at a stop with a teardown each room gets its
+closing call. Each recorded room call carries its state, so a replay needs no room table.
+
+- **Not done (on purpose):** rooms across hosts or moving between instances, state over the limit (keep
+  it in the database), several room functions per server, binary encodings, UDP, a physics library.
+
 ### 072: teardown, cleanup when a server stops (implemented)
 
 A worker had a setup and no teardown: at the stop it exited after the drain, the background function
@@ -830,13 +847,11 @@ The open gaps, ordered by the question vo's target sets (decided 2026-11-23, spe
 an agent-written network service easier to write, review or operate?** Each becomes a spec when it is
 next; anything that reaches the outside world gets an effect, scopes, and record and replay.
 
-**Next (as of vo 0.15.0, 2026-12-06): rooms with state and a tick loop.** Specs 070 to 072 made a
-server hold thousands of streams and conversations and stop them in order; what a game, a live board or
-a collaborative editor still writes by hand is the state of a room and the time that passes in it.
+**Next: to be chosen** from the gaps below (spec 073, rooms with state and a tick loop, was the last
+one named; 2026-12-06).
 
 | Gap | What is missing | Notes |
 |---|---|---|
-| Rooms with state and a tick loop | a room's state lives in the program's database and changes only when a message arrives; nothing runs per room on a timer (a turn's clock, a game's step, a board's autosave) | spec 071's stated next step: a small state per room kept by the server, the program's function run for each room at a fixed rate and on each message, one at a time per room, recorded and replayed; the 2026-12-05 measurement says to keep such state small while the collector's pauses grow with live memory |
 | Shared request fields | the same `@header("X-Identity")` field is copied into each request record | record embedding or a shared field set; a language change, when a second use shows up |
 | Schema migrations | a database's tables change by hand | for `std.sqlite` and the `postgres` package alike |
 | Serving over HTTPS | `std.http.serve` answers plain HTTP only; a public server needs a proxy in front | spec 019 follow-up: certificate and key under the program's grants |

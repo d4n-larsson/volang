@@ -47,6 +47,7 @@ cases() {
     held) echo "held sse serve serve_concurrent serve_workers_steps doc" ;; # spec 070
     held_ws) echo "held_ws held websocket serve_workers_steps doc" ;; # spec 071
     teardown) echo "teardown held_ws serve_workers_steps doc" ;; # spec 072
+    rooms) echo "rooms held_ws serve_workers_steps doc" ;; # spec 073
     zones) echo "time sleep_steps run check effects replay cli doc" ;; # spec 048
     bytes) echo "bytes bytes_steps run doc" ;;
     float) echo "math json run text doc" ;;
@@ -105,6 +106,7 @@ scripts() { # one per line, with arguments
     held) printf '%s\n' doc_conformance.py std_names.py "held.py --quick" ;; # spec 070
     held_ws) printf '%s\n' doc_conformance.py std_names.py "held_ws.py --quick" ;; # spec 071
     teardown) printf '%s\n' doc_conformance.py std_names.py "teardown.py --quick" ;; # spec 072
+    rooms) printf '%s\n' doc_conformance.py std_names.py "rooms.py --quick" ;; # spec 073
     zones) printf '%s\n' ref_examples.py doc_conformance.py time_check.py zones.py ;; # spec 048
     bytes) echo doc_conformance.py ;;
     float) printf '%s\n' math_vectors.py json_corpus.py json_stream.py ref_examples.py doc_conformance.py ;;
@@ -156,6 +158,7 @@ area_of() {
     src/held.c|tests/held.py) echo held ;; # spec 070
     src/held_ws.c|tests/held_ws.py) echo held_ws ;; # spec 071
     tests/teardown.py) echo teardown ;; # spec 072
+    src/rooms.c|tests/rooms.py) echo rooms ;; # spec 073
     src/ws.c|std/sse.vo|std/websocket.vo|tests/events.py|tests/ws_peer.py) echo events ;; # spec 063
     std/decimal.vo|tests/decimals.py) echo decimal ;; # spec 044
     src/fs.c|src/process.c|std/fs.vo|std/process.vo|tests/stream.py) echo stream fs ;; # spec 040

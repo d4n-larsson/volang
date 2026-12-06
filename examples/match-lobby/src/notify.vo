@@ -1,0 +1,23 @@
+# Telling players: one by its conversation id, or everyone on a topic (a match's room). A player who left
+# meanwhile is no error.
+import std.websocket;
+
+# Sends line to the player whose conversation id is id.
+export fn tell(id: int, line: str) uses serve {
+    match websocket.send_to(new websocket.HeldId { value: id }, websocket.Message.text(line)) {
+        case ok() {
+        }
+        case err(_) {
+        }
+    }
+}
+
+# Publishes line to every player on topic.
+export fn announce(topic: str, line: str) uses serve {
+    match websocket.publish_held(topic, websocket.Message.text(line)) {
+        case ok(_) {
+        }
+        case err(_) {
+        }
+    }
+}

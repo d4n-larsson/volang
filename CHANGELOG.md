@@ -6,6 +6,16 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **What may stop or change a program written for 0.15.0**: nothing known.
+- std.websocket: rooms with state and a tick. `with_rooms(on_message, on_room)` wraps the message
+  function of `serve_held` and every form that takes one; `open_room(name, state, members, tick_ms)`,
+  `join_room`, `leave_room`, `set_tick`, `close_room` act on rooms, which are also topics. The server keeps
+  each room's state (any `S: json`) between calls and hands a room's events one at a time, in order, to
+  `on_room` (`RoomEvent`: `joined`, `message`, `left`, `gone`, `tick`, `closing`), which returns the next
+  state; a failed call leaves it as it was. Ticks due while a call runs are skipped and counted. At most
+  64 KiB per state and 1,024 rooms (`with_rooms_limited`); `room_failed`, `room_closed`, `http_rooms_open`;
+  closing calls at a stop with a teardown; `scripted_room`, `room_state`, `room_opened` for tests.
+
 ## 0.15.0
 
 - **What may stop or change a program written for 0.14.0**: a `match` on `websocket.Ending` that lists

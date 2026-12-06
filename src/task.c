@@ -339,6 +339,34 @@ void task_encode(SB *sb, long value, Type *t, Node *call)
     GC_UNROOT(2);
 }
 
+/* Spec 073 (research R4): __room_state(op, x), called in a generic frame whose first type argument S is a
+ * room's state type. 1: x (a value of S) as bytes, an 8-byte fingerprint of S's name, then its transfer
+ * form. 2: the value of S that bytes x hold; R0007 when they were made for another type. */
+long rt_room_state(long op, long x, Node *call)
+{
+    Vec *targs = ((Frame *)cur_frame)->targs;
+    if (!targs || !targs->n) rt_raise_c("R0007", "A room's state needs its type.", call);
+    Type *t = rt_concrete(targs->data[0].t);
+    Str *name = ty_name(t);
+    long fp = fnv_bytes((long)0xcbf29ce484222325UL, name->data, name->len);
+    if (op == 1) {
+        GC_ROOT(&x);
+        SB *sb = sb_new();
+        GC_ROOT(&sb);
+        sb_bytes(sb, (char *)&fp, 8);
+        task_encode(sb, x, t, call);
+        Str *r = sb_finish(sb);
+        GC_UNROOT(2);
+        return (long)r;
+    }
+    Str *b = (Str *)x;
+    long got = 0;
+    if (b->len >= 8) mem_copy((char *)&got, b->data, 8);
+    if (b->len < 8 || got != fp)
+        rt_raise("R0007", msg("This room's state was made for another type; the room function takes `$1`.", name, 0, 0), call);
+    return task_decode(b->data + 8, b->len - 8, t);
+}
+
 /* The value of type t that task_encode wrote at p. */
 long task_decode(char *p, long n, Type *t)
 {

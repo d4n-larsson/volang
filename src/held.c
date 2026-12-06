@@ -356,8 +356,8 @@ void held_close_all(char *why, int cleanup)
 {
     for (long i = 0; i < h_hi; i++) {
         if (h_kind[i] == 2) {
-            if (cleanup) hw_stop_ending(i);
-            else hw_stop(i);
+            if (cleanup && !hw_in_room[i]) hw_stop_ending(i);
+            else hw_stop(i); /* (spec 073: a room's members get no end call: the room's closing stands for them) */
         } else if (h_kind[i]) {
             held_drop(i, why);
         }

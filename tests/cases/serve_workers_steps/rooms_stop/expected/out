@@ -1,0 +1,15 @@
+$ request GET /open
+HTTP/1.1 200 OK
+Content-Length: 6
+
+opened
+--- end
+$ signal TERM
+closing with 2 joined
+bye
+bye
+stopped
+--- stderr
+--- exit 0
+$ no-children
+left-over processes: 0

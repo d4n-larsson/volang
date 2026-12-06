@@ -25,7 +25,8 @@ from events import VoServer, raw_get, case, lines  # noqa: E402
 
 QUICK = "--quick" in sys.argv
 SLOW = ev.SLOW * (10 if os.environ.get("VO_GC_STRESS") else 1)  # qemu, or the collector at every allocation
-ev.SLOW = SLOW
+import held_ws  # noqa: E402  its Client (it scales events.SLOW on import: set it back, once, for both)
+ev.SLOW = held_ws.SLOW = SLOW
 
 
 def start(d, src, extra=()):
@@ -362,7 +363,6 @@ def rooms_program(w=2, slow=0, teardown=True, max_held=0):
 
 
 def Client(port, path):
-    import held_ws
     return held_ws.Client(port, path)
 
 

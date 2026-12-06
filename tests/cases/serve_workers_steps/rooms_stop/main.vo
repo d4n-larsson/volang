@@ -1,0 +1,71 @@
+# A room with two held conversations as members (spec 073), and a stop with a teardown: the room gets
+# one closing call before the workers' teardowns; its members get no end calls of their own.
+import std.http;
+import std.websocket;
+
+fn setup() -> result[int] {
+    return ok(0);
+}
+
+fn teardown(n: int) -> result[void] uses console {
+    print("bye");
+    return ok();
+}
+
+fn handle(r: http.Request) -> http.Response uses serve {
+    if r.path == "/open" {
+        match websocket.open_room("r", 0, [new websocket.HeldId { value: 1 }, new websocket.HeldId { value: 2 }], 0) {
+            case ok(_) {
+                return new http.Response { status: 200, headers: new list[http.Header], body: "opened" };
+            }
+            case err(e) {
+                return new http.Response { status: 500, headers: new list[http.Header], body: websocket.room_error_text(e) };
+            }
+        }
+    }
+    let options = new websocket.HoldOptions { origins: new list[str], protocols: new list[str], max_message: 0, max_held: 0 };
+    return websocket.ws_hold(r, options, ["lobby"], "", new list[websocket.Message]);
+}
+
+fn on_message(n: int, c: websocket.HeldConversation, m: websocket.Incoming) -> result[void] uses console {
+    match m {
+        case ended(_) {
+            print("ended");
+        }
+        case text(_) {
+        }
+        case binary(_) {
+        }
+    }
+    return ok();
+}
+
+fn on_room(n: int, room: websocket.Room, joined: int, e: websocket.RoomEvent) -> result[int] uses console {
+    match e {
+        case joined(_) {
+            return ok(joined + 1);
+        }
+        case closing(_) {
+            print("closing with " + str(joined) + " joined");
+            return ok(joined);
+        }
+        case message(_) {
+            return ok(joined);
+        }
+        case left(_) {
+            return ok(joined);
+        }
+        case gone(_) {
+            return ok(joined);
+        }
+        case tick(_) {
+            return ok(joined);
+        }
+    }
+}
+
+fn main() -> result[void] uses console, serve("{vport}") {
+    try websocket.serve_held("{vport}", 2, http.with_teardown(setup, teardown), fn(n, r) => handle(r), websocket.with_rooms(on_message, on_room));
+    print("stopped");
+    return ok();
+}

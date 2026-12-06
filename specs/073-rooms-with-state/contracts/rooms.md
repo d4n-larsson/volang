@@ -48,18 +48,18 @@ export record RoomState {
 # The message function with rooms (in main, before the serve call): members' messages, their ends,
 # ticks, joins, leaves and closings go to on_room with the room's state, which returns the next one.
 # 64 KiB of state per room (its transfer form), 1,024 rooms.
-export fn with_rooms[S: json, C, H: effects](
+export fn with_rooms[S: json, C, H: effects, R: effects](
     on_message: fn(C, HeldConversation, Incoming) -> result[void] uses H,
-    on_room: fn(C, Room, S, RoomEvent) -> result[S] uses H
-) -> fn(C, HeldConversation, Incoming) -> result[void] uses H, serve
+    on_room: fn(C, Room, S, RoomEvent) -> result[S] uses R
+) -> fn(C, HeldConversation, Incoming) -> result[void] uses H uses serve, R
 
 # As with_rooms, with the limits: state_bytes 1,024 to 1,048,576; rooms 1 to 4,096.
-export fn with_rooms_limited[S: json, C, H: effects](
+export fn with_rooms_limited[S: json, C, H: effects, R: effects](
     on_message: fn(C, HeldConversation, Incoming) -> result[void] uses H,
-    on_room: fn(C, Room, S, RoomEvent) -> result[S] uses H,
+    on_room: fn(C, Room, S, RoomEvent) -> result[S] uses R,
     state_bytes: int,
     rooms: int
-) -> fn(C, HeldConversation, Incoming) -> result[void] uses H, serve
+) -> fn(C, HeldConversation, Incoming) -> result[void] uses H uses serve, R
 
 # Opens a room: its name (1 to 200 bytes, no CR, LF or NUL; unique among open rooms), its first state,
 # its members (each leaves any room it is in) and its tick (0: none; else 10 to 3,600,000 ms).

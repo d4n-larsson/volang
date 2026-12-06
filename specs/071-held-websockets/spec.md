@@ -421,7 +421,8 @@ These were decided without asking and are listed for review; the first five shap
   Workers are separate processes, so the function must exist in all of them from the start; a program
   with several kinds of conversation tells them apart by topic or identifying text. (The plan may find a
   per-route form that keeps this property; the user-facing promise is the same.)
-- **No state per room.** A topic carries messages, not data: the program keeps game state, scores and
+- **No state per room** (spec 073 adds rooms with state and a tick). A topic carries messages, not data:
+  the program keeps game state, scores and
   membership lists in its database or a later spec's rooms. This spec's rooms are topics, and a game
   that needs a tick or authoritative in-memory state waits for that spec (2026-12-05 measurement: such
   state should stay small or in SQLite while the collector pauses grow with live memory).

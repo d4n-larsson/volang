@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-06
 
-**Status**: Draft
+**Status**: Implemented (SC-004's pause bound not met; ARM64 and RISC-V not run)
 
 **Input**: User description: "Rooms with state and a tick loop. Today (vo 0.15.0) a server holds
 thousands of WebSocket conversations (spec 071) on topics, and each message goes to one message function
@@ -207,7 +207,8 @@ and exit status with the network off.
 - **A conversation joins a second room**: it leaves the first (a leave call there) before it joins the
   second; a conversation is in at most one room.
 - **The room function moves a member to another room**: a leave call in the first, a join call in the
-  second, in that order; the member's later messages go to the second.
+  second (the two rooms' calls run side by side, so which comes first is not fixed); the member's later
+  messages go to the second.
 - **A room is closed while calls wait**: waiting messages of its members go to the message function in
   their order; waiting ticks are dropped.
 - **A worker is lost during a room call**: the call counts as failed; the state stays as before; the room

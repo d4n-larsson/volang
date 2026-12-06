@@ -1154,13 +1154,13 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | Module | Contents |
 |---|---|
 | std.json | `Json` values: `parse_json`, `write_json`, `write_json_pretty`, field readers; `to_json(v)`, `from_json(j)` for any `T: json` |
-| std.time | calendar times in UTC and zones (`load_zone`, `in_zone`), ISO 8601 text, durations (ms), `sleep` (clock); `expiring(value, until)`: read only by `.value_at(now)` |
-| std.text | `replace`, `contains`, `pad_left`, `lines`, `char_count`, ... |
+| std.time | calendar times in UTC and zones (`load_zone`, `in_zone`), ISO 8601 text, durations (ms), `sleep` (clock); `expiring(value, until)`: read by `.value_at(now)` |
+| std.text | `replace`, `contains`, `pad_left`, `lines`, ... |
 | std.random | `unit`, `pick`, `shuffled` (random) |
 | std.http | clients `get`, `post`, `send`, `send_stream` (net); servers `serve`, `serve_workers`, `with_teardown`, `stopping` (serve); `*_bytes` forms |
-| std.collections | neighbors (an `Option`) and ranges of the ordered collections, set algebra, deque fronts, `_by(cmp)` orders |
+| std.collections | neighbors and ranges of the ordered collections, set algebra, deque fronts, `_by(cmp)` orders |
 | std.fs | `info`, `list_dir`, `walk`, `read_bytes`, `each_line` (file.read); `append_file`, `write_bytes`, `make_dir` (file.write); `delete`, `rename` (file.delete) |
-| std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms): a program run, no shell (process) |
+| std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms): no shell (process) |
 | std.bytes | text, ints, hex and base64 to and from `bytes`; `read_stdin`, `write_stdout` |
 | std.decimal | exact amounts: `parse_decimal`, arithmetic, `round_to`, `split_evenly` |
 | std.bits | `bit_and`, `shift_left`, `parse_hex`, ... on the 64-bit form of an `int` |
@@ -1175,9 +1175,9 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.log | JSON log records (`log`): `log_info(message, [field(name, v)])`, `log_warn`, `logged()` in tests; secret-like names redacted |
 | std.metrics | `counter`, `gauge`, `histogram`; `add_to`, `set_to`, `observe` (`log`); `metrics_text` |
 | std.security | access control for `std.web`: `policy(rules, ways, now)`, `rule(path, Access.signed_in)`, `secure`, ways `tokens`, `basic`, `browser(b)` (session cookie); `require_user` |
-| std.lists | `has_item`, `index_of`, `reversed`, `sort_by_desc`, `sum`, `group_by`, ... |
-| std.sse | event streams: `read_events` (net) calls `f` per event; `serve_events(r, options, f)` answers with one (serve), `subscribe(r, options, topics, first)` has the server hold it, `publish(topic, e)` reaches a topic's streams |
-| std.websocket | `ws_connect` (net), `ws_accept(r, options, f)` (serve); `send_text`, `receive_message`, `close_socket` on a `Socket[E]`; `ws_hold(r, options, topics, text, first)` has the server hold it, messages going to `serve_held`'s function; `send_to`, `publish_held`, `join_topic`, `close_held` by `HeldId` |
+| std.lists | `has_item`, `index_of`, `reversed`, `sum`, `group_by`, ... |
+| std.sse | event streams: `read_events` (net) calls `f` per event; `serve_events(r, options, f)` answers with one (serve), `subscribe(r, options, topics, first)`: the server holds it; `publish(topic, e)` reaches a topic's streams |
+| std.websocket | `ws_connect` (net), `ws_accept(r, options, f)` (serve); `send_text`, `receive_message`, `close_socket` on a `Socket[E]`; `ws_hold(r, options, topics, text, first)`: the server holds it, messages to `serve_held`'s function; `send_to`, `publish_held`, `join_topic`, `close_held` by `HeldId`; rooms (`with_rooms`, `open_room`, `set_tick`): state kept per room, a tick |
 | std.workers | processes beside the program: `start_worker(f)`, `tell`, `receive(w, Wait.forever)`, `receive_first`, `stop_worker`, `with_deadline(ms, f)`; inside: `next_message`, `emit` |
 
 - A library function's effects work like a builtin's: the caller declares them, with any scope (E0501 otherwise), and the call runs with the caller's grant, so `uses net("localhost")` limits `std.http.get` to that host at run time (R0010). Library functions are not listed in `vo.effects`.

@@ -1,0 +1,313 @@
+# A match: a room the server keeps (websocket.open_room), its state a Match. The room function takes one
+# event at a time: a move or a line said, a tick of the turn clock (a player who does not move for 30
+# seconds loses), a player who leaves; at the server's stop the match is saved as interrupted.
+import game;
+import notify;
+import std.sqlite;
+import std.websocket;
+import store;
+
+# A match being played: a room's state, kept by the server between moves.
+export record Match {
+    # The first player's id and name; the first player moves first.
+    a: int;
+    a_name: str;
+    # The second player's id and name.
+    b: int;
+    b_name: str;
+    # The stones left.
+    heap: int;
+    # Who is to move: 0 the first player, 1 the second.
+    turn: int;
+    # Ticks (seconds) since the last move.
+    idle: int;
+}
+
+# A move must come within this many ticks of a second.
+const turn_ticks = 30;
+
+fn close(room: websocket.Room) uses serve {
+    match websocket.close_room(room) {
+        case ok() {
+        }
+        case err(_) {
+        }
+    }
+}
+
+fn names(m: Match, who: int) -> list[str] {
+    # The mover's name and the other's.
+    if who == m.b {
+        return [m.b_name, m.a_name];
+    }
+    return [m.a_name, m.b_name];
+}
+
+fn move_in(room: websocket.Room, m: Match, from: websocket.HeldConversation, t: str) -> Match
+    uses serve {
+    let who = from.id.value;
+    if len(t) > 4 and slice(t, 0, 4) == "say " {
+        match websocket.publish_held_except(
+            room.name,
+            websocket.Message.text(from.text + ": " + slice(t, 4, len(t))),
+            from.id
+        ) {
+            case ok(_) {
+            }
+            case err(_) {
+            }
+        }
+        return m;
+    }
+    var player = 0;
+    if who == m.b {
+        set player = 1;
+    }
+    let n = names(m, who);
+    match game.taken(t) {
+        case ok(k) {
+            match game.take(m.heap, m.turn, player, k) {
+                case ok(mv) {
+                    match mv {
+                        case took(tk) {
+                            notify.announce(
+                                room.name,
+                                n[0] + " took " + str(k) + ": " + str(tk.heap) + " left, " + n[1] + " to move"
+                            );
+                            return new Match {
+                                a: m.a,
+                                a_name: m.a_name,
+                                b: m.b,
+                                b_name: m.b_name,
+                                heap: tk.heap,
+                                turn: tk.next,
+                                idle: 0
+                            };
+                        }
+                        case lost {
+                            notify.announce(
+                                room.name,
+                                n[0] + " took the last stone and lost: " + n[1] + " wins"
+                            );
+                            close(room);
+                            return m;
+                        }
+                    }
+                }
+                case err(why) {
+                    notify.tell(who, why);
+                    return m;
+                }
+            }
+        }
+        case err(why) {
+            notify.tell(who, why);
+            return m;
+        }
+    }
+}
+
+# The match after a tick and the ticks skipped before it: the time since the last move grows.
+fn ticked(m: Match, skipped: int) -> Match {
+    return new Match {
+        a: m.a,
+        a_name: m.a_name,
+        b: m.b,
+        b_name: m.b_name,
+        heap: m.heap,
+        turn: m.turn,
+        idle: m.idle + 1 + skipped
+    };
+}
+
+# What the players are told when the player to move waited too long.
+fn too_slow(m: Match) -> str {
+    if m.turn == 1 {
+        return m.b_name + " took too long: " + m.a_name + " wins";
+    }
+    return m.a_name + " took too long: " + m.b_name + " wins";
+}
+
+# The room function: one event of one match at a time, with the match's state. A move, a tick of the turn
+# clock, a player who leaves; at the server's stop, the match is saved as interrupted.
+export fn on_room[D: effects](
+    l: store.Lobby[uses D],
+    room: websocket.Room,
+    m: Match,
+    e: websocket.RoomEvent
+) -> result[Match] uses serve, D {
+    match e {
+        case message(said) {
+            match said.message {
+                case text(t) {
+                    return ok(move_in(room, m, said.from, t));
+                }
+                case binary(_) {
+                    notify.tell(said.from.id.value, "send text");
+                    return ok(m);
+                }
+            }
+        }
+        case tick(t) {
+            let next = ticked(m, t.skipped);
+            if next.idle >= turn_ticks {
+                notify.announce(room.name, too_slow(next));
+                close(room);
+            }
+            return ok(next);
+        }
+        case gone(g) {
+            notify.announce(room.name, g.who.text + " left: the match is over");
+            close(room);
+            return ok(m);
+        }
+        case closing(why) {
+            if why == websocket.RoomEnd.stopping {
+                try store.save_interrupted(l, room.name, m.a_name, m.b_name, m.heap);
+            }
+            return ok(m);
+        }
+        case joined(_) {
+            return ok(m);
+        }
+        case left(_) {
+            return ok(m);
+        }
+    }
+}
+
+fn memory() -> store.Lobby {
+    let db = sqlite.open_memory();
+    match store.prepare(db) {
+        case ok() {
+        }
+        case err(_) {
+        }
+    }
+    return new store.Lobby { db: db };
+}
+
+fn state(r: result[Match]) -> Match {
+    match r {
+        case ok(m) {
+            return m;
+        }
+        case err(_) {
+            return new Match { a: 0, a_name: "", b: 0, b_name: "", heap: -1, turn: 0, idle: 0 };
+        }
+    }
+}
+
+fn start_match() -> Match {
+    return new Match { a: 1, a_name: "ann", b: 2, b_name: "bo", heap: 21, turn: 0, idle: 0 };
+}
+
+fn interrupted_count(l: store.Lobby) -> int {
+    match sqlite.query(l.db, sqlite.sql("select room from interrupted_rooms"), []) {
+        case ok(rows) {
+            return len(rows);
+        }
+        case err(_) {
+            return -1;
+        }
+    }
+}
+
+test "a move changes the room's state; a move out of turn changes nothing" uses serve {
+    let l = memory();
+    let ann = websocket.scripted_held("ann", ["lobby"]);
+    let bo = websocket.scripted_held("bo", ["lobby"]);
+    let room = websocket.scripted_room("match:1-2", [ann.id, bo.id]);
+    let m1 = state(on_room(
+        l,
+        room,
+        start_match(),
+        websocket.RoomEvent.message { from: ann, message: websocket.Message.text("take 3") }
+    ));
+    expect(m1.heap == 18 and m1.turn == 1);
+    let m2 = state(on_room(
+        l,
+        room,
+        m1,
+        websocket.RoomEvent.message { from: ann, message: websocket.Message.text("take 1") }
+    ));
+    expect(m2 == m1);
+    expect(
+        websocket.held_published("match:1-2") == [websocket.Message.text("ann took 3: 18 left, bo to move")]
+    );
+    let sent = websocket.held_sent(ann.id);
+    expect(sent[len(sent) - 1] == websocket.Message.text("not your turn"));
+}
+
+test "whoever takes the last stone loses, and the room closes" uses serve {
+    let l = memory();
+    let ann = websocket.scripted_held("ann", ["lobby"]);
+    let bo = websocket.scripted_held("bo", ["lobby"]);
+    let room = websocket.scripted_room("match:1-2", [ann.id, bo.id]);
+    let near = new Match { a: 1, a_name: "ann", b: 2, b_name: "bo", heap: 1, turn: 1, idle: 0 };
+    expect(
+        on_room(l, room, near, websocket.RoomEvent.message { from: bo, message: websocket.Message.text("take 1") }) == ok(near)
+    );
+    let said = websocket.held_published("match:1-2");
+    expect(
+        said[len(said) - 1] == websocket.Message.text("bo took the last stone and lost: ann wins")
+    );
+    expect(
+        websocket.room_state(room) == ok(new websocket.RoomState {
+            members: new list[websocket.HeldId],
+            tick_ms: 0,
+            open: false
+        })
+    );
+}
+
+test "a player who waits 30 ticks loses" uses serve {
+    let l = memory();
+    let ann = websocket.scripted_held("ann", ["lobby"]);
+    let bo = websocket.scripted_held("bo", ["lobby"]);
+    let room = websocket.scripted_room("match:1-2", [ann.id, bo.id]);
+    let m = state(on_room(
+        l,
+        room,
+        start_match(),
+        websocket.RoomEvent.tick { at_ms: 0, skipped: 28 }
+    ));
+    expect(m.idle == 29);
+    expect(len(websocket.held_published("match:1-2")) == 0);
+    expect(
+        on_room(l, room, m, websocket.RoomEvent.tick { at_ms: 0, skipped: 0 }) == ok(new Match {
+            a: 1,
+            a_name: "ann",
+            b: 2,
+            b_name: "bo",
+            heap: 21,
+            turn: 0,
+            idle: 30
+        })
+    );
+    expect(
+        websocket.held_published("match:1-2") == [websocket.Message.text("ann took too long: bo wins")]
+    );
+}
+
+test "a player who leaves ends the match for the other" uses serve {
+    let l = memory();
+    let ann = websocket.scripted_held("ann", ["lobby"]);
+    let bo = websocket.scripted_held("bo", ["lobby"]);
+    let room = websocket.scripted_room("match:1-2", [ann.id, bo.id]);
+    expect(
+        on_room(l, room, start_match(), websocket.RoomEvent.gone { who: bo, why: websocket.Ending.client_gone }) == ok(start_match())
+    );
+    expect(
+        websocket.held_published("match:1-2") == [websocket.Message.text("bo left: the match is over")]
+    );
+}
+
+test "at the stop a match is saved as interrupted" uses serve {
+    let l = memory();
+    let room = websocket.scripted_room("match:1-2", new list[websocket.HeldId]);
+    expect(
+        on_room(l, room, start_match(), websocket.RoomEvent.closing(websocket.RoomEnd.stopping)) == ok(start_match())
+    );
+    expect(interrupted_count(l) == 1);
+}

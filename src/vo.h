@@ -457,7 +457,9 @@
 #define B_SERVE_HELD (125) /* spec 071: __serve_held(f): the next __serve_workers hands held conversations' messages to f */
 #define B_SERVE_TEARDOWN (126) /* spec 072: __serve_teardown(f): this process runs f when it ends in order */
 #define B_SERVE_STOPPING (127) /* spec 072: __serve_stopping(op) -> bool, serve: 0 asks whether the server stops; 1, 2 set a test's answer */
-#define B_LAST (127) /* the last builtin id with a btab entry */
+#define B_SERVE_ROOMS (128) /* spec 073: __serve_rooms(f, bytes, rooms): the next __serve_workers hands room calls to f */
+#define B_ROOM_STATE (129) /* spec 073: __room_state(op, x): a room state's transfer form (1 encode, 2 decode) */
+#define B_LAST (129) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -829,7 +831,8 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_SERVE_STOPPING (42) /* spec 072: what stopping() answered (value: "true" or "false") */
 #define EVK_TEARDOWN (43) /* starts a worker's teardown block (index: the worker) */
 #define EVK_TEARDOWN_END (44) /* ends it (value: "" when it returned ok, else its error) */
-#define EVK_LAST (44)
+#define EVK_ROOM_CALL (45) /* spec 073: starts a room call's block (value: the call's text, its state included) */
+#define EVK_LAST (45)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)
@@ -1842,6 +1845,8 @@ typedef struct StopCounts {
     int has_ends;       /* the server has a message function */
     long ends, ends_cut;
     char *background;   /* "returned", "failed", "ended"; 0 without a background function */
+    int has_rooms;      /* spec 073: the server has a room function */
+    long rooms, rooms_cut;
     long cleanup_ms;
 } StopCounts;
 extern void sv_stopped(long drained, long cut, StopCounts *c);
@@ -2819,6 +2824,8 @@ extern void rt_serve_background(void *f); /* spec 070: src/serve_workers.c */
 extern void rt_serve_held(void *f);       /* spec 071: src/serve_workers.c */
 extern void rt_serve_teardown(void *f);   /* spec 072: src/serve_workers.c */
 extern int rt_serve_stopping(long op);    /* spec 072: src/serve_workers.c */
+extern void rt_serve_rooms(void *f, long bytes, long rooms); /* spec 073: src/serve_workers.c */
+extern long rt_room_state(long op, long x, Node *call);       /* spec 073: src/task.c */
 /* spec 070: held event streams (src/held.c) */
 extern long held_count(void);
 extern long held_poll_fd(void);
@@ -2844,6 +2851,28 @@ extern void hw_stop(long i);
 extern int hw_hold(long fd, Str *spec, Str *first, long *id, char **why);
 extern long hw_ready_count(void);
 extern long hw_ready_oldest(long *stamp);
+extern long hw_in_room[HELD_MAX];    /* spec 073: a conversation's room (its row + 1), 0 none */
+extern void hw_mark_ready(long i);
+extern Str *hw_conv_text(long i);
+extern long hw_head_stamp(long i);
+extern int hw_topic(long i, Str *t, int add);
+extern int hw_topic_room(long i);
+extern void hw_unready(long i);
+/* spec 073: rooms (src/rooms.c) */
+extern void rm_set_limits(long bytes, long rooms);
+extern void rm_server_start(int has_fn);
+extern int rm_server_has_rooms(void);
+extern long rm_open_count(void);
+extern int rm_op(long op, Str *a, Str *b, long *count);
+extern void rm_tick_due(long now);
+extern long rm_next_deadline(void);
+extern long rm_ready_oldest(long *stamp);
+extern int rm_outstanding(void);
+extern Str *rm_take(long r, long *gen);
+extern int rm_answered(long r, long gen, int ok, Str *text);
+extern int rm_lost(long r, long gen, char *why);
+extern void rm_stop_closing(void);
+extern long rm_end_all(int cut);
 extern Str *hw_take(long i, int *end);
 extern void hw_delivered(long id, int end, int ok, Str *error);
 extern int hw_op(long op, Str *a, Str *b, long *count);

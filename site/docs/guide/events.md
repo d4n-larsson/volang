@@ -358,6 +358,110 @@ a client it has not heard from for 25 seconds, drops a client silent for 60 seco
 Use `ws_accept` when the handler drives the conversation itself (it relays another connection, or
 streams what it computes); use `ws_hold` when the work happens per message.
 
+## Rooms: state kept by the server, and a tick
+
+A match, a lobby or a shared board has state of its own that every message changes. Kept in the
+database, each message reads it and writes it back in a transaction. A room keeps it in the server
+instead: `with_rooms(on_message, on_room)` wraps the message function, and `on_room` gets each event of
+a room with the room's state and returns the next one. Calls for one room are made one at a time, in the
+order their events came; different rooms run side by side in the workers. A room is also a topic, so
+`publish_held(room.name, m)` reaches its members.
+
+```vo
+import std.websocket;
+
+# A heap of stones; each player takes 1 to 3 in turn; a player who waits 30 ticks (seconds) loses.
+record Match {
+    heap: int;
+    turn: int;
+    waited: int;
+}
+
+fn tell(room: websocket.Room, line: str) uses serve {
+    match websocket.publish_held(room.name, websocket.Message.text(line)) {
+        case ok(_) {
+        }
+        case err(_) {
+        }
+    }
+}
+
+# "take N" as N; 0 for anything else.
+fn taken(t: str) -> int {
+    if len(t) < 6 or slice(t, 0, 5) != "take " {
+        return 0;
+    }
+    match parse_int(slice(t, 5, len(t))) {
+        case ok(k) {
+            return k;
+        }
+        case err(_) {
+            return 0;
+        }
+    }
+}
+
+fn on_room(n: int, room: websocket.Room, m: Match, e: websocket.RoomEvent) -> result[Match] uses serve {
+    match e {
+        case message(said) {
+            match said.message {
+                case text(t) {
+                    let k = taken(t);
+                    if k < 1 or k > 3 or k > m.heap {
+                        return ok(m);
+                    }
+                    tell(room, said.from.text + " took " + str(k));
+                    return ok(new Match { heap: m.heap - k, turn: 1 - m.turn, waited: 0 });
+                }
+                case binary(_) {
+                    return ok(m);
+                }
+            }
+        }
+        case tick(t) {
+            if m.waited + 1 + t.skipped >= 30 {
+                tell(room, "too slow: the match is over");
+                try map_err(websocket.close_room(room), websocket.room_error_text);
+            }
+            return ok(new Match { heap: m.heap, turn: m.turn, waited: m.waited + 1 + t.skipped });
+        }
+        case gone(g) {
+            tell(room, g.who.text + " left");
+            return ok(m);
+        }
+        case joined(_) {
+            return ok(m);
+        }
+        case left(_) {
+            return ok(m);
+        }
+        case closing(_) {
+            return ok(m);
+        }
+    }
+}
+```
+
+The message function opens a room when it pairs two players, `open_room("match:" + str(id), new Match {
+heap: 21, turn: 0, waited: 0 }, [a, b], 1000)`, with a tick of 1,000 ms; `join_room`, `leave_room`,
+`set_tick` and `close_room` change it from any handler, the message function, the room function or the
+background function. A member's messages, its end (`gone`), its joining and leaving, the ticks and the
+room's last call (`closing`) all go to `on_room`; conversations in no room go to `on_message` as before.
+
+A tick comes about every period. One that comes due while a call of the room runs or another tick waits
+is skipped, not queued: the next tick says how many were skipped, so a game steps by elapsed time. A call
+that fails, or returns a state larger than the limit, leaves the state as it was and is logged
+(`room_failed`); each room is logged once when it ends (`room_closed`), and the gauge `http_rooms_open`
+counts them. In a server given a teardown ([Stopping](operating.md#cleaning-up)) each room gets its
+`closing` call when the server stops, so the program can save it.
+
+The state's type is one the program chooses, made of data (`S: json`: no functions), and one per
+server; kinds of room are cases of a variant. It is kept as bytes between calls, at most 64 KiB per room
+and 1,024 rooms (`with_rooms_limited` sets other limits), so the server stays small and its pauses
+short: keep large or lasting data (accounts, history, results) in the database, and save what must
+survive the process in the `closing` call. Tests call `on_room` with a state and an event, with rooms from
+`scripted_room`; `room_state` and `room_opened` read what the program did.
+
 ## How many conversations a server holds
 
 A conversation holds one of `serve_workers`' processes for as long as it lasts, where a request holds

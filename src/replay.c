@@ -42,7 +42,8 @@ static const char *const ev_names[] = {0,         "read_line", "read_all",    "r
                                        "serve_take", /* spec 063 */
                                        "serve_hold", "serve_publish", "background_output", /* spec 070 */
                                        "held_accept", "held_delivery", "held_op", /* spec 071 */
-                                       "serve_stopping", "teardown", "teardown_end"}; /* spec 072 */
+                                       "serve_stopping", "teardown", "teardown_end", /* spec 072 */
+                                       "room_call"}; /* spec 073 */
 static const char *const ev_results[] = {"ok", "err", "denied"};
 static Str *run_desc(Str *program, Str *joined, Str *dir);
 static Str *rt_id;     /* spec 054: the replayed test's FILE::NAME (0 outside tests) */
@@ -1338,7 +1339,7 @@ void rp_check_event(Event *e)
         if (e->result == EVR_ERR && !e->value.p) rp_bad();
         return;
     }
-    if (e->kind == EVK_SERVE_REQUEST || e->kind == EVK_SERVE_RESPONSE || e->kind == EVK_HELD_DELIVERY) { /* the bytes ("" for a stop) */
+    if (e->kind == EVK_SERVE_REQUEST || e->kind == EVK_SERVE_RESPONSE || e->kind == EVK_HELD_DELIVERY || e->kind == EVK_ROOM_CALL) { /* the bytes ("" for a stop) */
         if (rf_isint || !e->value.p) rp_bad();
         return;
     }

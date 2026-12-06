@@ -199,7 +199,10 @@ Each property is a claim the review must try to break; each break is a finding.
   client (and for all clients together a quarter of `--max-memory`), 1 MiB waiting to be sent before it is dropped, a ping after 25 seconds without a word from the
   client and a drop after 60 seconds of it. Its topics are the accepting handler's choice and its `HeldId` the
   program's to hand out: those are the only authorization of what a conversation receives and who may
-  move or close it. A failing message function closes only its own conversation (1011). Every frame and event is checked (masking, reserved bits,
+  move or close it. A failing message function closes only its own conversation (1011). A room's state
+  (spec 073) is the program's data kept by the server between calls, at most 64 KiB per room and 1,024
+  rooms unless the program sets other limits (1 MiB and 4,096 at most); a call that fails or returns more
+  leaves it as it was, and a room's name, like a topic, is the program's to hand out. Every frame and event is checked (masking, reserved bits,
   lengths, UTF-8, close codes, sizes up to the message limit, 1 MiB by default); a peer that breaks the
   protocol gets the matching close code and the program an error value. Not covered: compression
   (none is offered; it would let an attacker who controls part of a message guess a secret beside it),

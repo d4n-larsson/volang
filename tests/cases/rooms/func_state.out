@@ -1,0 +1,4 @@
+func_state.vo:17:13: error[E0328]: `Bad` cannot be converted to JSON: `on_done` is a function.
+  17 |     let f = websocket.with_rooms(on_message, on_room);
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+1 error, 0 warnings

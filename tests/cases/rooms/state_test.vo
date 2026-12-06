@@ -1,0 +1,91 @@
+import std.websocket;
+
+# A room function on a variant state, driven by a test with a scripted room: each call gets the state the
+# last one returned.
+variant Game {
+    waiting(list[int]);
+    playing {
+        heap: int;
+        idle: int;
+    }
+}
+
+fn on_room(n: int, room: websocket.Room, g: Game, e: websocket.RoomEvent) -> result[Game] uses serve {
+    match e {
+        case joined(c) {
+            match g {
+                case waiting(seats) {
+                    push(seats, c.id.value);
+                    if len(seats) == 2 {
+                        let _ = try map_err(websocket.publish_held(room.name, websocket.Message.text("start")), websocket.held_error_text);
+                        return ok(Game.playing { heap: 21, idle: 0 });
+                    }
+                    return ok(Game.waiting(seats));
+                }
+                case playing(_) {
+                    return ok(g);
+                }
+            }
+        }
+        case message(_) {
+            match g {
+                case playing(p) {
+                    return ok(Game.playing { heap: p.heap - 1, idle: 0 });
+                }
+                case waiting(_) {
+                    return err("not started");
+                }
+            }
+        }
+        case left(_) {
+            return ok(g);
+        }
+        case gone(_) {
+            return ok(Game.waiting(new list[int]));
+        }
+        case tick(t) {
+            match g {
+                case playing(p) {
+                    return ok(Game.playing { heap: p.heap, idle: p.idle + 1 + t.skipped });
+                }
+                case waiting(_) {
+                    return ok(g);
+                }
+            }
+        }
+        case closing(_) {
+            return ok(g);
+        }
+    }
+}
+
+fn next(r: result[Game]) -> Game {
+    match r {
+        case ok(g) {
+            return g;
+        }
+        case err(_) {
+            return Game.waiting([0 - 1]);
+        }
+    }
+}
+
+test "a scripted room's calls" uses serve {
+    let a = websocket.scripted_held("ann", ["lobby"]);
+    let b = websocket.scripted_held("bo", ["lobby"]);
+    let room = websocket.scripted_room("m1", [a.id, b.id]);
+    let s0 = Game.waiting(new list[int]);
+    let s1 = next(on_room(0, room, s0, websocket.RoomEvent.joined(a)));
+    let s2 = next(on_room(0, room, s1, websocket.RoomEvent.joined(b)));
+    expect_eq(s2, Game.playing { heap: 21, idle: 0 });
+    expect_eq(websocket.held_published("m1"), [websocket.Message.text("start")]);
+    expect_eq(websocket.held_sent(a.id), [websocket.Message.text("start")]);
+    let s3 = next(on_room(0, room, s2, websocket.RoomEvent.message { from: a, message: websocket.Message.text("take") }));
+    expect_eq(s3, Game.playing { heap: 20, idle: 0 });
+    let s4 = next(on_room(0, room, s3, websocket.RoomEvent.tick { at_ms: 50, skipped: 2 }));
+    expect_eq(s4, Game.playing { heap: 20, idle: 3 });
+    let s5 = next(on_room(0, room, s4, websocket.RoomEvent.gone { who: b, why: websocket.Ending.client_gone }));
+    expect_eq(s5, Game.waiting(new list[int]));
+    expect_eq(on_room(0, room, s5, websocket.RoomEvent.message { from: a, message: websocket.Message.text("take") }), err("not started"));
+    expect_eq(on_room(0, room, s5, websocket.RoomEvent.closing(websocket.RoomEnd.closed)), ok(s5));
+}

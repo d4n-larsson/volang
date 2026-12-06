@@ -688,6 +688,11 @@ void sv_stopped(long drained, long cut, StopCounts *c)
             sv_field(sb, "ends_cut_off", c->ends_cut);
             warn |= c->ends_cut != 0;
         }
+        if (c->has_rooms) { /* spec 073 */
+            sv_field(sb, "rooms", c->rooms);
+            sv_field(sb, "rooms_cut_off", c->rooms_cut);
+            warn |= c->rooms_cut != 0;
+        }
         if (c->background) {
             sb_cstr(sb, ",\"background\":\"");
             sb_cstr(sb, c->background);
@@ -1097,9 +1102,10 @@ static Variant *held_ws_op_now(long op, Str *a, Str *b, int testing);
 static Variant *held_ws_op(long op, Str *a, Str *b, int testing)
 {
     static const char *const names[] = {"hold", "send", "publish", "join", "leave", "close"};
-    if (testing || op > 10) return held_ws_op_now(op, a, b, testing);
+    static const char *const room_names[] = {"open", "join_room", "leave_room", "close_room", "tick"}; /* spec 073 */
+    if (testing || (op > 10 && op < 16) || op > 20) return held_ws_op_now(op, a, b, testing);
     long kind = op == 5 ? EVK_HELD_ACCEPT : EVK_HELD_OP;
-    Str *name = str_from_cstr(op == 5 ? "request" : (char *)names[op - 5]);
+    Str *name = str_from_cstr(op == 5 ? "request" : op >= 16 ? (char *)room_names[op - 16] : (char *)names[op - 5]);
     GC_ROOT(&name);
     Variant *r;
     if (rcd_mode == 2) {
@@ -1120,7 +1126,7 @@ static Variant *held_ws_op_now(long op, Str *a, Str *b, int testing)
         Str *r = held_ws_test_op(op, a, b, &bad);
         return make_result(bad, (long)r);
     }
-    if (sw_in_worker() && op <= 10) { /* a worker or the background process asks the server */
+    if (sw_in_worker() && (op <= 10 || (op >= 16 && op <= 20))) { /* a worker or the background process asks the server */
         if (op == 5) {
             char *why = 0;
             long id = 0;
@@ -1133,12 +1139,12 @@ static Variant *held_ws_op_now(long op, Str *a, Str *b, int testing)
     }
     if (op == 5) return make_result(1, (long)str_from_cstr("no connection"));
     if (op == 7) return make_result(0, (long)str_from_cstr("0"));
-    return make_result(0, (long)(op <= 10 ? str_from_cstr("gone") : str_new("", 0)));
+    return make_result(0, (long)(op <= 10 || (op >= 16 && op <= 20) ? str_from_cstr("gone") : str_new("", 0)));
 }
 
 Variant *rt_serve_hold(long op, Str *a, Str *b)
 {
-    if ((op >= 1 && op <= 2) || (op >= 5 && op <= 10)) sv_not_in_task();
+    if ((op >= 1 && op <= 2) || (op >= 5 && op <= 10) || (op >= 16 && op <= 20)) sv_not_in_task();
     GC_ROOT(&a);
     GC_ROOT(&b);
     Variant *r = 0;

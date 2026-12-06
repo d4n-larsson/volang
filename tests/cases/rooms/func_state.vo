@@ -1,0 +1,19 @@
+import std.websocket;
+
+# A room's state crosses between processes: one that holds a function is refused (E0328).
+record Bad {
+    on_done: fn(int) -> int;
+}
+
+fn on_message(n: int, c: websocket.HeldConversation, m: websocket.Incoming) -> result[void] {
+    return ok();
+}
+
+fn on_room(n: int, r: websocket.Room, s: Bad, e: websocket.RoomEvent) -> result[Bad] {
+    return ok(s);
+}
+
+fn main() uses serve {
+    let f = websocket.with_rooms(on_message, on_room);
+    let _ = f;
+}

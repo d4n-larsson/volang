@@ -11,6 +11,7 @@ static long hw_number(Str *s, long *at);
 static long hw_count(Str *topics);
 static int hw_has(Str *topics, char *t, long n);
 static long hw_close_code(Str *frame);
+static Str *hw_topics_with(Str *topics, Str *t, int add);
 
 #define MSG_DONTWAIT 0x40
 #define MSG_NOSIGNAL 0x4000
@@ -81,9 +82,11 @@ long hw_row(long id)
     return h_kind[i] == 2 && hw_gen[i] == (id - 1) / HELD_MAX && !hw_ended[i] ? i : -1;
 }
 
-static void hw_mark_ready(long i)
+long hw_in_room[HELD_MAX]; /* spec 073: the room it is a member of (its row + 1), 0 none: off the ready list */
+
+void hw_mark_ready(long i)
 {
-    if (hw_ready_at[i] || hw_busy[i] || hw_queued[i] == 0) return;
+    if (hw_ready_at[i] || hw_busy[i] || hw_queued[i] == 0 || hw_in_room[i]) return;
     hw_ready_at[i] = sv_stamp();
     hw_ready_n++;
 }
@@ -96,8 +99,10 @@ static void hw_queue_add(long i, char kind, char *p, long n)
         hw_queue[i] = sb;
         hw_qoff[i] = 0;
     }
+    long stamp = sv_stamp(); /* spec 073: a room takes its members' messages in arrival order */
     sb_byte(hw_queue[i], kind);
     sb_bytes(hw_queue[i], (char *)&n, 8);
+    sb_bytes(hw_queue[i], (char *)&stamp, 8);
     sb_bytes(hw_queue[i], p, n);
     hw_queued[i]++;
     hw_queue_bytes[i] += n;
@@ -159,6 +164,7 @@ static void hw_release(long i)
     hw_text[i] = hw_proto[i] = 0;
     hw_in[i] = hw_parts[i] = 0;
     hw_queue_clear(i);
+    hw_in_room[i] = 0;
     hw_gen[i]++;
     held_free_row(i);
 }
@@ -518,6 +524,7 @@ int hw_hold(long fd, Str *spec, Str *first, long *id, char **why)
         hw_heard[i] = sys_clock_ms();
         hw_pinged[i] = 0;
         hw_closing[i] = 0;
+        hw_in_room[i] = 0; /* spec 073 */
         hw_ended[i] = hw_end_done[i] = 0;
         hw_received[i] = 0;
         hw_sent[i] = count;
@@ -546,13 +553,72 @@ long hw_ready_oldest(long *stamp)
 
 /* The next delivery of row i for a worker (data-model.md "Delivery text"); the row is busy until
  * hw_delivered. *end: it is the end. */
+/* Spec 073: row i's conversation as a delivery text begins: id, text, topics, protocol (each a line). */
+static void hw_conv_into(SB *sb, long i)
+{
+    sb_str(sb, int_to_str(hw_id(i)));
+    sb_byte(sb, '\n');
+    sb_str(sb, int_to_str(hw_text[i] ? hw_text[i]->len : 0));
+    sb_byte(sb, '\n');
+    if (hw_text[i]) sb_str(sb, hw_text[i]);
+    sb_str(sb, int_to_str(hw_count(h_topics[i])));
+    sb_byte(sb, '\n');
+    if (h_topics[i]) sb_str(sb, h_topics[i]);
+    if (hw_proto[i]) sb_str(sb, hw_proto[i]);
+    sb_byte(sb, '\n');
+}
+
+Str *hw_conv_text(long i)
+{
+    SB *sb = sb_new();
+    GC_ROOT(&sb);
+    hw_conv_into(sb, i);
+    Str *r = sb_finish(sb);
+    GC_UNROOT(1);
+    return r;
+}
+
+/* Spec 073: the arrival stamp of row i's next message (or end) for its room; 0 when it has none or one is
+ * being handled. */
+long hw_head_stamp(long i)
+{
+    if (hw_busy[i] || !hw_queued[i] || !hw_queue[i]) return 0;
+    long st;
+    mem_copy((char *)&st, hw_queue[i]->ptr + hw_qoff[i] + 9, 8);
+    return st;
+}
+
+/* Spec 073: row i joins (add) or leaves topic t; 0 when it would have 17 (leaving a room's topic always
+ * works, even when it was the last). */
+int hw_topic(long i, Str *t, int add)
+{
+    if (h_kind[i] != 2) return 0;
+    Str *r = hw_topics_with(h_topics[i], t, add);
+    if (!r && add) return 0;
+    h_topics[i] = r ? r : str_new("", 0);
+    return 1;
+}
+
+/* Spec 073: whether row i may take one more topic. */
+int hw_topic_room(long i)
+{
+    return hw_count(h_topics[i]) < 16;
+}
+
+/* Spec 073: row i joins a room: off the ready list (its messages are the room's now). */
+void hw_unready(long i)
+{
+    if (hw_ready_at[i]) hw_ready_n--;
+    hw_ready_at[i] = 0;
+}
+
 Str *hw_take(long i, int *end)
 {
     SB *q = hw_queue[i];
     char kind = q->ptr[hw_qoff[i]];
     long n;
     mem_copy((char *)&n, q->ptr + hw_qoff[i] + 1, 8);
-    long from = hw_qoff[i] + 9;
+    long from = hw_qoff[i] + 17; /* (kind, length, stamp) */
     hw_qoff[i] = from + n;
     hw_queued[i]--;
     hw_queue_bytes[i] -= n;
@@ -564,16 +630,7 @@ Str *hw_take(long i, int *end)
     SB *sb = sb_new();
     GC_ROOT(&sb);
     GC_ROOT(&q);
-    sb_str(sb, int_to_str(hw_id(i)));
-    sb_byte(sb, '\n');
-    sb_str(sb, int_to_str(hw_text[i] ? hw_text[i]->len : 0));
-    sb_byte(sb, '\n');
-    if (hw_text[i]) sb_str(sb, hw_text[i]);
-    sb_str(sb, int_to_str(hw_count(h_topics[i])));
-    sb_byte(sb, '\n');
-    if (h_topics[i]) sb_str(sb, h_topics[i]);
-    if (hw_proto[i]) sb_str(sb, hw_proto[i]);
-    sb_byte(sb, '\n');
+    hw_conv_into(sb, i);
     sb_byte(sb, kind);
     sb_byte(sb, '\n');
     sb_bytes(sb, q->ptr + from, n);
@@ -648,14 +705,13 @@ static long hw_id_of(Str *a)
     return a->len ? hw_number(a, &at) : -1;
 }
 
-static Str *hw_topics_with(Str *topics, Str *t, int add);
-
 /* An operation a worker or the background process asks for (research R5): 6 send (a: the id, b: the
  * frame), 7 publish (a: the topic, b: "left-out id\n" and the frame; *count), 8 join and 9 leave (a: the
  * id, b: the topic), 10 close (a: the id, b: the close frame). The answer byte: 1 done, 2 no such id,
  * 5 a 17th topic. */
 int hw_op(long op, Str *a, Str *b, long *count)
 {
+    if (op >= 16) return rm_op(op, a, b, count); /* spec 073: rooms (src/rooms.c) */
     GC_ROOT(&a);
     GC_ROOT(&b);
     int what = 1;
@@ -770,11 +826,21 @@ static long ht_n;      /* conversations registered by this test; ids are 1 .. ht
 static SB *ht_accepted; /* per ws_hold: id, text length, text, topic count, topics, first length, first frames */
 static SB *ht_published; /* per publish: topic, frame length (each a line), frame */
 
+/* Spec 073 (research R11): the registry's rooms: by scripted_room and open_room under vo test. */
+#define HR_MAX 256    /* (hr_mem: 256 x 32 x 8 bytes, 64 KiB) */
+#define HR_MEMBERS 32
+static Str *hr_name[HR_MAX], *hr_state[HR_MAX]; /* (hr_state: open_room's first state, else 0) */
+static long hr_mem[HR_MAX][HR_MEMBERS], hr_nmem[HR_MAX], hr_tick[HR_MAX];
+static char hr_open[HR_MAX];
+static long hr_n;
+
 void held_ws_test_reset(void)
 {
     for (long i = 0; i < ht_n; i++) ht_text[i] = ht_topics[i] = 0, ht_sent[i] = 0, ht_closed[i] = 0;
     ht_n = 0;
     ht_accepted = ht_published = 0;
+    for (long r = 0; r < hr_n; r++) hr_name[r] = hr_state[r] = 0;
+    hr_n = 0;
 }
 
 static void ht_line(SB *sb, long n)
@@ -850,6 +916,141 @@ static long hw_close_code(Str *frame)
     long at = (frame->len >= 2 && (frame->data[1] & 127) < 126) ? 2 : 4;
     if (frame->len < at + 2) return 1005;
     return ((unsigned char)frame->data[at] << 8) | (unsigned char)frame->data[at + 1];
+}
+
+/* Spec 073: the open registry room named n, or -1. */
+static long hr_find(char *p, long n)
+{
+    for (long r = hr_n - 1; r >= 0; r--)
+        if (hr_open[r] && hr_name[r]->len == n && mem_eq(hr_name[r]->data, p, n)) return r;
+    return -1;
+}
+
+static void hr_member(long r, long id, int add);
+
+/* Registry conversation id leaves any open room but r (as the server's rm_add_member does). */
+static void hr_leave_others(long r, long id)
+{
+    for (long q = 0; q < hr_n; q++) {
+        if (q == r || !hr_open[q]) continue;
+        for (long k = 0; k < hr_nmem[q]; k++)
+            if (hr_mem[q][k] == id) {
+                hr_member(q, id, 0);
+                break;
+            }
+    }
+}
+
+/* Registry conversation id joins (add) or leaves room r: its topics follow. 0 when r is full. */
+static int hr_full;
+static void hr_member(long r, long id, int add)
+{
+    long k = 0;
+    while (k < hr_nmem[r] && hr_mem[r][k] != id) k++;
+    if (add && k == hr_nmem[r] && k >= HR_MEMBERS) {
+        hr_full = 1;
+        return;
+    }
+    if (add && k == hr_nmem[r]) {
+        hr_leave_others(r, id);
+        hr_mem[r][hr_nmem[r]++] = id;
+    }
+    if (!add && k < hr_nmem[r]) hr_mem[r][k] = hr_mem[r][--hr_nmem[r]];
+    if (id >= 1 && id <= ht_n) {
+        Str *t = hw_topics_with(ht_topics[id - 1], hr_name[r], add);
+        if (t || !add) ht_topics[id - 1] = t ? t : str_new("", 0);
+    }
+}
+
+static long hr_new(Str *name, long tick)
+{
+    if (hr_n >= HR_MAX) return -1;
+    long r = hr_n++;
+    hr_name[r] = name;
+    hr_state[r] = 0;
+    hr_nmem[r] = 0;
+    hr_tick[r] = tick;
+    hr_open[r] = 1;
+    return r;
+}
+
+/* Rooms' operations 16 to 25 under test (contracts/rooms.md): 16 open, 17 join, 18 leave, 19 close, 20 tick
+ * (the server's forms), 21 scripted_room (a: name; b: ids each a line), 22 room_state (a: name: "open\n
+ * tick\ncount\n" and the ids each a line; "" when none), 23 room_opened (the first states: count, then
+ * each "length\n" and its bytes). */
+static Str *hr_test_op(long op, Str *a, Str *b, int *bad)
+{
+    GC_ROOT(&a);
+    GC_ROOT(&b);
+    Str *r = 0;
+    GC_ROOT(&r);
+    long at = 0;
+    while (at < a->len && a->data[at] != '\n') at++;
+    long nlen = at, room = hr_find(a->data, nlen), bat = 0;
+    hr_full = 0;
+    if (op == 16 || op == 21) {
+        long tat = at + 1, tick = op == 16 ? hw_number(a, &tat) : 0;
+        long count = op == 16 ? hw_number(b, &bat) : -1;
+        if (room >= 0) {
+            r = str_from_cstr("taken");
+        } else {
+            Str *name = str_new(a->data, nlen);
+            long nr = hr_new(name, tick);
+            if (nr < 0) {
+                r = str_from_cstr("full");
+            } else {
+                for (long m = 0; count < 0 ? bat < b->len : m < count; m++) hr_member(nr, hw_number(b, &bat), 1);
+                if (op == 16) hr_state[nr] = str_new(b->data + bat, b->len - bat);
+                r = str_from_cstr("ok");
+            }
+        }
+    } else if (op >= 17 && op <= 20) {
+        if (room < 0) {
+            r = str_from_cstr("gone");
+        } else {
+            long x = hw_number(b, &bat);
+            if (op == 17 || op == 18) hr_member(room, x, op == 17);
+            if (op == 19) {
+                while (hr_nmem[room]) hr_member(room, hr_mem[room][0], 0);
+                hr_open[room] = 0;
+            }
+            if (op == 20) hr_tick[room] = x;
+            r = str_from_cstr("ok");
+        }
+    } else if (op == 22) {
+        long q = -1;
+        for (long k = hr_n - 1; k >= 0 && q < 0; k--)
+            if (hr_name[k]->len == nlen && mem_eq(hr_name[k]->data, a->data, nlen)) q = k;
+        SB *sb = sb_new();
+        GC_ROOT(&sb);
+        if (q >= 0) {
+            ht_line(sb, hr_open[q]);
+            ht_line(sb, hr_tick[q]);
+            ht_line(sb, hr_nmem[q]);
+            for (long k = 0; k < hr_nmem[q]; k++) ht_line(sb, hr_mem[q][k]);
+        }
+        r = sb_finish(sb);
+        GC_UNROOT(1);
+    } else if (op == 23) {
+        SB *sb = sb_new();
+        GC_ROOT(&sb);
+        long n = 0;
+        for (long k = 0; k < hr_n; k++) n += hr_state[k] != 0;
+        ht_line(sb, n);
+        for (long k = 0; k < hr_n; k++)
+            if (hr_state[k]) {
+                ht_line(sb, hr_state[k]->len);
+                sb_str(sb, hr_state[k]);
+            }
+        r = sb_finish(sb);
+        GC_UNROOT(1);
+    } else {
+        r = str_new("", 0);
+    }
+    *bad = hr_full;
+    if (hr_full) r = str_from_cstr("a test's room has at most 32 members");
+    GC_UNROOT(3);
+    return r;
 }
 
 /* __serve_hold ops 5 to 15 under test; *bad is set for an error value (its text the result). */
@@ -963,7 +1164,7 @@ Str *held_ws_test_op(long op, Str *a, Str *b, int *bad)
         GC_UNROOT(1);
         break;
     }
-    default: r = str_new("", 0);
+    default: r = op >= 16 ? hr_test_op(op, a, b, bad) : str_new("", 0);
     }
     GC_UNROOT(3);
     return r;

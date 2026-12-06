@@ -1,5 +1,6 @@
-# The lobby's storage: the waiting players, the open matches and the matches a stop interrupted, in SQLite
-# (data/lobby.db), shared by every worker; each worker opens it in its setup and closes it in its teardown.
+# The lobby's storage: the waiting players and the matches a stop interrupted, in SQLite (data/lobby.db),
+# shared by every worker; each worker opens it in its setup and closes it in its teardown. A match being
+# played is a room's state, kept by the server (lobby.vo).
 import std.sqlite;
 
 # Where the lobby is kept: the database in data/, read and written.
@@ -12,7 +13,7 @@ export record Lobby[D: effects] {
     db: sqlite.Database[uses D];
 }
 
-# The tables of waiting players, open matches and matches the server's stop interrupted (kept across runs).
+# The tables of waiting players and matches the server's stop interrupted (kept across runs).
 export fn prepare[D: effects](db: sqlite.Database[uses D]) -> result[void] uses D {
     let _ = try sqlite.exec(
         db,
@@ -24,14 +25,7 @@ export fn prepare[D: effects](db: sqlite.Database[uses D]) -> result[void] uses 
     let _ = try sqlite.exec(
         db,
         sqlite.sql(
-            "create table if not exists matches (id integer primary key, a integer not null, a_name text not null, b integer not null, b_name text not null, heap integer not null, turn integer not null)"
-        ),
-        []
-    );
-    let _ = try sqlite.exec(
-        db,
-        sqlite.sql(
-            "create table if not exists interrupted (id integer primary key, a_name text not null, b_name text not null, heap integer not null)"
+            "create table if not exists interrupted_rooms (room text primary key, a_name text not null, b_name text not null, heap integer not null)"
         ),
         []
     );
@@ -51,64 +45,35 @@ export fn close_lobby[D: effects](l: Lobby[uses D]) -> result[void] {
     return ok();
 }
 
-# Before serving: nobody waits and no match is open (conversation ids start again with each run).
+# Before serving: nobody waits (conversation ids start again with each run).
 export fn reset() -> result[void] uses Storage {
     let db = try sqlite.open(data_dir + "lobby.db");
     try prepare(db);
     let _ = try sqlite.exec(db, sqlite.sql("delete from waiting"), []);
-    let _ = try sqlite.exec(db, sqlite.sql("delete from matches"), []);
     sqlite.close(db);
     return ok();
 }
 
-# A match as it is kept, with the player whose turn it is (0: a, 1: b).
-export record Seat {
-    id: int;
-    a: int;
-    a_name: str;
-    b: int;
-    b_name: str;
-    heap: int;
-    turn: int;
-}
-
-# The open match of a player: none or one.
-export fn seat_of[D: effects](l: Lobby[uses D], player: int) -> result[list[Seat]] uses D {
-    let rows = try sqlite.query(
+# A match the server's stop interrupted, kept: its room, its players and the stones left.
+export fn save_interrupted[D: effects](
+    l: Lobby[uses D],
+    room: str,
+    a_name: str,
+    b_name: str,
+    heap: int
+) -> result[void] uses D {
+    let _ = try sqlite.exec(
         l.db,
-        sqlite.sql("select id, a, a_name, b, b_name, heap, turn from matches where a = ? or b = ?"),
-        [sqlite.Value.integer(player), sqlite.Value.integer(player)]
+        sqlite.sql(
+            "insert or ignore into interrupted_rooms (room, a_name, b_name, heap) values (?, ?, ?, ?)"
+        ),
+        [
+            sqlite.Value.text(room),
+            sqlite.Value.text(a_name),
+            sqlite.Value.text(b_name),
+            sqlite.Value.integer(heap)
+        ]
     );
-    let out = new list[Seat];
-    for row in rows {
-        push(out, try sqlite.row_as(row));
-    }
-    return ok(out);
-}
-
-# The server stops (the player's end is Ending.stopping): the player no longer waits, and a match being
-# played is kept as interrupted (the other player is stopping too: nobody is told).
-export fn interrupt[D: effects](l: Lobby[uses D], player: int) -> result[void] uses D {
-    let _ = try sqlite.exec(l.db, sqlite.sql("delete from waiting where player = ?"), [
-        sqlite.Value.integer(player)
-    ]);
-    for s in try seat_of(l, player) {
-        let _ = try sqlite.exec(
-            l.db,
-            sqlite.sql(
-                "insert or ignore into interrupted (id, a_name, b_name, heap) values (?, ?, ?, ?)"
-            ),
-            [
-                sqlite.Value.integer(s.id),
-                sqlite.Value.text(s.a_name),
-                sqlite.Value.text(s.b_name),
-                sqlite.Value.integer(s.heap)
-            ]
-        );
-        let _ = try sqlite.exec(l.db, sqlite.sql("delete from matches where id = ?"), [
-            sqlite.Value.integer(s.id)
-        ]);
-    }
     return ok();
 }
 

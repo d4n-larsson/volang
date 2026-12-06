@@ -2,8 +2,9 @@
 
 A lobby that pairs players into matches of a two-player game, with chat in each match. Players connect
 a WebSocket to `/play?name=NAME`, wait on the topic `lobby`, and send `play`; two waiting players are
-moved to a match of their own, where `take 1` to `take 3` take stones from a heap of 21 (whoever takes
-the last stone loses) and `say ...` talks to the other player. The conversations are the server's
+put in a match of their own, a room the server keeps, where `take 1` to `take 3` take stones from a heap
+of 21 (whoever takes the last stone loses; a player who does not move for 30 seconds loses too) and
+`say ...` talks to the other player. The conversations are the server's
 (`websocket.ws_hold`), so a waiting player holds no worker: one instance with four workers plays 500
 players at once.
 
@@ -35,29 +36,37 @@ with the name as its text: the handler returns at once.
 
 <!-- code: src/lobby.vo fn join_lobby -->
 
-`web.serve_app_held` gives every message of every conversation to one function, `on_message`, in a
-worker, one message of a conversation at a time. It answers with `send_to` (to one player),
-`publish_held` (to a match's topic) and moves players with `join_topic` and `leave_topic`; a player who
-leaves is its last call, `Incoming.ended`, and ends the match for the other. When the server stops, each
-player's end says `Ending.stopping`: the player no longer waits, and a match being played is moved to the
-table `interrupted` instead of being lost, so the next run starts with no one waiting and no match open.
-`main` wraps the setup with `http.with_teardown(open_lobby, close_lobby)`: that turns on these end calls
-at the stop, and each worker closes its database after them.
+`web.serve_app_held` gives every message of a player who is in no match to `on_message`, in a worker:
+`play` pairs two waiting players and opens a room for their match with `websocket.open_room`, its state
+a `Match` (the players, the heap, whose turn, the seconds since the last move) and a tick of a second.
 
 <!-- code: src/lobby.vo fn on_message -->
 
+From then on the players' messages, their leaving, the room's ticks and its end go to `on_room`
+(`websocket.with_rooms(on_message, on_room)` in `main`), one at a time, with the match's state; what it
+returns is the match's next state. A move publishes to the room (a room is a topic), a tick that finds
+30 seconds without a move ends the match, a player who leaves ends it for the other; each ending closes
+the room, and both players go back to `on_message`. When the server stops, the room's last call says so
+and the match is saved in the table `interrupted_rooms`. `main` wraps the setup with
+`http.with_teardown(open_lobby, close_lobby)`: that turns on the stop's calls, and each worker closes its
+database after them.
+
+<!-- code: src/matches.vo fn on_room -->
+
 ### Shared state
 
-The waiting players and the open matches are in SQLite (`data/lobby.db`, the module `store`), which
-every worker opens in its setup and closes in its teardown. Pairing, a move and a departure each run in one transaction (`sqlite.atomically`), so two
-workers handling two players at the same moment never pair one player twice. Conversation ids start
-again with each run of the server, so `main` empties the tables before it serves.
+The waiting players are in SQLite (`data/lobby.db`, the module `store`), which every worker opens in its
+setup and closes in its teardown; pairing runs in one transaction (`sqlite.atomically`), so two workers
+handling two players at the same moment never pair one player twice. A match being played is only its
+room's state: a move reads and writes no database. Conversation ids start again with each run of the
+server, so `main` empties the waiting table before it serves.
 
 ### Tested without a network
 
 The tests call `on_message` with conversations from `websocket.scripted_held` and a database in memory,
-and read what each player was sent (`held_sent`), what a match's topic got (`held_published`) and where
-a player is now (`held_state`).
+and `on_room` with a room from `websocket.scripted_room`, a state and an event (a move, a tick, a player
+leaving, the stop); they read what each player was sent (`held_sent`), what a match's room got
+(`held_published`), the rooms the program opened (`room_opened`) and a room's members (`room_state`).
 
 ### Effects
 

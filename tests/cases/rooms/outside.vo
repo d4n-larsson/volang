@@ -1,0 +1,7 @@
+import std.websocket;
+
+# Outside a running server and outside a test, rooms reach nothing.
+fn main() uses console, serve {
+    print(str(websocket.open_room("m", 0, new list[websocket.HeldId], 0) == err(websocket.RoomError.gone)));
+    print(str(websocket.close_room(new websocket.Room { name: "m" }) == err(websocket.RoomError.gone)));
+}

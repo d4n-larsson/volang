@@ -4,19 +4,23 @@
 #   vo test src/main.vo           the game and the lobby, with scripted conversations
 #   vo replay recordings/demo.jsonl     a saved session, offline (from the example's folder)
 import lobby;
+import matches;
 import std.http;
 import std.web;
+import std.websocket;
 import store;
 
 fn main() -> result[void] uses console, serve("8093"), store.Storage {
     try store.reset();
     print("the lobby on ws://localhost:8093/play?name=NAME (Ctrl-C stops)");
+    let messages: fn(store.Lobby[uses store.Storage], websocket.HeldConversation, websocket.Incoming) -> result[void] uses serve, store.Storage = lobby.on_message;
+    let rooms: fn(store.Lobby[uses store.Storage], websocket.Room, matches.Match, websocket.RoomEvent) -> result[matches.Match] uses serve, store.Storage = matches.on_room;
     try web.serve_app_held(
         "8093",
         4,
         http.with_teardown(store.open_lobby, store.close_lobby),
         lobby.lobby_app(),
-        lobby.on_message
+        websocket.with_rooms(messages, rooms)
     );
     print("stopped");
     return ok();

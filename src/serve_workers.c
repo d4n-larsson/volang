@@ -34,6 +34,8 @@ typedef struct Worker {
     long delivering; /* spec 071: the id of the held conversation whose message it handles, -1 */
     int deliver_end; /* that delivery is the conversation's end */
     int torn;        /* spec 072: its teardown's result came (TW_TEARDOWN) */
+    long rooming;    /* spec 073: the room whose call it runs (its row), -1 */
+    long room_gen;   /* that room's generation */
     SB *msgs, *obuf, *ebuf, *events; /* (globals are collector roots) */
 } Worker;
 
@@ -43,6 +45,7 @@ static long sw_n;
 static Closure *sw_setup, *sw_answer; /* the functions the workers call */
 static Closure *sw_back, *sw_back_next; /* spec 070: the background function of this server; of the next one */
 static Closure *sw_deliver, *sw_deliver_next; /* spec 071: the delivery closure of held conversations (fn(S, str) -> str) */
+static Closure *sw_rooms, *sw_rooms_next;     /* spec 073: the room closure (fn(S, str) -> str) */
 static long sw_bg_started, sw_bg_again; /* when its run began; when to start it again (0: it runs, or never) */
 static long sw_bg_pause;                /* the next pause, in seconds: 1, doubling to 30 */
 static Node *sw_call;
@@ -280,10 +283,13 @@ Str *sw_held_op(long op, Str *a, Str *b, int *bad)
     int what = sw_answer_byte();
     long n = 0;
     if (what && !read_full(sw_pair, (char *)&n, 8)) what = 0;
-    *bad = what == 5;
+    *bad = what == 5 || what >= 8;
     if (what == 5) return str_from_cstr("a conversation has 1 to 16 topics");
+    if (what == 8) return str_from_cstr("the state is larger than the limit"); /* spec 073: rooms */
+    if (what == 9) return str_from_cstr("a member is not a held conversation");
+    if (what == 10) return str_from_cstr("this server has no room function");
     if (op == 7) return int_to_str(what == 1 ? n : 0);
-    return str_from_cstr(what == 1 ? "ok" : "gone");
+    return str_from_cstr(what == 1 ? "ok" : what == 6 ? "taken" : what == 7 ? "full" : "gone");
 }
 
 static Str *sw_500(void)
@@ -443,6 +449,28 @@ static void worker_run(Worker *w, int *p, long listener, long parent)
             GC_UNROOT(3);
             continue;
         }
+        if (head[2] == 3) { /* spec 073 (research R8): a room call, through std.websocket's room closure */
+            if (rcd_mode == 1) {
+                rcd_event(EVK_ROOM_CALL, 0, -1, raw, 0);
+                rcd_task_end();
+            }
+            long rvals[2] = {sw_state, (long)raw};
+            Variant *rr = rt_serve_call_n(sw_rooms, rvals, 2, sw_call);
+            Str *out = rr->pay.s; /* the closure's answer: "1" and the next state, or "0" and the error */
+            GC_ROOT(&out);
+            int rok = rr->tag == 0 && out->len >= 1 && out->data[0] == '1';
+            Str *body = rr->tag ? out : str_new(out->len ? out->data + 1 : "", out->len ? out->len - 1 : 0);
+            GC_ROOT(&body);
+            if (rcd_mode == 1) rcd_event(EVK_SERVE_RESPONSE, 0, -1, body, 0);
+            worker_flush();
+            SB *rsb = sb_new();
+            GC_ROOT(&rsb);
+            sb_byte(rsb, (char)rok);
+            sb_bytes(rsb, body->data, body->len);
+            task_send(TW_RESPONSE, rsb->ptr, rsb->len);
+            GC_UNROOT(4);
+            continue;
+        }
         if (rcd_mode == 1) { /* the request's block starts (and is up before the handler runs) */
             rcd_event(EVK_SERVE_REQUEST, 0, -1, raw, 0);
             rcd_task_end();
@@ -565,6 +593,7 @@ static int sw_spawn(Worker *w, long listener)
     w->conn = -1;
     w->talking = w->held = 0;
     w->delivering = -1;
+    w->rooming = -1;
     if (!w->msgs) w->msgs = sb_new();
     if (!w->obuf) w->obuf = sb_new();
     if (!w->ebuf) w->ebuf = sb_new();
@@ -866,6 +895,13 @@ int sw_sleep_pair(void)
     return -2;
 }
 
+/* Spec 073: __serve_rooms(f, bytes, rooms): the next server hands room calls to f, with these limits. */
+void rt_serve_rooms(void *f, long bytes, long rooms)
+{
+    sw_rooms_next = f;
+    rm_set_limits(bytes, rooms);
+}
+
 /* __serve_held(f): the next server of this program hands held conversations' messages to f (spec 071). */
 void rt_serve_held(void *f)
 {
@@ -1029,7 +1065,7 @@ static int sw_messages(Worker *w, long index, Str **failure, long *status)
             break;
         }
         case TW_RESPONSE: {
-            sw_answered += w->delivering < 0; /* (requests: a delivery is not one, spec 072) */
+            sw_answered += w->delivering < 0 && w->rooming < 0; /* (requests: a delivery or a room call is not one, spec 072) */
             if (w->talking) {
                 w->talking = 0;
                 sw_gauge();
@@ -1038,7 +1074,11 @@ static int sw_messages(Worker *w, long index, Str **failure, long *status)
             Str *text = str_new(p + 1, len - 1);
             GC_ROOT(&text);
             if (rcd_mode == 1) sw_hold(w->number, w->events);
-            if (w->delivering >= 0) { /* spec 071: a delivery's answer: ok, or the failure's text */
+            if (w->rooming >= 0) { /* spec 073: a room call's answer: the next state, or the failure's text */
+                long room = w->rooming;
+                w->rooming = -1;
+                if (rm_answered(room, w->room_gen, p[0] != 0, text) && sw_stopping) sw_counts.rooms++;
+            } else if (w->delivering >= 0) { /* spec 071: a delivery's answer: ok, or the failure's text */
                 if (sw_stopping && w->deliver_end) sw_counts.ends++; /* spec 072 */
                 long id = w->delivering;
                 w->delivering = -1;
@@ -1072,6 +1112,18 @@ static Variant *sw_replay(void)
     if (!v->tag) {
         for (long number = 0; rp_skip_setups(); number++) {
             if (rp_next_kind() == EVK_TEARDOWN) break; /* spec 072: the stop's teardowns come last */
+            if (rp_next_kind() == EVK_ROOM_CALL) { /* spec 073 (R12): a room call, its state in its text */
+                Str *raw = rp_take(EVK_ROOM_CALL, 0)->value.s;
+                GC_ROOT(&raw);
+                if (!rp_block_ended()) {
+                    rt_request_seed(number);
+                    long rvals[2] = {v->pay.i, (long)raw};
+                    rt_serve_call_n(sw_rooms, rvals, 2, sw_call);
+                    rp_take(EVK_SERVE_RESPONSE, 0);
+                }
+                GC_UNROOT(1);
+                continue;
+            }
             if (rp_next_kind() == EVK_HELD_DELIVERY) { /* spec 071: a held conversation's message, in its turn */
                 Str *raw = rp_take(EVK_HELD_DELIVERY, 0)->value.s;
                 GC_ROOT(&raw);
@@ -1127,7 +1179,8 @@ static long sw_cut_busy(int which)
     long n = 0;
     for (long i = 0; i < sw_n; i++) {
         Worker *w = &sw[i];
-        if (w->state != W_BUSY || (which == 1 && w->delivering >= 0) || (which == 2 && w->delivering < 0)) continue;
+        int deliv = w->delivering >= 0 || w->rooming >= 0; /* (a room call counts as a delivery, spec 073) */
+        if (w->state != W_BUSY || (which == 1 && deliv) || (which == 2 && !deliv)) continue;
         int st;
         sys_kill(w->pid);
         sys_wait(w->pid, &st);
@@ -1136,7 +1189,11 @@ static long sw_cut_busy(int which)
                      "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n\"}\n";
         sb_cstr(w->events, line);
         if (rcd_mode == 1) sw_hold(w->number, w->events);
-        if (w->delivering >= 0) { /* spec 071 (FR-020): its conversation closes with 1011 */
+        if (w->rooming >= 0) { /* spec 073: a failed call (or, at the stop's window, left to rm_end_all) */
+            if (!which) rm_lost(w->rooming, w->room_gen, "the drain's limit ended the worker");
+            w->rooming = -1;
+            n--; /* (not a request cut off) */
+        } else if (w->delivering >= 0) { /* spec 071 (FR-020): its conversation closes with 1011 */
             if (!which) hw_delivered(w->delivering, w->deliver_end, 0, str_from_cstr("the drain's limit ended the worker"));
             w->delivering = -1;
         } else if (!w->held) sv_reply_to(w->conn, str_from_cstr("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
@@ -1168,6 +1225,9 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
     sw_back_next = 0;
     sw_deliver = sw_deliver_next;
     sw_deliver_next = 0;
+    sw_rooms = sw_rooms_next; /* spec 073 */
+    sw_rooms_next = 0;
+    rm_server_start(sw_rooms != 0);
     sw_bg->state = W_NONE;
     sw_bg->req = sw_bg->ctl = sw_bg->out = sw_bg->err = sw_bg->pair = -1;
     sw_bg_again = 0;
@@ -1205,11 +1265,29 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
             for (long i = 0; i < sw_n; i++) starting |= sw[i].state == W_STARTING;
         }
         long busy = 0;
+        if (sw_rooms) rm_tick_due(sys_clock_ms()); /* spec 073 (R6) */
         for (long i = 0; i < sw_n; i++) {
             Worker *w = &sw[i];
             if (w->state == W_READY && !starting) {
                 long hstamp = 0, row = hw_ready_count() ? hw_ready_oldest(&hstamp) : -1;
-                long rstamp = row >= 0 ? sv_oldest_seq() : 0;
+                long mstamp = 0, room = rm_ready_oldest(&mstamp); /* spec 073 */
+                long rstamp = row >= 0 || room >= 0 ? sv_oldest_seq() : 0;
+                if (room >= 0 && (!rstamp || mstamp < rstamp) && (row < 0 || mstamp < hstamp)) { /* spec 073 (R5): a room's event waited longest */
+                    long gen = 0;
+                    Str *d = rm_take(room, &gen);
+                    GC_ROOT(&d);
+                    long head[3] = {number, d->len, 3};
+                    w->rooming = room;
+                    w->room_gen = gen;
+                    w->number = number++;
+                    w->conn = -1;
+                    w->state = W_BUSY;
+                    write_all(w->req, (char *)head, sizeof head);
+                    write_all(w->req, d->data, d->len);
+                    GC_UNROOT(1);
+                    busy++;
+                    continue;
+                }
                 if (row >= 0 && (!rstamp || hstamp < rstamp)) { /* spec 071 (R4): a held conversation's message waited longer */
                     int end = 0;
                     w->delivering = hw_id(row);
@@ -1265,7 +1343,7 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
             long now = sys_clock_ms(), req_busy = 0, ends_busy = 0;
             for (long i = 0; i < sw_n; i++) {
                 if (sw[i].state != W_BUSY) continue;
-                if (sw[i].delivering >= 0) ends_busy++;
+                if (sw[i].delivering >= 0 || sw[i].rooming >= 0) ends_busy++;
                 else req_busy++;
             }
             if (phase == 0 && (now >= drain_end || (!req_busy && !sv_pending()))) {
@@ -1276,10 +1354,11 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
                 phase = 1;
                 cleanup_t0 = now;
             }
-            if (phase == 1 && (now >= ends_end || (!ends_busy && !hw_ready_count()))) {
-                if (ends_busy || hw_ready_count()) {
+            if (phase == 1 && (now >= ends_end || (!ends_busy && !hw_ready_count() && !rm_outstanding()))) {
+                if (ends_busy || hw_ready_count() || rm_outstanding()) {
                     sw_cut_busy(2);
                     sw_counts.ends_cut += hw_cut_ends();
+                    sw_counts.rooms_cut += rm_end_all(1); /* spec 073: rooms whose closing call was not made */
                 }
                 phase = 2;
                 for (long i = 0; i < sw_n; i++) {
@@ -1338,6 +1417,8 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
             fds[n++] = f[k];
         }
         if (sw_bg_again && !drain_end) sv_wake_at = sw_bg_again; /* (sv_round returns by then) */
+        long tick_at = sw_rooms ? rm_next_deadline() : 0; /* spec 073: the next tick ends the wait */
+        if (tick_at && (!sv_wake_at || tick_at < sv_wake_at)) sv_wake_at = tick_at;
         if (sv_round(listener, !stopping, ex, n)) {
             if (stopping) { /* a second signal: stop at once */
                 hard = 1;
@@ -1351,6 +1432,9 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
             sw_counts.cleanup = sw_cleanup;
             sw_counts.has_ends = sw_deliver != 0;
             sw_counts.background = !sw_cleanup || !sw_back ? 0 : sw_bg->state == W_NONE && sw_bg_failed ? "failed" : "returned";
+            sw_counts.has_rooms = sw_cleanup && sw_rooms != 0;
+            if (sw_cleanup) rm_stop_closing(); /* spec 073 (R9): each room's closing call; its members get none */
+            else rm_end_all(0);               /* (without a teardown rooms end with no call) */
             sw_wake_talking(); /* spec 063; spec 072: every worker */
             held_close_all("stopping", sw_cleanup); /* spec 070: held streams are not drained; spec 072: conversations get their end */
             if (!sw_cleanup) sw_bg_end(); /* nor is the background process waited for, without a teardown */
@@ -1419,7 +1503,10 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
                                  "Content-Length: 0\\r\\nConnection: close\\r\\n\\r\\n\"}\n";
                     sb_cstr(w->events, line);
                     if (rcd_mode == 1) sw_hold(w->number, w->events);
-                    if (w->delivering >= 0) { /* spec 071 (FR-020): its conversation closes with 1011 */
+                    if (w->rooming >= 0) { /* spec 073: its room's call failed; the room goes on */
+                        if (rm_lost(w->rooming, w->room_gen, "the worker ended") && sw_stopping) sw_counts.rooms++;
+                        w->rooming = -1;
+                    } else if (w->delivering >= 0) { /* spec 071 (FR-020): its conversation closes with 1011 */
                         hw_delivered(w->delivering, w->deliver_end, 0, str_from_cstr("the worker ended"));
                         w->delivering = -1;
                     } else if (!w->held) sv_reply_to(w->conn, sw_500());

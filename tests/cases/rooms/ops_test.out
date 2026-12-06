@@ -1,0 +1,5 @@
+PASS open_room registers the room and its first state (0ms)
+PASS join, leave, tick and close change the room (0ms)
+PASS joining one room leaves the other (0ms)
+PASS names and ticks outside the limits (0ms)
+4 passed, 0 failed
