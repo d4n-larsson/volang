@@ -6,6 +6,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+## 0.14.0
+
 - **What may stop or change a program written for 0.13.1**: nothing known.
 - std.websocket: conversations the server holds. `ws_hold(r, options, topics, text, first)` hands a
   request's WebSocket to the server process, which holds it without a worker; each message goes to the
