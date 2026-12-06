@@ -6,6 +6,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+## 0.15.0
+
 - **What may stop or change a program written for 0.14.0**: a `match` on `websocket.Ending` that lists
   every case needs one more arm, `case stopping`; `vo check` says so (E0401) with the fix that inserts it.
 - Cleanup when a server stops: `http.with_teardown(setup, teardown)` wraps the setup of `serve_workers`
