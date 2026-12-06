@@ -34,6 +34,8 @@ each line of `steps` runs there, in order:
   request-open NAME TEXT        (spec 016) sends TEXT like request-raw on a connection NAME that stays open,
                                 unread, until read-open NAME (or the end of the case)
   read-open NAME                reads connection NAME until the server closes it; the response goes to `out`
+  wait-open NAME                waits (up to 60 s) until the server has sent something on connection NAME,
+                                leaving it unread: a connection the server holds is held by then
   no-children                   (spec 016) `out` gets how many processes still run in the case's directory
                                 (left-over tasks), after up to 2 s for them to end
   request-many N METHOD PATH    sends N requests at once; `out` gets their bodies sorted (numbers by value)
@@ -219,6 +221,13 @@ def run_case(case):
                 s = socket.create_connection(("127.0.0.1", vport), timeout=60)
                 s.sendall(raw_bytes(line_sub.split(None, 2)[2]))
                 opened[words[1]] = s
+                continue
+            if words[0] == "wait-open":
+                s = opened[words[1]]
+                try:
+                    s.recv(1, socket.MSG_PEEK)  # (its timeout: 60 s, from request-open)
+                except OSError:
+                    pass
                 continue
             if words[0] == "read-open":
                 s = opened.pop(words[1])
