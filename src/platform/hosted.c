@@ -9,16 +9,27 @@ struct vo_rlimit {
 int getrlimit(int resource, struct vo_rlimit *rl);
 int setrlimit(int resource, const struct vo_rlimit *rl);
 int execv(const char *path, char *const argv[]);
-void __asan_handle_no_return(void);
+void __asan_unpoison_memory_region(void const volatile *addr, unsigned long size);
 void jmp_restore_raw(void *buf, long value) NORETURN;
 
 #define RLIMIT_STACK 3
 #define HOSTED_STACK (1UL << 30) /* instrumented frames are large: room for the R7 depths */
 
-/* ASan must forget the poisoned frames that the restore skips. */
+/* ASan must forget the poisoned frames that the restore skips: the stack from here up to the saved stack
+ * pointer (word 1 of the buffer, src/platform/x86_64.S). The compiler calls __asan_handle_no_return
+ * before every call of a noreturn function, which does it for the whole stack and, with more than 64
+ * MiB of it in use (the deep recursion cases), refuses with a warning on stderr. The restore is the
+ * only noreturn path that skips frames (the others end the process), so this build's own
+ * __asan_handle_no_return does nothing, and the restore unpoisons exactly what it skips. */
+void __asan_handle_no_return(void);
+void __asan_handle_no_return(void)
+{
+}
+
 void jmp_restore(void *buf, long value)
 {
-    __asan_handle_no_return();
+    unsigned long here = (unsigned long)__builtin_frame_address(0), to = ((unsigned long *)buf)[1];
+    if (to > here) __asan_unpoison_memory_region((void *)here, to - here);
     jmp_restore_raw(buf, value);
 }
 
