@@ -265,6 +265,10 @@ def group_limits(d):
     srv.p.send_signal(signal.SIGTERM)
     time.sleep(0.5 * SLOW)
     srv.p.send_signal(signal.SIGTERM)
+    try:  # (stop() would send a third signal, which kills a process whose stop already gave the mask back)
+        srv.p.wait(timeout=10 * SLOW)
+    except subprocess.TimeoutExpired:
+        pass
     code, out, err, _ = stop(srv)
     case("limits/a second signal ends the stop at once", time.time() - t < 3 * SLOW and code == 0, f"{time.time() - t:.2f} s, {code}")
 
