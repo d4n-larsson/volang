@@ -129,7 +129,7 @@ fn name(param: type, param: type) -> return_type uses effects requires cond ensu
 
 `uses ...` lists what the function may touch (see Effects); without it the function is pure. Omit `-> type` when the function returns nothing (`-> void` is not allowed). Parameters are read-only (`set` on one is E0208). Every path of a function with a return type must reach `return` (E0403). A function without one may use `return;`. No overloading, default arguments or variadic functions. Recursion works. Functions are values (see Functions as values).
 
-The program starts at `fn main()` or `fn main() -> result[void]` (see Results and errors).
+The program starts at `fn main()` or `fn main() -> result[void]`.
 
 ```vo
 fn clamp(x: int, low: int, high: int) -> int {
@@ -438,7 +438,7 @@ Precedence, from tightest to loosest:
 | Level | Operators | Notes |
 |---|---|---|
 | 1 | `f(...)`, `x.field`, `xs[i]`, `(e)` | call, field, index, grouping |
-| 2 | `-x`, `try e` | unary minus; `try` (see Results and errors) |
+| 2 | `-x`, `try e` | unary minus; `try` |
 | 3 | `*` `/` `%` | left to right |
 | 4 | `+` `-` | left to right; `+` also joins two `str` |
 | 5 | `==` `!=` `<` `<=` `>` `>=` | at most one per expression: no chaining |
@@ -860,7 +860,7 @@ fn main() uses console {
 
 ## Builtins
 
-`T` is any type, `K` a key type, `C` is `int`, `float` or `str`. Builtins are called like functions: `len(xs)`, never `xs.len()`.
+`T` is any type, `K` a key type, `C` is `int`, `float` or `str`.
 
 | Builtin | Signature | Notes |
 |---|---|---|
@@ -1292,7 +1292,7 @@ renamed area to rect_area: 2 changes in 1 file (dry run, nothing written)
 
 - `vo run --trace FILE` (and `vo test`) writes JSON lines: `call` (function, call site, depth, `args` by name) and `return` (value) for every vo function, `error` when a runtime error ends it, `test` before each test, `task` (`index`) before each task's records, and `end` (`records`, `omitted`, `status`). Values are shortened to 200 bytes. After `--trace-limit N` records (default 100000) the rest are only counted.
 - A runtime error lists, under each frame, its parameters and the locals declared before the failing statement: `i: int = 3` (in JSON, `locals` of each `trace` entry). Timeouts show no values: they depend on the machine's speed.
-- `vo run --record FILE` saves everything the program receives: arguments, stdin, environment variables, file reads, results of file writes, HTTP responses and requests, the clock, the seed and the bytes of `random_bytes`. `vo replay FILE` runs the current program on that, reading and writing nothing outside: the same program gives the same output and exit status (unless it timed out). A changed program runs with a note; one asking for a different input (another file, variable or HTTP request: host, port, method or path) stops with R0014. A server gets the recorded requests again, opens no port, and each changed response is a note. A recording holds the file contents and variables the program read.
+- `vo run --record FILE` saves everything the program receives: arguments, stdin, environment variables, file reads, results of file writes, HTTP responses and requests, the clock, the seed and the bytes of `random_bytes`. `vo replay FILE` runs the current program on that, reading and writing nothing outside: the same program gives the same output and exit status (unless it timed out). A changed program runs with a note; one asking for a different input (another file, variable or HTTP request: host, port, method or path) stops with R0014. A server gets the recorded requests again, opens no port, and each changed response is a note.
 - `vo test --record DIR` records each test that receives anything from outside into `DIR/FILE/NAME.jsonl` (`FILE` without `.vo`; also the bodies and headers it sends); `vo test --replay DIR` runs each test on its file, offline. A test asking for an input its recording lacks is that test's R0014. `Authorization`, `Cookie` and `Set-Cookie` values, and headers, query parameters and variables named by `--redact`, are recorded as `[redacted]`.
 
 ```vo
