@@ -28,3 +28,8 @@ function with its whole function type.
    expected type on, as it does for such calls written alone.
 3. **Given** any other first argument (`ok(1)`, a variable, a call that fixes its own types), **When**
    `map_err` is checked, **Then** nothing changes.
+4. **Given** `map_err(map_err(f(...), g), h)`, **When** it is checked, **Then** the hint passes through
+   both (`tests/cases/lambda_types/through_map`).
+5. **Given** `map(xs, fn(x) => f(...))` or `concurrent_map` where the resulting list's type is expected,
+   **When** it is checked, **Then** the function's body is checked against the element type, so `f(...)`
+   gets it (`tests/cases/lambda_types/through_map`).

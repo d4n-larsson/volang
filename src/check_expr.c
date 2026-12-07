@@ -329,7 +329,7 @@ Type *check_builtin(Node *call, long id, Type *expected)
     if (id == B_RUN || id == B_RUN_BYTES || id == B_PROC_START) fx_builtin_run(call); /* spec 057: by directory */
     fx_builtin_literal(call, id); /* spec 013 (L1) */
     if (id == B_MAP_ERR) return check_map_err(call, map_err_hint(call, expected)); /* spec 032; spec 078 */
-    if ((id >= B_SORT_BY && id <= B_ALL) || id == B_CMAP) return check_hof(call, id); /* sort_by, map, filter, fold, any, all, concurrent_map */
+    if ((id >= B_SORT_BY && id <= B_ALL) || id == B_CMAP) return check_hof(call, id, expected); /* sort_by, map, filter, fold, any, all, concurrent_map */
     if (id >= B_EXPECT && id <= B_EXPECT_EQ && !ck_in_test)          /* expect / expect_eq only in tests */
         ck_err1("E0410", call, "`$1` can only be used inside a `test` block.", call->a.n->a.s);
     if (id >= B_EXPECT && id <= B_EXPECT_EQ && ck_in_test) { /* spec 018: W0602 counts checks; W0603 */
@@ -1132,7 +1132,7 @@ static int map_err_arg(Node *e)
         !e->b.v || e->b.v->n != 2)
         return 0;
     Node *a = vec_get(e->b.v, 0);
-    return needs_expected(a) || lambda_arg(a);
+    return needs_expected(a) || lambda_arg(a) || map_err_arg(a); /* (also map_err(map_err(...), g)) */
 }
 
 /* Spec 078: what map_err's first argument is checked against: the expected result's value type with an

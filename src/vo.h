@@ -1651,7 +1651,7 @@ extern Type *check_call_value(Node *node, Type *expected);
 extern int is_ordered_type(Type *t, Node *at);
 extern int ck_type_arg;
 extern Type *check_method_form(Node *node, Type *expected);
-extern Type *check_hof(Node *call, long id);
+extern Type *check_hof(Node *call, long id, Type *expected);
 
 /* src/check_generic.c */
 extern void tparams_push(Vec *tparams, Node *owner);

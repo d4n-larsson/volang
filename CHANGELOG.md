@@ -25,8 +25,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - std.sqlite: WAL mode, `pragma journal_mode = wal`: readers do not wait for a writer, also in other
   processes; PATH-wal and PATH-shm are beside the database, in its scope. A read-only connection to a WAL
   database needs `file.write` too (spec 079).
-- Checker: an expected type passes through `map_err` and `try map_err(...)` to a generic call that needs
-  it, so `push(pool, try map_err(workers.start_worker(fn(link) { ... }), text))` checks (spec 078).
+- Checker: an expected type passes through `map_err` (also nested), `try map_err(...)` and the function of
+  `map` and `concurrent_map` to a generic call that needs it, so `push(pool, try map_err(workers.start_worker(
+  fn(link) { ... }), text))` and `map(xs, fn(i) => workers.start_worker(fn(link) { ... }))` check (spec 078).
 
 ## 0.16.1
 

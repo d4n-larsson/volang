@@ -1,0 +1,63 @@
+# Expected types also reach a call that needs them inside map_err inside map_err, and the body of
+# map's function when map's list is expected (spec 078): the workers' In and Out come from the
+# declared result types.
+import std.workers;
+
+fn doubling(link: workers.Link[int, int]) {
+    match workers.next_message(link, workers.Wait.forever) {
+        case ok(n) {
+            match workers.emit(link, n * 2) {
+                case ok() {
+                }
+                case err(_) {
+                }
+            }
+        }
+        case err(_) {
+        }
+    }
+}
+
+fn nested() -> result[workers.Worker[int, int]] {
+    return map_err(map_err(workers.start_worker(fn(link) {
+        doubling(link);
+    }), workers.worker_error_text), fn(e) => "starting a worker: " + e);
+}
+
+fn several() -> list[result[workers.Worker[int, int], workers.WorkerError]] {
+    return map([1, 2], fn(i) => workers.start_worker(fn(link) {
+        doubling(link);
+    }));
+}
+
+fn ask(r: result[workers.Worker[int, int], workers.WorkerError], n: int) -> str {
+    match r {
+        case ok(w) {
+            match workers.tell(w, n) {
+                case ok() {
+                }
+                case err(e) {
+                    return workers.worker_error_text(e);
+                }
+            }
+            match workers.receive(w, workers.Wait.forever) {
+                case ok(v) {
+                    return str(v);
+                }
+                case err(e) {
+                    return workers.worker_error_text(e);
+                }
+            }
+        }
+        case err(e) {
+            return workers.worker_error_text(e);
+        }
+    }
+}
+
+fn main() -> result[void] uses console {
+    let a = try nested();
+    let ws = several();
+    print(ask(ok(a), 5) + " " + ask(ws[0], 6) + " " + ask(ws[1], 7));
+    return ok();
+}

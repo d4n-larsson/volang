@@ -494,7 +494,7 @@ Type *check_map_err(Node *call, Type *hint)
     return ty_result_e(rt->a.t, ret);
 }
 
-Type *check_hof(Node *call, long id)
+Type *check_hof(Node *call, long id, Type *expected)
 {
     Type *bool_or_bad = (id == B_ANY || id == B_ALL) ? t_bool : t_error; /* when the call is wrong */
     if (!check_argc(call, id == B_FOLD || id == B_CMAP ? 3 : 2)) return bool_or_bad;
@@ -519,6 +519,8 @@ Type *check_hof(Node *call, long id)
     if (acc) vec_push(params, acc);
     vec_push(params, elem);
     Type *fret = id == B_FOLD ? acc : id == B_FILTER || id == B_ANY || id == B_ALL ? t_bool : t_collect;
+    if ((id == B_MAP || id == B_CMAP) && ty_is(expected, TY_LIST) && !ty_bad(expected->a.t) && expected->a.t != t_void)
+        fret = expected->a.t; /* spec 078: `map` whose list is expected: the function's result is its element */
     Type *ft = check_fn_arg(call, fi, params, fret); /* the function (spec 059: R3) */
     if (ty_bad(ft)) return bool_or_bad;
     Type *ret = ft->kind == TY_FUNC ? ft->b.t : t_error; /* the return type it must have */
