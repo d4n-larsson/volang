@@ -8,7 +8,7 @@
 vo_data_begin:
 
     .text
-# void _start(void) sesi: allow clobbers_callee_saved
+# void _start(void)
 # The process entry has no caller whose s registers it could clobber. sys_start maps the native
 # stack and returns its top; vo_main's status goes to vo_exit.
     .globl _start
@@ -134,9 +134,9 @@ jmp_save:
     li a0, 0
     ret
 
-# void jmp_restore(void *buf, long value) sesi: allow clobbers_callee_saved, not_restored
+# void jmp_restore(void *buf, long value)
 # Reloads ra, sp and the callee-saved registers from jmp_save's buffer on purpose: that is the
-# whole point (sesi-linter-issues.md #5).
+# whole point.
     .globl jmp_restore
 jmp_restore:
     ld t0, 112(a0)

@@ -107,7 +107,7 @@ Every command takes `--json`. Exit statuses are stable: 0 success, 1 failed test
 ```sh
 make test     # the quality gate: golden cases, determinism, fuzzing, fixes, catalog, reference,
               # formatter corpus, migration, effects-record change sets, scope fuzzing
-make lint     # strict-warning C for all three architectures, SESI over riscv64.S, platform file sizes
+make lint     # strict-warning C for all three architectures, platform file sizes
 make gate     # lint, test, the UB-trap and collector stress suites, 2,000 programs against the
               # last assembly release, and the speed check
 make instrumented   # the suite under ASan and UBSan (x86-64)
@@ -124,8 +124,6 @@ Conventions are in `.specify/memory/constitution.md`:
 - Every error code has a catalog entry and a golden case.
 - Every reference example, and every example on the documentation site, is executed by the test suite.
 - The reference stays under 15,000 tokens.
-
-Known false positives and negatives of the assembly linter (SESI, for `src/platform/riscv64.S`) are tracked in `sesi-linter-issues.md`.
 
 ## Benchmarks
 

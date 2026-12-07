@@ -184,7 +184,7 @@ area_of() {
     src/packages.c|src/sha256.c|src/fetch.c|src/inflate.c|src/untar.c|tests/package_fetch.py|src/gitfetch.c|src/sha1.c|src/pkgselect.c|tests/git_server.py|tests/package_git.py|tests/package_graphs.py) echo packages ;;
     src/doc.c|docs/*|site/*|tools/site.py|tools/embed.py) echo docs ;;
     tests/cases/*) rel=${1#tests/cases/}; d=${rel%%/*}; echo "dir:$d" ;;
-    specs/*|README.md|.specify/*|sesi-linter-issues.md|examples/*|bench*/*|.claude/*) echo "" ;;
+    specs/*|README.md|.specify/*|examples/*|bench*/*|.claude/*) echo "" ;;
     *) echo all ;;
     esac
 }

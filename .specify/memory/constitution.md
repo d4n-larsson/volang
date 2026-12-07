@@ -1,21 +1,21 @@
 <!--
 Sync Impact Report
-- Version change: 1.5.0 → 1.6.0
-- Bump rationale: MINOR. A new principle, VI (Backend Network Services), states the product's target
-  and adds one question to every plan's Constitution Check. No principle or rule is removed or
-  redefined; the target was decided with the user on 2026-11-23 and first applied in spec 053
-  (HTML rendering removed from the core).
+- Version change: 1.6.0 → 1.7.0
+- Bump rationale: MINOR. The SESI assembly lint is no longer a quality gate: since spec 008 the
+  toolchain is C, and the only assembly left is the per-platform layer, under 300 lines each and
+  covered by the suite on every platform. Decided with the user on 2026-12-07. No principle is
+  removed; the prototype-comment and size rules for assembly stay.
 - Modified principles: none
-- Added principles: VI. Backend Network Services
-- Modified sections: none
+- Added principles: none
+- Modified sections: Technical Constraints (assembly), Development Workflow (when a change is
+  complete)
 - Removed sections: none
-- Templates reviewed (read-only, not modified): plan-template.md (its Constitution Check is filled
-  from this file's principles, so new plans list VI), spec-template.md, tasks-template.md; all
-  compatible.
-- Follow-up TODOs: none. Plans in progress: none (specs 049 to 053 are implemented; 053 already
-  follows VI). The README and docs/roadmap.md state the same target.
-- Earlier amendments: 1.4.1 → 1.5.0 (public-domain vendored code), 1.4.0 → 1.4.1 (pinning to a
-  commit when no releases exist), 1.3.0 → 1.4.0 (rules for vendored third-party code).
+- Templates reviewed (read-only, not modified): plan-template.md, spec-template.md,
+  tasks-template.md; none names SESI.
+- Follow-up TODOs: none. Plans in progress: none.
+- Earlier amendments: 1.5.0 → 1.6.0 (VI, backend network services), 1.4.1 → 1.5.0 (public-domain
+  vendored code), 1.4.0 → 1.4.1 (pinning to a commit when no releases exist), 1.3.0 → 1.4.0 (rules
+  for vendored third-party code).
 -->
 
 # vo-lang Constitution
@@ -125,9 +125,7 @@ agents and reviewers what vo is for. Decided 2026-11-23 (spec 053).
 - Hand-written assembly is permitted only in (a) the per-platform layer (system calls, register
   and stack access for the collector, non-local exits), at most 300 lines per platform, and
   (b) toolchain files not yet ported from assembly to C. Every assembly function MUST begin with
-  a C prototype comment followed by its global label, and MUST pass the SESI lint for its
-  architecture where a SESI pack exists (riscv64 today). A report may be left in place only when
-  it is shown to be a false positive, and the reason MUST be recorded in the change.
+  a C prototype comment followed by its global label.
 - C code MUST NOT rely on undefined behavior, or on implementation-defined behavior that differs
   between supported platforms. Arithmetic whose result the language defines (overflow, division
   by zero, the minimum integer divided by -1) MUST be computed with explicit checks, never left
@@ -138,7 +136,7 @@ agents and reviewers what vo is for. Decided 2026-11-23 (spec 053).
 - Every C source MUST compile with zero warnings under the project's strict warning set, with
   warnings treated as errors. An instrumented build (memory-error and undefined-behavior
   detection) MUST exist, and the full test suite MUST pass under it with no reports. These are
-  the per-edit checks for C code, as the SESI lint is for assembly.
+  the per-edit checks for C code.
 - While toolchain code is still being ported from assembly and no native build exists, the
   instrumented build is the build that traps on undefined behavior and out-of-bounds array
   access, run together with the collector stress build (which poisons reclaimed memory).
@@ -171,8 +169,7 @@ agents and reviewers what vo is for. Decided 2026-11-23 (spec 053).
 - Features follow the Spec Kit flow: specify → (clarify) → plan → tasks → implement. A plan
   MUST pass the Constitution Check before tasks are generated.
 - A change is complete only when `make test` passes (golden cases, reference examples, catalog
-  coverage), the fuzzer and determinism checks pass, and no SESI lint report on assembly is left
-  unexplained. A change to C code is complete only when it also builds with zero warnings and the
+  coverage) and the fuzzer and determinism checks pass. A change to C code is complete only when it also builds with zero warnings and the
   full suite passes under the instrumented build.
 - A change to the grammar, CLI, output schema, or error catalog MUST be reviewed against
   Principles I, II, and V. Any increase in the size of the language reference MUST be stated
@@ -194,4 +191,4 @@ other document, this constitution wins until it is amended.
 - **Compliance**: Every `/speckit-plan` runs the Constitution Check gate, and every change is
   reviewed against the quality gates above before it is considered complete.
 
-**Version**: 1.6.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-11-23
+**Version**: 1.7.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-07

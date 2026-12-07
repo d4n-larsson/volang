@@ -1,6 +1,5 @@
 #!/bin/sh
-# Per-edit check for C sources (spec 008 FR-012, constitution 1.4.0): a Claude Code PostToolUse hook
-# beside the SESI hook. Reads the hook's JSON on stdin; when the edited file is src/*.c or src/vo.h,
+# Per-edit check for C sources (spec 008 FR-012, constitution 1.4.0): a Claude Code PostToolUse hook. Reads the hook's JSON on stdin; when the edited file is src/*.c or src/vo.h,
 # compiles it (every C file, for the header) with the toolchain's flags and strict warnings, and
 # reports problems with exit status 2 (shown to the editor). Other files pass through.
 root=$(cd "$(dirname "$0")/.." && pwd)

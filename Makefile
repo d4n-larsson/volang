@@ -1,4 +1,3 @@
-SESI    := /home/dan/dev/priv/sesi/scripts/sesi
 # Spec 008 T052 (contracts/build.md): ARCH defaults to the host, whose build is build/vo; another
 # architecture is cross-compiled into build-<arch>/vo and runs under qemu (bin/vo).
 HOST    := $(shell uname -m)
@@ -45,7 +44,7 @@ else ifdef UBTRAP
 BUILD := build-ubtrap$(SUFFIX)
 CFLAGS += -fsanitize=undefined,bounds -fsanitize-trap=all
 endif
-# Spec 008: the toolchain is C plus one platform file (research R5), the only assembly, linted by SESI.
+# Spec 008: the toolchain is C plus one platform file (research R5), the only assembly.
 C_SRCS   := $(wildcard src/*.c)
 PLATFORM := src/platform/$(ARCH).S
 HEADERS  := src/vo.h src/platform/$(ARCH).h Makefile
@@ -168,15 +167,10 @@ check-tools:
 	  if [ $$missing = 1 ]; then echo "install: sudo apt install gcc binutils-riscv64-linux-gnu gcc-riscv64-linux-gnu gcc-aarch64-linux-gnu qemu-user python3"; exit 1; fi; \
 	  echo "check-tools: all present"
 
-# Spec 008 T065 (FR-005, FR-012, SC-008): the strict-warning C build for every architecture; SESI over
-# the RISC-V platform file (the only pack; deliberate breaks marked `sesi: allow` on their prototype
-# line, sesi-linter-issues.md #5, are listed as suppressed and do not count); no assembly outside
-# src/platform/, and at most 300 lines per platform file. SESI is not in this repository: where it
-# is not installed (CI), `make lint SESI_SKIP=1` runs everything else and says so.
+# Spec 008 T065 (FR-005, FR-012, SC-008): the strict-warning C build for every architecture; no
+# assembly outside src/platform/, and at most 300 lines per platform file.
 lint:
-	@fail=0; if [ -n "$(SESI_SKIP)" ]; then echo "lint: SESI skipped (SESI_SKIP is set)"; else \
-	  out=$$($(SESI) lint src/platform/riscv64.S . </dev/null 2>&1 | grep -v 'suppressed by sesi: allow'); \
-	  if [ -n "$$out" ]; then echo "$$out"; fail=1; fi; fi; \
+	@fail=0; \
 	  for a in x86_64 aarch64 riscv64; do $(MAKE) -s --no-print-directory ARCH=$$a lint-c || fail=1; done; \
 	  stray=$$(git ls-files -co --exclude-standard -- '*.s' '*.S' | grep -v '^src/platform/'); \
 	  if [ -n "$$stray" ]; then echo "lint: assembly outside src/platform/: $$stray"; fail=1; fi; \
@@ -184,7 +178,7 @@ lint:
 	    if [ $$n -gt 300 ]; then echo "lint: $$f has $$n lines (at most 300)"; fail=1; fi; done; \
 	  tools/vendor_core_math.sh --verify >/dev/null || fail=1; \
 	  tools/vendor_sqlite.sh --verify >/dev/null || fail=1; \
-	  if [ $$fail = 0 ]; then echo "lint: clean (C for x86_64, aarch64 and riscv64; SESI; platform files; vendored CORE-MATH and SQLite)"; fi; \
+	  if [ $$fail = 0 ]; then echo "lint: clean (C for x86_64, aarch64 and riscv64; platform files; vendored CORE-MATH and SQLite)"; fi; \
 	  exit $$fail
 # Spec 019 (FR-012, FR-013, research R11): the vendored cryptography's self-tests and known-answer
 # vectors, built from the same sources and configuration as vo for each platform (a static test
