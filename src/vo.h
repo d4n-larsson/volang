@@ -2514,7 +2514,7 @@ extern void rt_denied(long bit, Str *target);
 /* src/rt_func.c */
 extern List *hof_map(List *list, void *fn, Node *call);
 extern Variant *hof_map_err(Variant *r, void *fn, Node *call);
-extern Type *check_map_err(Node *call);
+extern Type *check_map_err(Node *call, Type *hint);
 extern List *hof_filter(List *list, void *fn, Node *call);
 extern long hof_fold(List *list, long init, void *fn, Node *call);
 extern int hof_any(List *list, void *fn, Node *call, int all);

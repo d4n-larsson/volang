@@ -1,0 +1,68 @@
+# An anonymous function's parameter types come from where the call's result goes, also through
+# map_err (spec 078): `try map_err(start_worker(fn(link) {...}), text)` in a typed binding, as a list
+# element (push) or as a function's result finds In and Out as `start_worker(fn(link) {...})` alone does.
+import std.workers;
+
+fn doubling(link: workers.Link[int, int]) {
+    match workers.next_message(link, workers.Wait.forever) {
+        case ok(n) {
+            match workers.emit(link, n * 2) {
+                case ok() {
+                }
+                case err(_) {
+                }
+            }
+        }
+        case err(_) {
+        }
+    }
+}
+
+fn started() -> result[workers.Worker[int, int]] {
+    let w: workers.Worker[int, int] = try map_err(workers.start_worker(fn(link) {
+        doubling(link);
+    }), workers.worker_error_text);
+    return ok(w);
+}
+
+fn pool() -> result[list[workers.Worker[int, int]]] {
+    let ws = new list[workers.Worker[int, int]];
+    for _ in 0..2 {
+        push(ws, try map_err(workers.start_worker(fn(link) {
+            doubling(link);
+        }), workers.worker_error_text));
+    }
+    return ok(ws);
+}
+
+fn direct() -> result[workers.Worker[int, int]] {
+    return map_err(workers.start_worker(fn(link) {
+        doubling(link);
+    }), workers.worker_error_text);
+}
+
+fn ask(w: workers.Worker[int, int], n: int) -> str {
+    match workers.tell(w, n) {
+        case ok() {
+        }
+        case err(e) {
+            return workers.worker_error_text(e);
+        }
+    }
+    match workers.receive(w, workers.Wait.forever) {
+        case ok(v) {
+            return str(v);
+        }
+        case err(e) {
+            return workers.worker_error_text(e);
+        }
+    }
+}
+
+fn main() -> result[void] uses console {
+    let a = try started();
+    let ws = try pool();
+    let d = try direct();
+    print(ask(a, 1) + " " + ask(ws[0], 2) + " " + ask(ws[1], 3) + " " + ask(d, 4));
+    return ok();
+}

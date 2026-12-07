@@ -461,11 +461,12 @@ static Type *check_fn_arg(Node *call, long i, Vec *params, Type *ret)
 /* sort_by, map, filter, fold, any, all: a list, (fold: a start value,) and a function of its
  * elements; concurrent_map (spec 016): a list, the limit and a function. The function's effects
  * become the caller's. */
-/* Spec 032: map_err(r: result[T, E1], f: fn(E1) -> E2) -> result[T, E2]; f's effects are the caller's. */
-Type *check_map_err(Node *call)
+/* Spec 032: map_err(r: result[T, E1], f: fn(E1) -> E2) -> result[T, E2]; f's effects are the caller's.
+ * Spec 078: hint, when not 0, is what r is checked against (check_expr.c's map_err_hint). */
+Type *check_map_err(Node *call, Type *hint)
 {
     if (!check_argc(call, 2)) return t_error;
-    Type *rt = check_arg(call, 0, 0);
+    Type *rt = hint ? check_expr(call->b.v->data[0].n, hint) : check_arg(call, 0, 0);
     if (ty_bad(rt)) return t_error;
     if (rt->kind != TY_RESULT) {
         ck_err1("E0301", call->b.v->data[0].n, "Expected a `result`, found `$1`.", ty_name(rt));

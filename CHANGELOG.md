@@ -22,6 +22,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - std.sqlite: a statement waiting for a locked database retries after 1, 2, 4 and 8 ms, then every
   10 ms (it was every 10 ms), up to 5 s; `pragma busy_timeout = MS` sets that limit for the connection
   (0 to 600000, else E0323), and a wait never passes `--timeout` (R0009) (spec 077).
+- Checker: an expected type passes through `map_err` and `try map_err(...)` to a generic call that needs
+  it, so `push(pool, try map_err(workers.start_worker(fn(link) { ... }), text))` checks (spec 078).
 
 ## 0.16.1
 

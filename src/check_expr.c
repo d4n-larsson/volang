@@ -316,6 +316,8 @@ static void raw_string_check(Node *n)
     diag_add_fix(d, (int)n->file, n->start, n->end, sb_finish(sb));
 }
 
+static Type *map_err_hint(Node *call, Type *expected);
+
 Type *check_builtin(Node *call, long id, Type *expected)
 {
     call->d.i = id;
@@ -326,7 +328,7 @@ Type *check_builtin(Node *call, long id, Type *expected)
     if (id == B_TCP) fx_builtin_tcp(call); /* spec 039: by operation */
     if (id == B_RUN || id == B_RUN_BYTES || id == B_PROC_START) fx_builtin_run(call); /* spec 057: by directory */
     fx_builtin_literal(call, id); /* spec 013 (L1) */
-    if (id == B_MAP_ERR) return check_map_err(call); /* spec 032 */
+    if (id == B_MAP_ERR) return check_map_err(call, map_err_hint(call, expected)); /* spec 032; spec 078 */
     if ((id >= B_SORT_BY && id <= B_ALL) || id == B_CMAP) return check_hof(call, id); /* sort_by, map, filter, fold, any, all, concurrent_map */
     if (id >= B_EXPECT && id <= B_EXPECT_EQ && !ck_in_test)          /* expect / expect_eq only in tests */
         ck_err1("E0410", call, "`$1` can only be used inside a `test` block.", call->a.n->a.s);
@@ -1122,6 +1124,25 @@ static int lambda_arg(Node *e)
     return 0;
 }
 
+/* Spec 078: map_err(f(...), g) whose first argument takes its type from where the result is used (a generic
+ * call that needs it, or one with an untyped anonymous function): the expected type passes through map_err. */
+static int map_err_arg(Node *e)
+{
+    if (e->kind != N_CALL || !e->a.n || !e->a.n->a.s || !str_eq_cstr(e->a.n->a.s, "map_err") || scope_find(e->a.n->a.s) ||
+        !e->b.v || e->b.v->n != 2)
+        return 0;
+    Node *a = vec_get(e->b.v, 0);
+    return needs_expected(a) || lambda_arg(a);
+}
+
+/* Spec 078: what map_err's first argument is checked against: the expected result's value type with an
+ * error type still open (an error type fits anything in inference), when that argument needs it; or 0. */
+static Type *map_err_hint(Node *call, Type *expected)
+{
+    if (!map_err_arg(call) || !ty_is(expected, TY_RESULT) || ty_bad(expected->a.t)) return 0;
+    return ty_result_e(expected->a.t, t_error);
+}
+
 Type *check_try(Node *node, Type *expected)
 {
     int open = ck_ret == t_collect; /* an anonymous function whose return type comes from its body (`map`'s):
@@ -1130,7 +1151,9 @@ Type *check_try(Node *node, Type *expected)
     if (!open && !ty_is(ck_ret, TY_RESULT))
         ck_err("E0406", node, str_from_cstr("`try` can only be used in a function that returns a `result`."));
     /* spec 029: `let s: Settings = try load_settings(...)`: the call's result type comes from where it is used */
-    Type *want = expected && !ty_bad(expected) && (needs_expected(node->a.n) || lambda_arg(node->a.n)) ? ty_result(expected) : 0;
+    Type *want = expected && !ty_bad(expected) && (needs_expected(node->a.n) || lambda_arg(node->a.n) || map_err_arg(node->a.n))
+                     ? ty_result(expected)
+                     : 0;
     Node *saved = ck_result_ctx; /* spec 056: `try first_key(m)` reads the call as a result */
     ck_result_ctx = node->a.n;
     Type *t = check_expr(node->a.n, want);

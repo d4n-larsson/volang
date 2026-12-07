@@ -1,0 +1,6 @@
+# Results: expected types through map_err
+
+- `tests/cases/lambda_types/through_map_err`: three forms check and run (`2 4 6 8`); before, 15 errors
+  (E0343, E0310, E0301, E0501).
+- The golden areas that check calls and inference (lambda_types, typed_errors, generic, check, func,
+  workers, json_derive, web, sqlite: 276 cases) pass unchanged.

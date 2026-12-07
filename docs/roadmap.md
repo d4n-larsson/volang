@@ -81,6 +81,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [075](../specs/075-background-workers/) | Workers in a server's background function: `start_worker` there, the workers end with it | **Implemented** |
 | [076](../specs/076-option-json-null/) | `Option` is JSON's nullable value: `none` is `null`, `some(v)` is v, both ways | **Implemented** |
 | [077](../specs/077-busy-limit/) | Waiting for a locked SQLite database: shorter steps, `pragma busy_timeout` sets vo's limit, always inside `--timeout` | **Implemented** |
+| [078](../specs/078-map-err-inference/) | Expected types pass through `map_err` (and `try` over it) to a call that needs them | **Implemented** |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code
