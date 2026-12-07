@@ -1,0 +1,22 @@
+# Issue 1: send_stream's time limit bounds the request and the head together (a peer sending 100
+# Continue every 300 ms, under the 1000 ms limit, no longer holds the call), at most 8 interim
+# responses, a head of at most 64 KiB refused while it grows, and the trailers within one limit.
+import std.http;
+
+fn main() uses console, net("localhost") {
+    let a = args();
+    let url = "http://localhost:" + a[0] + a[1];
+    let pieces = new list[bytes];
+    let r = http.send_stream("GET", url, new list[http.Header], "", 1000, fn(head, piece) {
+        push(pieces, piece);
+        return ok(true);
+    });
+    match r {
+        case ok(head) {
+            print("status " + str(head.status) + ", " + str(len(pieces)) + " pieces");
+        }
+        case err(e) {
+            print("err " + e);
+        }
+    }
+}

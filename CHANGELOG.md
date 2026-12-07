@@ -6,6 +6,11 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- std.http: `send_stream`'s time limit now bounds sending the request and receiving the head together,
+  and the trailers together, so a server can no longer hold the call by sending interim `1xx` responses
+  or trailer lines just inside the limit; more than 8 interim responses or 64 trailer lines are a
+  malformed response, and a head over 64 KiB is refused while it arrives, not after 16 MiB (issue #1).
+
 ## 0.16.0
 
 - **What may stop or change a program written for 0.15.0**: nothing known.

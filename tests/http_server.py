@@ -31,6 +31,11 @@ Routes:
   GET  /not-modified    304 with Content-Length: 1234 and no body
   GET  /early           103 Early Hints, then 200 "after hints\n" (bug sweep 2, finding 34)
   GET  /two-lengths     two different Content-Length headers (bug sweep 2, finding 50)
+  GET  /interim-forever 100 Continue every 300 ms, never an answer (issue 1)
+  GET  /interim-many    nine 103 Early Hints at once, then 200 (issue 1: at most 8 are passed over)
+  GET  /trailers-forever  a chunked body of "hi", then a trailer line every 300 ms, never the end (issue 1)
+  GET  /trailers        a chunked body of "hi" with two trailer lines
+  GET  /big-head        a head of 70 KiB (one header), sent in pieces every 50 ms (issue 1)
   anything else         404
 """
 import os
@@ -100,6 +105,20 @@ def route(method, target, headers, body):
     if target == "/early":
         b = b"after hints\n"
         return (b"HTTP/1.1 103 Early Hints\r\nLink: </x>\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % len(b)) + b
+    if target == "/interim-forever":  # issue 1: nothing ever bounded the 1xx loop
+        return ((0.3, b"HTTP/1.1 100 Continue\r\n\r\n") for _ in range(200))
+    if target == "/interim-many":
+        b = b"after hints\n"
+        return (b"HTTP/1.1 103 Early Hints\r\nLink: </x>\r\n\r\n" * 9 +
+                b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % len(b) + b)
+    if target == "/trailers-forever":
+        start = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nhi\r\n0\r\n"
+        return [(0, start)] + [(0.3, b"X-Trailer: more\r\n") for _ in range(200)]
+    if target == "/trailers":
+        return b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nhi\r\n0\r\nX-A: 1\r\nX-B: 2\r\n\r\n"
+    if target == "/big-head":
+        start = b"HTTP/1.1 200 OK\r\nX-Big: "
+        return [(0, start)] + [(0.05, b"x" * 8192) for _ in range(9)] + [(0, b"\r\nContent-Length: 0\r\n\r\n")]
     if target == "/two-lengths":
         return b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Length: 5\r\n\r\nhello"
     if target == "/json":
@@ -181,7 +200,13 @@ def serve(conn):
     try:
         req = read_request(conn)
         if req:
-            conn.sendall(route(*req))
+            out = route(*req)
+            if isinstance(out, bytes):
+                conn.sendall(out)
+            else:  # a list of pieces, each after a pause (seconds, bytes): trickling peers
+                for pause, piece in out:
+                    time.sleep(pause)
+                    conn.sendall(piece)
     except (OSError, ValueError):
         pass
     finally:

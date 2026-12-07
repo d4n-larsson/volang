@@ -1,0 +1,20 @@
+$ vo run main.vo -- {port} /interim-forever
+err the time limit passed
+--- stderr
+--- exit 0
+$ vo run main.vo -- {port} /interim-many
+err malformed response: more than 8 interim (1xx) responses
+--- stderr
+--- exit 0
+$ vo run main.vo -- {port} /big-head
+err the response head is larger than 64 KiB
+--- stderr
+--- exit 0
+$ vo run main.vo -- {port} /trailers
+status 200, 1 pieces
+--- stderr
+--- exit 0
+$ vo run main.vo -- {port} /trailers-forever
+err the time limit passed
+--- stderr
+--- exit 0

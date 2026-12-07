@@ -329,9 +329,12 @@ static Variant *read_exact(Entry *e, long n)
     return take(e, n);
 }
 
-static Variant *read_until(Entry *e, Str *d)
+/* The bytes through the first delimiter d; too_large when max bytes (16 MiB when 0) hold none, or when
+ * the delimiter ends past max (issue 1: std.http's head and framing lines are refused while they grow). */
+static Variant *read_until(Entry *e, Str *d, long max)
 {
     if (d->len < 1) return fail("invalid", "the delimiter is empty");
+    if (max < 1 || max > READ_MAX) max = READ_MAX;
     GC_ROOT(&d);
     long looked = 0; /* unread bytes already known to hold no delimiter start */
     Variant *r = 0;
@@ -340,12 +343,13 @@ static Variant *read_until(Entry *e, Str *d)
         char *p = e->buf + e->pos;
         for (; looked + d->len <= have; looked++)
             if (p[looked] == d->data[0] && mem_eq(p + looked, d->data, d->len)) break;
-        if (looked + d->len <= have) {
+        if (looked + d->len <= have && looked + d->len <= max) {
             r = take(e, looked + d->len);
             break;
         }
-        if (have >= READ_MAX) {
-            r = fail("too_large", "16 MiB arrived without the delimiter");
+        if (have >= max) {
+            r = max == READ_MAX ? fail("too_large", "16 MiB arrived without the delimiter")
+                                : fail("too_large", "the limit arrived without the delimiter");
             break;
         }
         r = receive(e);
@@ -704,11 +708,18 @@ Variant *rt_tcp(long op, long a, Str *text)
     return fail("invalid", "an unknown operation");
 }
 
-/* __tcp_io(op + 8 * n, id, data) -> result[bytes]: n is the size of a sized read */
+static long kept_cap; /* the deadline the last call with a time limit of its own started */
+
+/* __tcp_io(op + 8 * n, id, data) -> result[bytes]: n is the size of a sized read. For a read until a
+ * delimiter (issue 1, std.http's client only), n is 2 * max + keep: max bytes at most (0: 16 MiB), and
+ * with keep the previous call's deadline goes on instead of a new one starting, so several reads share
+ * one time limit. */
 Variant *rt_tcp_io(long op, long id, Str *data)
 {
     long n = op >> 3;
     op &= 7;
+    int keep = op == IO_UNTIL && (n & 1);
+    if (op == IO_UNTIL) n >>= 1;
     tcp_ms = net_timeout_next ? net_timeout_next : MS_MAX; /* spec 056: 0 is the longest limit, as everywhere */
     net_timeout_next = 0;
     Entry *e = entry_of(id, K_CONN);
@@ -716,10 +727,14 @@ Variant *rt_tcp_io(long op, long id, Str *data)
     rt_check_effect(e->effect);
     if (op == IO_PEER) return make_result(0, (long)label_of(e));
     if (!limit_start()) return bad_limit();
+    if (keep && kept_cap)
+        net_cap_ms = rcd_mode == 2 ? 0 : kept_cap;
+    else
+        kept_cap = net_cap_ms;
     GC_ROOT(&data);
     Variant *r = op == IO_READ    ? read_some(e, n)
                  : op == IO_EXACT ? read_exact(e, n)
-                 : op == IO_UNTIL ? read_until(e, data)
+                 : op == IO_UNTIL ? read_until(e, data, n)
                  : op == IO_WRITE ? send_all(e, data)
                  : op == IO_SEND_LIVE ? send_live(e, data)
                                   : fail("invalid", "an unknown operation");

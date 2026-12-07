@@ -237,7 +237,9 @@ fn main() -> result[void] uses console, file.write("downloads/"), net("example.c
 - Stopping `run_lines` kills the program (its code is then 137, unless it had just ended by itself). When the output ends by itself,
   `run_lines` waits for the program and returns its code and standard error. There is no time limit
   per line: a silent program is bounded by `--timeout`.
-- `send_stream`'s time limit bounds each wait for the server, not the whole transfer. Redirects are
+- `send_stream`'s time limit bounds sending the request and receiving the response's head together
+  (with at most 8 interim `1xx` responses, and a head of at most 64 KiB), each wait for a piece of the
+  body, and the trailers together; not the whole transfer, which your function can stop. Redirects are
   returned, not followed.
 - A recording holds every piece that was delivered, so it is as large as what was read.
 - Writing is already piece by piece: `append_file` and `append_bytes`. Standard input too: `read_line`.

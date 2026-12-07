@@ -793,12 +793,45 @@ fn stream_send(c: tcp.Conn[uses net], text: str, wait: int) -> result[void] {
     }
 }
 
-fn stream_line(c: tcp.Conn[uses net], wait: int) -> result[str] uses net {
-    # One line of the framing (a chunk size, a trailer), without its line end.
-    let raw = try map_err(tcp.read_until(c, __bytes_of_text(crlf()), wait), body_error);
-    if len(raw) > 1024 {
-        return err("malformed response: a chunk size line is too long");
+fn read_through(
+    c: tcp.Conn[uses net],
+    delimiter: str,
+    limit: int,
+    keep: bool,
+    wait: int,
+    too_large: str
+) -> result[bytes] {
+    # The bytes through delimiter, at most limit of them (else err(too_large)). With keep, the time limit
+    # the previous read or send started goes on (issue 1: a peer cannot stretch the head with interim
+    # responses, or the trailers line by line, past wait); else wait ms from now.
+    __http_timeout(wait);
+    var n = 2 * limit;
+    if keep {
+        set n = n + 1;
     }
+    match __tcp_io(3 + 8 * n, c.id, __bytes_of_text(delimiter)) {
+        case ok(b) {
+            return ok(b);
+        }
+        case err(m) {
+            let kind = slice(m, 0, max(find(m, ": "), 0));
+            if kind == "too_large" {
+                return err(too_large);
+            }
+            if kind == "closed" {
+                return err("the response ended early");
+            }
+            if kind == "timed_out" {
+                return err("the time limit passed");
+            }
+            return err(slice(m, find(m, ": ") + 2, len(m)));
+        }
+    }
+}
+
+fn stream_line(c: tcp.Conn[uses net], keep: bool, wait: int, too_long: str) -> result[str] {
+    # One line of the framing (a chunk size, a trailer), without its line end; at most 1 KiB.
+    let raw = try read_through(c, crlf(), 1026, keep, wait, too_long);
     match __text_of_bytes(slice(raw, 0, len(raw) - 2)) {
         case ok(t) {
             return ok(t);
@@ -864,9 +897,16 @@ fn stream_chunked[E: effects](
     f: fn(Response, bytes) -> result[bool] uses E
 ) -> result[void] uses net, E {
     while true {
-        let size = try chunk_size(try stream_line(c, wait));
+        let size = try chunk_size(try stream_line(c, false, wait, "malformed response: a chunk size line is too long"));
         if size == 0 {
-            while try stream_line(c, wait) != "" {
+            # the trailers: at most 64 lines, all within one time limit (issue 1)
+            let too_long = "malformed response: a trailer line is too long";
+            var lines = 0;
+            while try stream_line(c, lines > 0, wait, too_long) != "" {
+                set lines = lines + 1;
+                if lines > 64 {
+                    return err("malformed response: more than 64 trailer lines");
+                }
             }
             return ok();
         }
@@ -902,18 +942,21 @@ fn stream_to_close[E: effects](
     }
 }
 
-fn stream_head(c: tcp.Conn[uses net], wait: int) -> result[Response] uses net {
-    # The status and headers of the response (after any 1xx responses), with an empty body.
+fn stream_head(c: tcp.Conn[uses net], wait: int) -> result[Response] {
+    # The status and headers of the response (after at most 8 1xx responses), with an empty body. The
+    # request's send started the time limit; every head shares it (issue 1).
+    var interim = 0;
     while true {
-        let raw = try map_err(tcp.read_until(c, __bytes_of_text(crlf() + crlf()), wait), body_error);
-        if len(raw) > 65536 {
-            return err("the response head is larger than 64 KiB");
-        }
+        let raw = try read_through(c, crlf() + crlf(), 65536, true, wait, "the response head is larger than 64 KiB");
         match __text_of_bytes(slice(raw, 0, len(raw) - 4)) {
             case ok(text) {
                 let head = try parse_head(split(text, crlf()));
                 if head.status >= 200 {
                     return ok(head);
+                }
+                set interim = interim + 1;
+                if interim > 8 {
+                    return err("malformed response: more than 8 interim (1xx) responses");
                 }
             }
             case err(_) {
@@ -985,7 +1028,9 @@ fn stream_body[E: effects](
 # empty body) and each piece of the body (1 to 65536 bytes) as it arrives, for bodies of any size
 # (needs net and f's effects). f answers ok(true) to go on, ok(false) to stop, or an error, which
 # send_stream returns. The result is the status and headers. `timeout_ms` (0 to 600000; 0 means
-# 600000) bounds each wait for the server, not the whole transfer. Redirects are not followed.
+# 600000) bounds sending the request and receiving the head together (with at most 8 interim 1xx
+# responses), each wait for the body (f can stop it), and the trailers together; not the whole
+# transfer. Redirects are not followed.
 #     send_stream("GET", "ftp://x/", new list[Header], "", 0, fn(head, piece) => ok(true)) == err("not an http:// or https:// URL: ftp://x/") is true
 export fn send_stream[E: effects](
     method: str,
