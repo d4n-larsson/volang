@@ -1,6 +1,6 @@
 /* std.sqlite's runtime (spec 026): connections, the primitives __sql_open, __sql_close, __sql_exec,
  * __sql_query, __sql_tx and __sql_prepare, values in and out (the std variant Value: int, float, text,
- * bytes, null, in that order), the authorizer (no clock or randomness in SQL, three pragmas refused,
+ * bytes, null, in that order), the authorizer (no clock or randomness in SQL, two pragmas refused,
  * busy_timeout taken as the busy handler's limit), the progress handler (--timeout) and the busy
  * handler. SQLite's memory is its own heap (memsys5 over one reserved region), never the collected
  * heap. No runtime error is raised while SQLite is on the stack: a refused file (src/sqlite_vfs.c) or a
@@ -121,10 +121,9 @@ static int authorize(void *u, int action, const char *a, const char *b, const ch
                                     : "`randomblob()` reads randomness: compute the value in vo (std.random) and pass it as a parameter.";
         return SQLITE_DENY;
     }
-    if (action == SQLITE_PRAGMA && (ieq(a, "temp_store_directory") || ieq(a, "data_store_directory") ||
-                                    (ieq(a, "journal_mode") && ieq(b, "wal")))) {
-        static char buf[96];
-        const char *name = ieq(a, "journal_mode") ? "journal_mode = WAL" : a;
+    if (action == SQLITE_PRAGMA && (ieq(a, "temp_store_directory") || ieq(a, "data_store_directory"))) {
+        static char buf[96]; /* (spec 079: journal_mode = WAL is allowed) */
+        const char *name = a;
         long n = 0;
         for (const char *s = "PRAGMA "; *s; s++) buf[n++] = *s;
         for (const char *s = name; *s && n < 80; s++) buf[n++] = *s;

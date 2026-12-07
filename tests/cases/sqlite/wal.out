@@ -1,0 +1,6 @@
+journal mode: wal
+files while open: wal.db wal.db-wal wal.db-shm
+reader during the write sees 1
+second writer: err busy: database is locked
+committed: true, reader now sees 2
+files after closing: wal.db

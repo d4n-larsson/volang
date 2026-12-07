@@ -1,0 +1,47 @@
+# WAL mode across processes (spec 079): five concurrent_map tasks, each a process with its own
+# connection to one database: four write, one reads all the while. Every write lands, and no read
+# waits on a writer or fails.
+import std.sqlite;
+
+fn work(k: int) -> str uses file.read, file.write {
+    match sqlite.open("tasks.db") {
+        case ok(db) {
+            var failed = 0;
+            for i in 0..50 {
+                if k == 4 {
+                    match sqlite.query(db, sqlite.sql("select count(*) as n from t"), new list[sqlite.Value]) {
+                        case ok(_) {
+                        }
+                        case err(_) {
+                            set failed = failed + 1;
+                        }
+                    }
+                } else {
+                    match sqlite.exec(db, sqlite.sql("insert into t (k, i) values (?, ?)"), [sqlite.Value.integer(k), sqlite.Value.integer(i)]) {
+                        case ok(_) {
+                        }
+                        case err(_) {
+                            set failed = failed + 1;
+                        }
+                    }
+                }
+            }
+            return str(failed);
+        }
+        case err(e) {
+            return e;
+        }
+    }
+}
+
+fn main() -> result[void] uses console, file.read, file.write {
+    let db = try sqlite.open("tasks.db");
+    let _ = try sqlite.query(db, sqlite.sql("pragma journal_mode = wal"), new list[sqlite.Value]);
+    let _ = try sqlite.exec(db, sqlite.sql("create table t (k integer, i integer)"), new list[sqlite.Value]);
+    let failed = concurrent_map([0, 1, 2, 3, 4], 5, work);
+    print("failed: " + join(failed, ","));
+    let rows = try sqlite.query(db, sqlite.sql("select count(*) as n from t"), new list[sqlite.Value]);
+    print("rows: " + str(try sqlite.int_column(rows[0], "n")));
+    sqlite.close(db);
+    return ok();
+}

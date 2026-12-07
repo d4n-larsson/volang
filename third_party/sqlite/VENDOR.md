@@ -24,3 +24,7 @@ Pinned by `tools/vendor_sqlite.sh 3540100 2026 92281c86e2957f9b9305890f9ac04204c
 ## Compile options
 
 See `SQLITE_FLAGS` in the Makefile and research R2 of specs/026-sqlite/research.md.
+
+Spec 079 compiles WAL in (no `SQLITE_OMIT_WAL`). That adds one upstream warning, reviewed and harmless:
+`sqlite3WalCheckpoint` calls `sqlite3FaultSim(660)` as a statement, and with `SQLITE_UNTESTABLE` the macro
+is the constant `SQLITE_OK` ("statement with no effect").

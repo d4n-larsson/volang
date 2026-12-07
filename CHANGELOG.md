@@ -8,9 +8,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 - **What may stop or change a program written for 0.16.1**: `to_json`, `json_reply` and std.web's answers
   write a std.option `Option` as `null` (for `none`) or its value (for `some`) instead of `"none"` and
-  `{"some": value}`, and `from_json` reads it so (`{"some": value}` is now a problem). A std.web step
-  whose prefix ends in `/` now guards the paths it was meant to (see below). `pragma busy_timeout = MS` no
-  longer replaces vo's waiting: a run's `--timeout` now also ends a wait for a locked database.
+  `{"some": value}`, and `from_json` reads it so (`{"some": value}` is now a problem). A std.web step whose
+  prefix ends in `/` now guards the paths it was meant to (see below). `pragma busy_timeout = MS` no longer
+  replaces vo's waiting: a run's `--timeout` now also ends a wait for a locked database.
 - std.web: a step's prefix ending in `/` (`bearer_auth("/admin/", check)`) covers what the prefix without
   it covers. It used to match no path at all, so `bearer_auth` and `api_key_auth` with such a prefix left
   every route open.
@@ -22,6 +22,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - std.sqlite: a statement waiting for a locked database retries after 1, 2, 4 and 8 ms, then every
   10 ms (it was every 10 ms), up to 5 s; `pragma busy_timeout = MS` sets that limit for the connection
   (0 to 600000, else E0323), and a wait never passes `--timeout` (R0009) (spec 077).
+- std.sqlite: WAL mode, `pragma journal_mode = wal`: readers do not wait for a writer, also in other
+  processes; PATH-wal and PATH-shm are beside the database, in its scope. A read-only connection to a WAL
+  database needs `file.write` too (spec 079).
 - Checker: an expected type passes through `map_err` and `try map_err(...)` to a generic call that needs
   it, so `push(pool, try map_err(workers.start_worker(fn(link) { ... }), text))` checks (spec 078).
 

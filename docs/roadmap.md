@@ -82,6 +82,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [076](../specs/076-option-json-null/) | `Option` is JSON's nullable value: `none` is `null`, `some(v)` is v, both ways | **Implemented** |
 | [077](../specs/077-busy-limit/) | Waiting for a locked SQLite database: shorter steps, `pragma busy_timeout` sets vo's limit, always inside `--timeout` | **Implemented** |
 | [078](../specs/078-map-err-inference/) | Expected types pass through `map_err` (and `try` over it) to a call that needs them | **Implemented** |
+| [079](../specs/079-sqlite-wal/) | SQLite in WAL mode: readers beside a writer, across processes; the index mapped shared in the database's scope | **Implemented** |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code
@@ -848,6 +849,27 @@ and hardware-aware compilation.
 
 - **Not done (on purpose):** a cache, automatic refresh, leases as such, sliding expiry, timers, use
   inside `std.security`.
+
+### 075–079: from building a webhook relay (implemented)
+
+A webhook relay written by an agent (signed events in, signed deliveries out to every subscriber,
+retries with backoff, an admin API, kill -9 safe) showed where a service of that shape fought the
+toolchain. Fixed: workers may start in a server's background function (075), so a dispatcher sits
+beside the requests instead of coordinating worker processes through database rows; `Option` is
+`null` in JSON (076); the busy handler takes a lock soon after it is let go and `pragma busy_timeout`
+sets its limit inside `--timeout`, where the pragma used to replace it and wait past the deadline (077);
+`try map_err(start_worker(fn(link) {...}), text)` checks (078); WAL mode (079). Also fixed, as a bug:
+a std.web step whose prefix ended in `/` (`bearer_auth("/admin/", check)`) matched no path, which left
+the routes it was to guard open; it now covers what the prefix without the slash covers.
+
+- **Declined:** a `discard(result, reason)` builtin (a second way to ignore a result beside an empty
+  `match`); a `concurrent_map` that hands over results as they finish (a second way to do what workers
+  and `receive_first` in a background function now do, and one more timing-dependent order to record).
+- **Measured, not changed:** a worker process looked like 11-15 MiB each (the relay's acceptance check
+  sums VmRSS over 30 processes: 360 MiB). Its own memory is 0.6-2.5 MiB (`Private_Dirty`); the rest is
+  copy-on-write pages shared with the process it was forked from, counted once per process by RSS. The
+  30 processes' proportional total (PSS) was 77 MiB. A smaller worker is not needed; `--mem-stats` and
+  benchmarks should report PSS when they add up processes.
 
 The open gaps, ordered by the question vo's target sets (decided 2026-11-23, spec 053): **does it make
 an agent-written network service easier to write, review or operate?** Each becomes a spec when it is

@@ -1970,7 +1970,7 @@ The SQL of `sql(...)` is not one valid statement that vo can run.
 
 Fixable: no
 
-`vo check` prepares every statement written with `sql("...")` against an empty database, so a syntax error, an incomplete statement or an unknown token is reported at its place. Each `sql(...)` holds exactly one statement: split a script into one `exec` per statement. SQL may not read the clock or randomness behind the program's back (`random()`, `randomblob()`, `CURRENT_TIMESTAMP`, `'now'`): compute the value in vo (`std.time`, `std.random`) and pass it as a `?` parameter. Three pragmas that would put files elsewhere or change the journal are refused, and `busy_timeout` takes a whole number of milliseconds from 0 to 600000. Table and column names are not checked here: the database is only there when the program runs.
+`vo check` prepares every statement written with `sql("...")` against an empty database, so a syntax error, an incomplete statement or an unknown token is reported at its place. Each `sql(...)` holds exactly one statement: split a script into one `exec` per statement. SQL may not read the clock or randomness behind the program's back (`random()`, `randomblob()`, `CURRENT_TIMESTAMP`, `'now'`): compute the value in vo (`std.time`, `std.random`) and pass it as a `?` parameter. Two pragmas that would put files elsewhere are refused, and `busy_timeout` takes a whole number of milliseconds from 0 to 600000. Table and column names are not checked here: the database is only there when the program runs.
 
 ### Example
 

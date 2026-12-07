@@ -1,7 +1,7 @@
 import std.sqlite;
 
 fn main() uses console {
-    for text in ["selec 1", "select 1; select 2", "select :a", "select random()", "select datetime('now')", "pragma journal_mode = wal", "select * from no_such_table", "select ? + 1"] {
+    for text in ["selec 1", "select 1; select 2", "select :a", "select random()", "select datetime('now')", "pragma data_store_directory = '/tmp'", "select * from no_such_table", "select ? + 1"] {
         match sqlite.parse_sql(text) {
             case ok(st) {
                 match sqlite.query(sqlite.open_memory(), st, [sqlite.Value.integer(1)]) {
