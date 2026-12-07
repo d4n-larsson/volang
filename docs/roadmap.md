@@ -790,6 +790,8 @@ closing call. Each recorded room call carries its state, so a replay needs no ro
 
 - **Not done (on purpose):** rooms across hosts or moving between instances, state over the limit (keep
   it in the database), several room functions per server, binary encodings, UDP, a physics library.
+- **Left open:** the 10 ms bound on the collector's pauses (15.4 ms measured, from a cost per
+  collection, not the rooms' state) and the feature's tests on ARM64 and RISC-V (T026).
 
 ### 072: teardown, cleanup when a server stops (implemented)
 
@@ -847,13 +849,17 @@ The open gaps, ordered by the question vo's target sets (decided 2026-11-23, spe
 an agent-written network service easier to write, review or operate?** Each becomes a spec when it is
 next; anything that reaches the outside world gets an effect, scopes, and record and replay.
 
-**Next: to be chosen** from the gaps below (spec 073, rooms with state and a tick loop, was the last
-one named; 2026-12-06).
+**Next (as of vo 0.16.0, 2026-12-07): schema migrations.** Specs 070 to 073 finished what a live
+service holds in memory; what every service with a database still does outside vo is change its tables.
+kvitter, the largest program written in vo, has 31 SQL files under `db/migrations/` and applies them with a
+shell script and `psql` (a `schema_migrations` table, each file once, in name order, in one transaction),
+so nothing of it is checked, recorded or reviewed with the program, and the match-lobby example creates its
+tables with `create table if not exists`, which never changes one.
 
 | Gap | What is missing | Notes |
 |---|---|---|
+| Schema migrations | a database's tables change by hand or by a script outside the program (kvitter: 31 files, `psql` in a shell loop) | for `std.sqlite` and the `postgres` package alike: numbered SQL files kept with the program, each applied once in its own transaction and noted in a table, at start or by a command; a file already applied that changed refuses to run; applied in `vo test` against a fresh database; the program's grants cover them |
 | Shared request fields | the same `@header("X-Identity")` field is copied into each request record | record embedding or a shared field set; a language change, when a second use shows up |
-| Schema migrations | a database's tables change by hand | for `std.sqlite` and the `postgres` package alike |
 | Serving over HTTPS | `std.http.serve` answers plain HTTP only; a public server needs a proxy in front | spec 019 follow-up: certificate and key under the program's grants |
 | Rate limiting | refusals are events (spec 045, 052), nothing slows a caller | sign-in first |
 | Benchmark v2 run | whether vo helps agents is still unmeasured | see Benchmarks; service-shaped tasks first |
