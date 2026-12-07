@@ -14,7 +14,8 @@
  * HTML form came with the query's (std.web's bind), and a `bool` field is false when absent, true for
  * `on`.
  * mode bit 8: a database row (std.json's from_row): in the top-level record's fields a `bool` takes the
- * integers 0 and 1, and a std.option `Option[T]` takes null as `none` and any other value as `some` of it.
+ * integers 0 and 1. In every mode (spec 076) a std.option `Option[T]` is JSON's nullable value: null is
+ * `none`, any other value `some` of it, and to_json writes them so.
  * A BLOB column comes as an array of one text, its base64 (std.sqlite's row_as): a `bytes` field takes it, a
  * `str` field does not. mode bit 16 (row_as): a `bytes` field takes only that, not a text (bug sweep 2,
  * finding 36: a BLOB filled a `str` field with base64, and base64 TEXT a `bytes` field). */
@@ -63,6 +64,12 @@ static int is_std_variant(Type *t, char *name, char *file)
     return f->std && f->path->len >= n && mem_eq(f->path->data + f->path->len - n, file, n);
 }
 
+/* Spec 076: whether t is std.option's Option: JSON's nullable value (none is null, some(v) is v's form). */
+static int is_option(Type *t)
+{
+    return is_std_variant(t, "Option", "option.vo");
+}
+
 /* Whether t is std.json's own Json type: converted as itself. */
 static int is_json_type(Type *t)
 {
@@ -76,6 +83,8 @@ static long to_j(long v, Type *t, Node *call)
     check_stack(call); /* a value nested very deeply (or a cycle) is R0005, as for == */
     t = rt_concrete(t);
     if (is_json_type(t)) return v; /* a Json value is its own JSON form */
+    if (is_option(t)) /* spec 076: none is null, some(v) is v (case 0 is some) */
+        return (uint32_t)((Variant *)v)->tag ? jv(J_NULL, 0) : to_j(((Variant *)v)->pay.i, pg_member(t, 0), call);
     GC_ROOT(&v);
     long r = 0;
     switch (t->kind) {
@@ -199,6 +208,11 @@ static void jt_value(SB *sb, long v, Type *t, Node *call)
     t = rt_concrete(t);
     if (is_json_type(t)) {
         jt_json(sb, v, call);
+        return;
+    }
+    if (is_option(t)) { /* spec 076: as to_j */
+        if ((uint32_t)((Variant *)v)->tag) sb_cstr(sb, "null");
+        else jt_value(sb, ((Variant *)v)->pay.i, pg_member(t, 0), call);
         return;
     }
     GC_ROOT(&v);
@@ -690,7 +704,7 @@ static long from_j(long j, Type *t, long depth, int text_ok, int *ok)
     Variant *jj = (Variant *)j;
     long tag = (long)(uint32_t)jj->tag;
     long r = 0;
-    if ((text_ok & 2) && is_std_variant(t, "Option", "option.vo")) { /* a nullable column: some(T) is case 0 */
+    if (is_option(t)) { /* spec 076: null is none, any other value some of it (a nullable column too) */
         if (tag != J_NULL) {
             r = from_j(j, pg_member(t, 0), depth + 1, text_ok, ok);
             r = *ok ? (long)pg_new_variant(0, r) : 0;

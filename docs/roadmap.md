@@ -79,6 +79,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [073](../specs/073-rooms-with-state/) | Rooms with state and a tick loop: `websocket.with_rooms`, `open_room`, `set_tick`; the server keeps each room's state between calls, one call at a time per room, ticks skipped not queued, closing calls at the stop | **Implemented** ([results](../specs/073-rooms-with-state/results.md)) |
 | [072](../specs/072-server-teardown/) | Cleanup when a server stops (vo 0.15.0): `http.with_teardown` runs each worker's teardown; held conversations get `Ending.stopping`; the background function is told (`http.stopping()`) and waited for; all within `--drain` | **Implemented** ([results](../specs/072-server-teardown/results.md)) |
 | [075](../specs/075-background-workers/) | Workers in a server's background function: `start_worker` there, the workers end with it | **Implemented** |
+| [076](../specs/076-option-json-null/) | `Option` is JSON's nullable value: `none` is `null`, `some(v)` is v, both ways | **Implemented** |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code

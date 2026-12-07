@@ -6,14 +6,18 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
-- **What may stop or change a program written for 0.16.1**: A std.web step whose prefix ends in `/` now
-  guards the paths it was meant to (see below).
+- **What may stop or change a program written for 0.16.1**: `to_json`, `json_reply` and std.web's answers
+  write a std.option `Option` as `null` (for `none`) or its value (for `some`) instead of `"none"` and
+  `{"some": value}`, and `from_json` reads it so (`{"some": value}` is now a problem). A std.web step
+  whose prefix ends in `/` now guards the paths it was meant to (see below).
 - std.web: a step's prefix ending in `/` (`bearer_auth("/admin/", check)`) covers what the prefix without
   it covers. It used to match no path at all, so `bearer_auth` and `api_key_auth` with such a prefix left
   every route open.
 - std.workers: a server's background function (`serve_app_background`, `serve_workers_background`) may
   start workers, a pool for slow work beside the requests; they end with the background process
   (spec 075).
+- std.json, std.web: `Option` is JSON's nullable value, both ways, also in lists, maps and request
+  bodies (spec 076). `some(none)` of an `Option[Option[T]]` is written `null` and reads back as `none`.
 
 ## 0.16.1
 

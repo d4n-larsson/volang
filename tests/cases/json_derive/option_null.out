@@ -1,0 +1,8 @@
+{"subscription":2,"last_status":503,"last_error":"status 503"}
+{"subscription":1,"last_status":null,"last_error":null}
+[1,null]
+null
+{"subscription":1,"last_status":null,"last_error":null} true
+{"subscription":2,"last_status":503,"last_error":"status 503"} false
+error: last_status: expected integer, got string
+200 {"subscription":1,"last_status":null,"last_error":"timed out"}

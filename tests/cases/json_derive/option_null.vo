@@ -1,0 +1,70 @@
+# std.option's Option is JSON's nullable value (spec 076): to_json, json_reply and the web's answers
+# write none as null and some(v) as v; from_json reads null as none and any other value as some of
+# it, also inside lists, maps and request bodies. some(none) of an Option[Option[T]] is written null
+# and reads back as none: the one value that does not round-trip.
+import std.http;
+import std.json;
+import std.option;
+import std.web;
+
+record Delivery {
+    subscription: int;
+    last_status: option.Option[int];
+    last_error: option.Option[str];
+}
+
+record Body {
+    body: Delivery;
+}
+
+fn show(n: int, input: Body) -> result[http.Response] {
+    return ok(web.json_reply(200, input.body));
+}
+
+fn written[T: json](v: T) -> str {
+    match json.write_json(json.to_json(v)) {
+        case ok(t) {
+            return t;
+        }
+        case err(e) {
+            return "error: " + e;
+        }
+    }
+}
+
+fn read(text: str) -> str {
+    match json.parse_json(text) {
+        case ok(j) {
+            let r: result[Delivery] = json.from_json(j);
+            match r {
+                case ok(d) {
+                    return written(d) + " " + str(d.last_status == option.Option.none);
+                }
+                case err(e) {
+                    return "error: " + e;
+                }
+            }
+        }
+        case err(e) {
+            return "error: " + e;
+        }
+    }
+}
+
+fn main() uses console {
+    let failed = new Delivery { subscription: 2, last_status: option.Option.some(503), last_error: option.Option.some("status 503") };
+    let fresh = new Delivery { subscription: 1, last_status: option.Option.none, last_error: option.Option.none };
+    print(written(failed));
+    print(written(fresh));
+    print(written([option.Option.some(1), option.Option.none]));
+    let inner: option.Option[int] = option.Option.none;
+    let nested: option.Option[option.Option[int]] = option.Option.some(inner);
+    print(written(nested));
+    print(read(`{"subscription": 1, "last_status": null, "last_error": null}`));
+    print(read(`{"subscription": 2, "last_status": 503, "last_error": "status 503"}`));
+    print(read(`{"subscription": 3, "last_status": "x", "last_error": null}`));
+    let routes: list[web.Route[int]] = [web.on_post("/show", show)];
+    let app = web.web_app(routes);
+    let r = web.handle_request(app, 0, web.request("POST", "/show", `{"subscription": 1, "last_status": null, "last_error": "timed out"}`));
+    print(str(r.status) + " " + r.body);
+}

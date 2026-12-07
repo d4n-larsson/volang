@@ -313,19 +313,19 @@ export fn bool_field(j: Json, key: str) -> result[bool] {
     }
 }
 
-# The JSON form of v: a record is an object of its fields, a list an array, a map[str, V] an object, a case without a value its name, a case with one {"case": value}, bytes base64.
+# The JSON form of v: a record is an object of its fields, a list an array, a map[str, V] an object, a case without a value its name, a case with one {"case": value}, bytes base64; an option.Option is null for none and the value for some.
 #     to_json([1, 2]) == Json.array([Json.integer(1), Json.integer(2)]) is true
 export fn to_json[T: json](v: T) -> Json {
     return __to_json(v);
 }
 
-# The value of type T that j describes: unknown keys, missing fields (without @default), wrong types and broken field limits are each a problem; err lists them all as "path: reason; ...".
+# The value of type T that j describes (an option.Option takes null as none, any other value as some): unknown keys, missing fields (without @default), wrong types and broken field limits are each a problem; err lists them all as "path: reason; ...".
 #     from_json(Json.integer(3)) == ok(3) is true
 export fn from_json[T: json](j: Json) -> result[T] {
     return __from_json(j, 0);
 }
 
-# The record of type T that a database row describes, j an object of its columns by name: as from_json, and a `bool` field takes 0 or 1 and an `option.Option[V]` field takes null as none, any other value as some. std.sqlite's row_as builds j; a database package does the same for its rows.
+# The record of type T that a database row describes, j an object of its columns by name: as from_json (an `option.Option[V]` field takes NULL as none), and a `bool` field takes 0 or 1. std.sqlite's row_as builds j; a database package does the same for its rows.
 #     from_row(Json.integer(3)) == ok(3) is true
 export fn from_row[T: json](j: Json) -> result[T] {
     return __from_json(j, 8);

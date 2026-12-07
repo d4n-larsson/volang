@@ -22,13 +22,14 @@ type is bound, naming the part: "`Note` cannot be converted to JSON: field `on_s
 | record | object, keys = field names, declaration order |
 | case without a value | `"case"` |
 | case with a value | `{"case": value}` |
+| std.option `Option[T]` (spec 076) | `null` for `none`, the value's form for `some` (both ways) |
 
 `from_json` errors: `"<path>: <reason>"` joined by `"; "` in document order. Reasons: `missing`, `unknown
 field`, `expected <JSON type>, got <JSON type>`, `not an integer`, `out of range for int`, `unknown case
 "x" (expected one of: a, b)`, `not base64`, `at least N characters`, `at most N items, got M`, `at least N`,
 `at most N`, `does not match <pattern>`. Paths: `text`, `tags[2]`, `owner.name`, `(root)`.
 
-NaN and infinite floats encode as `null` (and `null` decodes to nothing: a problem).
+NaN and infinite floats encode as `null` (and `null` decodes to nothing but an `Option`'s `none`: elsewhere a problem).
 
 ## Field annotations
 
