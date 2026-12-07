@@ -357,10 +357,16 @@ fn chain[C, E: effects](app: App[C, uses E], ctx: C, i: int, r: http.Request, up
 }
 
 fn under(path: str, prefix: str) -> bool {
-    if prefix == "/" {
+    # Whether path is prefix or below it. Slashes ending the prefix do not count: "/admin/" covers
+    # /admin and /admin/x as "/admin" does (it used to cover nothing, which left a guarded route open).
+    var p = prefix;
+    while len(p) > 0 and slice(p, len(p) - 1, len(p)) == "/" {
+        set p = slice(p, 0, len(p) - 1);
+    }
+    if p == "" {
         return true;
     }
-    return path == prefix or (len(path) > len(prefix) and slice(path, 0, len(prefix)) == prefix and slice(path, len(prefix), len(prefix) + 1) == "/");
+    return path == p or (len(path) > len(p) and slice(path, 0, len(p)) == p and slice(path, len(p), len(p) + 1) == "/");
 }
 
 fn dispatch[C, E: effects](app: App[C, uses E], ctx: C, r: http.Request, upload: bytes, text: bool) -> http.Response uses E {

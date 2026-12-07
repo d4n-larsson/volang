@@ -6,6 +6,12 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **What may stop or change a program written for 0.16.1**: A std.web step whose prefix ends in `/` now
+  guards the paths it was meant to (see below).
+- std.web: a step's prefix ending in `/` (`bearer_auth("/admin/", check)`) covers what the prefix without
+  it covers. It used to match no path at all, so `bearer_auth` and `api_key_auth` with such a prefix left
+  every route open.
+
 ## 0.16.1
 
 - **What may stop or change a program written for 0.16.0**: a server whose streamed response sends more

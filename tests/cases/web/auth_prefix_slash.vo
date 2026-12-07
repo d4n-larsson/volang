@@ -1,0 +1,28 @@
+# A step's prefix ending in "/" covers the same paths as without it: bearer_auth("/admin/", ...)
+# guards /admin and everything under it, never nothing (a prefix that matched no path left the routes
+# open). Other paths still pass through.
+import std.http;
+import std.web;
+
+fn stats(n: int, input: web.NoInput) -> result[http.Response] {
+    return ok(web.json_reply(200, "stats"));
+}
+
+fn check(n: int, token: str) -> result[str] {
+    if token == "secret" {
+        return ok("admin");
+    }
+    return err("wrong token");
+}
+
+fn main() uses console {
+    let routes: list[web.Route[int]] = [web.on_get("/admin", stats), web.on_get("/admin/stats", stats), web.on_get("/administrator", stats), web.on_get("/open", stats)];
+    for prefix in ["/admin", "/admin/", "/admin//"] {
+        let app = new web.App { routes: routes, steps: [web.bearer_auth(prefix, check)], errors: new list[web.ErrorStatus] };
+        for path in ["/admin", "/admin/stats", "/administrator", "/open"] {
+            let bare = web.handle_request(app, 0, web.request("GET", path, ""));
+            let signed = web.handle_request(app, 0, web.with_header(web.request("GET", path, ""), "Authorization", "Bearer secret"));
+            print(prefix + " " + path + " -> " + str(bare.status) + " without a token, " + str(signed.status) + " with one");
+        }
+    }
+}

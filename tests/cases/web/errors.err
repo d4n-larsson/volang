@@ -6,7 +6,7 @@ trace:
       n: int = 0, input: Fail = new Fail { kind: "crash" }
   at anonymous function (std/web.vo:155:24)
       ctx: int = 0, r: Request = new Request { method: "GET", path: "/crash", query: "", headers: [], body: "" }, vars: map[str, str] = {"kind": "crash"}, op: fn(int, Fail) -> result[Response] = <fn(int, Fail) -> result[Response]>, bound: result[Fail] = ok(new Fail { kind: "crash" }), input: Fail = new Fail { kind: "crash" }
-  at dispatch (std/web.vo:426:35)
+  at dispatch (std/web.vo:432:35)
       app: App[int] = new App[int] { routes: [new Route[int] { method: "GET", pattern: "/{kind}", segments: ["{kind}"], run: <fn(int, Request, map[str, str]) -> result[Response]>, max_body: 0 }], steps: [], errors: [new Er..., ctx: int = 0, r: Request = new Request { method: "GET", path: "/crash", query: "", headers: [], body: "" }, upload: bytes = <0 bytes>, text: bool = true, segs: list[str] = ["crash"], method: str = "GET", best: int = 0, best_vars: map[str, str] = {"kind": "crash"}, allowed: list[str] = ["GET", "HEAD"], allow: str = "GET, HEAD", rt: Route[int] = new Route[int] { method: "GET", pattern: "/{kind}", segments: ["{kind}"], run: <fn(int, Request, map[str, str]) -> result[Response]>, max_body: 0 }, given: Request = new Request { method: "GET", path: "/crash", query: "", headers: [], body: "" }
   at chain (std/web.vo:350:16)
       app: App[int] = new App[int] { routes: [new Route[int] { method: "GET", pattern: "/{kind}", segments: ["{kind}"], run: <fn(int, Request, map[str, str]) -> result[Response]>, max_body: 0 }], steps: [], errors: [new Er..., ctx: int = 0, i: int = 0, r: Request = new Request { method: "GET", path: "/crash", query: "", headers: [], body: "" }, upload: bytes = <0 bytes>, text: bool = true

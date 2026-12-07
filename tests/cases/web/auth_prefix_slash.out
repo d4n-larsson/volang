@@ -1,0 +1,12 @@
+/admin /admin -> 401 without a token, 200 with one
+/admin /admin/stats -> 401 without a token, 200 with one
+/admin /administrator -> 200 without a token, 200 with one
+/admin /open -> 200 without a token, 200 with one
+/admin/ /admin -> 401 without a token, 200 with one
+/admin/ /admin/stats -> 401 without a token, 200 with one
+/admin/ /administrator -> 200 without a token, 200 with one
+/admin/ /open -> 200 without a token, 200 with one
+/admin// /admin -> 401 without a token, 200 with one
+/admin// /admin/stats -> 401 without a token, 200 with one
+/admin// /administrator -> 200 without a token, 200 with one
+/admin// /open -> 200 without a token, 200 with one
