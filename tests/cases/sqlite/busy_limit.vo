@@ -1,0 +1,61 @@
+# How long a connection waits for a locked database (spec 077): 5 s unless `pragma busy_timeout = MS`
+# sets it for that connection (0: not at all). vo's own waiting stays in place: the pragma sets its
+# limit, and a time that is not a whole number of milliseconds is refused.
+import std.sqlite;
+
+fn show(r: result[sqlite.Changes]) -> str {
+    match r {
+        case ok(c) {
+            return "ok " + str(c.changed);
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn waited(ms: int) -> str {
+    if ms < 150 {
+        return "at once";
+    }
+    if ms < 2000 {
+        return "a moment";
+    }
+    return "long";
+}
+
+fn attempt(a: sqlite.Database[uses file.read, file.write], b: sqlite.Database[uses file.read, file.write]) -> str uses file.read, file.write, clock {
+    let r: result[str] = sqlite.transaction(a, fn() {
+        let _ = try sqlite.exec(a, sqlite.sql("insert into t values (1)"), new list[sqlite.Value]);
+        let start = now_ms();
+        let tried = show(sqlite.exec(b, sqlite.sql("insert into t values (2)"), new list[sqlite.Value]));
+        return ok(tried + " after waiting " + waited(now_ms() - start));
+    });
+    match r {
+        case ok(t) {
+            return t;
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn main() -> result[void] uses console, file.read, file.write, clock {
+    let a = try sqlite.open("shared.db");
+    let b = try sqlite.open("shared.db");
+    let _ = try sqlite.exec(a, sqlite.sql("create table t(x)"), new list[sqlite.Value]);
+    let _ = try sqlite.query(b, sqlite.sql("pragma busy_timeout = 400"), new list[sqlite.Value]);
+    print("limit 400 ms: " + attempt(a, b));
+    let _ = try sqlite.query(b, sqlite.sql("pragma busy_timeout = 0"), new list[sqlite.Value]);
+    print("limit 0: " + attempt(a, b));
+    match sqlite.parse_sql("pragma busy_timeout = -1") {
+        case ok(_) {
+            print("a negative limit was taken");
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+    return ok();
+}

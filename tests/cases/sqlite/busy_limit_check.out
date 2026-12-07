@@ -1,0 +1,7 @@
+busy_limit_check.vo:6:46: error[E0323]: PRAGMA busy_timeout takes a whole number of milliseconds, 0 to 600000
+   6 |     let _ = try sqlite.query(db, sqlite.sql("pragma busy_timeout = 1.5"), new list[sqlite.Value]);
+     |                                              ^^^^^^^^^^^^^^^^^^^^^^^^^
+busy_limit_check.vo:7:46: error[E0323]: PRAGMA busy_timeout takes a whole number of milliseconds, 0 to 600000
+   7 |     let _ = try sqlite.query(db, sqlite.sql("pragma busy_timeout = 600001"), new list[sqlite.Value]);
+     |                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2 errors, 0 warnings

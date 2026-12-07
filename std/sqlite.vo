@@ -58,7 +58,7 @@ export record Changes {
     last_id: int;
 }
 
-# Opens the database file at path for reading and writing, creating it if missing (needs file.read and file.write).
+# Opens the database file at path for reading and writing, creating it if missing (needs file.read and file.write). A statement waits up to 5 s for a database another connection has locked, then gives err("busy: ..."); `pragma busy_timeout = MS` sets that wait for the connection.
 #     open("no-such-dir/x.db") == err("unable to open database file") is true
 export fn open(path: str) -> result[Database[uses file.read, file.write]]
     uses file.read, file.write {

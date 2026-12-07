@@ -1,0 +1,8 @@
+busy_deadline.vo:12:21: runtime error[R0009]: Time limit of 1 s exceeded.
+  12 |         let _ = try sqlite.exec(b, sqlite.sql("insert into t values (2)"), new list[sqlite.Value]);
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at exec (busy_deadline.vo:12:21)
+  at anonymous function (busy_deadline.vo:12:21)
+  at transaction (std/sqlite.vo:170:11)
+  at main (busy_deadline.vo:10:26)

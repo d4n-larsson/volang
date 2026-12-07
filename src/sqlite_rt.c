@@ -1,10 +1,10 @@
 /* std.sqlite's runtime (spec 026): connections, the primitives __sql_open, __sql_close, __sql_exec,
  * __sql_query, __sql_tx and __sql_prepare, values in and out (the std variant Value: int, float, text,
- * bytes, null, in that order), the authorizer (no clock or randomness in SQL, three pragmas refused),
- * the progress handler (--timeout) and the busy handler. SQLite's memory is its own heap (memsys5 over
- * one reserved region), never the collected heap. No runtime error is raised while SQLite is on the
- * stack: a refused file (src/sqlite_vfs.c) or a timeout makes the SQLite call fail, and the error is
- * raised after it returns. */
+ * bytes, null, in that order), the authorizer (no clock or randomness in SQL, three pragmas refused,
+ * busy_timeout taken as the busy handler's limit), the progress handler (--timeout) and the busy
+ * handler. SQLite's memory is its own heap (memsys5 over one reserved region), never the collected
+ * heap. No runtime error is raised while SQLite is on the stack: a refused file (src/sqlite_vfs.c) or a
+ * timeout makes the SQLite call fail, and the error is raised after it returns. */
 #include "vo.h"
 #include <sqlite3.h>
 
@@ -24,6 +24,7 @@ extern long sqlite_vfs_denied_bit;
 typedef struct {
     Str *text; /* in the collected heap: the slot table is in .bss, which the collector scans */
     sqlite3_stmt *stmt;
+    long busy_ms; /* spec 077: the limit a `pragma busy_timeout = MS` statement sets when it runs (-1: none) */
 } Cached;
 
 typedef struct {
@@ -36,7 +37,11 @@ typedef struct {
     Str *path;
     Cached stmts[MAX_STMTS];
     long next_stmt;
+    long busy_ms, busy_since; /* spec 077: how long a lock is waited for; when this wait began */
 } Slot;
+
+#define BUSY_MS 5000      /* the wait for a lock unless `pragma busy_timeout` sets it */
+#define BUSY_MAX 600000   /* the longest it may set */
 
 #define REPLAYED ((sqlite3 *)1) /* a connection vo replay answers for: SQLite never sees it */
 
@@ -57,6 +62,7 @@ static long tx_count; /* transactions begun so far */
 static long serial_next;
 static int started, timed_out;
 static char *auth_msg; /* the message of the last authorizer refusal */
+static long busy_seen = -1; /* spec 077: the limit the statement being prepared sets (-1: none) */
 static sqlite3 *scratch;  /* an in-memory connection for parsing (__sql_prepare, the checker) */
 
 /* ---- start-up ---- */
@@ -83,11 +89,27 @@ static int ieq(const char *a, const char *b)
     return !*a && !*b;
 }
 
+/* Spec 077: `pragma busy_timeout = MS` sets the limit of vo's own busy handler (the pragma would
+ * replace it with SQLite's, which knows nothing of --timeout): a whole number of milliseconds, 0 to
+ * BUSY_MAX, or the statement is refused. The pragma itself then does nothing (SQLITE_IGNORE). */
+static int busy_pragma(Slot *slot, const char *b)
+{
+    long ms = 0, n = 0;
+    for (; b[n] >= '0' && b[n] <= '9' && ms <= BUSY_MAX; n++) ms = ms * 10 + (b[n] - '0');
+    if (!n || b[n] || ms > BUSY_MAX) {
+        auth_msg = "PRAGMA busy_timeout takes a whole number of milliseconds, 0 to 600000";
+        return SQLITE_DENY;
+    }
+    busy_seen = ms;
+    if (slot) slot->busy_ms = ms;
+    return SQLITE_IGNORE;
+}
+
 static int authorize(void *u, int action, const char *a, const char *b, const char *c, const char *d)
 {
-    (void)u;
     (void)c;
     (void)d;
+    if (action == SQLITE_PRAGMA && ieq(a, "busy_timeout") && b) return busy_pragma(u, b);
     if (action == SQLITE_FUNCTION && (ieq(b, "current_timestamp") || ieq(b, "current_date") || ieq(b, "current_time"))) {
         auth_msg = ieq(b, "current_timestamp") ? "`CURRENT_TIMESTAMP` reads the clock: compute the time in vo (std.time) and pass it as a parameter."
                    : ieq(b, "current_date")    ? "`CURRENT_DATE` reads the clock: compute the date in vo (std.time) and pass it as a parameter."
@@ -128,22 +150,33 @@ static int progress(void *u)
     return 0;
 }
 
-/* a locked database: retry every 10 ms, at most 5 s, never past the deadline (research R10) */
+/* A locked database (research R10, spec 077): retried after 1, 2, 4 and 8 ms, then every 10 ms (a lock
+ * held for a commit is taken over soon after it is let go), until the connection's limit has passed
+ * (u: its slot; the scratch connection has none: BUSY_MS). Never past the deadline: the run then ends
+ * with R0009 once SQLite has returned (after_sqlite). */
 static int busy(void *u, int count)
 {
-    (void)u;
-    if (count >= 500 || (deadline_ms && sys_clock_ms() + 10 >= deadline_ms)) return 0;
-    long ts[2] = {0, 10000000};
+    Slot *s = u;
+    long now = sys_clock_ms();
+    long step = count < 4 ? 1L << count : 10;
+    if (s && count == 0) s->busy_since = now;
+    long waited = s ? now - s->busy_since : count * 10L;
+    if (deadline_ms && now + step >= deadline_ms) {
+        timed_out = 1;
+        return 0;
+    }
+    if (waited + step > (s ? s->busy_ms : BUSY_MS)) return 0;
+    long ts[2] = {0, step * 1000000};
     vo_syscall5(SYS_ppoll, 0, 0, (long)ts, 0, 8);
     return 1;
 }
 
-static void setup(sqlite3 *db)
+static void setup(sqlite3 *db, Slot *slot)
 {
     sqlite3_extended_result_codes(db, 1);
-    sqlite3_set_authorizer(db, authorize, 0);
+    sqlite3_set_authorizer(db, authorize, slot);
     sqlite3_progress_handler(db, 1000, progress, 0);
-    sqlite3_busy_handler(db, busy, 0);
+    sqlite3_busy_handler(db, busy, slot);
     sqlite3_db_config(db, SQLITE_DBCONFIG_DEFENSIVE, 1, (int *)0);
     sqlite3_db_config(db, SQLITE_DBCONFIG_TRUSTED_SCHEMA, 0, (int *)0);
 }
@@ -329,7 +362,7 @@ char *sql_check_text(const char *s, long n, long *at)
     }
     if (!scratch) {
         sqlite3_open_v2(":memory:", &scratch, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, "vo");
-        setup(scratch);
+        setup(scratch, 0);
     }
     sqlite3_stmt *st = 0;
     auth_msg = 0;
@@ -407,10 +440,11 @@ static Variant *open_db(Str *path, long mode, long id, Node *call)
              : mode == 0 ? SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
                          : SQLITE_OPEN_READONLY;
     sqlite3 *db = 0;
+    slots[id].busy_ms = BUSY_MS;
     int rc = sqlite3_open_v2(mode == 2 ? ":memory:" : path->data, &db, flags, "vo");
     after_sqlite(call);
     if (rc == SQLITE_OK) {
-        setup(db);
+        setup(db, &slots[id]);
         if (mode != 2) { /* touch the file now, so a missing or corrupt one is an err here, not later */
             rc = sqlite3_exec(db, "select count(*) from sqlite_schema", 0, 0, 0);
             after_sqlite(call);
@@ -516,6 +550,7 @@ static sqlite3_stmt *prepare(Slot *s, Str *text, int *rc, Node *call)
         if (s->stmts[i].stmt && str_eq(s->stmts[i].text, text)) {
             sqlite3_reset(s->stmts[i].stmt);
             sqlite3_clear_bindings(s->stmts[i].stmt);
+            if (s->stmts[i].busy_ms >= 0) s->busy_ms = s->stmts[i].busy_ms; /* spec 077: it sets the limit again */
             return s->stmts[i].stmt;
         }
     SqlScan sc;
@@ -530,6 +565,7 @@ static sqlite3_stmt *prepare(Slot *s, Str *text, int *rc, Node *call)
     }
     sqlite3_stmt *st = 0;
     auth_msg = 0;
+    busy_seen = -1;
     *rc = sqlite3_prepare_v3(s->db, text->data, (int)text->len, SQLITE_PREPARE_PERSISTENT, &st, 0);
     after_sqlite(call);
     if (*rc != SQLITE_OK) return 0;
@@ -539,6 +575,7 @@ static sqlite3_stmt *prepare(Slot *s, Str *text, int *rc, Node *call)
     if (c->stmt) sqlite3_finalize(c->stmt);
     c->stmt = st;
     c->text = text;
+    c->busy_ms = busy_seen;
     return st;
 }
 

@@ -1,0 +1,11 @@
+# `vo check` refuses a busy_timeout that is not a whole number of milliseconds from 0 to 600000 (spec 077).
+import std.sqlite;
+
+fn main() -> result[void] uses console {
+    let db = sqlite.open_memory();
+    let _ = try sqlite.query(db, sqlite.sql("pragma busy_timeout = 1.5"), new list[sqlite.Value]);
+    let _ = try sqlite.query(db, sqlite.sql("pragma busy_timeout = 600001"), new list[sqlite.Value]);
+    let _ = try sqlite.query(db, sqlite.sql("pragma busy_timeout = 600000"), new list[sqlite.Value]);
+    print("checked");
+    return ok();
+}
