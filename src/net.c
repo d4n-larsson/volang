@@ -385,9 +385,14 @@ long net_open(Str *host, long port, Variant **err)
  * what a recording holds. On the wire the line is left out, the response is read to its end by its
  * length or chunks, and the connection is kept for the next request to the same host and port, for at
  * most KEEP_MS (servers close idle connections after 5 s or more).
- * Some servers close after every response without saying so. A kept connection therefore carries a
- * request other than GET only once it is proven: its server answered `Connection: keep-alive`, or it
- * has carried two requests already.
+ * Some servers close after every response without saying so, and a request sent just before that close
+ * is acknowledged by TCP and then lost: for a method other than GET that is an err, never a second
+ * send. Such a request therefore uses a kept connection only once it is proven: its server answered
+ * `Connection: keep-alive`, the connection has carried two requests, or (spec 080) it stayed open for
+ * PROBATION_MS after its response. An unproven connection is watched until then when such a request
+ * wants it: a server that closes after each response does so within that time (the wait ends there,
+ * and the request takes a new connection); one that keeps connections is proven once and reused, so a
+ * client that only sends POSTs keeps its connections too.
  * A kept connection the server closed meanwhile shows as a failure before the first response byte.
  * The request is then sent once more on a new connection when it is a GET, or when it did not reach
  * the server's program: it ended before the server acknowledged the request (net_unacked). Otherwise
@@ -397,6 +402,7 @@ long net_open(Str *host, long port, Variant **err)
  * and no body); a chunked body is decoded here only to find its end, and again by the caller. */
 #define KEEP_MAX 4
 #define KEEP_MS 4000
+#define PROBATION_MS 50
 typedef struct Kept {
     Str *host; /* 0: free (a global: a collector root) */
     long port, fd, since;
@@ -420,8 +426,9 @@ void net_kept_forget(void)
 }
 
 /* A kept connection to host:port (any: also one not proven), taken out of the table: 1 with *fd and
- * *session. Those kept too long, closed by their server or with unexpected bytes waiting are closed
- * on the way. */
+ * *session. Those kept too long, closed by their server or with unexpected bytes waiting are closed on
+ * the way. Without any, an unproven connection is watched until PROBATION_MS after its response; still
+ * open then, it is proven. */
 static int kept_take(Str *host, long port, int tls, int any, long *fd, void **session)
 {
     long now = sys_clock_ms();
@@ -431,7 +438,12 @@ static int kept_take(Str *host, long port, int tls, int any, long *fd, void **se
         if (!k->host) continue;
         if (now - k->since > KEEP_MS || sys_wait_fd(k->fd, POLLIN, 0)) {
             kept_close(k);
-        } else if (!found && (any || k->proven) && !k->tls == !tls && k->port == port && str_eq(k->host, host)) {
+        } else if (!found && !k->tls == !tls && k->port == port && str_eq(k->host, host)) {
+            long wait = k->since + PROBATION_MS - now;
+            if (!any && !k->proven && wait > 0 && sys_wait_fd(k->fd, POLLIN, wait)) {
+                kept_close(k); /* its server closed it after the response: not kept by the server */
+                continue;
+            }
             *fd = k->fd;
             *session = k->tls;
             *k = (Kept){0};

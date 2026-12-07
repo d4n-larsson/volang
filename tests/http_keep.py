@@ -4,11 +4,14 @@ vo program against a local server that keeps connections and says, in each answe
 (in the order accepted) and which request on it this was. Run over plain HTTP, then over HTTPS (a
 certificate of tests/tls/certs/).
 
-What is checked: a GET reuses a kept connection; another method only a proven one (two requests
-carried, or the server answered `Connection: keep-alive`); chunked and 1xx answers leave the
-connection usable; a kept connection the server closes instead of answering is retried for GET and an
-err for POST, also when the server resets it after reading the request (bug sweep 2, finding 16: the
-POST was sent again and carried out twice); a connection is not used after 4 s. Part of `make test` (about 6 s).
+What is checked: a GET reuses a kept connection; another method a proven one (two requests carried,
+the server answered `Connection: keep-alive`, or, spec 080, it stayed open 50 ms after its answer:
+a POST waits for that rather than opening a connection, so POSTs alone keep connections too); a
+connection the server closes after its answer without saying so is not proven, and the next POST
+goes, once, on a new one; chunked and 1xx answers leave the connection usable; a kept connection the
+server closes instead of answering is retried for GET and an err for POST, also when the server
+resets it after reading the request (bug sweep 2, finding 16: the POST was sent again and carried
+out twice); a connection is not used after 4 s. Part of `make test` (about 6 s).
 """
 import os
 import socket
@@ -48,6 +51,7 @@ fn main() uses console, net("{HOST}"), clock {
     show(http.get(u + "/drop"));
     show(http.get(u + "/d"));
     show(http.post(u + "/drop", "text/plain", "x"));
+    show(http.post(u + "/once", "text/plain", ""));
     show(http.post(u + "/first", "text/plain", ""));
     show(http.post(u + "/second", "text/plain", ""));
     show(http.post(u + "/ka", "text/plain", ""));
@@ -68,12 +72,13 @@ WANT = """200 GET /a conn 1 n 1
 200 GET /drop conn 2 n 1
 200 GET /d conn 2 n 2
 err the connection to {HOST} failed while reading
-200 POST /first conn 3 n 1
-200 POST /second conn 4 n 1
-200 POST /ka conn 5 n 1
-200 POST /third conn 5 n 2
+200 POST /once conn 3 n 1
+200 POST /first conn 4 n 1
+200 POST /second conn 4 n 2
+200 POST /ka conn 4 n 3
+200 POST /third conn 4 n 4
 err the connection to {HOST} failed while reading
-200 GET /late conn 6 n 1
+200 GET /late conn 5 n 1
 """
 
 
@@ -130,6 +135,8 @@ class Server:
                     b = f"{method} {path} conn {conn} n {n}".encode()
                     out = b"HTTP/1.1 200 OK\r\n" + extra + b"Content-Length: %d\r\n\r\n" % len(b) + b
                 c.sendall(out)
+                if path == "/once":  # answers as if it kept the connection, then closes it
+                    return
         except OSError:
             pass
         finally:

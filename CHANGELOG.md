@@ -25,6 +25,10 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - std.sqlite: WAL mode, `pragma journal_mode = wal`: readers do not wait for a writer, also in other
   processes; PATH-wal and PATH-shm are beside the database, in its scope. A program that may only read
   reads a WAL database through them opened read-only (spec 079).
+- std.http: a client that only sends POSTs (or PUTs, ...) keeps its connections too: a kept connection
+  also counts as proven once it stayed open 50 ms after its response, and such a request waits for that
+  rather than opening a new connection; a server that closes after each response is seen doing so and
+  gets a new connection, as before (spec 080).
 - Checker: an expected type passes through `map_err` (also nested), `try map_err(...)` and the function of
   `map` and `concurrent_map` to a generic call that needs it, so `push(pool, try map_err(workers.start_worker(
   fn(link) { ... }), text))` and `map(xs, fn(i) => workers.start_worker(fn(link) { ... }))` check (spec 078).

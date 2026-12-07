@@ -133,7 +133,9 @@ read to their end by length or chunks (before: until the server closed).
   from a request echoed by the test server.
 
 Left: a client that only sends `POST` to a server that does not answer `Connection: keep-alive`
-(Go's `net/http`, for one) never proves a connection and gains nothing.
+(Go's `net/http`, for one) never proves a connection and gains nothing. Done in spec 080: a connection
+is also proven when it stayed open 50 ms after its response, and a `POST` that finds an unproven one
+waits for that (a server that closes after each response does so sooner, and the wait ends there).
 
 ### 3. `for k, v in m` over a map
 

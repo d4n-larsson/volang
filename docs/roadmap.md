@@ -83,6 +83,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [077](../specs/077-busy-limit/) | Waiting for a locked SQLite database: shorter steps, `pragma busy_timeout` sets vo's limit, always inside `--timeout` | **Implemented** |
 | [078](../specs/078-map-err-inference/) | Expected types pass through `map_err` (and `try` over it) to a call that needs them | **Implemented** |
 | [079](../specs/079-sqlite-wal/) | SQLite in WAL mode: readers beside a writer, across processes; the index mapped shared in the database's scope | **Implemented** |
+| [080](../specs/080-post-keep-alive/) | Kept connections for clients that only send POSTs: proven by staying open 50 ms after a response | **Implemented** |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code
