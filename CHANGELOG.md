@@ -6,6 +6,10 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+## 0.16.1
+
+- **What may stop or change a program written for 0.16.0**: a server whose streamed response sends more
+  than 8 interim `1xx` responses or 64 trailer lines is now a malformed response to `send_stream`.
 - std.http: `send_stream`'s time limit now bounds sending the request and receiving the head together,
   and the trailers together, so a server can no longer hold the call by sending interim `1xx` responses
   or trailer lines just inside the limit; more than 8 interim responses or 64 trailer lines are a
