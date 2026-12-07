@@ -10,7 +10,7 @@
 
 #define HEAP_SIZE (64L << 20)
 #define MAX_DBS 64
-#define MAX_STMTS 64
+#define MAX_STMTS 64 /* (at most 64: Slot's busy_stmts is a bit per statement) */
 #define V_INT 0
 #define V_FLOAT 1
 #define V_TEXT 2
@@ -24,7 +24,6 @@ extern long sqlite_vfs_denied_bit;
 typedef struct {
     Str *text; /* in the collected heap: the slot table is in .bss, which the collector scans */
     sqlite3_stmt *stmt;
-    long busy_ms; /* spec 077: the limit a `pragma busy_timeout = MS` statement sets when it runs (-1: none) */
 } Cached;
 
 typedef struct {
@@ -38,8 +37,12 @@ typedef struct {
     Cached stmts[MAX_STMTS];
     long next_stmt;
     long busy_ms, busy_since; /* spec 077: how long a lock is waited for; when this wait began */
+    unsigned long busy_stmts; /* spec 077: bit i: stmts[i] is a `pragma busy_timeout`, prepared again
+                                 when used, so that the authorizer sets its limit again (the table is
+                                 scanned as roots by every collection: no field per statement) */
 } Slot;
 
+_Static_assert(MAX_STMTS <= 64, "busy_stmts has a bit per cached statement");
 #define BUSY_MS 5000      /* the wait for a lock unless `pragma busy_timeout` sets it */
 #define BUSY_MAX 600000   /* the longest it may set */
 
@@ -62,7 +65,7 @@ static long tx_count; /* transactions begun so far */
 static long serial_next;
 static int started, timed_out;
 static char *auth_msg; /* the message of the last authorizer refusal */
-static long busy_seen = -1; /* spec 077: the limit the statement being prepared sets (-1: none) */
+static int busy_seen; /* spec 077: the statement being prepared is a `pragma busy_timeout = MS` */
 static sqlite3 *scratch;  /* an in-memory connection for parsing (__sql_prepare, the checker) */
 
 /* ---- start-up ---- */
@@ -100,7 +103,7 @@ static int busy_pragma(Slot *slot, const char *b)
         auth_msg = "PRAGMA busy_timeout takes a whole number of milliseconds, 0 to 600000";
         return SQLITE_DENY;
     }
-    busy_seen = ms;
+    busy_seen = 1;
     if (slot) slot->busy_ms = ms;
     return SQLITE_IGNORE;
 }
@@ -419,6 +422,7 @@ static void close_slot(Slot *s)
         s->stmts[i].stmt = 0;
         s->stmts[i].text = 0;
     }
+    s->busy_stmts = 0;
     if (s->db != REPLAYED) sqlite3_close_v2(s->db);
     s->db = 0;
     s->path = 0;
@@ -505,6 +509,7 @@ Variant *sql_prim_open(Str *path, long mode, Node *call)
     s->bits = mode == 2 ? 0 : mode == 1 ? EF_FREAD : EF_FREAD | EF_FWRITE;
     s->path = mode == 2 ? 0 : path;
     s->next_stmt = 0;
+    s->busy_stmts = 0;
     return r;
 }
 
@@ -547,9 +552,14 @@ static sqlite3_stmt *prepare(Slot *s, Str *text, int *rc, Node *call)
 {
     for (long i = 0; i < MAX_STMTS; i++)
         if (s->stmts[i].stmt && str_eq(s->stmts[i].text, text)) {
+            if (s->busy_stmts >> i & 1) { /* spec 077: prepared again below, its limit set again */
+                sqlite3_finalize(s->stmts[i].stmt);
+                s->stmts[i] = (Cached){0};
+                s->busy_stmts &= ~(1UL << i);
+                break;
+            }
             sqlite3_reset(s->stmts[i].stmt);
             sqlite3_clear_bindings(s->stmts[i].stmt);
-            if (s->stmts[i].busy_ms >= 0) s->busy_ms = s->stmts[i].busy_ms; /* spec 077: it sets the limit again */
             return s->stmts[i].stmt;
         }
     SqlScan sc;
@@ -564,17 +574,18 @@ static sqlite3_stmt *prepare(Slot *s, Str *text, int *rc, Node *call)
     }
     sqlite3_stmt *st = 0;
     auth_msg = 0;
-    busy_seen = -1;
+    busy_seen = 0;
     *rc = sqlite3_prepare_v3(s->db, text->data, (int)text->len, SQLITE_PREPARE_PERSISTENT, &st, 0);
     after_sqlite(call);
     if (*rc != SQLITE_OK) return 0;
     /* ponytail: 64 statements per connection, replaced round-robin; an LRU if programs thrash */
-    Cached *c = &s->stmts[s->next_stmt];
+    long at = s->next_stmt;
+    Cached *c = &s->stmts[at];
     s->next_stmt = (s->next_stmt + 1) % MAX_STMTS;
     if (c->stmt) sqlite3_finalize(c->stmt);
     c->stmt = st;
     c->text = text;
-    c->busy_ms = busy_seen;
+    s->busy_stmts = busy_seen ? s->busy_stmts | 1UL << at : s->busy_stmts & ~(1UL << at);
     return st;
 }
 

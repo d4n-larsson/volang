@@ -1,3 +1,4 @@
 limit 400 ms: err busy: database is locked after waiting a moment
 limit 0: err busy: database is locked after waiting at once
+limit 400 again (the statement cached): err busy: database is locked after waiting a moment
 invalid sql: PRAGMA busy_timeout takes a whole number of milliseconds, 0 to 600000

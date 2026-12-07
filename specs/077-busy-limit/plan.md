@@ -7,8 +7,11 @@
 `src/sqlite_rt.c`: the authorizer catches `PRAGMA busy_timeout = N` (SQLITE_PRAGMA with an argument),
 stores N in the connection's slot and answers SQLITE_IGNORE, which SQLite's pragma code treats as "do
 nothing" (`sqlite3AuthCheck` → `goto pragma_out`); so SQLite never replaces the handler. Because the
-authorizer runs at prepare time and statements are cached per connection, the cache entry keeps the
-limit it set and applies it again on reuse. The handler gets the slot as its argument, measures the
+authorizer runs at prepare time and statements are cached per connection, a cached busy_timeout pragma
+is prepared again when it runs again (a bit per cache entry in the connection's slot), so the authorizer
+sets its limit again. A field per cached statement was the first version: it grew the slot table, which
+every collection scans as roots, by 33 KiB (CI's collector stress run of `run/oom_small` then ran past
+its time limit twice). The handler gets the slot as its argument, measures the
 wait from its first call, and sets `timed_out` at the deadline so `after_sqlite` raises R0009. A value
 that is not a whole number 0..600000 is refused (E0323 at check time, parse_sql's err at run time).
 
