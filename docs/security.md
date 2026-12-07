@@ -85,8 +85,8 @@ Each property is a claim the review must try to break; each break is a finding.
   Temporary files stay in memory, and the pragmas that name directories are refused. In WAL mode (spec
   079) the log `NAME-wal` is opened like the journal and the index `NAME-shm` is checked against both
   grants (read and write) the same way, then mapped shared (`mmap`, already among the system calls) so
-  that connections in other processes see one index; nothing outside the database's directory is
-  reached.
+  that connections in other processes see one index; with `file.read` alone both are opened and
+  mapped read-only. Nothing outside the database's directory is reached.
 - **S3 No other capabilities.** The only things a program can do are the effects above. The binary
   reaches 43 system calls (`src/platform/*.h`; spec 026 added `pread64`, `pwrite64`, `fsync` and
   `ftruncate` for SQLite's files). Processes are created only for tasks (spec 016: copies

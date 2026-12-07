@@ -66,7 +66,7 @@ export fn open(path: str) -> result[Database[uses file.read, file.write]]
     return ok(new Database[uses file.read, file.write] { id: id });
 }
 
-# Opens the database file at path for reading only (needs file.read); changing statements return err("readonly: ..."). A database in WAL mode needs file.write too: readers write its PATH-wal and PATH-shm.
+# Opens the database file at path for reading only (needs file.read); changing statements return err("readonly: ..."). A database in WAL mode is read through its PATH-wal and PATH-shm, opened read-only when the program may not write them.
 #     open_readonly("no-such-file.db") == err("unable to open database file") is true
 export fn open_readonly(path: str) -> result[Database[uses file.read]] uses file.read {
     let id = try __sql_open(path, 1);

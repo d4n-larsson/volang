@@ -1,0 +1,14 @@
+$ vo run writer.vo
+written
+--- stderr
+--- exit 0
+$ vo run reader.vo
+rows: 3
+readonly: attempt to write a readonly database
+--- stderr
+--- exit 0
+$ vo run beside.vo
+reader beside the writer: rows: 4
+and after one more row: rows: 5
+--- stderr
+--- exit 0

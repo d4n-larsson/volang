@@ -35,6 +35,7 @@
 #define SHARED_SIZE_ 510
 #define SHM_BASE_ 120 /* (22 + SQLITE_SHM_NLOCK) * 4: the WAL locks in NAME-shm (os_unix.c) */
 #define SHM_DMS_ (SHM_BASE_ + SQLITE_SHM_NLOCK) /* the dead man switch */
+#define PROT_READ_ 1
 #define PROT_RW_ 3
 #define MAP_SHARED_ 1
 
@@ -48,6 +49,7 @@ typedef struct {
     int lock;    /* SQLITE_LOCK_NONE .. SQLITE_LOCK_EXCLUSIVE */
     char *name;  /* spec 079: a main database's name (sqlite3_malloc), for its NAME-shm; 0 for other files */
     int shm_fd;  /* NAME-shm, -1 until WAL mode maps it */
+    int shm_readonly, shm_unlocked; /* opened read-only (no file.write); no one held the index then */
     int nregion; /* regions mapped, each region_size bytes at regions[i] */
     long region_size;
     void **regions; /* (sqlite3_malloc) */
@@ -214,8 +216,25 @@ static Str *shm_path(VoFile *v)
     return sb_finish(sb);
 }
 
-/* Opens NAME-shm (in the grant, read and write) and takes the dead man switch: the first connection to
- * open the index empties it, since what is there was left by connections that are gone. */
+/* A read-only index: the dead man switch held shared, as the connections that keep the index hold it.
+ * When none does, the index is not kept, and this one cannot set it up: SQLITE_READONLY_CANTINIT, and
+ * SQLite reads the log without the index (wal.c, walBeginShmUnreliable), asking again next time. */
+static int shm_join_readonly(VoFile *v)
+{
+    Flock fl = {F_WRLCK, 0, SHM_DMS_, 1, 0, 0};
+    if (vo_syscall3(SYS_fcntl, v->shm_fd, F_OFD_GETLK, (long)&fl) < 0) return SQLITE_IOERR_LOCK;
+    if (fl.type == F_UNLCK) {
+        v->shm_unlocked = 1;
+        return SQLITE_READONLY_CANTINIT;
+    }
+    if (ofd_lock(v->shm_fd, F_RDLCK, SHM_DMS_, 1)) return SQLITE_BUSY;
+    v->shm_unlocked = 0;
+    return SQLITE_OK;
+}
+
+/* Opens NAME-shm and takes the dead man switch: the first connection to open the index empties it, since
+ * what is there was left by connections that are gone. With file.read alone (a read-only program) the
+ * index is opened read-only, as SQLite's Unix VFS does when it cannot write it. */
 static int shm_open(VoFile *v)
 {
     Str *path = shm_path(v);
@@ -225,7 +244,18 @@ static int shm_open(VoFile *v)
     if (!rt_path_allowed(EF_FREAD, path)) {
         rc = refuse(EF_FREAD, path);
     } else if (!rt_path_allowed(EF_FWRITE, path)) {
-        rc = refuse(EF_FWRITE, path);
+        long fd = rt_open_file(EF_FREAD, path, O_RDONLY);
+        if (fd < 0) { /* (it is not there, and this program may not make it) */
+            rc = refuse(EF_FWRITE, path);
+        } else {
+            v->shm_fd = (int)fd;
+            v->shm_readonly = 1;
+            rc = shm_join_readonly(v);
+            if (rc != SQLITE_OK && rc != SQLITE_READONLY_CANTINIT) {
+                sys_close((int)fd);
+                v->shm_fd = -1;
+            }
+        }
     } else {
         long fd = rt_open_file(EF_FWRITE, path, O_RDWR_ | O_CREAT_);
         if (fd < 0) {
@@ -248,31 +278,37 @@ static int vo_shm_map(sqlite3_file *f, int region, int size, int extend, void vo
     *out = 0;
     if (v->shm_fd < 0) {
         int rc = shm_open(v);
-        if (rc != SQLITE_OK) return rc;
+        if (rc != SQLITE_OK && rc != SQLITE_READONLY_CANTINIT) return rc;
         v->region_size = size;
     }
+    if (v->shm_unlocked) { /* a read-only index no one kept: is it kept now? */
+        int rc = shm_join_readonly(v);
+        if (rc != SQLITE_OK) return rc;
+    }
+    int done = v->shm_readonly ? SQLITE_READONLY : SQLITE_OK; /* (wal.c: the index is read-only) */
     if (size != v->region_size) return SQLITE_IOERR_SHMSIZE;
     if (region < v->nregion) {
         *out = v->regions[region];
-        return SQLITE_OK;
+        return done;
     }
     long stx[32];
     if (vo_syscall5(SYS_statx, v->shm_fd, (long)"", AT_EMPTY_PATH, STATX_SIZE_, (long)stx) < 0) return SQLITE_IOERR_SHMSIZE;
     long have = *(long *)((char *)stx + STATX_SIZE_OFF_), need = (long)(region + 1) * size;
     if (have < need) {
-        if (!extend) return SQLITE_OK; /* (*out stays 0: the region is not there yet) */
+        if (!extend || v->shm_readonly) return done; /* (*out stays 0: the region is not there yet) */
         if (vo_syscall2(SYS_ftruncate, v->shm_fd, need) < 0) return SQLITE_IOERR_SHMSIZE;
     }
     void **grown = sqlite3_realloc64(v->regions, (sqlite3_uint64)(region + 1) * sizeof(void *));
     if (!grown) return SQLITE_IOERR_NOMEM;
     v->regions = grown;
     while (v->nregion <= region) {
-        long p = vo_syscall6(SYS_mmap, 0, size, PROT_RW_, MAP_SHARED_, v->shm_fd, (long)v->nregion * size);
+        long p = vo_syscall6(SYS_mmap, 0, size, v->shm_readonly ? PROT_READ_ : PROT_RW_, MAP_SHARED_, v->shm_fd,
+                             (long)v->nregion * size);
         if (p < 0 && p > -4096) return SQLITE_IOERR_SHMMAP;
         v->regions[v->nregion++] = (void *)p;
     }
     *out = v->regions[region];
-    return SQLITE_OK;
+    return done;
 }
 
 static int vo_shm_lock(sqlite3_file *f, int offset, int n, int flags)
@@ -299,7 +335,8 @@ static int vo_shm_unmap(sqlite3_file *f, int delete_it)
     v->nregion = 0;
     sys_close(v->shm_fd);
     v->shm_fd = -1;
-    if (!delete_it) return SQLITE_OK;
+    v->shm_readonly = v->shm_unlocked = 0;
+    if (!delete_it || !rt_path_allowed(EF_FWRITE, shm_path(v))) return SQLITE_OK; /* (a reader leaves it) */
     Str *path = shm_path(v);
     char *cpath = sqlite3_malloc64((sqlite3_uint64)path->len + 1);
     if (!cpath) return SQLITE_IOERR_NOMEM;
@@ -343,6 +380,7 @@ static int vo_open(sqlite3_vfs *vfs, sqlite3_filename name, sqlite3_file *f, int
     v->lock = SQLITE_LOCK_NONE;
     v->name = 0;
     v->shm_fd = -1;
+    v->shm_readonly = v->shm_unlocked = 0;
     v->nregion = 0;
     v->region_size = 0;
     v->regions = 0;
@@ -355,8 +393,14 @@ static int vo_open(sqlite3_vfs *vfs, sqlite3_filename name, sqlite3_file *f, int
         return refuse(EF_FREAD, path);
     }
     if (write && !rt_path_allowed(EF_FWRITE, path)) {
-        GC_UNROOT(1);
-        return refuse(EF_FWRITE, path);
+        if (!(flags & SQLITE_OPEN_WAL)) {
+            GC_UNROOT(1);
+            return refuse(EF_FWRITE, path);
+        }
+        /* spec 079: a program that may only read opens a WAL log read-only, as SQLite's Unix VFS does
+           when it cannot write it; SQLite then reads it and writes nothing (WAL_RDONLY) */
+        write = 0;
+        flags = (flags & ~(SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE)) | SQLITE_OPEN_READONLY;
     }
     long oflags = write ? O_RDWR_ : O_RDONLY;
     if (flags & SQLITE_OPEN_CREATE) oflags |= O_CREAT_;

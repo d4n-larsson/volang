@@ -1,0 +1,4 @@
+mkdir data
+vo run writer.vo
+vo run reader.vo
+vo run beside.vo

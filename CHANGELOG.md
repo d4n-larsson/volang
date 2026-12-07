@@ -23,8 +23,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   10 ms (it was every 10 ms), up to 5 s; `pragma busy_timeout = MS` sets that limit for the connection
   (0 to 600000, else E0323), and a wait never passes `--timeout` (R0009) (spec 077).
 - std.sqlite: WAL mode, `pragma journal_mode = wal`: readers do not wait for a writer, also in other
-  processes; PATH-wal and PATH-shm are beside the database, in its scope. A read-only connection to a WAL
-  database needs `file.write` too (spec 079).
+  processes; PATH-wal and PATH-shm are beside the database, in its scope. A program that may only read
+  reads a WAL database through them opened read-only (spec 079).
 - Checker: an expected type passes through `map_err` (also nested), `try map_err(...)` and the function of
   `map` and `concurrent_map` to a generic call that needs it, so `push(pool, try map_err(workers.start_worker(
   fn(link) { ... }), text))` and `map(xs, fn(i) => workers.start_worker(fn(link) { ... }))` check (spec 078).

@@ -1,0 +1,14 @@
+# Writes three rows into data/w.db in WAL mode, leaving a log beside it that holds them (the program
+# ends with the connection open, as a killed writer would).
+import std.sqlite;
+
+fn main() -> result[void] uses console, file.read("data/"), file.write("data/") {
+    let db = try sqlite.open("data/w.db");
+    let _ = try sqlite.query(db, sqlite.sql("pragma journal_mode = wal"), new list[sqlite.Value]);
+    let _ = try sqlite.exec(db, sqlite.sql("create table t (x integer)"), new list[sqlite.Value]);
+    for i in 0..3 {
+        let _ = try sqlite.exec(db, sqlite.sql("insert into t values (?)"), [sqlite.Value.integer(i)]);
+    }
+    print("written");
+    return ok();
+}

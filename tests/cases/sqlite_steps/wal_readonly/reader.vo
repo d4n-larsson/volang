@@ -1,0 +1,19 @@
+# A program that may only read data/ reads a database in WAL mode (spec 079): its log and index are
+# opened read-only, and what the log holds is read too (here no writer has the index open, so the
+# log is read without it).
+import std.sqlite;
+
+fn main() -> result[void] uses console, file.read("data/") {
+    let db = try sqlite.open_readonly("data/w.db");
+    let rows = try sqlite.query(db, sqlite.sql("select count(*) as n from t"), new list[sqlite.Value]);
+    print("rows: " + str(try sqlite.int_column(rows[0], "n")));
+    match sqlite.exec(db, sqlite.sql("insert into t values (9)"), new list[sqlite.Value]) {
+        case ok(_) {
+            print("written: should not be");
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+    return ok();
+}

@@ -34,5 +34,7 @@ directory, the two directory pragmas still refused).
    are opened, **Then** R0010 names the file, as for a journal.
 5. **Given** a crash, **When** the database is opened again, **Then** the first connection to open the
    index resets it (the dead man switch) and SQLite recovers from the log.
-6. **Given** `open_readonly` on a WAL database, **When** the program has no `file.write` for its
-   directory, **Then** R0010 names PATH-wal (a reader writes the log and the index); documented.
+6. **Given** `open_readonly` on a WAL database, **When** the program (or the function on the call path)
+   has `file.read` for its directory but not `file.write`, **Then** the log and the index are opened
+   read-only: beside a writer that keeps the index it is mapped read-only; when no one keeps it, SQLite
+   reads the log without it. Writing is `readonly: ...` as for any read-only connection.
