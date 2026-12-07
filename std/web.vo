@@ -996,7 +996,7 @@ export fn serve_app[C, E: effects, F: effects](
     return http.serve_workers_bytes(address, workers, setup, fn(ctx, r) => without_vo_error(handle_bytes(app, ctx, r)));
 }
 
-# Serves app like serve_app, and runs `background` in a process of its own for as long as the server runs (as http.serve_workers_background: with its own context from setup, started again when it ends): the place for a loop that waits for events from outside and passes them on with sse.publish.
+# Serves app like serve_app, and runs `background` in a process of its own for as long as the server runs (as http.serve_workers_background: with its own context from setup, started again when it ends): the place for a loop that waits for events from outside and passes them on with sse.publish, or that hands work to std.workers workers it starts.
 #     let setup: fn() -> result[int] = fn() => ok(0); serve_app_background("0", 1, setup, new App[int] { routes: new list[Route[int]], steps: new list[Step[int]], errors: new list[ErrorStatus] }, fn(n) => ok()) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
 export fn serve_app_background[C, E: effects, F: effects, G: effects](
     address: str,

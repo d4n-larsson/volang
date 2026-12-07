@@ -78,6 +78,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [071](../specs/071-held-websockets/) | WebSocket conversations the server holds (vo 0.14.0): `ws_hold`, one message function in the workers, topics as rooms, `send_to`, `publish_held`, `join_topic`; 4,096 per server instead of 63 | **Implemented** ([results](../specs/071-held-websockets/results.md)) |
 | [073](../specs/073-rooms-with-state/) | Rooms with state and a tick loop: `websocket.with_rooms`, `open_room`, `set_tick`; the server keeps each room's state between calls, one call at a time per room, ticks skipped not queued, closing calls at the stop | **Implemented** ([results](../specs/073-rooms-with-state/results.md)) |
 | [072](../specs/072-server-teardown/) | Cleanup when a server stops (vo 0.15.0): `http.with_teardown` runs each worker's teardown; held conversations get `Ending.stopping`; the background function is told (`http.stopping()`) and waited for; all within `--drain` | **Implemented** ([results](../specs/072-server-teardown/results.md)) |
+| [075](../specs/075-background-workers/) | Workers in a server's background function: `start_worker` there, the workers end with it | **Implemented** |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code
@@ -864,7 +865,7 @@ tables with `create table if not exists`, which never changes one.
 | Rate limiting | refusals are events (spec 045, 052), nothing slows a caller | sign-in first |
 | Benchmark v2 run | whether vo helps agents is still unmeasured | see Benchmarks; service-shaped tasks first |
 | Publishing across hosts | held streams and conversations reach only their own instance; across instances a background function relays by hand (spec 069's Postgres notifications) | a relay in the library when doing it by hand proves error-prone |
-| Workers in tasks and servers | `start_worker` and `with_deadline` only in the program's own process (spec 047) | a table of workers per process (broadcasting to WebSockets no longer needs it: spec 071) |
+| Workers in tasks and request workers | `start_worker` and `with_deadline` only in the program's own process (spec 047) and a server's background function (spec 075) | a request worker's own pool when one needs it (broadcasting to WebSockets no longer needs it: spec 071) |
 | Confined child programs | a program started under `process` runs with the user's full rights | opt-in confinement to the grant (Landlock); spec 017 follow-up |
 | UDP, IPv6 | TCP over IPv4 only (spec 039) | when a program needs them; IPv6 for the HTTP client and `std.tcp` together |
 | A registry | versions and dependencies are resolved from git repositories and their tags (spec 061); there is no index to search or to publish to | when there are enough packages that finding them is the problem |

@@ -102,6 +102,23 @@ int sw_in_worker(void)
     return sw_pair >= 0;
 }
 
+/* Spec 075: the background process itself (not a task in it) starts workers, as a program does. */
+int sw_may_start_workers(void)
+{
+    return sw_i_am_bg && task_depth == task_top_depth;
+}
+
+/* Spec 075: in a worker the background process started: the server's socket pair, its teardown and its
+ * stop are the background process's, not this process's (outside a server, as in a program's worker). */
+void sw_child_forget(void)
+{
+    if (sw_pair >= 0) sys_close(sw_pair);
+    sw_pair = -1;
+    sw_i_am_bg = 0;
+    sw_teardown = 0;
+    sw_stop_seen = 0;
+}
+
 int sw_pair_fd(void)
 {
     return sw_pair;

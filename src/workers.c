@@ -5,8 +5,8 @@
  * output travels as frames too, in order with its messages, and the program writes it when it reads
  * past it: the same bytes on every run (research R10). A recording holds the frames each operation
  * passed, and a replay runs the operations over them without starting a process (R11).
- * ponytail: workers are started by the program's own process only; a table per process if a task or a
- * serving worker ever needs one (R7).
+ * Workers are started by the program's own process, or by a server's background process (spec 075),
+ * whose table is its own (workers_forget emptied it) and whose workers end with it.
  * ponytail: receive_first looks through each worker's unread output for its next message every time
  * it is called; an index of the next message per slot if a worker prints megabytes between messages. */
 #include "vo.h"
@@ -787,6 +787,8 @@ static void worker_child(int *a, int *b, Closure *fn, Node *call, long parent, l
 {
     sys_die_with_parent(parent);
     workers_forget(); /* the other workers are the program's */
+    sw_child_forget(); /* spec 075: started by a server's background process, it is not part of the server */
+    task_depth = task_top_depth = 0; /* ... nor a task: its exit and its errors are a worker's */
     sys_close(a[1]);
     sys_close(b[0]);
     self_in = a[0];
@@ -814,8 +816,8 @@ static Variant *w_start(Closure *fn, Node *call)
 {
     Type *in, *out;
     w_types(&in, &out);
-    if (task_depth || worker_self)
-        rt_raise_c("R0007", "Workers are started by the program itself: not in a worker, a task or a serving worker.", call);
+    if (worker_self || (task_depth && !sw_may_start_workers())) /* spec 075: or a server's background process */
+        rt_raise_c("R0007", "Workers are started by the program itself or a server's background function: not in a worker, a task or a request worker.", call);
     Type *bad = ty_has_func(in) ? in : ty_has_func(out) ? out : 0;
     if (bad) rt_raise("R0015", msg("A worker's messages cannot hold a function: `$1`.", ty_name(bad), 0, 0), call);
     WSlot *s = 0;

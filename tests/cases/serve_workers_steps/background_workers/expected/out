@@ -1,0 +1,16 @@
+$ request GET /a
+HTTP/1.1 200 OK
+Content-Length: 0
+
+
+--- end
+$ signal TERM
+a: 42, b: 100
+a after exit: the worker has ended
+b still: 8
+stopped
+--- stderr
+{"time":"{time}","level":"info","message":"stopped","drain_s":30,"drained":0,"cut_off":0}
+--- exit 0
+$ no-children
+left-over processes: 0

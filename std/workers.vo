@@ -7,8 +7,8 @@
 # worker, or when the worker is stopped or the program ends: the same output on every run.
 # A worker's runtime error does not stop the program: `receive` gives it as `failed`. Every worker is
 # ended when the program ends; a failure no `receive` returned is then reported, with exit status 70.
-# At most 64 workers at a time; a message is at most 16 MiB. Workers are started by the program's own
-# process: `start_worker` in a worker, a `concurrent_map` task or a serving worker stops with R0007.
+# At most 64 workers at a time; a message is at most 16 MiB. Started by the program or a server's background
+# function (ended with it); `start_worker` in a worker, a concurrent_map task or a request worker is R0007.
 
 # A worker, as the program holds it. Made by `start_worker`.
 #     let w: Worker[int, str] = new Worker { id: 0 }; receive(w, Wait.forever) == err(WorkerError.ended) is true

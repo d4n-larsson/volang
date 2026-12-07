@@ -1,0 +1,71 @@
+# Workers started by a server's background function (spec 075): the background process holds them
+# as a program holds its own, they answer its messages, and they end with it when the server stops
+# (no process is left). A worker's exit ends it as in a program.
+import std.http;
+import std.time;
+import std.workers;
+
+fn handle(n: int, r: http.BytesRequest) -> http.BytesResponse {
+    return new http.BytesResponse { status: 200, headers: new list[http.Header], body: r.body };
+}
+
+fn doubling(link: workers.Link[int, int]) {
+    while true {
+        match workers.next_message(link, workers.Wait.forever) {
+            case ok(n) {
+                if n < 0 {
+                    exit(0);
+                }
+                match workers.emit(link, n * 2) {
+                    case ok() {
+                    }
+                    case err(_) {
+                        return;
+                    }
+                }
+            }
+            case err(_) {
+                return;
+            }
+        }
+    }
+}
+
+fn ask(w: workers.Worker[int, int], n: int) -> str {
+    match workers.tell(w, n) {
+        case ok() {
+        }
+        case err(e) {
+            return workers.worker_error_text(e);
+        }
+    }
+    match workers.receive(w, workers.Wait.at_most(5000)) {
+        case ok(v) {
+            return str(v);
+        }
+        case err(e) {
+            return workers.worker_error_text(e);
+        }
+    }
+}
+
+fn relay(n: int) -> result[void] uses console, clock {
+    let a = try map_err(workers.start_worker(doubling), workers.worker_error_text);
+    let b = try map_err(workers.start_worker(doubling), workers.worker_error_text);
+    print("a: " + ask(a, 21) + ", b: " + ask(b, 50));
+    print("a after exit: " + ask(a, -1));
+    print("b still: " + ask(b, 4));
+    while true {
+        time.sleep(60000);
+    }
+}
+
+fn setup() -> result[int] {
+    return ok(0);
+}
+
+fn main() -> result[void] uses console, clock, serve("{vport}") {
+    try http.serve_workers_background("{vport}", 2, setup, handle, relay);
+    print("stopped");
+    return ok();
+}

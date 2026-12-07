@@ -1,5 +1,5 @@
 concurrent_map in a worker: ok 30
-failed: std/workers.vo:66:45: runtime error[R0007]: Workers are started by the program itself: not in a worker, a task or a serving worker.
+failed: std/workers.vo:66:45: runtime error[R0007]: Workers are started by the program itself or a server's background function: not in a worker, a task or a request worker.
   66 |     let started: result[int, WorkerError] = __worker(1, body);
      |                                             ^^^^^^^^^^^^^^^^^
 trace:

@@ -11,6 +11,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - std.web: a step's prefix ending in `/` (`bearer_auth("/admin/", check)`) covers what the prefix without
   it covers. It used to match no path at all, so `bearer_auth` and `api_key_auth` with such a prefix left
   every route open.
+- std.workers: a server's background function (`serve_app_background`, `serve_workers_background`) may
+  start workers, a pool for slow work beside the requests; they end with the background process
+  (spec 075).
 
 ## 0.16.1
 

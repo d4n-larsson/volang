@@ -1,0 +1,5 @@
+start vo run main.vo
+wait 1500
+request GET /a
+signal TERM
+no-children

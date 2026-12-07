@@ -2965,6 +2965,8 @@ extern long tcp_adopt(long fd, char *label);
 extern void tcp_finish(long id, long kind, int failed);
 extern long sw_take(long kind, long max_open, char **why); /* serve_workers.c: a worker asks the server */
 extern int sw_in_worker(void);
+extern int sw_may_start_workers(void);
+extern void sw_child_forget(void);
 extern int sw_pair_fd(void);
 extern long sv_give(long conn, char **why);
 extern void sv_take_end(void);
