@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.17.0
 
 - **What may stop or change a program written for 0.16.1**: `to_json`, `json_reply` and std.web's answers
   write a std.option `Option` as `null` (for `none`) or its value (for `some`) instead of `"none"` and
