@@ -54,7 +54,7 @@ main.vo:25:29: runtime error[R0003]: Index 4 is out of bounds for length 2.
 trace:
   at anonymous function (main.vo:25:29)
       db: Database[uses file.read, file.write] = new Database[uses file.read, file.write] { id: 0 }, r: Request = new Request { method: "GET", path: "/add", query: "boom", headers: [new Header { name: "Host", value: "localhost" }], body: "" }, xs: list[int] = [1, 2]
-  at transaction (std/sqlite.vo:170:11)
+  at transaction (std/sqlite.vo:172:11)
       db: Database[uses file.read, file.write] = new Database[uses file.read, file.write] { id: 0 }, f: fn() -> result[int] uses file.read, file.write = <fn() -> result[int] uses file.read, file.write>
   at anonymous function (main.vo:21:23)
       r: Request = new Request { method: "GET", path: "/add", query: "boom", headers: [new Header { name: "Host", value: "localhost" }], body: "" }, db: Database[uses file.read, file.write] = new Database[uses file.read, file.write] { id: 0 }

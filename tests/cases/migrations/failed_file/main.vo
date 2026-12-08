@@ -1,0 +1,34 @@
+import std.sqlite;
+import std.migrations;
+
+fn run() -> result[void] uses console {
+    let db = sqlite.open_memory();
+    let s = migrations.named("store");
+    match sqlite.migrate(db, s) {
+        case ok(names) {
+            print("ok [" + join(names, ", ") + "]");
+        }
+        case err(e) {
+            print("err " + e);
+        }
+    }
+    let rows = try sqlite.query(db, sqlite.sql("select name from vo_migrations order by number"), new list[sqlite.Value]);
+    for r in rows {
+        print("applied " + try sqlite.text_column(r, "name"));
+    }
+    let tables = try sqlite.query(db, sqlite.sql("select name from sqlite_schema where type = 'table' order by name"), new list[sqlite.Value]);
+    for r in tables {
+        print("table " + try sqlite.text_column(r, "name"));
+    }
+    return ok();
+}
+
+fn main() uses console {
+    match run() {
+        case ok() {
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}

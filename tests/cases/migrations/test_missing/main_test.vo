@@ -1,0 +1,20 @@
+import std.sqlite;
+import std.migrations;
+
+fn tag_of[E: effects](db: sqlite.Database[uses E], id: int) -> result[str] uses E {
+    let rows = try sqlite.query(db, sqlite.sql("select tag from notes where id = ?"), [sqlite.Value.integer(id)]);
+    return sqlite.text_column(rows[0], "tag");
+}
+
+test "a note keeps its tag" {
+    let db = sqlite.open_memory();
+    let applied = sqlite.migrate(db, migrations.named("store"));
+    expect(applied == ok(["0001_initial.sql", "0002_seen.sql"]));
+    expect(sqlite.exec(db, sqlite.sql("insert into notes (id, body, tag) values (1, 'hi', 'x')"), new list[sqlite.Value]) == ok(new sqlite.Changes { changed: 1, last_id: 1 }));
+    expect(tag_of(db, 1) == ok("x"));
+}
+
+test "each test opens its own database" {
+    let db = sqlite.open_memory();
+    expect(sqlite.migration_status(db, migrations.named("store")) == ok(["0001_initial.sql", "0002_seen.sql"]));
+}

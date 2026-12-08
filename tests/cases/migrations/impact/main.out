@@ -1,0 +1,5 @@
+ignored README.md
+migration added migrations/store/0004_pins.sql
+migration edited migrations/store/0002_tags.sql (a database that applied it refuses this program)
+migration removed migrations/store/0003_seen.sql (a database that applied it refuses this program)
+0 changed, 0 added, 0 removed, 0 affected, 0 tests, 1 migration added, 2 edited

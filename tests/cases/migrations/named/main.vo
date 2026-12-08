@@ -1,0 +1,31 @@
+import std.migrations;
+
+fn show(r: result[list[migrations.File]]) uses console {
+    match r {
+        case ok(files) {
+            var names = new list[str];
+            for f in files {
+                push(names, f.name);
+            }
+            print("ok [" + join(names, ", ") + "]");
+        }
+        case err(e) {
+            print("err " + e);
+        }
+    }
+}
+
+fn main() uses console {
+    let s = migrations.named("store");
+    print(s.name + ": " + str(len(s.files)) + " files");
+    for f in s.files {
+        print(str(f.number) + " " + f.name + " " + str(len(f.sha256)) + " hex, " + str(len(f.text)) + " bytes");
+    }
+    let one = new migrations.Applied { number: 1, name: s.files[0].name, sha256: s.files[0].sha256 };
+    let two = new migrations.Applied { number: 2, name: s.files[1].name, sha256: s.files[1].sha256 };
+    show(migrations.missing(s, new list[migrations.Applied]));
+    show(migrations.missing(s, [one, two]));
+    show(migrations.missing(s, [one, new migrations.Applied { number: 2, name: s.files[1].name, sha256: "0" }]));
+    show(migrations.missing(s, [one, new migrations.Applied { number: 4, name: "0004_later.sql", sha256: "0" }]));
+    show(migrations.missing(s, [one, new migrations.Applied { number: 2, name: "0002_other.sql", sha256: "0" }]));
+}

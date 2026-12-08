@@ -658,6 +658,170 @@ test "doubles" {
 FR-001 Doubling a number multiplies it by two.
 ```
 
+## E0126 migration_name
+
+A migration set or file is not named as migrations are.
+
+Fixable: no
+
+A program's migrations are in `migrations/` beside its entry file: one directory per set, named with letters, digits and `_`, holding files named `NUMBER_NAME.sql` (`0001_initial.sql`), the name letters, digits and `_`. Anything else there is reported (a file beside the sets, `README.md` or `0002_x.SQL` in a set), so that no file meant as a migration is silently skipped. Files whose names start with `.` (an editor's) are skipped.
+
+### Example
+
+```vo
+import std.migrations;
+
+fn main() uses console {
+    print(migrations.named("store").name);
+}
+```
+
+```text
+# file: migrations/store/1-initial.sql
+create table notes (id integer primary key);
+```
+
+### Fixed
+
+```vo
+import std.migrations;
+
+fn main() uses console {
+    print(migrations.named("store").name);
+}
+```
+
+```text
+# file: migrations/store/0001_initial.sql
+create table notes (id integer primary key);
+```
+
+## E0127 migration_numbering
+
+A migration set's numbers are not 1, 2, 3, ... with no gap and no repeat.
+
+Fixable: no
+
+Each file of a set is applied once, in number order, and a database notes which numbers it has. A repeated number (two branches that each added the next migration) is reported at the later file; a missing number at the file after the gap; a set must start at 1. Leading zeros are ignored. Renumber the file that is not applied anywhere yet.
+
+### Example
+
+```vo
+import std.migrations;
+
+fn main() uses console {
+    print(migrations.named("store").name);
+}
+```
+
+```text
+# file: migrations/store/0001_initial.sql
+create table notes (id integer primary key);
+```
+
+```text
+# file: migrations/store/0003_tags.sql
+create table tags (name text);
+```
+
+### Fixed
+
+```vo
+import std.migrations;
+
+fn main() uses console {
+    print(migrations.named("store").name);
+}
+```
+
+```text
+# file: migrations/store/0001_initial.sql
+create table notes (id integer primary key);
+```
+
+```text
+# file: migrations/store/0002_tags.sql
+create table tags (name text);
+```
+
+## E0128 migration_content
+
+A migration file cannot be applied as it is.
+
+Fixable: no
+
+Reported for an empty file (only spaces and comments), a file over 1 MiB, a file that is not UTF-8, a quote, comment or `$tag$` body that is not closed, and a statement that begins or ends a transaction (`begin`, `commit`, `rollback`, `savepoint`, `release`, `start`, `abort`): each file runs in a transaction of its own, together with its row in the database's bookkeeping table. A program has at most 4,096 migration files and 64 MiB of them.
+
+### Example
+
+```vo
+import std.migrations;
+
+fn main() uses console {
+    print(migrations.named("store").name);
+}
+```
+
+```text
+# file: migrations/store/0001_initial.sql
+begin;
+create table notes (id integer primary key);
+commit;
+```
+
+### Fixed
+
+```vo
+import std.migrations;
+
+fn main() uses console {
+    print(migrations.named("store").name);
+}
+```
+
+```text
+# file: migrations/store/0001_initial.sql
+create table notes (id integer primary key);
+```
+
+## E0129 migration_set
+
+`migrations.named` is not given the name of one of the program's sets.
+
+Fixable: no
+
+The set is named by a string literal or a constant, so that `vo check` can check its files (and, for a set given to a `std.sqlite` migration operation, apply them to a scratch database). The name must be a directory under the program's `migrations/`.
+
+### Example
+
+```vo
+import std.migrations;
+
+fn main() uses console {
+    print(migrations.named("stor").name);
+}
+```
+
+```text
+# file: migrations/store/0001_initial.sql
+create table notes (id integer primary key);
+```
+
+### Fixed
+
+```vo
+import std.migrations;
+
+fn main() uses console {
+    print(migrations.named("store").name);
+}
+```
+
+```text
+# file: migrations/store/0001_initial.sql
+create table notes (id integer primary key);
+```
+
 ## E0201 undefined_name
 
 A name is used but never defined or imported.

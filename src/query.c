@@ -12,6 +12,8 @@ static Vec *df_plus;    /* vo impact: keys file << 32 | line of added lines */
 static Vec *df_minus;   /* places (file << 32 | new-side line) where lines were removed */
 static Vec *df_removed; /* {file, name str} of removed `fn NAME(` lines */
 static Vec *df_ignored; /* diff paths that are not program files (strs) */
+static Vec *df_migrations; /* spec 074: migration files the diff touches: role, path, ... */
+static Str *df_old; /* the path of the last `--- ` line (its a/ dropped), or 0 for /dev/null */
 static Vec *im_list;    /* impact entries */
 
 /* An impact entry: an item (or a removed or ignored name, a str), its role, and what led to it. */
@@ -30,6 +32,9 @@ static char r_affected[] = "affected";
 static char r_test[] = "test";
 static char r_requirement[] = "requirement"; /* spec 064: x is a SpecReq */
 static char r_ignored[] = "ignored";
+static char r_mg_added[] = "migration added"; /* spec 074 (research R11): x is the path */
+static char r_mg_edited[] = "migration edited";
+static char r_mg_removed[] = "migration removed";
 
 static char *const role_names[] = {"declaration", "call", "value", "type", "import", "use"};
 
@@ -824,6 +829,33 @@ long df_starts(char *p, long n, char *prefix)
     return 1;
 }
 
+/* A `--- `/`+++ ` line's path: to a tab (diff -u's timestamp), one a/ or b/ dropped; 0 for /dev/null. */
+static Str *df_path(char *p, long n)
+{
+    char *q = p;
+    while (q < p + n && *q != '\t') q++;
+    n = q - p;
+    if (df_starts(p, n, "/dev/null")) return 0;
+    if (n >= 2 && p[1] == '/' && (p[0] == 'a' || p[0] == 'b')) {
+        p += 2;
+        n -= 2;
+    }
+    return str_new(p, n);
+}
+
+/* Spec 074: 1 when the file of this `+++ ` line is a migration file (added, edited or removed), noted in
+ * df_migrations instead of the program's files or the ignored ones. */
+static int df_migration(char *p, long n)
+{
+    Str *now = df_path(p, n), *was = df_old;
+    Str *path = now ? now : was;
+    if (!path || !mg_path_is_migration(path)) return 0;
+    if (!df_migrations) df_migrations = vec_new();
+    vec_push(df_migrations, !was ? r_mg_added : !now ? r_mg_removed : r_mg_edited);
+    vec_push(df_migrations, path);
+    return 1;
+}
+
 /* The program file of a `+++ PATH` line's path (p after "+++ "), or -1 (recorded as ignored). */
 long df_file(char *p, long n)
 {
@@ -881,8 +913,10 @@ void df_parse(char *text, long len)
             } else if (c != '\\') { /* backslash: "\ No newline at end of file" */
                 df_fail(str_from_cstr(M_DF_HUNK));
             }
-        } else if (df_starts(p, n, "+++ ")) { /* outside a hunk */
-            file = df_file(p + 4, n - 4);
+        } else if (df_starts(p, n, "--- ")) { /* outside a hunk */
+            df_old = df_path(p + 4, n - 4);
+        } else if (df_starts(p, n, "+++ ")) {
+            file = df_migration(p + 4, n - 4) ? -1 : df_file(p + 4, n - 4);
             saw_file = 1;
         } else if (df_starts(p, n, "@@ ")) {
             if (!saw_file) df_fail(str_from_cstr(M_DF_HUNK));
@@ -1039,7 +1073,8 @@ void im_print(void *entry)
     Impact *e = entry;
     Node *n = e->x; /* item or str */
     SB *sb = sb_new();
-    int is_item = e->role != r_removed && e->role != r_ignored; /* those are names, not items */
+    int mg = e->role == r_mg_added || e->role == r_mg_edited || e->role == r_mg_removed;
+    int is_item = e->role != r_removed && e->role != r_ignored && !mg; /* those are names, not items */
     long at_file = 0, at = 0; /* where it is: an item, or a requirement's line of vo.spec */
     if (e->role == r_requirement) {
         at_file = req_file();
@@ -1052,7 +1087,7 @@ void im_print(void *entry)
         sb_cstr(sb, "{\"v\":1,\"kind\":\"impact\",\"name\":");
         json_str_into(sb, im_name(n));
         sb_cstr(sb, J_ROLE);
-        sb_cstr(sb, e->role);
+        for (char *r = e->role; *r; r++) sb_byte(sb, *r == ' ' ? '_' : *r);
         sb_byte(sb, '"');
         if (is_item) {
             sb_cstr(sb, ",\"file\":");
@@ -1075,6 +1110,8 @@ void im_print(void *entry)
             sb_cstr(sb, " via ");
             sb_str(sb, im_name(e->via));
         }
+        if (e->role == r_mg_edited || e->role == r_mg_removed)
+            sb_cstr(sb, " (a database that applied it refuses this program)");
         if (is_item) {
             sb_cstr(sb, " (");
             sb_str(sb, file_get((int)at_file)->path);
@@ -1110,7 +1147,8 @@ void im_print_role(char *role)
     for (long i = 0; im_list && i < im_list->n; i++) {
         Impact *e = vec_get(im_list, i);
         if (role ? e->role != role
-                 : (e->role == r_changed || e->role == r_added || e->role == r_removed || e->role == r_requirement))
+                 : (e->role == r_changed || e->role == r_added || e->role == r_removed || e->role == r_requirement ||
+                    e->role == r_mg_added || e->role == r_mg_edited || e->role == r_mg_removed))
             continue;
         im_print(e);
     }
@@ -1207,6 +1245,8 @@ int cmd_impact(void)
     q_load(((char **)pos_args)[0]);
     im_from_diff();
     im_requirements(); /* spec 064 */
+    for (long i = 0; df_migrations && i + 1 < df_migrations->n; i += 2) /* spec 074 */
+        im_add(vec_get(df_migrations, i + 1), vec_get(df_migrations, i), 0);
     for (long i = 0; df_ignored && i < df_ignored->n; i++) /* ignored diff files come last */
         im_add(vec_get(df_ignored, i), r_ignored, 0);
     im_print_role(r_changed); /* changed, added, removed, then the rest */
@@ -1214,7 +1254,11 @@ int cmd_impact(void)
     im_print_role(r_removed);
     im_print_role(0);
     im_print_role(r_requirement); /* spec 064 */
+    im_print_role(r_mg_added); /* spec 074 */
+    im_print_role(r_mg_edited);
+    im_print_role(r_mg_removed);
     long nreq = im_count(r_requirement);
+    long mg_added = im_count(r_mg_added), mg_edited = im_count(r_mg_edited) + im_count(r_mg_removed);
     SB *sb = sb_new(); /* the counts */
     if (opt_json) {
         im_count_into(sb, ",\"changed\":", r_changed);
@@ -1223,6 +1267,12 @@ int cmd_impact(void)
         im_count_into(sb, ",\"affected\":", r_affected);
         im_count_into(sb, ",\"tests\":", r_test);
         if (nreq) im_count_into(sb, ",\"requirements\":", r_requirement);
+        if (mg_added || mg_edited) {
+            sb_cstr(sb, ",\"migrations_added\":");
+            int_to_dec(sb, mg_added);
+            sb_cstr(sb, ",\"migrations_edited\":");
+            int_to_dec(sb, mg_edited);
+        }
         sb_byte(sb, 0);
         Str *extra = str_from_cstr(sb->ptr);
         long files = ld_files()->n;
@@ -1238,6 +1288,13 @@ int cmd_impact(void)
     if (nreq) {
         im_count_into(sb, ", ", r_requirement);
         sb_cstr(sb, nreq == 1 ? " requirement" : " requirements");
+    }
+    if (mg_added || mg_edited) {
+        sb_cstr(sb, ", ");
+        int_to_dec(sb, mg_added);
+        sb_cstr(sb, mg_added == 1 ? " migration added, " : " migrations added, ");
+        int_to_dec(sb, mg_edited);
+        sb_cstr(sb, " edited");
     }
     sb_byte(sb, '\n');
     q_out(sb);

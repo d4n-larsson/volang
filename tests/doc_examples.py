@@ -4,6 +4,8 @@ documentation site, spec 015). Conventions (specs/015-docs-site/contracts/exampl
 
 - every ```vo example runs (followed by ```output), fails with a code (followed by ```error E####),
   or checks clean; consecutive blocks starting with `# file: name.vo` form one multi-file program
+- a ```sql block starting with `-- file: migrations/SET/NAME.sql` after such a block is a migration file
+  of that program (spec 074)
 - a ```stdin block between a ```vo example and its ```output is the program's standard input
 - ```vo-test blocks run with `vo test` against the following ```output (human format, ms normalized)
 - ```vo-fmt blocks are formatted and compared with the following ```vo block
@@ -61,7 +63,8 @@ def check_text(text, page=""):
         examples += 1
         group = [(pos, body)]
         if lang == "vo" and body.startswith("# file: "):
-            while i + 1 < len(blocks) and blocks[i + 1][1] == "vo" and blocks[i + 1][3].startswith("# file: "):
+            while i + 1 < len(blocks) and ((blocks[i + 1][1] == "vo" and blocks[i + 1][3].startswith("# file: ")) or
+                                           (blocks[i + 1][1] == "sql" and blocks[i + 1][3].startswith("-- file: "))):
                 i += 1
                 group.append((blocks[i][0], blocks[i][3]))
         nxt = blocks[i + 1] if i + 1 < len(blocks) else None
@@ -73,7 +76,7 @@ def check_text(text, page=""):
         with tempfile.TemporaryDirectory() as d:
             paths = []
             for k, (_, b) in enumerate(group):
-                m = re.match(r"# file: (\S+)\n", b)
+                m = re.match(r"(?:#|--) file: (\S+)\n", b)  # spec 074: `-- file:` names a migration file
                 name = m.group(1) if m else "main.vo"
                 p = os.path.join(d, name)
                 os.makedirs(os.path.dirname(p), exist_ok=True)

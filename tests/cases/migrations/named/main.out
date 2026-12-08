@@ -1,0 +1,9 @@
+store: 3 files
+1 0001_initial.sql 64 hex, 65 bytes
+2 0002_tags.sql 64 hex, 95 bytes
+3 0003_seen.sql 64 hex, 64 bytes
+ok [0001_initial.sql, 0002_tags.sql, 0003_seen.sql]
+ok [0003_seen.sql]
+err changed: 0002_tags.sql was edited after it was applied
+err newer: the database has 0004_later.sql, which this program does not
+err newer: the database has 0002_other.sql, which this program does not

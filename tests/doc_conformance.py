@@ -165,8 +165,15 @@ class Values:
         return None
 
 
+def probe_set(d):
+    """Spec 074: the probes and examples run beside a migration set `store` (std.migrations.named)."""
+    os.makedirs(os.path.join(d, "migrations", "store"))
+    open(os.path.join(d, "migrations", "store", "0001_probe.sql"), "w").write("create table probe (x);\n")
+
+
 def check(src):
     with tempfile.TemporaryDirectory() as d:
+        probe_set(d)
         f = os.path.join(d, "probe.vo")
         open(f, "w").write(src)
         p = subprocess.run([VO, "check", "--json", f], capture_output=True, text=True)
@@ -175,6 +182,7 @@ def check(src):
 
 def run(src):
     with tempfile.TemporaryDirectory() as d:
+        probe_set(d)
         f = os.path.join(d, "probe.vo")
         open(f, "w").write(src)
         # spec 022: a fixed clock, as vo test uses, so clock examples (sleep) are exact and do not wait
@@ -259,6 +267,8 @@ def main():
         args = [vals.value(t, tv) for _, t in params]
         if label == "std.sqlite.sql":  # spec 026: the literal is checked SQL
             args = ['"select 1"']
+        if label == "std.migrations.named":  # spec 074: the literal names a set (probe_set)
+            args = ['"store"']
         if label.startswith("std.web.on_"):  # spec 029: the pattern is a checked literal
             args[0] = '"/x"'
         # spec 014: a type parameter only the result mentions comes from a declared type

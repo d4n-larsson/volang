@@ -1,6 +1,7 @@
 # The lobby's storage: the waiting players and the matches a stop interrupted, in SQLite (data/lobby.db),
 # shared by every worker; each worker opens it in its setup and closes it in its teardown. A match being
 # played is a room's state, kept by the server (lobby.vo).
+import std.migrations;
 import std.sqlite;
 
 # Where the lobby is kept: the database in data/, read and written.
@@ -13,30 +14,22 @@ export record Lobby[D: effects] {
     db: sqlite.Database[uses D];
 }
 
-# The tables of waiting players and matches the server's stop interrupted (kept across runs).
+# The tables of waiting players and matches the server's stop interrupted (kept across runs): the set
+# migrations/lobby. A database made before the lobby had migrations (its tables made by `create table if
+# not exists`) is taken over once: its tables are file 1's.
 export fn prepare[D: effects](db: sqlite.Database[uses D]) -> result[void] uses D {
-    let _ = try sqlite.exec(
-        db,
-        sqlite.sql(
-            "create table if not exists waiting (player integer primary key, name text not null)"
-        ),
-        []
-    );
-    let _ = try sqlite.exec(
-        db,
-        sqlite.sql(
-            "create table if not exists interrupted_rooms (room text primary key, a_name text not null, b_name text not null, heap integer not null)"
-        ),
-        []
-    );
+    let lobby = migrations.named("lobby");
+    let old = try sqlite.query(db, sqlite.sql("select 1 from sqlite_schema where name = 'waiting'"), []);
+    if len(old) > 0 and len(try sqlite.migration_status(db, lobby)) == len(lobby.files) {
+        try sqlite.take_over(db, lobby, 1);
+    }
+    let _ = try sqlite.migrate(db, lobby);
     return ok();
 }
 
 # A worker's context: the lobby's database, opened.
 export fn open_lobby() -> result[Lobby[uses Storage]] uses Storage {
-    let db = try sqlite.open(data_dir + "lobby.db");
-    try prepare(db);
-    return ok(new Lobby { db: db });
+    return ok(new Lobby { db: try sqlite.open(data_dir + "lobby.db") });
 }
 
 # A worker's teardown at the stop: its connection to the database is closed.
@@ -45,7 +38,7 @@ export fn close_lobby[D: effects](l: Lobby[uses D]) -> result[void] {
     return ok();
 }
 
-# Before serving: nobody waits (conversation ids start again with each run).
+# Before serving: the database up to date, and nobody waits (conversation ids start again with each run).
 export fn reset() -> result[void] uses Storage {
     let db = try sqlite.open(data_dir + "lobby.db");
     try prepare(db);

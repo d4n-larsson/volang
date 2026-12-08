@@ -1,0 +1,5 @@
+import std.migrations;
+
+fn main() uses console {
+    print(migrations.named("store").name);
+}

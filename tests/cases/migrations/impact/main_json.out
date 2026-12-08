@@ -1,0 +1,5 @@
+{"v":1,"kind":"impact","name":"README.md","role":"ignored"}
+{"v":1,"kind":"impact","name":"migrations/store/0004_pins.sql","role":"migration_added"}
+{"v":1,"kind":"impact","name":"migrations/store/0002_tags.sql","role":"migration_edited"}
+{"v":1,"kind":"impact","name":"migrations/store/0003_seen.sql","role":"migration_removed"}
+{"v":1,"kind":"summary","command":"impact","errors":0,"warnings":0,"truncated":0,"files":5,"changed":0,"added":0,"removed":0,"affected":0,"tests":0,"migrations_added":1,"migrations_edited":2}

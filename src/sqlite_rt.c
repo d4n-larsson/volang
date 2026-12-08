@@ -66,6 +66,8 @@ static long serial_next;
 static int started, timed_out;
 static char *auth_msg; /* the message of the last authorizer refusal */
 static int busy_seen; /* spec 077: the statement being prepared is a `pragma busy_timeout = MS` */
+static int in_script; /* spec 074: a migration file is running: no statement may begin or end a transaction */
+#define M_SCRIPT_TX "A migration file runs in a transaction of its own: remove the statements that begin or end one."
 static sqlite3 *scratch;  /* an in-memory connection for parsing (__sql_prepare, the checker) */
 
 /* ---- start-up ---- */
@@ -113,6 +115,10 @@ static int authorize(void *u, int action, const char *a, const char *b, const ch
     (void)c;
     (void)d;
     if (action == SQLITE_PRAGMA && ieq(a, "busy_timeout") && b) return busy_pragma(u, b);
+    if (in_script && (action == SQLITE_TRANSACTION || action == SQLITE_SAVEPOINT)) {
+        auth_msg = M_SCRIPT_TX;
+        return SQLITE_DENY;
+    }
     if (action == SQLITE_FUNCTION && (ieq(b, "current_timestamp") || ieq(b, "current_date") || ieq(b, "current_time"))) {
         auth_msg = ieq(b, "current_timestamp") ? "`CURRENT_TIMESTAMP` reads the clock: compute the time in vo (std.time) and pass it as a parameter."
                    : ieq(b, "current_date")    ? "`CURRENT_DATE` reads the clock: compute the date in vo (std.time) and pass it as a parameter."
@@ -388,6 +394,109 @@ Variant *sql_prim_prepare(Str *text)
     return m ? err_result(str_from_cstr(m)) : make_result(0, (long)str_from_cstr(""));
 }
 
+/* ---- spec 074: a migration file, its statements in turn ---- */
+
+/* The first byte of the statement at s + i (spaces and comments skipped). */
+static long statement_start(const char *s, long n, long i)
+{
+    for (;;) {
+        while (i < n && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r')) i++;
+        if (i + 1 < n && s[i] == '-' && s[i + 1] == '-') {
+            while (i < n && s[i] != '\n') i++;
+        } else if (i + 1 < n && s[i] == '/' && s[i + 1] == '*') {
+            i += 2;
+            while (i + 1 < n && !(s[i] == '*' && s[i + 1] == '/')) i++;
+            i += 2;
+        } else {
+            return i < n ? i : n;
+        }
+    }
+}
+
+/* Runs the statements of s on db in turn, each prepared from the last one's end and stepped to its own:
+ * SQLITE_OK, or the failing result code with *at the byte of the problem (SQLite's offset in the
+ * statement, else the statement's start). vo's rules for a statement's text apply to the whole file:
+ * no `?` or named parameter, no 'now'. call: the user's call, for --timeout and refused files (0 in the
+ * checker). */
+static int script_steps(sqlite3 *db, const char *s, long n, long *at, Node *call)
+{
+    SqlScan sc;
+    sql_scan(s, n, &sc);
+    auth_msg = 0;
+    if (sc.named_at >= 0 || sc.qmarks) {
+        long q = sc.named_at;
+        for (long i = 0; q < 0 && i < n; i++) /* the first `?` outside quotes and comments */
+            if (s[i] == '?') {
+                SqlScan one;
+                sql_scan(s, i + 1, &one);
+                if (one.qmarks) q = i;
+            }
+        *at = q < 0 ? 0 : q;
+        auth_msg = "A migration file has no parameters: write its values into the statements.";
+        return SQLITE_ERROR;
+    }
+    if (sc.now_at >= 0) {
+        *at = sc.now_at;
+        auth_msg = M_NOW;
+        return SQLITE_ERROR;
+    }
+    in_script = 1;
+    int rc = SQLITE_OK;
+    for (long i = statement_start(s, n, 0); i < n; i = statement_start(s, n, i)) {
+        sqlite3_stmt *st = 0;
+        const char *tail = 0;
+        auth_msg = 0;
+        rc = sqlite3_prepare_v2(db, s + i, (int)(n - i), &st, &tail);
+        if (call) after_sqlite(call);
+        if (rc != SQLITE_OK) {
+            long off = sqlite3_error_offset(db);
+            *at = off >= 0 ? i + off : i;
+            break;
+        }
+        if (!st) break; /* only comments and spaces were left */
+        while ((rc = sqlite3_step(st)) == SQLITE_ROW) {}
+        if (call) after_sqlite(call);
+        sqlite3_finalize(st);
+        if (rc != SQLITE_DONE) {
+            *at = i;
+            break;
+        }
+        rc = SQLITE_OK;
+        i = tail - s;
+    }
+    in_script = 0;
+    return rc;
+}
+
+/* The checker's run of a SQLite migration set (src/migrations.c): file by file on one fresh in-memory
+ * database (first: the set's first file, which starts a new one). 0, or the message with *at and *end
+ * the bytes it is about. */
+char *sql_check_script(int first, const char *s, long n, long *at, long *end)
+{
+    static sqlite3 *db;
+    static char msgbuf[256];
+    start();
+    if (first && db) {
+        sqlite3_close_v2(db);
+        db = 0;
+    }
+    if (!db) {
+        sqlite3_open_v2(":memory:", &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, "vo");
+        setup(db, 0);
+    }
+    int rc = script_steps(db, s, n, at, 0);
+    if (rc == SQLITE_OK) return 0;
+    const char *m = auth_msg ? auth_msg : sqlite3_errmsg(db);
+    long k = 0;
+    for (; m[k] && k < 255; k++) msgbuf[k] = m[k];
+    msgbuf[k] = 0;
+    *end = *at; /* the token at the problem */
+    while (*end < n && ((s[*end] | 0x20) >= 'a' && (s[*end] | 0x20) <= 'z' ? 1 : (s[*end] >= '0' && s[*end] <= '9') || s[*end] == '_'))
+        (*end)++;
+    if (*end == *at && *at < n) (*end)++;
+    return msgbuf;
+}
+
 /* ---- connections ---- */
 
 static long my_pid(void)
@@ -429,7 +538,7 @@ static void close_slot(Slot *s)
     slot_gen[s - slots]++;
 }
 
-static Str *event_ident(const char *op, long id, Str *path, Str *text, List *params);
+static Str *event_ident(const char *op, long id, Str *path, Str *file, Str *text, List *params);
 static Variant *event(Str *ident, int op, Str *name, Variant *r, Node *call);
 enum { OP_OPEN, OP_EXEC, OP_QUERY, OP_TX, OP_CLOSE };
 static Str *rec_ident; /* the call being recorded (for a refusal inside SQLite); in .bss, scanned */
@@ -488,7 +597,7 @@ Variant *sql_prim_open(Str *path, long mode, Node *call)
         if (mode == 0) rt_check_path(EF_FWRITE, path);
     }
     const char *op = mode == 0 ? "open" : mode == 1 ? "open_readonly" : "open_memory";
-    Str *ident = rcd_mode ? event_ident(op, -1, mode == 2 ? 0 : path, 0, 0) : 0;
+    Str *ident = rcd_mode ? event_ident(op, -1, mode == 2 ? 0 : path, 0, 0, 0) : 0;
     GC_ROOT(&ident);
     Str *name = mode == 2 ? str_from_cstr((char *)op) : path;
     GC_ROOT(&name);
@@ -519,7 +628,7 @@ void sql_prim_close(long id, Node *call)
     long i = slot_index(id);
     Slot *s = i >= 0 ? &slots[i] : 0;
     if (!s || !s->db || s->pid != my_pid()) slot_of(id, call); /* raises; closing needs no effect */
-    Str *ident = rcd_mode ? event_ident("close", id, 0, 0, 0) : 0;
+    Str *ident = rcd_mode ? event_ident("close", id, 0, 0, 0, 0) : 0;
     GC_ROOT(&ident);
     Str *nm = str_from_cstr("close");
     GC_ROOT(&nm);
@@ -728,12 +837,15 @@ static Variant *query_db(Slot *s, Str *text, List *params, Node *call)
 static Variant *tx_db(Slot *s, long op, Node *call)
 {
     auth_msg = 0; /* (an earlier refusal's message is not this call's: bug sweep 2, finding 51) */
-    if (op == 1 && s->in_tx) return err_result(str_from_cstr("a transaction is already open"));
+    if ((op == 1 || op == 4) && s->in_tx) return err_result(str_from_cstr("a transaction is already open"));
     /* spec 028: a writable database's transaction takes the write lock at once, waiting in the busy
        handler: a deferred one that reads, then writes, fails with busy at once when another process
        (a serve_workers worker) holds it */
     char *begin = sqlite3_db_readonly(s->db, "main") == 1 ? "BEGIN" : "BEGIN IMMEDIATE";
-    int rc = sqlite3_exec(s->db, op == 1 ? begin : op == 2 ? "COMMIT" : "ROLLBACK", 0, 0, 0);
+    long busy_ms = s->busy_ms;
+    if (op == 4) s->busy_ms = 60000; /* spec 074: the migration lock is the write lock, waited for 60 s */
+    int rc = sqlite3_exec(s->db, op == 1 || op == 4 ? begin : op == 2 ? "COMMIT" : "ROLLBACK", 0, 0, 0);
+    s->busy_ms = busy_ms;
     after_sqlite(call);
     if (rc != SQLITE_OK) {
         Str *e = err_text(s->db, rc); /* (before the rollback, whose own message would replace it) */
@@ -745,9 +857,33 @@ static Variant *tx_db(Slot *s, long op, Node *call)
         s->in_tx = 0;
         return err_result(e);
     }
-    s->in_tx = op == 1;
-    if (op == 1) s->tx_serial = ++tx_count;
+    s->in_tx = op == 1 || op == 4;
+    if (s->in_tx) s->tx_serial = ++tx_count;
     return make_result(0, 0);
+}
+
+/* The SQLite part of __sql_script: ok, or err("line N: KIND: MESSAGE"). */
+static Variant *script_db(Slot *s, Str *text, Node *call)
+{
+    GC_ROOT(&text);
+    long at = 0;
+    int rc = script_steps(s->db, text->data, text->len, &at, call);
+    Variant *r;
+    if (rc == SQLITE_OK) {
+        r = make_result(0, 0);
+    } else {
+        long line = 1;
+        for (long i = 0; i < at && i < text->len; i++) line += text->data[i] == '\n';
+        Str *e = err_text(s->db, rc);
+        GC_ROOT(&e);
+        Str *ln = int_to_str(line);
+        GC_ROOT(&ln);
+        e = msg("line $1: $2", ln, e, 0);
+        r = err_result(e);
+        GC_UNROOT(2);
+    }
+    GC_UNROOT(1);
+    return r;
 }
 
 /* Where transactions begun from now on start (sql_rollback_since). */
@@ -776,7 +912,7 @@ Variant *sql_prim_exec(long id, Str *text, List *params, Node *call)
     GC_ROOT(&text);
     GC_ROOT(&params);
     Slot *s = slot_of(id, call);
-    Str *ident = rcd_mode ? event_ident("exec", id, 0, text, params) : 0;
+    Str *ident = rcd_mode ? event_ident("exec", id, 0, 0, text, params) : 0;
     GC_ROOT(&ident);
     Variant *r = event(ident, OP_EXEC, text, rcd_mode == 2 ? 0 : exec_db(s, text, params, call), call);
     GC_UNROOT(3);
@@ -789,24 +925,37 @@ Variant *sql_prim_query(long id, Str *text, List *params, Node *call)
     GC_ROOT(&text);
     GC_ROOT(&params);
     Slot *s = slot_of(id, call);
-    Str *ident = rcd_mode ? event_ident("query", id, 0, text, params) : 0;
+    Str *ident = rcd_mode ? event_ident("query", id, 0, 0, text, params) : 0;
     GC_ROOT(&ident);
     Variant *r = event(ident, OP_QUERY, text, rcd_mode == 2 ? 0 : query_db(s, text, params, call), call);
     GC_UNROOT(3);
     return r;
 }
 
-/* __sql_tx(id, op): 1 begin, 2 commit, 3 rollback */
+/* __sql_tx(id, op): 1 begin, 2 commit, 3 rollback, 4 begin waiting up to 60 s for the lock (spec 074) */
 Variant *sql_prim_tx(long id, long op, Node *call)
 {
     Slot *s = slot_of(id, call);
-    const char *name = op == 1 ? "begin" : op == 2 ? "commit" : "rollback";
-    Str *ident = rcd_mode ? event_ident(name, id, 0, 0, 0) : 0;
+    const char *name = op == 1 || op == 4 ? "begin" : op == 2 ? "commit" : "rollback";
+    Str *ident = rcd_mode ? event_ident(name, id, 0, 0, 0, 0) : 0;
     GC_ROOT(&ident);
     Str *nm = str_from_cstr((char *)name);
     GC_ROOT(&nm);
     Variant *r = event(ident, OP_TX, nm, rcd_mode == 2 ? 0 : tx_db(s, op, call), call);
     GC_UNROOT(2);
+    return r;
+}
+
+/* __sql_script(id, name, text): a migration file's statements in turn (spec 074); ok or err("line N: ...") */
+Variant *sql_prim_script(long id, Str *name, Str *text, Node *call)
+{
+    GC_ROOT(&name);
+    GC_ROOT(&text);
+    Slot *s = slot_of(id, call);
+    Str *ident = rcd_mode ? event_ident("script", id, 0, name, text, 0) : 0;
+    GC_ROOT(&ident);
+    Variant *r = event(ident, OP_TX, name, rcd_mode == 2 ? 0 : script_db(s, text, call), call);
+    GC_UNROOT(3);
     return r;
 }
 
@@ -870,7 +1019,7 @@ static void enc_values(SB *sb, List *l)
     sb_byte(sb, ']');
 }
 
-static Str *event_ident(const char *op, long id, Str *path, Str *text, List *params)
+static Str *event_ident(const char *op, long id, Str *path, Str *file, Str *text, List *params)
 {
     SB *sb = sb_new();
     GC_ROOT(&sb);
@@ -884,6 +1033,10 @@ static Str *event_ident(const char *op, long id, Str *path, Str *text, List *par
     if (path) {
         sb_cstr(sb, ",\"path\":");
         enc_str(sb, path, 0);
+    }
+    if (file) { /* spec 074: a migration file's name */
+        sb_cstr(sb, ",\"file\":");
+        enc_str(sb, file, 0);
     }
     if (text) {
         sb_cstr(sb, ",\"sql\":");

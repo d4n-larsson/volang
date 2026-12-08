@@ -130,3 +130,4 @@ modules:
   std.sse Server-sent events: reading an event stream (needs net) and answering a request with one (needs serve).
   std.websocket WebSocket conversations (RFC 6455): connecting to ws:// and wss:// addresses (needs net) and accepting them in a handler (needs serve).
   std.image Pictures from users: what the bytes are, and a smaller, upright copy without metadata.
+  std.migrations A program's schema migrations, numbered SQL files in migrations/SET/ beside its entry file.

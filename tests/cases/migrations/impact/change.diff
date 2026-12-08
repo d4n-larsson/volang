@@ -1,0 +1,29 @@
+diff --git a/migrations/store/0002_tags.sql b/migrations/store/0002_tags.sql
+index 1111111..2222222 100644
+--- a/migrations/store/0002_tags.sql
++++ b/migrations/store/0002_tags.sql
+@@ -1,3 +1,3 @@
+ -- a tag per note
+ alter table notes add column tag text;
+-create index notes_tag on notes(tag);
++create index notes_by_tag on notes(tag);
+diff --git a/migrations/store/0003_seen.sql b/migrations/store/0003_seen.sql
+deleted file mode 100644
+index 3333333..0000000
+--- a/migrations/store/0003_seen.sql
++++ /dev/null
+@@ -1 +0,0 @@
+-create table seen (note integer not null references notes(id));
+diff --git a/migrations/store/0004_pins.sql b/migrations/store/0004_pins.sql
+new file mode 100644
+index 0000000..4444444
+--- /dev/null
++++ b/migrations/store/0004_pins.sql
+@@ -0,0 +1 @@
++create table pins (note integer not null);
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -1 +1 @@
+-old
++new

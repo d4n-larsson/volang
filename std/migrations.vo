@@ -1,0 +1,97 @@
+# std.migrations: A program's schema migrations, numbered SQL files in migrations/SET/ beside its entry file.
+# Part of the vo standard library (spec 074). Import the module, `import std.migrations;`, and write its items as `migrations.NAME`.
+# The files are part of the program, as its source is: vo check checks them, vo build carries them, reading them needs no effect.
+# std.sqlite's migrate, migrate_to, migration_status and take_over apply a set to a database; missing is the rule they share.
+
+# A migration file of the program: its number, its name (the file name), its text and its SHA-256 (hex).
+#     new File { number: 1, name: "0001_a.sql", text: "", sha256: "" }.number is 1
+export record File {
+    # The number its name starts with (leading zeros ignored).
+    number: int;
+    # The file's name, `0001_initial.sql`.
+    name: str;
+    # The file's text: its statements.
+    text: str;
+    # The SHA-256 of its bytes, in lowercase hex.
+    sha256: str;
+}
+
+# A named set of the program's migration files, in number order.
+#     new Set { name: "store", files: new list[File] }.name is "store"
+export record Set {
+    # The set's name: its directory under migrations/.
+    name: str;
+    # Its files, numbered 1, 2, 3, ...
+    files: list[File];
+}
+
+# What a database's bookkeeping table (vo_migrations) says of one applied file.
+#     new Applied { number: 1, name: "0001_a.sql", sha256: "" }.number is 1
+export record Applied {
+    # The file's number.
+    number: int;
+    # The file's name when it was applied.
+    name: str;
+    # The SHA-256 of what was applied (or taken over).
+    sha256: str;
+}
+
+fn number_of(name: str) -> int {
+    var n = 0;
+    for c in chars(name) {
+        if c == "_" {
+            return n;
+        }
+        set n = n * 10 + ord(c) - ord("0");
+    }
+    return n;
+}
+
+# The program's set of that name: name is a literal or a constant, checked by vo check (E0129). No effect.
+#     len(named("store").files) >= 0 is true
+export fn named(name: str) -> Set {
+    let raw = __migration_set(name);
+    var files = new list[File];
+    for i in 0..len(raw) / 3 {
+        let at = i * 3;
+        push(files, new File { number: number_of(raw[at]), name: raw[at], text: raw[at + 1], sha256: raw[at + 2] });
+    }
+    return new Set { name: name, files: files };
+}
+
+# The files of s not yet applied, in order, given the set's rows. err("changed: NAME was edited after it was applied")
+# when a row's hash is not its file's, err("newer: the database has NAME, which this program does not") when a row
+# has no file of its number and name (the highest such row is named). Pure: every database's operations decide with it.
+#     missing(new Set { name: "s", files: new list[File] }, new list[Applied]) == ok(new list[File]) is true
+export fn missing(s: Set, applied: list[Applied]) -> result[list[File]] {
+    var newer = "";
+    var newest = 0;
+    var done = new map[int, bool];
+    for a in applied {
+        var known = false;
+        for f in s.files {
+            if f.number == a.number and f.name == a.name {
+                set known = true;
+                if f.sha256 != a.sha256 {
+                    return err("changed: " + f.name + " was edited after it was applied");
+                }
+            }
+        }
+        if known {
+            set done[a.number] = true;
+        } else if newer == "" or a.number > newest {
+            set newer = a.name;
+            set newest = a.number;
+        }
+    }
+    if newer != "" {
+        return err("newer: the database has " + newer + ", which this program does not");
+    }
+    var left = new list[File];
+    for f in s.files {
+        if not has(done, f.number) {
+            push(left, f);
+        }
+    }
+    return ok(left);
+}

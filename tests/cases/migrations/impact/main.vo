@@ -1,0 +1,14 @@
+import std.sqlite;
+import std.migrations;
+
+fn main() uses console {
+    let db = sqlite.open_memory();
+    match sqlite.migrate(db, migrations.named("store")) {
+        case ok(names) {
+            print(join(names, ", "));
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}

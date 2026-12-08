@@ -14,6 +14,7 @@
 #define K_PATH 3    /* a file's path; its bytes follow (K_BYTES) */
 #define K_BYTES 4
 #define K_MANIFEST 5 /* vo.packages' path; its bytes follow */
+#define K_MIGRATION 6 /* spec 074: a migration file's SET/NAME (SET/ for a set with no files); its bytes follow */
 #define PKG_ROOT "/vo-app" /* stands for the manifest's directory, so a build does not depend on where it ran */
 
 static const char magic[16] = "VO-PROGRAM-v1";
@@ -36,6 +37,7 @@ static unsigned long get_u64(char *p)
     return v;
 }
 
+static void put_record(SB *sb, long kind, char *p, long n);
 static void put_record(SB *sb, long kind, char *p, long n)
 {
     put_u64(sb, (unsigned long)kind);
@@ -80,7 +82,7 @@ static char *app_payload(long *len_out)
 static void app_register(char *p, long len)
 {
     Vec *paths = vec_new(), *texts = vec_new();
-    Str *pending = 0, *manifest = 0;
+    Str *pending = 0, *manifest = 0, *migration = 0;
     for (long at = 0; at < len;) {
         if (len - at < 16) app_damaged();
         unsigned long kind = get_u64(p + at), n = get_u64(p + at + 8);
@@ -95,6 +97,11 @@ static void app_register(char *p, long len)
         } else if (kind == K_PATH || kind == K_MANIFEST) {
             pending = s;
             if (kind == K_MANIFEST) manifest = s;
+        } else if (kind == K_MIGRATION && !pending && !migration) {
+            migration = s;
+        } else if (kind == K_BYTES && migration) {
+            mg_add_app(migration, s);
+            migration = 0;
         } else if (kind == K_BYTES && pending) {
             vec_push(paths, pending);
             vec_push(texts, s);
@@ -103,7 +110,7 @@ static void app_register(char *p, long len)
             app_damaged();
         }
     }
-    if (!app_entry || pending) app_damaged();
+    if (!app_entry || pending || migration) app_damaged();
     long entry = -1;
     for (long i = 0; i < paths->n; i++)
         if (str_eq(vec_get(paths, i), app_entry)) entry = i;
@@ -301,6 +308,7 @@ int cmd_build(char *output, char *base)
         count++;
     }
     if (pkg_entries && pkg_manifest >= 0) build_put_file(pay, K_MANIFEST, file_get((int)pkg_manifest));
+    mg_build_put(put_record, pay); /* spec 074: the migration files, read from here by the executable */
     Str *self = rt_resolve(str_from_cstr("/proc/self/exe"));
     if (out_real && self && str_eq(out_real, self))
         build_refuse("The output `$1` is the toolchain itself: choose another name with `-o`.", out->data);

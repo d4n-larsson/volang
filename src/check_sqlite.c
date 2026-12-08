@@ -136,6 +136,7 @@ static void check_open(Node *call)
 
 void check_sqlite_call(Node *call)
 {
+    mg_check_call(call); /* spec 074: migrations.named, and the sets the migration operations name */
     Node *decl = call->c.n;
     long n = call->b.v->n;
     if (is_sqlite_fn(decl, "sql") && n == 1)

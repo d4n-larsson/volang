@@ -78,6 +78,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [071](../specs/071-held-websockets/) | WebSocket conversations the server holds (vo 0.14.0): `ws_hold`, one message function in the workers, topics as rooms, `send_to`, `publish_held`, `join_topic`; 4,096 per server instead of 63 | **Implemented** ([results](../specs/071-held-websockets/results.md)) |
 | [073](../specs/073-rooms-with-state/) | Rooms with state and a tick loop: `websocket.with_rooms`, `open_room`, `set_tick`; the server keeps each room's state between calls, one call at a time per room, ticks skipped not queued, closing calls at the stop | **Implemented** ([results](../specs/073-rooms-with-state/results.md)) |
 | [072](../specs/072-server-teardown/) | Cleanup when a server stops (vo 0.15.0): `http.with_teardown` runs each worker's teardown; held conversations get `Ending.stopping`; the background function is told (`http.stopping()`) and waited for; all within `--drain` | **Implemented** ([results](../specs/072-server-teardown/results.md)) |
+| [074](../specs/074-schema-migrations/) | Schema migrations: numbered SQL files in `migrations/SET/`, `migrate` in `std.sqlite` and the `postgres` package, checked by `vo check`, carried by `vo build`, listed by `vo impact` | **Implemented** ([results](../specs/074-schema-migrations/results.md)) |
 | [075](../specs/075-background-workers/) | Workers in a server's background function: `start_worker` there, the workers end with it | **Implemented** |
 | [076](../specs/076-option-json-null/) | `Option` is JSON's nullable value: `none` is `null`, `some(v)` is v, both ways | **Implemented** |
 | [077](../specs/077-busy-limit/) | Waiting for a locked SQLite database: shorter steps, `pragma busy_timeout` sets vo's limit, always inside `--timeout` | **Implemented** |
@@ -851,6 +852,24 @@ and hardware-aware compilation.
 - **Not done (on purpose):** a cache, automatic refresh, leases as such, sliding expiry, timers, use
   inside `std.security`.
 
+### 074: schema migrations (implemented)
+
+A program keeps its schema as numbered SQL files in named sets, `migrations/SET/NNNN_name.sql` beside
+its entry file, and brings a database up to date itself: `sqlite.migrate(db, migrations.named("store"))`
+in `main`, and the same call in a test on `open_memory`. Each file runs once, in order, in a transaction
+of its own with its row in `vo_migrations` (number, name, SHA-256, `run` or `taken_over`), under the
+database's write lock (SQLite) or an advisory lock (Postgres, the `postgres` package 0.6.0, same four
+functions). A file edited after it was applied, or a row the program has no file for, stops it before
+anything runs. The files are part of the program: `vo check` checks names, numbering and content
+(E0126 to E0129) and applies a SQLite set to a scratch database (E0323 in the file), `vo build` carries
+them, `vo impact` lists migrations a change adds, edits or removes, and a recording holds each file it
+ran. `migration_status` answers without changing anything; `take_over` adopts a database made another
+way (kvitter's 31 files: the same schema dump as its psql script, then taken over). match-lobby runs on it.
+
+- **Not done (on purpose):** down migrations, migrations written in vo, schema diffs, statements that
+  cannot run in a transaction, a lock limit per call. A Postgres replay of changed files differs in its
+  output but does not name the file (the TCP recording keeps what the server sent).
+
 ### 075–079: from building a webhook relay (implemented)
 
 A webhook relay written by an agent (signed events in, signed deliveries out to every subscriber,
@@ -876,16 +895,11 @@ The open gaps, ordered by the question vo's target sets (decided 2026-11-23, spe
 an agent-written network service easier to write, review or operate?** Each becomes a spec when it is
 next; anything that reaches the outside world gets an effect, scopes, and record and replay.
 
-**Next (as of vo 0.16.0, 2026-12-07): schema migrations.** Specs 070 to 073 finished what a live
-service holds in memory; what every service with a database still does outside vo is change its tables.
-kvitter, the largest program written in vo, has 31 SQL files under `db/migrations/` and applies them with a
-shell script and `psql` (a `schema_migrations` table, each file once, in name order, in one transaction),
-so nothing of it is checked, recorded or reviewed with the program, and the match-lobby example creates its
-tables with `create table if not exists`, which never changes one.
+**Done (2026-12-08): schema migrations (spec 074).** The gaps below are what remains, in the order the
+question puts them; the first that a program in hand needs is next.
 
 | Gap | What is missing | Notes |
 |---|---|---|
-| Schema migrations | a database's tables change by hand or by a script outside the program (kvitter: 31 files, `psql` in a shell loop) | for `std.sqlite` and the `postgres` package alike: numbered SQL files kept with the program, each applied once in its own transaction and noted in a table, at start or by a command; a file already applied that changed refuses to run; applied in `vo test` against a fresh database; the program's grants cover them |
 | Shared request fields | the same `@header("X-Identity")` field is copied into each request record | record embedding or a shared field set; a language change, when a second use shows up |
 | Serving over HTTPS | `std.http.serve` answers plain HTTP only; a public server needs a proxy in front | spec 019 follow-up: certificate and key under the program's grants |
 | Rate limiting | refusals are events (spec 045, 052), nothing slows a caller | sign-in first |

@@ -61,6 +61,14 @@ handling two players at the same moment never pair one player twice. A match bei
 room's state: a move reads and writes no database. Conversation ids start again with each run of the
 server, so `main` empties the waiting table before it serves.
 
+### The tables
+
+The tables are the migration set `src/migrations/lobby/`: `main` brings `data/lobby.db` up to date
+with `sqlite.migrate` before it serves, and the tests call the same function on a database in memory, so
+they run on the same tables. A database made by an older lobby, whose tables came from
+`create table if not exists`, is taken over once (`sqlite.take_over`): its tables are file 1's, and later
+files apply to it as to any other.
+
 ### Tested without a network
 
 The tests call `on_message` with conversations from `websocket.scripted_held` and a database in memory,

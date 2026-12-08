@@ -1,0 +1,16 @@
+migrations/store/0001_empty.sql:1:1: error[E0128]: The migration file is empty: a migration with nothing to do is a mistake; remove the file or write its statements.
+   1 | -- nothing yet
+     | ^
+migrations/store/0002_begin.sql:2:1: error[E0128]: A migration file runs in a transaction of its own: remove the statements that begin or end one.
+   2 | BEGIN;
+     | ^^^^^
+migrations/store/0003_quote.sql:1:23: error[E0128]: This quote is not closed: the file ends inside a string.
+   1 | insert into a values ('it''s);
+     |                       ^
+migrations/store/0004_dollar.sql:1:36: error[E0128]: This $-quoted body is not closed: the file ends inside it.
+   1 | create function f() returns int as $body$ select 1; $bod$ language sql;
+     |                                    ^^^^^^
+migrations/store/0005_comment.sql:1:21: error[E0128]: This comment is not closed: the file ends inside it.
+   1 | create table c (x); /* to do
+     |                     ^^
+5 errors, 0 warnings

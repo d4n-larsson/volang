@@ -459,7 +459,9 @@
 #define B_SERVE_STOPPING (127) /* spec 072: __serve_stopping(op) -> bool, serve: 0 asks whether the server stops; 1, 2 set a test's answer */
 #define B_SERVE_ROOMS (128) /* spec 073: __serve_rooms(f, bytes, rooms): the next __serve_workers hands room calls to f */
 #define B_ROOM_STATE (129) /* spec 073: __room_state(op, x): a room state's transfer form (1 encode, 2 decode) */
-#define B_LAST (129) /* the last builtin id with a btab entry */
+#define B_MIGRATION_SET (130) /* spec 074: __migration_set(name) -> list[str]: name, text, sha256 per file (src/migrations.c) */
+#define B_SQL_SCRIPT (131) /* spec 074: __sql_script(id, name, text) -> result[void]: a migration file */
+#define B_LAST (131) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -1592,6 +1594,16 @@ typedef struct SqlScan {
 extern void sql_scan(const char *s, long n, SqlScan *out);
 extern char *sql_check_text(const char *s, long n, long *at);
 extern Variant *sql_prim_prepare(Str *text);
+extern char *sql_check_script(int first, const char *s, long n, long *at, long *end); /* spec 074 */
+extern Variant *sql_prim_script(long id, Str *name, Str *text, Node *call);
+/* spec 074: src/migrations.c */
+extern void mg_load(FileRec *entry);
+extern void mg_add_app(Str *path, Str *bytes);
+extern long mg_build_put(void (*put)(SB *sb, long kind, char *p, long n), SB *sb);
+extern List *mg_set(Str *name, Node *call);
+extern void mg_check_call(Node *call);
+extern void mg_check_sqlite(void);
+extern int mg_path_is_migration(Str *path);
 extern Variant *sql_prim_open(Str *path, long mode, Node *call);
 extern void sql_prim_close(long id, Node *call);
 extern Variant *sql_prim_exec(long id, Str *text, List *params, Node *call);

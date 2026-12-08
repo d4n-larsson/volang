@@ -1,0 +1,4 @@
+err failed: 0002_bad.sql line 3: constraint: NOT NULL constraint failed: notes.body
+applied 0001_initial.sql
+table notes
+table vo_migrations

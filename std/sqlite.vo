@@ -6,9 +6,11 @@
 # `fn save[D: effects](db: Database[D], ...) uses D`. A type names no scopes: the grant's are checked at use.
 # Statements are literals, sql("..."), checked by vo check; values are ? parameters, never part of the text.
 # Changed SQLite defaults: foreign keys are enforced, and "x" is always a name (strings are 'x').
+# Schema migrations (std.migrations): `try migrate(db, migrations.named("store"))` in main, and in a test on open_memory.
 
 import std.bytes;
 import std.json;
+import std.migrations;
 
 # An open database: from open, open_readonly or open_memory; close it with close. Code for any database is
 # generic over its effects: `fn save[D: effects](db: Database[D]) uses D` takes a file and an in-memory one.
@@ -385,4 +387,151 @@ export fn query_as[T: json, E: effects](
         push(found, try row_as(row));
     }
     return ok(found);
+}
+
+fn migration_lock[E: effects](db: Database[uses E]) -> result[void] uses E {
+    match __sql_tx(db.id, 4) {
+        case ok() {
+            return ok();
+        }
+        case err(e) {
+            if find(e, "busy:") == 0 {
+                return err("busy: another process held the migration lock for 60000 ms");
+            }
+            return err(e);
+        }
+    }
+}
+
+fn migration_end[T, E: effects](db: Database[uses E], r: result[T]) -> result[T] uses E {
+    match r {
+        case ok(v) {
+            try __sql_tx(db.id, 2);
+            return ok(v);
+        }
+        case err(e) {
+            match __sql_tx(db.id, 3) {
+                case ok() {
+                }
+                case err(_) {
+                }
+            }
+            return err(e);
+        }
+    }
+}
+
+fn migration_rows[E: effects](db: Database[uses E], s: migrations.Set) -> result[list[migrations.Applied]] uses E {
+    let _ = try exec(
+        db,
+        sql("create table if not exists vo_migrations (set_name text not null, number integer not null, name text not null, sha256 text not null, how text not null, primary key (set_name, number))"),
+        new list[Value]
+    );
+    let rows: list[migrations.Applied] = try query_as(db, sql("select number, name, sha256 from vo_migrations where set_name = ? order by number"), [Value.text(s.name)]);
+    return ok(rows);
+}
+
+fn migration_noted[E: effects](db: Database[uses E], s: migrations.Set, f: migrations.File, how: str) -> result[void] uses E {
+    let _ = try exec(
+        db,
+        sql("insert into vo_migrations (set_name, number, name, sha256, how) values (?, ?, ?, ?, ?)"),
+        [Value.text(s.name), Value.integer(f.number), Value.text(f.name), Value.text(f.sha256), Value.text(how)]
+    );
+    return ok();
+}
+
+fn migration_next[E: effects](db: Database[uses E], s: migrations.Set, number: int) -> result[str] uses E {
+    # under the lock: the next missing file up to number applied with its row; its name, or "" when there is none
+    let left = try migrations.missing(s, try migration_rows(db, s));
+    if len(left) == 0 or left[0].number > number {
+        return ok("");
+    }
+    let f = left[0];
+    match __sql_script(db.id, f.name, f.text) {
+        case ok() {
+        }
+        case err(e) {
+            return err("failed: " + f.name + " " + e);
+        }
+    }
+    try migration_noted(db, s, f, "run");
+    return ok(f.name);
+}
+
+fn migration_number(s: migrations.Set, number: int) -> result[void] {
+    if number < 1 or number > len(s.files) {
+        return err("error: no file number " + str(number) + " in " + s.name);
+    }
+    return ok();
+}
+
+# Applies the files of s the database lacks, in order, each in a transaction of its own with its row in the table
+# vo_migrations, holding the database's write lock (waiting at most 60 s): the names applied. A file that fails leaves
+# nothing of itself: err("failed: NAME line N: MESSAGE"); an applied file since edited is err("changed: ..."), a row
+# this program has no file for err("newer: ..."), and nothing is applied.
+#     migrate(open_memory(), new migrations.Set { name: "store", files: new list[migrations.File] }) == ok(new list[str]) is true
+export fn migrate[E: effects](db: Database[uses E], s: migrations.Set) -> result[list[str]] uses E {
+    var applied = new list[str];
+    for _ in 0..len(s.files) + 1 {
+        try migration_lock(db);
+        let name = try migration_end(db, migration_next(db, s, len(s.files)));
+        if name == "" {
+            return ok(applied);
+        }
+        push(applied, name);
+    }
+    return ok(applied);
+}
+
+# migrate, stopping after file number (a test of one migration; applying in steps); err("error: no file number N in SET")
+# for a number the set does not have.
+#     migrate_to(open_memory(), new migrations.Set { name: "store", files: new list[migrations.File] }, 1) == err("error: no file number 1 in store") is true
+export fn migrate_to[E: effects](db: Database[uses E], s: migrations.Set, number: int) -> result[list[str]] uses E {
+    try migration_number(s, number);
+    var applied = new list[str];
+    for _ in 0..number + 1 {
+        try migration_lock(db);
+        let name = try migration_end(db, migration_next(db, s, number));
+        if name == "" {
+            return ok(applied);
+        }
+        push(applied, name);
+    }
+    return ok(applied);
+}
+
+# The names of the files of s the database lacks ([] when it is up to date), or the err migrate would give. Changes
+# nothing: no table, no lock (for readiness checks and deploy scripts).
+#     migration_status(open_memory(), new migrations.Set { name: "store", files: new list[migrations.File] }) == ok(new list[str]) is true
+export fn migration_status[E: effects](db: Database[uses E], s: migrations.Set) -> result[list[str]] uses E {
+    var rows = new list[migrations.Applied];
+    let tables = try query(db, sql("select 1 from sqlite_schema where type = 'table' and name = 'vo_migrations'"), new list[Value]);
+    if len(tables) > 0 {
+        set rows = try migration_rows(db, s);
+    }
+    var names = new list[str];
+    for f in try migrations.missing(s, rows) {
+        push(names, f.name);
+    }
+    return ok(names);
+}
+
+fn migration_take[E: effects](db: Database[uses E], s: migrations.Set, number: int) -> result[bool] uses E {
+    if len(try migration_rows(db, s)) > 0 {
+        return err("refused: " + s.name + " already has applied migrations");
+    }
+    for i in 0..number {
+        try migration_noted(db, s, s.files[i], "taken_over");
+    }
+    return ok(true);
+}
+
+# Notes files 1 to number of s as applied, marked taken_over, without running them: for a database whose tables exist
+# already (made by hand or by another tool). err("refused: SET already has applied migrations") when the set has rows.
+#     take_over(open_memory(), new migrations.Set { name: "store", files: new list[migrations.File] }, 1) == err("error: no file number 1 in store") is true
+export fn take_over[E: effects](db: Database[uses E], s: migrations.Set, number: int) -> result[void] uses E {
+    try migration_number(s, number);
+    try migration_lock(db);
+    let _ = try migration_end(db, migration_take(db, s, number));
+    return ok();
 }

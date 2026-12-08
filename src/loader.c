@@ -646,6 +646,7 @@ void check_program(int file, int mode)
     if (ld_hard) return;
     req_program_begin();
     req_load(file); /* spec 064: the program's vo.spec, before any ID is checked */
+    mg_load(f); /* spec 074: the program's migration sets (E0126 to E0128) */
     web_inputs = vec_new(); /* spec 029: std.web operations' input records, for @header */
     for (long i = 0; i < ld_order->n; i++) {
         int id = (int)(long)vec_get(ld_order, i);
@@ -655,6 +656,7 @@ void check_program(int file, int mode)
         check_items(id, id == file ? mode : 0);
     }
     check_web_headers(ld_order);
+    mg_check_sqlite(); /* spec 074: SQLite sets applied to a scratch database (E0323) */
     if (ex_on == 2) doc_examples_settle(); /* spec 067: examples that did not check leave nothing behind */
     ty_name_file = -1; /* spec 058: later reports (runtime frames, docs) print declared names */
 }

@@ -1,0 +1,25 @@
+import std.sqlite;
+import std.migrations;
+
+fn show(r: result[list[str]]) uses console {
+    match r {
+        case ok(names) {
+            print("ok [" + join(names, ", ") + "]");
+        }
+        case err(e) {
+            print("err " + e);
+        }
+    }
+}
+
+fn main() uses console {
+    let db = sqlite.open_memory();
+    show(sqlite.migrate(db, migrations.named("schema")));
+    show(sqlite.migration_status(db, migrations.named("schema")));
+    show(sqlite.migrate(db, migrations.named("syntax")));
+    show(sqlite.migrate(db, migrations.named("clock")));
+    show(sqlite.migrate(db, migrations.named("param")));
+    let later = migrations.named("later");
+    show(sqlite.migrate(db, later));
+    print(migrations.named("pg").name);
+}

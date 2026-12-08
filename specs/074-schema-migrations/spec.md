@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-07
 
-**Status**: Draft
+**Status**: Implemented ([results](results.md))
 
 **Input**: User description: "Schema migrations. Today (vo 0.16.0) a program's tables change by hand or
 by a script outside the program. kvitter, the largest vo program, keeps 31 SQL files in db/migrations/

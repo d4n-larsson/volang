@@ -1,0 +1,10 @@
+import std.migrations;
+
+const store_set = "store";
+
+fn main() uses console {
+    let name = "store";
+    print(migrations.named(name).name);
+    print(migrations.named("nope").name);
+    print(migrations.named(store_set).name);
+}

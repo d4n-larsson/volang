@@ -1,0 +1,16 @@
+migrations/my-set:1:1: error[E0126]: `my-set` is not a migration set's name: a set's name is letters, digits and `_`.
+   1 | 
+     | ^
+migrations/store/0002_init.SQL:1:1: error[E0126]: `0002_init.SQL` is not a migration file: a set holds files named NUMBER_NAME.sql (`0001_initial.sql`), the name letters, digits and `_`.
+   1 | 
+     | ^
+migrations/store/1-init.sql:1:1: error[E0126]: `1-init.sql` is not a migration file: a set holds files named NUMBER_NAME.sql (`0001_initial.sql`), the name letters, digits and `_`.
+   1 | 
+     | ^
+migrations/store/README.md:1:1: error[E0126]: `README.md` is not a migration file: a set holds files named NUMBER_NAME.sql (`0001_initial.sql`), the name letters, digits and `_`.
+   1 | 
+     | ^
+migrations/stray.sql:1:1: error[E0126]: `stray.sql` is not a migration set: `migrations/` holds one directory per set, `migrations/SET/0001_initial.sql`.
+   1 | 
+     | ^
+5 errors, 0 warnings

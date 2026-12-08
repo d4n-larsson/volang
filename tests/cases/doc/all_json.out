@@ -76,4 +76,5 @@
 {"v":1,"kind":"doc","module":"std.sse","name":"std.sse","item":"module","signature":"std.sse","description":"Server-sent events: reading an event stream (needs net) and answering a request with one (needs serve)."}
 {"v":1,"kind":"doc","module":"std.websocket","name":"std.websocket","item":"module","signature":"std.websocket","description":"WebSocket conversations (RFC 6455): connecting to ws:// and wss:// addresses (needs net) and accepting them in a handler (needs serve)."}
 {"v":1,"kind":"doc","module":"std.image","name":"std.image","item":"module","signature":"std.image","description":"Pictures from users: what the bytes are, and a smaller, upright copy without metadata."}
+{"v":1,"kind":"doc","module":"std.migrations","name":"std.migrations","item":"module","signature":"std.migrations","description":"A program's schema migrations, numbered SQL files in migrations/SET/ beside its entry file."}
 {"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":57}

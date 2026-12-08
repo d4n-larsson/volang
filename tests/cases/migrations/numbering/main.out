@@ -1,0 +1,10 @@
+migrations/gap/0004_d.sql:1:1: error[E0127]: Migration number 3 is missing before `0004_d.sql`: number the files 1, 2, 3, ... with no gap.
+   1 | create table d (x);
+     | ^
+migrations/late/0002_b.sql:1:1: error[E0127]: The first migration of `late` is `0002_b.sql`: numbers start at 1.
+   1 | create table b (x);
+     | ^
+migrations/repeat/0002_c.sql:1:1: error[E0127]: `0002_b.sql` and `0002_c.sql` have the same number: give the later one the next free number.
+   1 | create table c (x);
+     | ^
+3 errors, 0 warnings

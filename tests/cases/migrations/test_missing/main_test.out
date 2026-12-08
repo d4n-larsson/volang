@@ -1,0 +1,6 @@
+FAIL a note keeps its tag (0ms)
+  main_test.vo:13:5: `expect` failed: `sqlite.exec(db, sqlite.sql("insert into notes (id, body, tag) values (1, 'hi', 'x')"), new list[sqlite.Value]) == ok(new sqlite.Changes { changed: 1, last_id: 1 })` is false.
+    sqlite.exec(db, sqlite.sql("insert into notes (id, body, tag) values (1, 'hi', 'x')"), new list[sqlite.Value]): err("table notes has no column named tag")
+    ok(new sqlite.Changes { changed: 1, last_id: 1 }):                                                              ok(new Changes { changed: 1, last_id: 1 })
+PASS each test opens its own database (0ms)
+1 passed, 1 failed

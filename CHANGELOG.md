@@ -29,6 +29,13 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   also counts as proven once it stayed open 50 ms after its response, and such a request waits for that
   rather than opening a new connection; a server that closes after each response is seen doing so and
   gets a new connection, as before (spec 080).
+- Schema migrations (spec 074): a program keeps numbered SQL files in `migrations/SET/` beside its entry
+  file; `std.migrations.named("SET")` gives a set, and std.sqlite's `migrate`, `migrate_to`,
+  `migration_status` and `take_over` apply, check or take over a database, each file once, in its own
+  transaction, noted in the table `vo_migrations`, under the write lock. `vo check` checks the files
+  (E0126 to E0129) and applies a SQLite set to an empty database (E0323 in the file); `vo build` carries
+  them; `vo impact` lists migrations a change adds, edits or removes; recordings hold each file run. A
+  program without `migrations/` is unchanged.
 - Checker: an expected type passes through `map_err` (also nested), `try map_err(...)` and the function of
   `map` and `concurrent_map` to a generic call that needs it, so `push(pool, try map_err(workers.start_worker(
   fn(link) { ... }), text))` and `map(xs, fn(i) => workers.start_worker(fn(link) { ... }))` check (spec 078).

@@ -1,0 +1,59 @@
+import std.sqlite;
+import std.migrations;
+
+fn show(r: result[list[str]]) uses console {
+    match r {
+        case ok(names) {
+            print("ok [" + join(names, ", ") + "]");
+        }
+        case err(e) {
+            print("err " + e);
+        }
+    }
+}
+
+fn show_void(r: result[void]) uses console {
+    match r {
+        case ok() {
+            print("ok");
+        }
+        case err(e) {
+            print("err " + e);
+        }
+    }
+}
+
+fn run() -> result[void] uses console {
+    let db = sqlite.open_memory();
+    let s = migrations.named("store");
+    show(sqlite.migration_status(db, s));
+    show(sqlite.migrate_to(db, s, 2));
+    show(sqlite.migration_status(db, s));
+    show(sqlite.migrate(db, s));
+    show(sqlite.migrate(db, s));
+    show(sqlite.migrate_to(db, s, 4));
+    show_void(sqlite.take_over(db, s, 1));
+    let rows = try sqlite.query(db, sqlite.sql("select number, how from vo_migrations order by number"), new list[sqlite.Value]);
+    for r in rows {
+        print(str(try sqlite.int_column(r, "number")) + " " + try sqlite.text_column(r, "how"));
+    }
+    let fresh = sqlite.open_memory();
+    let _ = try sqlite.exec(fresh, sqlite.sql("create table notes (id integer primary key, body text not null)"), new list[sqlite.Value]);
+    show_void(sqlite.take_over(fresh, s, 1));
+    show(sqlite.migrate(fresh, s));
+    let taken = try sqlite.query(fresh, sqlite.sql("select number, how from vo_migrations order by number"), new list[sqlite.Value]);
+    for r in taken {
+        print(str(try sqlite.int_column(r, "number")) + " " + try sqlite.text_column(r, "how"));
+    }
+    return ok();
+}
+
+fn main() uses console {
+    match run() {
+        case ok() {
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}

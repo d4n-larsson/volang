@@ -125,6 +125,26 @@ that differ:
 | column types | any value in any column | the declared type is enforced |
 | transactions | serializable | read committed; a conflict is `busy` |
 
+## Schema migrations
+
+The package (0.6.0) has `std.sqlite`'s four migration functions with the same names and errors, over
+the same files: numbered SQL files in `migrations/SET/` beside the entry file.
+
+```text
+let applied = try client.migrate(db, migrations.named("store"));
+```
+
+Each file is sent as one simple query inside a transaction of its own, so it may hold many statements,
+`$$` bodies and triggers; the transaction first takes an advisory lock of the database
+(`pg_advisory_xact_lock(7623198501)`, waited for up to 60 s), so instances that start together apply
+each file once. The table `vo_migrations` also notes when each file was applied (the server's time). A
+Postgres set gets `vo check`'s rules for names, numbering and content; its SQL is checked by the server
+when the file runs, and a failure names the file and, when the server reports a position, its line.
+
+A database that a script brought up to date (a `schema_migrations` table and `psql` in a loop) is moved
+over by putting the files, unchanged, in `migrations/SET/` and calling `take_over(db, set, N)` once,
+with `N` the last file the script applied; from then on `migrate` applies only the files after it.
+
 ## Testing
 
 PostgreSQL has no in-memory database, so tests of database code need a server: a container on the

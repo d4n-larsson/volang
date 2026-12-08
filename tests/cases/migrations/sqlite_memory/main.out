@@ -1,0 +1,15 @@
+ok [0001_initial.sql, 0002_tags.sql, 0003_seen.sql]
+ok [0001_initial.sql, 0002_tags.sql]
+ok [0003_seen.sql]
+ok [0003_seen.sql]
+ok []
+err error: no file number 4 in store
+err refused: store already has applied migrations
+1 run
+2 run
+3 run
+ok
+ok [0002_tags.sql, 0003_seen.sql]
+1 taken_over
+2 run
+3 run

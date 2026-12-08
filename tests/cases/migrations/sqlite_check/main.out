@@ -1,0 +1,13 @@
+migrations/clock/0001_a.sql:1:43: error[E0323]: `'now'` reads the clock: compute the time in vo (std.time) and pass it as a parameter.
+   1 | create table a (at text default (datetime('now')));
+     |                                           ^
+migrations/param/0001_a.sql:1:35: error[E0323]: A migration file has no parameters: write its values into the statements.
+   1 | insert into sqlite_schema values (?);
+     |                                   ^
+migrations/schema/0003_index.sql:2:1: error[E0323]: no such table: main.missing_table
+   2 | create index a_y on missing_table (y);
+     | ^^^^^^
+migrations/syntax/0001_a.sql:2:1: error[E0323]: near "creat": syntax error
+   2 | creat table b (y);
+     | ^^^^^
+4 errors, 0 warnings

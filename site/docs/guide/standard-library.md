@@ -1204,6 +1204,64 @@ SQL that reads the clock or randomness (`CURRENT_TIMESTAMP`, `random()`) is refu
 same on every run and platform; compute those values in vo and pass them. `vo run --record` records each
 call's results, and `vo replay` answers from them without the file. Details: [std.sqlite](../std/sqlite.md).
 
+### Schema migrations
+
+A program keeps its schema as numbered SQL files in `migrations/SET/`, beside its entry file, and brings
+a database up to date itself, so a deploy is starting the new program. A file is never edited once a
+database has applied it: a change is a new file.
+
+```vo
+# file: main.vo
+import std.migrations;
+import std.sqlite;
+
+fn main() -> result[void] uses console {
+    let db = sqlite.open_memory();
+    let store = migrations.named("store");
+    print(join(try sqlite.migrate(db, store), ", "));
+    print(str(len(try sqlite.migrate(db, store))));
+    let _ = try sqlite.exec(db, sqlite.sql("insert into notes (body, tag) values ('hi', 'x')"), new list[sqlite.Value]);
+    return ok();
+}
+```
+
+```sql
+-- file: migrations/store/0001_notes.sql
+create table notes (id integer primary key, body text not null);
+```
+
+```sql
+-- file: migrations/store/0002_tags.sql
+alter table notes add column tag text;
+create index notes_tag on notes (tag);
+```
+
+```output
+0001_notes.sql, 0002_tags.sql
+0
+```
+
+- **`migrate(db, set)`** applies each file the database lacks, in number order, each in a transaction of
+  its own together with its row in the table `vo_migrations` (the set, number, name, SHA-256, and `run`
+  or `taken_over`), and returns the names it applied. It holds the database's write lock while it works
+  (waiting up to 60 s), so several processes starting at once apply each file once. A file that fails
+  leaves nothing of itself: `failed: 0002_tags.sql line 2: ...`. A file edited after it was applied
+  (`changed: ...`) or a row the program has no file for (`newer: ...`, a newer program migrated the
+  database) applies nothing.
+- **`vo check`** reports a repeated or missing number, a misnamed or empty file and a statement that
+  begins or ends a transaction (E0126 to E0128), and applies a set that a `std.sqlite` call names to an
+  empty database, so a typo or a column added twice is E0323 in the file. `migrations.named` takes a
+  literal or a constant (E0129). `vo impact` lists migrations a change adds, edits or removes.
+- **Tests** call the same `migrate` on `open_memory()`, so they run on the schema production has;
+  `migrate_to(db, set, n)` stops after file `n`, to test a migration with data from before it.
+- **`migration_status(db, set)`** names the files a database lacks, or gives the error `migrate` would,
+  and changes nothing: for readiness checks and deploy scripts.
+- **`take_over(db, set, n)`** notes files 1 to `n` as applied without running them, for a database whose
+  tables exist already (made by `create table if not exists` or another tool); refused once the set has
+  rows. Call it once, then `migrate` as usual.
+- `vo build` carries the files in the executable; `vo run --record` records each file's statements, and
+  a replay of a program whose files changed since stops with R0014.
+
 ## std.image: pictures from users
 
 A service that lets its users send pictures must not store what they send: the file may be far larger

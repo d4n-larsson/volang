@@ -4,5 +4,5 @@ busy_deadline.vo:12:21: runtime error[R0009]: Time limit of 1 s exceeded.
 trace:
   at exec (busy_deadline.vo:12:21)
   at anonymous function (busy_deadline.vo:12:21)
-  at transaction (std/sqlite.vo:170:11)
+  at transaction (std/sqlite.vo:172:11)
   at main (busy_deadline.vo:10:26)
