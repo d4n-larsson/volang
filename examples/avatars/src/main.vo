@@ -145,7 +145,11 @@ test "a PNG is stored as a JPEG and served as one" {
     let got = call(s, "GET", "/users/ada/avatar", bytes.from_text(""));
     expect_eq(got.status, 200);
     expect_eq(content_type(got), "image/jpeg");
-    expect_eq(image.image_info(got.body), ok(new image.ImageInfo { format: "jpeg", width: 1, height: 1 }));
+    expect_eq(image.image_info(got.body), ok(new image.ImageInfo {
+        format: "jpeg",
+        width: 1,
+        height: 1
+    }));
 }
 
 test "what is not a JPEG or a PNG is refused with 415, a damaged picture with 422" {

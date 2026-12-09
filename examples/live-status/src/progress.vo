@@ -12,9 +12,17 @@ const step_ms = 200;
 export fn events_from(job: str, from: int) -> list[sse.StreamEvent] {
     let out = new list[sse.StreamEvent];
     for step in from + 1..1 + steps {
-        push(out, new sse.StreamEvent { name: "progress", data: "job " + job + ": step " + str(step) + " of " + str(steps), id: str(step) });
+        push(out, new sse.StreamEvent {
+            name: "progress",
+            data: "job " + job + ": step " + str(step) + " of " + str(steps),
+            id: str(step)
+        });
     }
-    push(out, new sse.StreamEvent { name: "done", data: "job " + job + " is done", id: str(steps + 1) });
+    push(out, new sse.StreamEvent {
+        name: "done",
+        data: "job " + job + " is done",
+        id: str(steps + 1)
+    });
     return out;
 }
 
@@ -34,7 +42,8 @@ export fn resume_from(last_id: str) -> int {
 }
 
 # Sends the events one step apart. Written over any effect, so a test runs it on a scripted stream.
-export fn stream_job[E: effects](s: sse.EventStream[uses E], job: str, from: int) -> result[void] uses E, clock {
+export fn stream_job[E: effects](s: sse.EventStream[uses E], job: str, from: int) -> result[void]
+    uses clock, E {
     for e in events_from(job, from) {
         try map_err(sse.send_event(s, e), sse.stream_error_text);
         time.sleep(step_ms);
@@ -42,7 +51,7 @@ export fn stream_job[E: effects](s: sse.EventStream[uses E], job: str, from: int
     return ok();
 }
 
-fn follow(n: int, r: http.Request, vars: map[str, str]) -> result[http.Response] uses serve, clock {
+fn follow(n: int, r: http.Request, vars: map[str, str]) -> result[http.Response] uses clock, serve {
     let job = vars["id"];
     var last = "";
     match http.request_header(r, "Last-Event-ID") {
@@ -58,7 +67,7 @@ fn follow(n: int, r: http.Request, vars: map[str, str]) -> result[http.Response]
 }
 
 # The service's routes: GET /jobs/ID/events streams that job's progress; at most two at a time.
-export fn routes() -> list[web.Route[int, uses serve, clock]] {
+export fn routes() -> list[web.Route[int, uses clock, serve]] {
     return [web.on_request("GET", "/jobs/{id}/events", follow)];
 }
 

@@ -10,7 +10,11 @@ fn setup() -> result[int] {
 }
 
 fn main() -> result[void] uses clock, serve("8090") {
-    let app = new web.App[int, uses serve, clock] { routes: progress.routes(), steps: new list[web.Step[int, uses serve, clock]], errors: new list[web.ErrorStatus] };
+    let app = new web.App[int, uses clock, serve] {
+        routes: progress.routes(),
+        steps: new list[web.Step[int, uses clock, serve]],
+        errors: new list[web.ErrorStatus]
+    };
     try web.serve_app("8090", 4, setup, app);
     return ok();
 }

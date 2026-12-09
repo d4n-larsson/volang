@@ -62,7 +62,8 @@ def main():
             sibling = os.path.join(d, mod.replace(".", "/") + ".vo")
             if os.path.exists(sibling):
                 text += open(sibling, encoding="utf-8", errors="replace").read()
-        if NEW_SYNTAX.search(text) or "import std.image;" in text or "@json(" in text:  # (spec 068: a module the old build lacks; spec 084: @json)
+        grouped = re.search(r"^ *case (?:[^{(\n]|\([^)\n]*\))*,", text, re.M)  # (spec 090: grouped arms)
+        if NEW_SYNTAX.search(text) or "import std.image;" in text or "@json(" in text or grouped:  # (spec 068: a module the old build lacks; spec 084: @json)
             skipped += 1
             continue
         with tempfile.TemporaryDirectory() as tmp:

@@ -429,13 +429,7 @@ fn on_room(n: int, room: websocket.Room, m: Match, e: websocket.RoomEvent) -> re
             tell(room, g.who.text + " left");
             return ok(m);
         }
-        case joined(_) {
-            return ok(m);
-        }
-        case left(_) {
-            return ok(m);
-        }
-        case closing(_) {
+        case joined(_), left(_), closing(_) {
             return ok(m);
         }
     }
@@ -570,10 +564,7 @@ fn on_message(c: websocket.HeldConversation, m: websocket.Incoming) -> result[vo
         case text(t) {
             return map_err(websocket.join_topic(c.id, t), websocket.held_error_text);
         }
-        case binary(_) {
-            return ok();
-        }
-        case ended(_) {
+        case binary(_), ended(_) {
             return ok();
         }
     }

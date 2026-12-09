@@ -10,25 +10,10 @@ const url = "http://localhost:8090/jobs/7/events";
 # Whether to read again after an end: only after a lost connection or a silence.
 fn again(why: sse.EndReason) -> bool {
     match why {
-        case broken {
+        case broken, timed_out {
             return true;
         }
-        case timed_out {
-            return true;
-        }
-        case ended {
-            return false;
-        }
-        case stopped {
-            return false;
-        }
-        case not_a_stream(_) {
-            return false;
-        }
-        case too_large {
-            return false;
-        }
-        case failed(_) {
+        case ended, stopped, not_a_stream(_), too_large, failed(_) {
             return false;
         }
     }

@@ -109,15 +109,9 @@ fn move_in(room: websocket.Room, m: Match, from: websocket.HeldConversation, t: 
 
 # The match after a tick and the ticks skipped before it: the time since the last move grows.
 fn ticked(m: Match, skipped: int) -> Match {
-    return new Match {
-        a: m.a,
-        a_name: m.a_name,
-        b: m.b,
-        b_name: m.b_name,
-        heap: m.heap,
-        turn: m.turn,
-        idle: m.idle + 1 + skipped
-    };
+    let next = clone(m);
+    set next.idle = m.idle + 1 + skipped;
+    return next;
 }
 
 # What the players are told when the player to move waited too long.
@@ -167,10 +161,7 @@ export fn on_room[D: effects](
             }
             return ok(m);
         }
-        case joined(_) {
-            return ok(m);
-        }
-        case left(_) {
+        case joined(_), left(_) {
             return ok(m);
         }
     }

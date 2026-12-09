@@ -19,7 +19,11 @@ export record Lobby[D: effects] {
 # not exists`) is taken over once: its tables are file 1's.
 export fn prepare[D: effects](db: sqlite.Database[uses D]) -> result[void] uses D {
     let lobby = migrations.named("lobby");
-    let old = try sqlite.query(db, sqlite.sql("select 1 from sqlite_schema where name = 'waiting'"), []);
+    let old = try sqlite.query(
+        db,
+        sqlite.sql("select 1 from sqlite_schema where name = 'waiting'"),
+        []
+    );
     if len(old) > 0 and len(try sqlite.migration_status(db, lobby)) == len(lobby.files) {
         try sqlite.take_over(db, lobby, 1);
     }
