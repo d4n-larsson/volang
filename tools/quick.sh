@@ -44,6 +44,7 @@ cases() {
     iteration) echo "run check fmt doc" ;; # spec 046
     workers) echo "workers tasks test doc" ;; # spec 047
     terminal) echo "terminal workers test doc" ;; # spec 082
+    https_serve) echo "http https https_steps serve serve_concurrent replay" ;; # spec 083
     events) echo "sse websocket web serve_workers_steps tcp doc" ;; # spec 063
     held) echo "held sse serve serve_concurrent serve_workers_steps doc" ;; # spec 070
     held_ws) echo "held_ws held websocket serve_workers_steps doc" ;; # spec 071
@@ -105,6 +106,7 @@ scripts() { # one per line, with arguments
     iteration) printf '%s\n' ref_examples.py doc_conformance.py catalog.py apply_fixes.py iteration.py ;; # spec 046
     workers) printf '%s\n' ref_examples.py doc_conformance.py catalog.py workers.py ;; # spec 047
     terminal) printf '%s\n' ref_examples.py doc_conformance.py terminal.py ;; # spec 082
+    https_serve) printf '%s\n' ref_examples.py doc_conformance.py "https_serve.py --quick" ;; # spec 083
     events) printf '%s\n' doc_conformance.py std_names.py "events.py --quick" ;; # spec 063
     held) printf '%s\n' doc_conformance.py std_names.py "held.py --quick" ;; # spec 070
     held_ws) printf '%s\n' doc_conformance.py std_names.py "held_ws.py --quick" ;; # spec 071
@@ -160,6 +162,7 @@ area_of() {
     std/bits.vo|tests/bits.py|tests/bits/*) echo bits ;; # spec 043
     src/workers.c|std/workers.vo|tests/workers.py) echo workers ;; # spec 047
     src/terminal.c|std/terminal.vo|tests/terminal.py) echo terminal ;; # spec 082
+    src/tls_front.c|tests/https_serve.py) echo https_serve ;; # spec 083
     src/held.c|tests/held.py) echo held ;; # spec 070
     src/held_ws.c|tests/held_ws.py) echo held_ws ;; # spec 071
     tests/teardown.py) echo teardown ;; # spec 072

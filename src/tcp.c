@@ -35,6 +35,7 @@ typedef struct Entry {
     long fd;      /* -1 in a replay */
     long effect;  /* EF_NET or EF_SERVE: what it was opened under, checked on every use */
     int accepted; /* from accept: no start_tls */
+    long tls_pair; /* spec 083: a listener on a tls() address: its pair's number + 1 (0: plain) */
     int is_tls;
     int taken;    /* spec 063: a connection a serving handler took: every send's outcome is recorded */
     int eof;      /* the peer closed; buffered bytes may remain */
@@ -561,7 +562,11 @@ static Variant *tcp_start_tls(long id, Str *host)
 
 static Variant *tcp_listen(Str *address)
 {
-    long all = 0;
+    long all = 0, pn = -1;
+    Str *named = address, *plain = 0; /* spec 083: "tls:N:ADDRESS" listens on ADDRESS with pair N */
+    int tls = tls_address(address, &pn, &plain);
+    if (tls < 0) return fail("invalid", "not a TLS address from tls()");
+    if (tls) address = plain;
     long port = serve_address_parse(address, &all);
     if (port < 0 || address->len > 200) return fail("invalid", "the address is \"PORT\" or \"0.0.0.0:PORT\"");
     GC_ROOT(&address);
@@ -603,9 +608,10 @@ static Variant *tcp_listen(Str *address)
     Str *value = 0;
     GC_ROOT(&value);
     if (!r) {
-        Entry *e = entry_new(K_LISTEN, fd, EF_SERVE, address->data, address->len);
+        Entry *e = entry_new(K_LISTEN, fd, EF_SERVE, named->data, named->len);
         if (e) {
             e->port = port;
+            e->tls_pair = tls ? pn + 1 : 0;
             value = int_to_str(port);
             note(EVK_TCP_LISTEN, address, 0, value);
             r = make_result(0, id_of(e));
@@ -619,6 +625,8 @@ static Variant *tcp_listen(Str *address)
     GC_UNROOT(3);
     return r;
 }
+
+static void *accepted_tls; /* spec 083: the session of the connection tcp_accept is making */
 
 static Variant *tcp_accept(long id)
 {
@@ -645,6 +653,7 @@ static Variant *tcp_accept(long id)
         for (;;) {
             fd = vo_syscall4(SYS_accept4, l->fd, (long)&sa, (long)&len, SOCK_FLAGS);
             if (fd != -E_AGAIN) break;
+            out_flush(); /* spec 083: what the program printed (that it listens) is seen before it waits */
             if (!net_wait(l->fd, POLLIN, -1) && net_capped) break;
         }
         if (fd < 0) {
@@ -653,6 +662,22 @@ static Variant *tcp_accept(long id)
         } else {
             int one = 1;
             vo_syscall6(SYS_setsockopt, fd, 6 /* IPPROTO_TCP */, 1 /* TCP_NODELAY */, (long)&one, sizeof one, 0);
+            if (l->tls_pair) { /* spec 083 (research R6): the server handshake, within the accept's limit */
+                accepted_tls = tls_server_open(fd, tls_pair_of(l->tls_pair - 1), 0, 0);
+                int ok = accepted_tls ? tls_server_step(accepted_tls) : -1;
+                if (ok != 1) {
+                    int deadline = deadline_ms && sys_clock_ms() >= deadline_ms; /* (not a reset socket) */
+                    if (accepted_tls) tls_close(accepted_tls, 0);
+                    accepted_tls = 0;
+                    sys_close((int)fd);
+                    fd = -1;
+                    if (deadline) rt_timeout((Node *)cur_node);
+                    r = net_capped ? fail("timed_out", "no connection arrived within the time limit")
+                                   : fail("tls", "the TLS handshake with the client failed");
+                }
+            }
+        }
+        if (fd >= 0) {
             SB *sb = sb_new();
             for (int i = 0; i < 4; i++) {
                 if (i) sb_byte(sb, '.');
@@ -668,6 +693,9 @@ static Variant *tcp_accept(long id)
         Entry *e = entry_new(K_CONN, fd, EF_SERVE, peer->data, peer->len);
         if (e) {
             e->accepted = 1;
+            e->tls = accepted_tls;
+            e->is_tls = accepted_tls != 0;
+            accepted_tls = 0;
             note(EVK_TCP_ACCEPT, name, 0, peer);
             r = make_result(0, id_of(e));
             GC_UNROOT(3);

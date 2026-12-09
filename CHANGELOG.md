@@ -16,6 +16,12 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   rows and columns. The terminal is given back however the program ends (Ctrl-C, SIGTERM and SIGHUP
   included; Ctrl-Z until it continues), except SIGKILL. Piped input is read as keys too; under `vo test`
   key mode and the size say "not a terminal". Recorded and replayed (spec 082).
+- std.http: `tls(address, certificate_file, key_file)` gives an address on which every server form
+  (`serve`, `serve_workers`, std.web's `serve_app`, event streams, WebSockets, `tcp.listen`) answers TLS
+  1.3 and 1.2: HTTPS without a proxy in front. A mistake in the files is its `err`, before anything is
+  served; replaced files are used within a minute without a restart; handshakes run beside the server,
+  which never sees the key. Recordings hold the file names only (spec 083).
+- std.tcp: `accept` shows what the program printed before it waits for a connection (spec 083).
 
 ## 0.17.0
 

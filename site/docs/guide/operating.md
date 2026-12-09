@@ -141,6 +141,64 @@ platform's grace period. The `stopped` record then says what each step did:
 
 It is `warn` when a teardown failed or something was cut off. Without a teardown the stop is as above.
 
+## Serving HTTPS
+
+A server answers HTTPS itself when its address comes from `http.tls(address, certificate_file,
+key_file)`: the files are a PEM certificate chain (the leaf first, then intermediates) and its private
+key, read under the program's `file.read` grant. Every server takes such an address: `serve`,
+`serve_workers`, `web.serve_app` and their forms, event streams and WebSockets, and `tcp.listen`.
+
+```vo
+import std.http;
+import std.web;
+
+fn hello(n: int, input: web.NoInput) -> result[http.Response] {
+    return ok(new http.Response { status: 200, headers: new list[http.Header], body: "hello" });
+}
+
+fn main() uses console, file.read("certs/"), serve("0.0.0.0:8443") {
+    let setup: fn() -> result[int] = fn() => ok(0);
+    let app = web.web_app([web.on_get("/", hello)]);
+    match http.tls("0.0.0.0:8443", "certs/fullchain.pem", "certs/privkey.pem") {
+        case ok(address) {
+            match web.serve_app(address, 4, setup, app) {
+                case ok() {
+                }
+                case err(e) {
+                    print(e);
+                }
+            }
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}
+```
+
+What is wrong with the files is `tls()`'s `err`, before anything is served: a file that cannot be read,
+one that is not a certificate or a key, an encrypted key (passphrases are not supported), a key that
+does not belong to the certificate, a certificate that has expired or is not valid yet. TLS 1.3 and 1.2
+are served, with the algorithms the HTTPS client accepts; RSA and ECDSA (P-256, P-384) keys. For the
+server's own key, prefer ECDSA P-256: its handshakes cost about a quarter of an RSA-2048 key's. (What
+browsers judge besides is the authority that issued it: Chrome plans to stop trusting chains with a P-256
+CA key from March 2027, whatever the server's own key is.)
+
+Renewing needs no restart: replace the two files (write the new ones beside them and rename them over,
+as certificate tools do), and within a minute new connections get the new certificate while open ones
+go on. A replacement that does not load is refused with a `tls_reload_refused` log record, and the
+server keeps the certificate it has. `tls_expiring` warns when the certificate ends within 7 days, and
+`tls_key_readable` when the key file can be read by other users (give it mode 600).
+
+The handshakes run in processes of their own beside the server, which hold the key; the program's
+handlers never see it, and a slow or broken handshake never takes a worker. A recording holds which
+files `tls()` loaded, never their contents, and a replay needs neither them nor the network.
+
+For a local test, make an authority and a certificate with `openssl`, and give clients the authority:
+`curl --cacert ca.pem https://localhost:8443/`, or `vo run --ca-file ca.pem` for a vo client. A proxy in
+front stays the better choice when many services share one address, or when the platform already
+terminates TLS.
+
 ## Replay
 
 A record's time is an output, not a value the program reads: it is not recorded, and a replay's stderr

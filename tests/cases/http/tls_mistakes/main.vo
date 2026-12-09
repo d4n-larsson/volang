@@ -1,0 +1,25 @@
+# Spec 083: every start mistake of tls() is its own err, naming the file; the good pair registers.
+import std.http;
+
+fn show(r: result[str]) -> str {
+    match r {
+        case ok(a) {
+            return "ok " + a;
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn main() uses console, file.read {
+    print(show(http.tls("8443", "missing.pem", "a.test.key")));
+    print(show(http.tls("8443", "notes.txt", "a.test.key")));
+    print(show(http.tls("8443", "a.test.pem", "notes.txt")));
+    print(show(http.tls("8443", "a.test.pem", "encrypted.key")));
+    print(show(http.tls("8443", "p521.pem", "p521.key")));
+    print(show(http.tls("8443", "a.test.pem", "b.test.key")));
+    print(show(http.tls("8443", "expired.pem", "expired.key")));
+    print(show(http.tls("8443", "future.pem", "future.key")));
+    print(show(http.tls("8443", "a.test.pem", "a.test.key")));
+}

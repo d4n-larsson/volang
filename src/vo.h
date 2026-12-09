@@ -461,7 +461,8 @@
 #define B_ROOM_STATE (129) /* spec 073: __room_state(op, x): a room state's transfer form (1 encode, 2 decode) */
 #define B_MIGRATION_SET (130) /* spec 074: __migration_set(name) -> list[str]: name, text, sha256 per file (src/migrations.c) */
 #define B_SQL_SCRIPT (131) /* spec 074: __sql_script(id, name, text) -> result[void]: a migration file */
-#define B_LAST (131) /* the last builtin id with a btab entry */
+#define B_TLS_LOAD (132) /* spec 083: __tls_load(address, cert, key) -> result[str]: "tls:N:ADDRESS" (src/tls_front.c) */
+#define B_LAST (132) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -835,7 +836,8 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_TEARDOWN_END (44) /* ends it (value: "" when it returned ok, else its error) */
 #define EVK_ROOM_CALL (45) /* spec 073: starts a room call's block (value: the call's text, its state included) */
 #define EVK_TERMINAL (46) /* spec 082: what std.terminal gave (name: mode, size or key) */
-#define EVK_LAST (46)
+#define EVK_TLS (47) /* spec 083: what tls() gave (name: "CERT KEY"; value: "ok tls:N:ADDRESS" or "err TEXT") */
+#define EVK_LAST (47)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)
@@ -2833,6 +2835,27 @@ extern int http_head_connection(char *head, long n, char *token);
 #define TLS_DEADLINE (-2)
 #define TLS_TAMPERED (-3)
 #define TLS_FAILED (-4)
+#define TLS_AGAIN (-5) /* spec 083: a terminator's socket would block */
+extern Str *tls_pair_load(void **out, char *cert, long cert_len, char *key, long key_len, Str *cert_path, Str *key_path);
+extern void tls_pair_free(void *pair);
+extern long tls_pair_days_left(void *pair, Str **day);
+extern void *tls_server_open(long fd, void *pair, int http, int nonblock);
+extern int tls_server_step(void *session);
+extern int tls_server_wants_write(void *session);
+extern int tls_timed_out(void *session);
+extern long tls_read_some(void *session, char *buf, long n);
+extern long tls_write_some(void *session, char *buf, long n);
+extern long tls_pending(void *session);
+extern void fd_send(int sock, long fd);   /* spec 083 (src/serve_workers.c) */
+extern long fd_receive(int sock);
+extern Variant *rt_tls_load(Str *address, Str *cert, Str *key, Node *call); /* spec 083 (src/tls_front.c) */
+extern int tls_address(Str *address, long *n, Str **plain);
+extern long tls_front_listener(long listener, long count);
+extern int tls_front_is(long fd);
+extern void tls_front_stop(void);
+extern void tls_front_note(long tcp, long n);
+extern void tls_front_forget(void);
+extern void *tls_pair_of(long n);
 extern void *tls_open(long fd, Str *host, long port, int http, Variant **err, int *full);
 extern long tls_read(void *session, char *buf, long n);
 extern long tls_write(void *session, char *buf, long n);

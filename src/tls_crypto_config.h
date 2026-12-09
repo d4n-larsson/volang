@@ -60,6 +60,7 @@
 #define MBEDTLS_PSA_KEY_STORE_DYNAMIC
 #define MBEDTLS_ECP_NIST_OPTIM
 #define PSA_WANT_KEY_TYPE_RSA_KEY_PAIR_BASIC 1
+#define PSA_WANT_KEY_TYPE_RSA_KEY_PAIR_IMPORT 1 /* spec 083: a server's RSA key */
 /* The same C on every platform (constitution: no assembly, identical results): no NEON variants.
  * The Makefile also builds the library with -U__ARM_NEON. */
 #define MBEDTLS_CHACHA20_NEON_MULTIBLOCK 0

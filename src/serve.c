@@ -88,7 +88,8 @@ void serve_deadline(long on)
 /* After the server stops: the signal mask back, the deadline for the rest of the program. */
 static void sv_stop(long listener)
 {
-    sys_close((int)listener);
+    if (tls_front_is(listener)) tls_front_stop(); /* spec 083: the terminators end (the listener was theirs) */
+    else sys_close((int)listener);
     if (sv_sig >= 0) sys_close((int)sv_sig);
     sv_sig = -1;
     vo_syscall4(SYS_rt_sigprocmask, SIG_SETMASK, (long)&sv_old_mask, 0, 8);
@@ -543,6 +544,7 @@ int sv_round(long listener, int accepting, SvPoll *extra, long nextra)
     } p[CONN_MAX + 3 + SV_EXTRA_MAX];
     Conn *who[CONN_MAX + 3 + SV_EXTRA_MAX];
     long np = 0, now = sys_clock_ms(), wait = -1, open = 0;
+    listener = tls_front_listener(listener, 1); /* spec 083: a TLS listener's connections come from its terminators */
     for (int i = 0; i < CONN_MAX; i++) open += sv_conns[i].state != C_FREE && !sv_conns[i].idle; /* (idle: gives way) */
     p[np].fd = (int)sv_sig;
     p[np].events = POLLIN;
@@ -619,7 +621,8 @@ int sv_round(long listener, int accepting, SvPoll *extra, long nextra)
                 }
                 if (!f) f = kept;
                 if (!f) break;
-                long fd = vo_syscall4(SYS_accept4, listener, 0, 0, SOCK_NONBLOCK | SOCK_CLOEXEC);
+                long fd = tls_front_is(listener) ? fd_receive((int)listener) /* spec 083: a terminator's plain end */
+                                                 : vo_syscall4(SYS_accept4, listener, 0, 0, SOCK_NONBLOCK | SOCK_CLOEXEC);
                 if (fd < 0) break;
                 conn_close(f); /* (a kept one makes room) */
                 f->fd = fd;
@@ -741,7 +744,8 @@ void sv_end(long listener)
  * (the parent owns them), without touching the parent's. */
 void sv_child_close(long listener)
 {
-    sys_close((int)listener);
+    if (tls_front_is(listener)) tls_front_forget(); /* spec 083: its copy of the terminators' socket */
+    else sys_close((int)listener);
     if (sv_sig >= 0) sys_close((int)sv_sig);
     for (int i = 0; i < CONN_MAX; i++)
         if (sv_conns[i].state != C_FREE) sys_close((int)sv_conns[i].fd);

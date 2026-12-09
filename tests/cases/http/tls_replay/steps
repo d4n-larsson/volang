@@ -1,0 +1,7 @@
+chmod 600 a.test.key
+vo run --record r.jsonl main.vo
+rm a.test.pem
+rm a.test.key
+vo replay r.jsonl
+cp plain.vo main.vo
+vo replay r.jsonl

@@ -1,0 +1,12 @@
+$ vo run main.vo
+err cannot read missing.pem
+err notes.txt is not a PEM certificate chain
+err notes.txt is not a private key
+err encrypted.key is an encrypted key: passphrases are not supported
+err p521.key has an unsupported key type (RSA, ECDSA P-256 and P-384 are)
+err the key in b.test.key does not belong to the certificate in a.test.pem
+err the certificate in expired.pem expired on 2021-01-01
+err the certificate in future.pem is not valid before 2100-01-01
+ok tls:1:8443
+--- stderr
+--- exit 0

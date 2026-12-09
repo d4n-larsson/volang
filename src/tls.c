@@ -173,6 +173,8 @@ typedef struct TlsIo {
     int depth;       /* the deepest certificate of the chain verification saw */
     int is_ip;       /* the host is an IPv4 address: checked here, not sent as SNI (RFC 6066) */
     uint8_t ip[4];
+    int nonblock;    /* spec 083: a terminator's session: would-block is the library's WANT_READ/WRITE */
+    int want_write;  /* spec 083: its last would-block was a send */
 } TlsIo;
 
 /* Called for each certificate of the chain being verified (the flags are left as they are): notes
@@ -230,6 +232,10 @@ static int tls_send(void *ctx, const unsigned char *buf, size_t len)
         long w = vo_syscall6(SYS_sendto, io->fd, (long)buf, (long)len, 0x4000 /* MSG_NOSIGNAL */, 0, 0);
         if (w >= 0) return (int)w;
         if (w != -11) return MBEDTLS_ERR_NET_SEND_FAILED; /* not EAGAIN */
+        if (io->nonblock) {
+            io->want_write = 1;
+            return MBEDTLS_ERR_SSL_WANT_WRITE;
+        }
         if (!tls_wait(io, 4 /* POLLOUT */)) return MBEDTLS_ERR_SSL_TIMEOUT;
     }
 }
@@ -241,6 +247,10 @@ static int tls_recv(void *ctx, unsigned char *buf, size_t len)
         long r = vo_syscall6(SYS_recvfrom, io->fd, (long)buf, (long)len, 0, 0, 0);
         if (r >= 0) return (int)r; /* 0: the peer closed */
         if (r != -11) return MBEDTLS_ERR_NET_RECV_FAILED;
+        if (io->nonblock) {
+            io->want_write = 0;
+            return MBEDTLS_ERR_SSL_WANT_READ;
+        }
         if (!tls_wait(io, 1 /* POLLIN */)) return MBEDTLS_ERR_SSL_TIMEOUT;
     }
 }
@@ -418,4 +428,240 @@ void tls_close(void *session, int notify)
 Variant *tls_exchange(Str *host, long port, Str *request)
 {
     return net_exchange(host, port, request, 1);
+}
+
+/* ---- serving TLS (spec 083) ---- */
+
+#include "psa/crypto.h"
+
+/* A certificate chain and its private key, in the library's memory. */
+typedef struct TlsPair {
+    mbedtls_x509_crt chain;
+    mbedtls_pk_context key;
+} TlsPair;
+
+static int has_text(const char *p, long n, const char *t)
+{
+    long m = 0;
+    while (t[m]) m++;
+    for (long i = 0; i + m <= n; i++)
+        if (mem_eq((char *)p + i, (char *)t, m)) return 1;
+    return 0;
+}
+
+/* "YYYY-MM-DD" of a certificate time. */
+static Str *x509_day(const mbedtls_x509_time *t)
+{
+    char d[11];
+    long v[3] = {t->year, t->mon, t->day}, w[3] = {4, 2, 2}, at = 0;
+    for (int k = 0; k < 3; k++) {
+        long x = v[k];
+        for (long i = w[k] - 1; i >= 0; i--) {
+            d[at + i] = (char)('0' + x % 10);
+            x /= 10;
+        }
+        at += w[k];
+        if (k < 2) d[at++] = '-';
+    }
+    return str_new(d, 10);
+}
+
+/* Days from 1970-01-01 to a civil date (Howard Hinnant's algorithm). */
+static long days_of(long y, long m, long d)
+{
+    y -= m <= 2;
+    long era = (y >= 0 ? y : y - 399) / 400;
+    long yoe = y - era * 400;
+    long doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + doe - 719468;
+}
+
+/* A copy of n bytes with a final NUL in the library's memory (PEM parsing wants one); 0 when full. */
+static unsigned char *lib_copy(const char *p, long n)
+{
+    unsigned char *b = mbedtls_calloc(1, (size_t)n + 1);
+    if (b) mem_copy((char *)b, (char *)p, n);
+    return b;
+}
+
+static void lib_wipe_free(unsigned char *b, long n)
+{
+    mbedtls_platform_zeroize(b, (size_t)n + 1);
+    mbedtls_free(b);
+}
+
+/* Parses and checks a pair (research R3, data-model's texts): 0 with *out set, or the err text. The
+ * key's bytes are wiped, in key (the caller's buffer) and in every copy, whatever the outcome. */
+Str *tls_pair_load(void **out, char *cert, long cert_len, char *key, long key_len, Str *cert_path, Str *key_path)
+{
+    GC_ROOT(&cert_path);
+    GC_ROOT(&key_path);
+    *out = 0;
+    tls_init();
+    Str *e = 0;
+    TlsPair *p = mbedtls_calloc(1, sizeof *p);
+    unsigned char *cb = lib_copy(cert, cert_len), *kb = lib_copy(key, key_len);
+    int encrypted = has_text(key, key_len, "ENCRYPTED");
+    mbedtls_platform_zeroize(key, (size_t)key_len);
+    if (!p || !cb || !kb) {
+        e = str_from_cstr("too many TLS pairs are loaded");
+        goto done;
+    }
+    mbedtls_x509_crt_init(&p->chain);
+    mbedtls_pk_init(&p->key);
+    if (!has_text(cert, cert_len, "-----BEGIN CERTIFICATE-----") ||
+        mbedtls_x509_crt_parse(&p->chain, cb, (size_t)cert_len + 1) != 0 || !p->chain.raw.len) {
+        e = msg("$1 is not a PEM certificate chain", cert_path, 0, 0);
+        goto done;
+    }
+    if (encrypted) {
+        e = msg("$1 is an encrypted key: passphrases are not supported", key_path, 0, 0);
+        goto done;
+    }
+    if (mbedtls_pk_parse_key(&p->key, kb, (size_t)key_len + 1, 0, 0) != 0) {
+        e = msg("$1 is not a private key", key_path, 0, 0);
+        goto done;
+    }
+    psa_key_type_t t = mbedtls_pk_get_key_type(&p->key);
+    size_t bits = mbedtls_pk_get_bitlen(&p->key);
+    int ec_ok = PSA_KEY_TYPE_IS_ECC(t) && PSA_KEY_TYPE_ECC_GET_FAMILY(t) == PSA_ECC_FAMILY_SECP_R1 &&
+                (bits == 256 || bits == 384);
+    if (!PSA_KEY_TYPE_IS_RSA(t) && !ec_ok) {
+        e = msg("$1 has an unsupported key type (RSA, ECDSA P-256 and P-384 are)", key_path, 0, 0);
+        goto done;
+    }
+    if (mbedtls_pk_check_pair(&p->chain.pk, &p->key) != 0) {
+        e = msg("the key in $1 does not belong to the certificate in $2", key_path, cert_path, 0);
+        goto done;
+    }
+    if (mbedtls_x509_time_is_past(&p->chain.valid_to)) {
+        e = msg("the certificate in $1 expired on $2", cert_path, x509_day(&p->chain.valid_to), 0);
+        goto done;
+    }
+    if (mbedtls_x509_time_is_future(&p->chain.valid_from)) {
+        e = msg("the certificate in $1 is not valid before $2", cert_path, x509_day(&p->chain.valid_from), 0);
+        goto done;
+    }
+done:
+    if (cb) lib_wipe_free(cb, cert_len);
+    if (kb) lib_wipe_free(kb, key_len);
+    if (e && p) {
+        mbedtls_x509_crt_free(&p->chain);
+        mbedtls_pk_free(&p->key);
+        mbedtls_free(p);
+    } else {
+        *out = p;
+    }
+    GC_UNROOT(2);
+    return e;
+}
+
+void tls_pair_free(void *pair)
+{
+    TlsPair *p = pair;
+    mbedtls_x509_crt_free(&p->chain);
+    mbedtls_pk_free(&p->key);
+    mbedtls_free(p);
+}
+
+/* Days until the leaf certificate's end (negative when past), and its date. */
+long tls_pair_days_left(void *pair, Str **day)
+{
+    TlsPair *p = pair;
+    const mbedtls_x509_time *t = &p->chain.valid_to;
+    if (day) *day = x509_day(t);
+    return days_of(t->year, t->mon, t->day) - sys_clock_real_ms() / 86400000;
+}
+
+/* A server session for the accepted socket fd with pair, the handshake not yet run (tls_server_step
+ * runs it): 0 when the TLS memory has no room. nonblock: a terminator's session (steps return at once);
+ * else std.tcp's (steps wait under the request's and the run's time limits, as the client does). */
+void *tls_server_open(long fd, void *pair, int http, int nonblock)
+{
+    tls_init();
+    TlsPair *p = pair;
+    TlsSession *s = mbedtls_calloc(1, sizeof *s);
+    if (!s) return 0;
+    s->io.fd = fd;
+    s->io.nonblock = nonblock;
+    mbedtls_ssl_config_init(&s->conf);
+    mbedtls_ssl_init(&s->ssl);
+    static const uint16_t groups[] = {MBEDTLS_SSL_IANA_TLS_GROUP_X25519, MBEDTLS_SSL_IANA_TLS_GROUP_SECP256R1,
+                                      MBEDTLS_SSL_IANA_TLS_GROUP_SECP384R1, MBEDTLS_SSL_IANA_TLS_GROUP_NONE};
+    static const char *alpn[] = {"http/1.1", 0};
+    static const int suites[] = { /* the client's list (research R3, spec 019 R4) */
+        MBEDTLS_TLS1_3_CHACHA20_POLY1305_SHA256, MBEDTLS_TLS1_3_AES_128_GCM_SHA256, MBEDTLS_TLS1_3_AES_256_GCM_SHA384,
+        MBEDTLS_TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256, MBEDTLS_TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+        MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, MBEDTLS_TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+        MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, MBEDTLS_TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, 0};
+    int ret = mbedtls_ssl_config_defaults(&s->conf, MBEDTLS_SSL_IS_SERVER, MBEDTLS_SSL_TRANSPORT_STREAM,
+                                          MBEDTLS_SSL_PRESET_DEFAULT);
+    if (!ret) {
+        /* (no client certificates: the library's default for a server, left as it is) */
+        mbedtls_ssl_conf_min_tls_version(&s->conf, MBEDTLS_SSL_VERSION_TLS1_2);
+        mbedtls_ssl_conf_max_tls_version(&s->conf, MBEDTLS_SSL_VERSION_TLS1_3);
+        mbedtls_ssl_conf_groups(&s->conf, groups);
+        mbedtls_ssl_conf_ciphersuites(&s->conf, suites);
+        ret = mbedtls_ssl_conf_own_cert(&s->conf, &p->chain, &p->key);
+        if (!ret && http) ret = mbedtls_ssl_conf_alpn_protocols(&s->conf, alpn);
+    }
+    if (!ret) ret = mbedtls_ssl_setup(&s->ssl, &s->conf);
+    if (ret) {
+        tls_free(s);
+        return 0;
+    }
+    mbedtls_ssl_set_bio(&s->ssl, &s->io, tls_send, tls_recv, 0);
+    return s;
+}
+
+/* Runs the handshake as far as it goes: 1 done, 0 it waits for the socket (tls_server_wants_write says
+ * which way), -1 failed (or, blocking, timed out: tls_timed_out says whether by --timeout). */
+int tls_server_step(void *session)
+{
+    TlsSession *s = session;
+    int r = mbedtls_ssl_handshake(&s->ssl);
+    if (!r) return 1;
+    if (r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE) return s->io.nonblock ? 0 : -1;
+    return -1;
+}
+
+int tls_server_wants_write(void *session)
+{
+    TlsSession *s = session;
+    return s->io.want_write;
+}
+
+int tls_timed_out(void *session)
+{
+    TlsSession *s = session;
+    return s->io.timed_out;
+}
+
+/* A terminator's reads and writes: bytes moved (> 0), 0 the peer closed (reads), TLS_AGAIN when the
+ * socket would block, or TLS_FAILED / TLS_TAMPERED. */
+long tls_read_some(void *session, char *buf, long n)
+{
+    TlsSession *s = session;
+    int r = mbedtls_ssl_read(&s->ssl, (unsigned char *)buf, (size_t)n);
+    if (r > 0) return r;
+    if (r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE) return TLS_AGAIN;
+    if (r == 0 || r == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY || r == MBEDTLS_ERR_SSL_CONN_EOF) return 0;
+    return r == MBEDTLS_ERR_SSL_INVALID_MAC ? TLS_TAMPERED : TLS_FAILED;
+}
+
+long tls_write_some(void *session, char *buf, long n)
+{
+    TlsSession *s = session;
+    int w = mbedtls_ssl_write(&s->ssl, (const unsigned char *)buf, (size_t)n);
+    if (w > 0) return w;
+    if (w == MBEDTLS_ERR_SSL_WANT_READ || w == MBEDTLS_ERR_SSL_WANT_WRITE) return TLS_AGAIN;
+    return TLS_FAILED;
+}
+
+/* Bytes the session holds decrypted and not yet read (a terminator must not wait on the socket then). */
+long tls_pending(void *session)
+{
+    TlsSession *s = session;
+    return (long)mbedtls_ssl_get_bytes_avail(&s->ssl);
 }

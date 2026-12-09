@@ -1,0 +1,12 @@
+# Spec 083: the program changed to skip tls(), replayed against a recording that has a tls event.
+fn main() uses console {
+    let r: result[str] = ok("8443");
+    match r {
+        case ok(a) {
+            print("ok " + a);
+        }
+        case err(e) {
+            print("err " + e);
+        }
+    }
+}

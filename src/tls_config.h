@@ -1,4 +1,5 @@
-/* vo's Mbed TLS configuration (spec 019 research R4): a TLS 1.2/1.3 client, nothing else. */
+/* vo's Mbed TLS configuration (spec 019 research R4): a TLS 1.2/1.3 client, and since spec 083 a server
+   with the same versions and algorithms. */
 #define MBEDTLS_CONFIG_VERSION 0x04000000
 #define MBEDTLS_KEY_EXCHANGE_ECDHE_ECDSA_ENABLED
 #define MBEDTLS_KEY_EXCHANGE_ECDHE_RSA_ENABLED
@@ -9,6 +10,7 @@
 #define MBEDTLS_SSL_PROTO_TLS1_2
 #define MBEDTLS_SSL_PROTO_TLS1_3
 #define MBEDTLS_SSL_SERVER_NAME_INDICATION
+#define MBEDTLS_SSL_SRV_C /* spec 083: serving HTTPS */
 #define MBEDTLS_SSL_TLS1_3_COMPATIBILITY_MODE
 #define MBEDTLS_SSL_TLS1_3_KEY_EXCHANGE_MODE_EPHEMERAL_ENABLED
 #define MBEDTLS_SSL_TLS_C

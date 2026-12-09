@@ -1,0 +1,13 @@
+$ vo run --record r.jsonl main.vo
+ok tls:1:8443
+--- stderr
+--- exit 0
+$ vo replay r.jsonl
+ok tls:1:8443
+--- stderr
+--- exit 0
+$ vo replay r.jsonl
+ok 8443
+--- stderr
+note: the program differs from the recorded one (recorded main.vo)
+--- exit 0

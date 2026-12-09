@@ -44,7 +44,8 @@ static const char *const ev_names[] = {0,         "read_line", "read_all",    "r
                                        "held_accept", "held_delivery", "held_op", /* spec 071 */
                                        "serve_stopping", "teardown", "teardown_end", /* spec 072 */
                                        "room_call", /* spec 073 */
-                                       "terminal"}; /* spec 082 */
+                                       "terminal", /* spec 082 */
+                                       "tls"}; /* spec 083 */
 static const char *const ev_results[] = {"ok", "err", "denied"};
 static Str *run_desc(Str *program, Str *joined, Str *dir);
 static Str *rt_id;     /* spec 054: the replayed test's FILE::NAME (0 outside tests) */
@@ -101,7 +102,8 @@ static const char *const d_table[] = {0,
                                       "runs a teardown",
                                       "finishes a teardown",
                                       "calls a room",
-                                      "uses the terminal (`$1`)"};
+                                      "uses the terminal (`$1`)",
+                                      "loads the TLS pair `$1`"};
 static const char *const n_table[] = {0,
                                       "a line of stdin",
                                       "the rest of stdin",
@@ -148,7 +150,8 @@ static const char *const n_table[] = {0,
                                       "a teardown",
                                       "the end of a teardown",
                                       "a room call",
-                                      "the terminal's answer to `$1`"};
+                                      "the terminal's answer to `$1`",
+                                      "a TLS pair `$1`"};
 /* spec 082: every kind has its words (kinds 42 to 45 had none, and a mismatch on one read past the end) */
 _Static_assert(sizeof d_table / sizeof *d_table == EVK_LAST + 1, "d_table covers every event kind");
 _Static_assert(sizeof n_table / sizeof *n_table == EVK_LAST + 1, "n_table covers every event kind");
@@ -1359,7 +1362,7 @@ void rp_check_event(Event *e)
         return;
     }
     if (rf_isint) rp_bad(); /* everything else: no integer value */
-    if (e->kind == EVK_WORKER || e->kind == EVK_TERMINAL) { /* spec 047, 082: the operation, and its answer */
+    if (e->kind == EVK_WORKER || e->kind == EVK_TERMINAL || e->kind == EVK_TLS) { /* spec 047, 082, 083: the operation, and its answer */
         if (!e->name || !e->value.p) rp_bad();
         return;
     }
@@ -1481,19 +1484,28 @@ Variant *io_serve_listen(Str *address)
 {
     Variant *r;
     GC_ROOT(&address);
-    rt_check_name(EF_SERVE, address);
+    long pn = -1; /* spec 083: "tls:N:ADDRESS" from tls(): served on ADDRESS, with pair N */
+    Str *plain = 0;
+    int tls = tls_address(address, &pn, &plain);
+    GC_ROOT(&plain);
+    if (tls < 0) {
+        GC_UNROOT(2);
+        return make_err("not a TLS address from tls()");
+    }
+    rt_check_name(EF_SERVE, tls ? plain : address);
     if (rcd_mode == 2) {
         Event *e = rp_take(EVK_SERVE_LISTEN, address);
         r = e->result == EVR_OK ? make_result(0, e->value.i) : make_result(1, e->value.i);
         if (e->result == EVR_OK) serve_deadline(0);
     } else {
-        r = rt_serve_listen(address);
+        r = rt_serve_listen(tls ? plain : address);
+        if (tls && r->tag == 0) tls_front_note(r->pay.i, pn);
         if (rcd_mode) {
             long ok = r->tag == 0;
             rcd_event(EVK_SERVE_LISTEN, address, ok ? EVR_OK : EVR_ERR, ok ? 0 : r->pay.s, ok ? r->pay.i : 0);
         }
     }
-    GC_UNROOT(1);
+    GC_UNROOT(2);
     return r;
 }
 

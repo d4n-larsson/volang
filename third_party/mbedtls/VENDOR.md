@@ -8,7 +8,7 @@ Third-party code built into vo under constitution 1.4.0 ("Implementation Constra
 | Source | https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-4.1.2/mbedtls-4.1.2.tar.bz2 |
 | SHA-256 | `392215e5e4846df04e2f4c4516079303bd73edde837d8f3e68fb4d4d7ddf0126` |
 | License | Apache-2.0 (the project is dual Apache-2.0 / GPL-2.0-or-later; vo uses Apache-2.0), see LICENSE |
-| Kept | every header of: include library tf-psa-crypto/include tf-psa-crypto/core tf-psa-crypto/drivers/builtin/include tf-psa-crypto/drivers/builtin/src tf-psa-crypto/platform tf-psa-crypto/utilities tf-psa-crypto/extras tf-psa-crypto/dispatch; the C files below; 158336 lines in all |
+| Kept | every header of: include library tf-psa-crypto/include tf-psa-crypto/core tf-psa-crypto/drivers/builtin/include tf-psa-crypto/drivers/builtin/src tf-psa-crypto/platform tf-psa-crypto/utilities tf-psa-crypto/extras tf-psa-crypto/dispatch; the C files below; 165909 lines in all |
 | Modified | no (no patches) |
 
 vo's configuration is `src/tls_config.h` (TLS) and `src/tls_crypto_config.h` (cryptography); its
@@ -31,9 +31,11 @@ spec cycle in which they appear.
 - `library/ssl_msg.c`
 - `library/ssl_tls.c`
 - `library/ssl_tls12_client.c`
+- `library/ssl_tls12_server.c`
 - `library/ssl_tls13_client.c`
 - `library/ssl_tls13_generic.c`
 - `library/ssl_tls13_keys.c`
+- `library/ssl_tls13_server.c`
 - `library/x509.c`
 - `library/x509_crt.c`
 - `library/x509_oid.c`

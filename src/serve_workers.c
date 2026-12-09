@@ -189,6 +189,26 @@ static void sw_send_fd(int pair, char what, long fd)
     vo_syscall3(SYS_sendmsg, pair, (long)&m, 0x4000 /* MSG_NOSIGNAL */);
 }
 
+/* spec 083: one descriptor over a datagram or stream Unix socket (the terminators hand the server its
+ * connections), and receiving one: the descriptor (close-on-exec), or -1 when none is waiting. */
+void fd_send(int sock, long fd)
+{
+    sw_send_fd(sock, 1, fd);
+}
+
+long fd_receive(int sock)
+{
+    char what = 0;
+    IoVec v = {&what, 1};
+    FdControl c = {0};
+    MsgHdr m = {0, 0, 0, &v, 1, &c, sizeof c, 0, 0};
+    long n;
+    do n = vo_syscall3(SYS_recvmsg, sock, (long)&m, 0x40000000 /* MSG_CMSG_CLOEXEC */ | 0x40 /* MSG_DONTWAIT */);
+    while (n == -4);
+    if (n == 1 && what == 1 && c.level == SOL_SOCKET && c.type == SCM_RIGHTS) return c.fd;
+    return -1;
+}
+
 /* In a worker: asks the server for the connection of the request being handled; its descriptor, or -1
  * with *why. The server decides by the bound (research R3). */
 long sw_take(long kind, long max_open, char **why)
@@ -1252,6 +1272,7 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
     sw_bg_pause = 1;
     rt_seed_mark();
     if (rcd_mode == 2) return sw_replay();
+    listener = tls_front_listener(listener, workers); /* spec 083: TLS terminators, before any worker forks */
     rt_metrics_share(call); /* spec 055: workers forked from here on share one metrics registry */
     sw_n = workers;
     sw_written = 0;

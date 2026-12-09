@@ -16,6 +16,8 @@ the cases give with --ca-file), rogue-ca.pem (never given). The intermediate tes
   self-signed     its own issuer, for 127.0.0.1
   rogue           signed by rogue-ca
   no-intermediate the a.test leaf alone (the server leaves out the intermediate)
+  encrypted.key   a.test.key under a passphrase, made with openssl (spec 083), not by this script:
+                  openssl pkey -in a.test.key -aes256 -passout pass:vo-test -out encrypted.key
 """
 import datetime
 import ipaddress

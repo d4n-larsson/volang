@@ -87,6 +87,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [080](../specs/080-post-keep-alive/) | Kept connections for clients that only send POSTs: proven by staying open 50 ms after a response | **Implemented** |
 | [081](../specs/081-stdin-with-workers/) | Waiting on standard input and workers at once: `receive_line_or_first`, a line or a worker's arrival, recorded and replayed | **Implemented** |
 | [082](../specs/082-terminal-input/) | Terminal input: `std.terminal`, keys as they are pressed (with workers), the window's size, the terminal given back however the program ends | **Implemented** |
+| [083](../specs/083-https-serving/) | Serving over HTTPS: `http.tls()` for every server form, terminators beside the server, renewal without restart | **Implemented** |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code
@@ -903,7 +904,6 @@ question puts them; the first that a program in hand needs is next.
 | Gap | What is missing | Notes |
 |---|---|---|
 | Shared request fields | the same `@header("X-Identity")` field is copied into each request record | record embedding or a shared field set; a language change, when a second use shows up |
-| Serving over HTTPS | `std.http.serve` answers plain HTTP only; a public server needs a proxy in front | spec 019 follow-up: certificate and key under the program's grants |
 | Rate limiting | refusals are events (spec 045, 052), nothing slows a caller | sign-in first |
 | Benchmark v2 run | whether vo helps agents is still unmeasured | see Benchmarks; service-shaped tasks first |
 | Publishing across hosts | held streams and conversations reach only their own instance; across instances a background function relays by hand (spec 069's Postgres notifications) | a relay in the library when doing it by hand proves error-prone |

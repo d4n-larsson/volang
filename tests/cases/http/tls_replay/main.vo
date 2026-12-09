@@ -1,0 +1,13 @@
+# Spec 083: a recording holds tls()'s answer, never the files; the replay gives it without them.
+import std.http;
+
+fn main() uses console, file.read {
+    match http.tls("8443", "a.test.pem", "a.test.key") {
+        case ok(a) {
+            print("ok " + a);
+        }
+        case err(e) {
+            print("err " + e);
+        }
+    }
+}

@@ -1,0 +1,17 @@
+# Spec 083: an address that looks like one tls() made, but is not, is an err before anything listens.
+import std.http;
+
+fn hello(r: http.Request) -> http.Response {
+    return new http.Response { status: 200, headers: new list[http.Header], body: "hello" };
+}
+
+fn main() uses console, serve {
+    match http.serve("tls:9:8000", hello) {
+        case ok() {
+            print("served");
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}

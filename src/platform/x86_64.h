@@ -40,6 +40,8 @@
 #define SYS_accept4 288
 #define SYS_signalfd4 289
 #define SYS_ioctl 16
+#define SYS_shutdown 48 /* spec 083 */
+#define SYS_sched_getaffinity 204 /* spec 083 */
 #define SYS_rt_sigaction 13
 #define SA_HAS_RESTORER 1 /* spec 082: the kernel sigaction has the field, and x86-64 needs it (vo_sigreturn) */
 #define SA_HAS_FIELD 1

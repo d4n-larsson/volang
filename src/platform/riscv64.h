@@ -33,6 +33,8 @@
 /* spec 011: serving */
 #define SYS_signalfd4 74
 #define SYS_ioctl 29
+#define SYS_shutdown 210 /* spec 083 */
+#define SYS_sched_getaffinity 123 /* spec 083 */
 #define SYS_rt_sigaction 134
 #define SA_HAS_RESTORER 0 /* spec 082: no such field; the kernel returns through the vDSO */
 #define SA_HAS_FIELD 0

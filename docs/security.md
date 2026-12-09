@@ -140,6 +140,16 @@ Each property is a claim the review must try to break; each break is a finding.
   instead of connecting), certificate revocation (no OCSP or CRL: a revoked certificate is accepted until
   it expires), a compromised server or authority, and side channels. Programs must still treat network
   input as untrusted data, which S4 and S5 protect the toolchain from.
+- **Serving HTTPS** (spec 083): a server on an address from `http.tls()` answers TLS 1.3 and 1.2 with the
+  same algorithms as the client, so the traffic between clients and the service is confidential and
+  cannot be changed on the way, and clients can verify the service. The handshakes run in terminator
+  processes beside the server, which alone hold the parsed key once serving starts; a slow or broken
+  handshake never reaches the program (each terminator holds at most 128 connections, then stops
+  accepting). It does not cover: the key file on disk (anyone who can read it can impersonate the
+  service: vo warns when it has group or other permissions, and never prints, logs, traces or records
+  its bytes), client certificates (no mutual TLS), several certificates per address (no SNI choice), or
+  revocation of the server's own certificate. A std.tcp server on such an address handshakes in the
+  program's own process.
 - **64 connections**: a vo server reads up to 64 connections at once (spec 016), each with 10 s to send
   its request; 64 slow clients can still hold it (a denial of service that the limits bound but do not
   prevent), and a handler that waits delays the next one.

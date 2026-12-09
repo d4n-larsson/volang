@@ -98,6 +98,7 @@ const unsigned short builtin_effects[B_LAST + 1] = {
     [B_SERVE_TEARDOWN] = EF_SERVE, [B_SERVE_STOPPING] = EF_SERVE, /* spec 072 */
     [B_SERVE_ROOMS] = EF_SERVE, /* spec 073 (__room_state: pure) */
     [B_FS_BLOCK] = EF_FREAD, [B_FS_LINES] = EF_FREAD, [B_PROC_START] = EF_PROCESS, /* spec 040 */
+    [B_TLS_LOAD] = EF_FREAD, /* spec 083: reads the pair (scoped at run time, as a read) */
     [B_RUN] = EF_PROCESS, /* spec 017; __fs's effect depends on the operation: checked in src/fs.c */
 };
 

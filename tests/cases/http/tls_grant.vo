@@ -1,0 +1,17 @@
+# Spec 083: tls() reads its files under the caller's file.read grant: one outside it stops with R0010.
+import std.http;
+
+fn load() -> result[str] uses file.read("certs/") {
+    return http.tls("8443", "a.test.pem", "certs/a.test.key");
+}
+
+fn main() uses console, file.read("certs/") {
+    match load() {
+        case ok(a) {
+            print(a);
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}
