@@ -265,6 +265,98 @@ When several workers have a message waiting, the earliest in the list is chosen.
 job a deadline while the other workers go on (the
 [job-queue example](https://github.com/d4n-larsson/volang/tree/main/examples/job-queue) does).
 
+## A worker that follows changing settings
+
+A worker that loops on its own work, reading a socket or polling a service, sometimes needs a value
+the program changes later: a renewed token, a new filter. The program `tell`s each new value; the worker
+asks for messages without waiting (`Wait.at_most(0)`) between rounds of its work, and keeps the latest
+in a record of its own. Take every waiting message, not one per round: when two arrive while the worker
+is busy, the second is the one that counts.
+
+```vo
+import std.workers;
+
+variant Msg {
+    settings(str);
+    done;
+}
+
+record Current {
+    token: str;
+    finished: bool;
+}
+
+# Takes every message waiting, without waiting for more: the last settings win.
+fn take_news(link: workers.Link[Msg, str], cur: Current) {
+    while true {
+        match workers.next_message(link, workers.Wait.at_most(0)) {
+            case ok(m) {
+                match m {
+                    case settings(t) {
+                        set cur.token = t;
+                    }
+                    case done {
+                        set cur.finished = true;
+                    }
+                }
+            }
+            case err(_) {
+                return;
+            }
+        }
+    }
+}
+
+fn follow(link: workers.Link[Msg, str]) {
+    let cur = new Current { token: "", finished: false };
+    while not cur.finished {
+        take_news(link, cur);
+        # one round of the worker's own work would use cur.token here
+    }
+    if workers.emit(link, "last token: " + cur.token) != ok() {
+        return;
+    }
+}
+
+fn main() uses console {
+    match workers.start_worker(follow) {
+        case ok(w) {
+            for t in ["t1", "t2", "t3"] {
+                if workers.tell(w, Msg.settings(t)) != ok() {
+                    print("worker gone");
+                }
+            }
+            if workers.tell(w, Msg.done) == ok() {
+                match workers.receive(w, workers.Wait.forever) {
+                    case ok(answer) {
+                        print(answer);
+                    }
+                    case err(_) {
+                        print("no answer");
+                    }
+                }
+            }
+        }
+        case err(_) {
+            print("no worker");
+        }
+    }
+}
+```
+
+```output
+last token: t3
+```
+
+- **How soon a new value counts**: only between the worker's own waits. A worker that reads a socket
+  with `websocket.receive_message(sock, 1000)` sees a new token within about a second; bound every wait
+  in the loop by the delay you can accept.
+- **The only error here is `timed_out`**, meaning nothing is waiting: a worker never sees the program
+  end, it is ended with it.
+- **Restart instead** when the worker holds nothing costly: `stop_worker` and a new `start_worker` with
+  the new value is simpler. Keep it running, as above, when it holds a connection or state that is slow
+  to build again.
+
 ## Input and workers together
 
 `read_line` waits for a line and nothing else happens meanwhile, and a worker cannot read standard input.
