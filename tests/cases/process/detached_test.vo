@@ -1,0 +1,16 @@
+# Spec 087: under vo test, start_detached starts nothing: a granted start is ok and started() lists
+# [program, arguments...] for the running test, empty at each test's start.
+import std.process;
+
+fn open(url: str) -> result[void] uses process("xdg-open") {
+    return process.start_detached("xdg-open", [url], new list[str]);
+}
+
+test "asks to start" uses process("xdg-open") {
+    expect(open("https://x.test/a b") == ok());
+    expect(process.started() == [["xdg-open", "https://x.test/a b"]]);
+}
+
+test "starts empty" {
+    expect(process.started() == new list[list[str]]);
+}

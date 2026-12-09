@@ -169,3 +169,31 @@ fn go_on(id: int, answer: result[bool]) -> result[bool] {
         }
     }
 }
+
+# Starts program with arguments (no shell) and vars ("NAME=value", as run_with's) in the start directory, and returns as soon as it runs: it is not waited for and outlives this call and the vo program, in a session of its own with standard input, output and error on /dev/null; its exit status is never seen (use run for that). err as run's when it cannot start. Under vo test nothing starts: ok, and started() lists it.
+#     start_detached("no-such-program.vo-doc", new list[str], new list[str]) == err("not found") is true
+export fn start_detached(program: str, arguments: list[str], vars: list[str]) -> result[void] uses process {
+    return __run_detached(dir_argv("./", program, arguments), vars);
+}
+
+# "NAME=value" for each of names that is set in this program's environment, in order (unset ones left out): the variables to pass on to run_with or start_detached.
+#     inherited(new list[str]) == new list[str] is true
+export fn inherited(names: list[str]) -> list[str] uses env {
+    let out = new list[str];
+    for name in names {
+        match env(name) {
+            case ok(v) {
+                push(out, name + "=" + v);
+            }
+            case err(_) {
+            }
+        }
+    }
+    return out;
+}
+
+# Under vo test: [program, arguments...] of each start_detached the running test asked for, in order (nothing was started); outside tests, empty.
+#     started() == new list[list[str]] is true
+export fn started() -> list[list[str]] {
+    return __started();
+}

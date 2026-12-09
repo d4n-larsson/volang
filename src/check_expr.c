@@ -25,7 +25,7 @@ static int is_ok_or_err(Node *n); /* spec 056 */
 #define B_MIN 34
 #define B_MAX 35
 #define B_SERVE_CALL 59 /* spec 011 */
-#define B_COUNT 134 /* names up to here (50, 51 and 83 are internal and unnamed) */
+#define B_COUNT 136 /* names up to here (50, 51 and 83 are internal and unnamed) */
 
 static const char *const builtin_names[B_COUNT + 1] = {
     0,          "print",       "write",     "eprint",  "read_line",    "read_all",     "read_file",
@@ -65,10 +65,11 @@ static const char *const builtin_names[B_COUNT + 1] = {
     "__tls_load", /* spec 083 */
     "__gunzip", /* spec 085 */
     "__anchor", /* spec 086 */
+    "__run_detached", "__started", /* spec 087 */
 };
 
 /* Fixed signatures: argument codes, '>', result code. i int, f float, b bool, s str, v void,
- * S list[str], r result[str], u result[void], n result[int], x result[float]. */
+ * S list[str], r result[str], u result[void], n result[int], x result[float], L list[list[str]]. */
 static const char *const builtin_sigs[B_COUNT + 1] = {
     [1] = "s>v",   [2] = "s>v",   [3] = "s>v",   [4] = ">r",    [5] = ">s",     [6] = "s>r",
     [7] = "ss>u",  [8] = ">S",    [9] = "i>v",   [10] = ">i",   [12] = "f>i",   [13] = "i>f",
@@ -94,6 +95,7 @@ static const char *const builtin_sigs[B_COUNT + 1] = {
     [132] = "sss>r", /* spec 083: __tls_load */
     [133] = "yi>Y", /* spec 085: __gunzip */
     [134] = "is>r", /* spec 086: __anchor */
+    [135] = "SS>u", [136] = ">L", /* spec 087: __run_detached, __started */
     [123] = "iss>r", /* spec 070 */
     [127] = "i>b", /* spec 072 */
     [130] = "s>S", [131] = "iss>u", /* spec 074 */
@@ -135,6 +137,7 @@ Type *code_type(int c)
     case 'y': return t_bytes; /* spec 021 */
     case 'Y': return ty_result(t_bytes);
     case 'I': return ty_list(t_int);
+    case 'L': return ty_list(ty_list(t_str)); /* spec 087 */
     default: return ty_result(t_float);
     }
 }

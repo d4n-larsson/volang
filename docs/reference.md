@@ -1160,7 +1160,7 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.http | clients `get`, `post`, `send`, `send_stream` (net); servers `serve`, `serve_workers`, `with_teardown`, `stopping` (serve); `*_bytes` forms; `tls(address, cert, key)` (file.read) for HTTPS |
 | std.collections | neighbors and ranges of the ordered collections, set algebra, deque fronts, `_by(cmp)` orders |
 | std.fs | `info`, `list_dir`, `walk`, `read_bytes`, `each_line` (file.read); `append_file`, `write_bytes`, `make_dir` (file.write); `delete`, `rename` (file.delete) |
-| std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms) (process) |
+| std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms), `start_detached` (outlives vo) (process); `inherited(names)` (env) |
 | std.bytes | text, ints, hex and base64 to and from `bytes`; `from_gzip(b, max_bytes)`; `read_stdin`, `write_stdout` |
 | std.decimal | exact amounts: `parse_decimal`, arithmetic, `round_to`, `split_evenly` |
 | std.bits | `bit_and`, `shift_left`, `parse_hex`, ... on an `int`'s 64 bits |
@@ -1293,7 +1293,7 @@ renamed area to rect_area: 2 changes in 1 file (dry run, nothing written)
 
 - `vo run --trace FILE` (and `vo test`) writes JSON lines: `call` (function, call site, depth, `args` by name) and `return` (value) for every vo function, `error` when a runtime error ends it, `test` before each test, `task` (`index`) before each task's records, and `end` (`records`, `omitted`, `status`). Values are shortened to 200 bytes. After `--trace-limit N` records (default 100000) the rest are only counted.
 - A runtime error lists, under each frame, its parameters and the locals declared before the failing statement: `i: int = 3` (in JSON, `locals` of each `trace` entry). Timeouts show no values: they depend on the machine's speed.
-- `vo run --record FILE` saves everything the program receives: arguments, stdin, environment variables, file reads, results of file writes, HTTP responses and requests, the clock, the seed and the bytes of `random_bytes`. `vo replay FILE` runs the current program on that, reading and writing nothing outside: the same program gives the same output and exit status (unless it timed out). A changed program runs with a note; one asking for a different input (another file, variable or HTTP request: host, port, method or path) stops with R0014. A server gets the recorded requests again, opens no port, and each changed response is a note.
+- `vo run --record FILE` saves everything the program receives: arguments, stdin, environment variables, file reads, results of file writes, HTTP responses and requests, the clock, the seed and the bytes of `random_bytes`. `vo replay FILE` runs the current program on that, reading and writing nothing outside: the same program gives the same output and exit status (unless it timed out). A changed program runs with a note; one asking for a different input (another file, variable or HTTP request) stops with R0014. A server gets the recorded requests again, opens no port, and each changed response is a note.
 - `vo test --record DIR` records each test that receives anything from outside into `DIR/FILE/NAME.jsonl` (`FILE` without `.vo`; also the bodies and headers it sends); `vo test --replay DIR` runs each test on its file, offline. A test asking for an input its recording lacks is that test's R0014. `Authorization`, `Cookie` and `Set-Cookie` values, and headers, query parameters and variables named by `--redact`, are recorded as `[redacted]`.
 
 ```vo

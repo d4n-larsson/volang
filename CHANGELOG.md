@@ -24,6 +24,11 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   give their paths without an `env` effect. Confined at run time as other scopes; under `vo test` each
   test gets its own home, removed when it ends; recordings keep the directories found, so a replay with
   another `HOME` gives the same run (new event `anchor`) (spec 086).
+- std.process: `start_detached(program, arguments, vars)` starts a program without a shell and returns
+  as soon as it runs; it outlives the call and vo (a session of its own, `/dev/null` streams), and its
+  exit status is never seen. `inherited(names)` gives `NAME=value` for the named variables that are set
+  (under `env`). Under `vo test` nothing starts and `started()` lists the starts asked for; recordings
+  hold a `detach` event and a replay starts nothing (spec 087).
 
 ## 0.18.0
 

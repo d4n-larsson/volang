@@ -46,7 +46,8 @@ static const char *const ev_names[] = {0,         "read_line", "read_all",    "r
                                        "room_call", /* spec 073 */
                                        "terminal", /* spec 082 */
                                        "tls", /* spec 083 */
-                                       "anchor"}; /* spec 086 */
+                                       "anchor", /* spec 086 */
+                                       "detach"}; /* spec 087 */
 static const char *const ev_results[] = {"ok", "err", "denied"};
 static Str *run_desc(Str *program, Str *joined, Str *dir);
 static Str *rt_id;     /* spec 054: the replayed test's FILE::NAME (0 outside tests) */
@@ -105,7 +106,8 @@ static const char *const d_table[] = {0,
                                       "calls a room",
                                       "uses the terminal (`$1`)",
                                       "loads the TLS pair `$1`",
-                                      "finds the $1 directory"}; /* spec 086 */
+                                      "finds the $1 directory", /* spec 086 */
+                                      "starts `$1` without waiting"}; /* spec 087 */
 static const char *const n_table[] = {0,
                                       "a line of stdin",
                                       "the rest of stdin",
@@ -154,7 +156,8 @@ static const char *const n_table[] = {0,
                                       "a room call",
                                       "the terminal's answer to `$1`",
                                       "a TLS pair `$1`",
-                                      "the $1 directory"}; /* spec 086 */
+                                      "the $1 directory", /* spec 086 */
+                                      "a detached start of `$1`"}; /* spec 087 */
 /* spec 082: every kind has its words (kinds 42 to 45 had none, and a mismatch on one read past the end) */
 _Static_assert(sizeof d_table / sizeof *d_table == EVK_LAST + 1, "d_table covers every event kind");
 _Static_assert(sizeof n_table / sizeof *n_table == EVK_LAST + 1, "n_table covers every event kind");
@@ -241,6 +244,7 @@ void rcd_event(long kind, Str *name, long result, Str *value, long int_value)
            : kind == EVK_HTTP           ? "\",\"host\":"
            : kind == EVK_SERVE_LISTEN   ? "\",\"address\":"
            : kind == EVK_WORKER         ? "\",\"name\":" /* spec 047 */
+           : kind == EVK_DETACH         ? "\",\"program\":" /* spec 087: as a run */
            : kind >= EVK_SERVE_TAKE     ? "\",\"name\":" /* spec 063, spec 070 */
            : kind == EVK_RUN            ? "\",\"program\":"
            : kind >= EVK_PROC_LINE      ? "\",\"program\":"
@@ -252,7 +256,7 @@ void rcd_event(long kind, Str *name, long result, Str *value, long int_value)
             rw(",\"to\":");
             rw_str(rcd_to->data, rcd_to->len, 0);
         }
-        if (kind == EVK_RUN && rcd_args) {
+        if ((kind == EVK_RUN || kind == EVK_DETACH) && rcd_args) {
             rw(",\"args\":[");
             for (long i = 1; i < rcd_args->len; i++) {
                 Str *a = (Str *)rcd_args->data[i].p;
@@ -885,7 +889,7 @@ void rp_mismatch(long kind, Str *name, Event *event)
     if (event) {
         Str *has = rp_describe((char *)n_table[event->kind],
                                event->kind == EVK_HTTP ? http_desc(event->name, event->port, event->request, event->tls)
-                               : event->kind == EVK_RUN ? run_desc(event->name, event->request, event->dir)
+                               : event->kind == EVK_RUN || event->kind == EVK_DETACH ? run_desc(event->name, event->request, event->dir)
                                                         : event->name);
         m = msg("The program $1, but the recording has $2 next: replay the program that was recorded, or record this "
                 "one.",
@@ -999,9 +1003,10 @@ Variant *io_replay(long kind, Str *name, Str *to, List *argv)
 {
     GC_ROOT(&name);
     GC_ROOT(&to);
-    Str *extra = kind == EVK_RUN ? join_strs(argv->data, 1, argv->len) : to;
+    int run = kind == EVK_RUN || kind == EVK_DETACH; /* spec 087: a detached start as a run */
+    Str *extra = run ? join_strs(argv->data, 1, argv->len) : to;
     GC_ROOT(&extra);
-    Str *asked = kind == EVK_RUN ? run_desc(name, extra, to) : name;
+    Str *asked = run ? run_desc(name, extra, to) : name;
     GC_ROOT(&asked);
     if (rp_next >= rp_events->n) rp_mismatch(kind, asked, 0);
     Event *e = vec_get(rp_events, rp_next++);
@@ -1321,7 +1326,7 @@ void rp_read(char *text, long len)
                     e->request = rf_line;
                 }
                 if (kind == EVK_PROC_LINE || kind == EVK_PROC_END) e->name = rf_program; /* spec 040 */
-                if (kind == EVK_RUN) { /* spec 017: the program, and the arguments joined by NUL bytes */
+                if (kind == EVK_RUN || kind == EVK_DETACH) { /* spec 017: the program, and the arguments joined by NUL bytes */
                     e->name = rf_program;
                     e->request = rf_args_line ? join_args(rf_args) : 0;
                     e->dir = rf_dir; /* spec 057 */
@@ -1372,11 +1377,11 @@ void rp_check_event(Event *e)
     if (e->kind >= EVK_INFO) { /* spec 017: path or program, a result, `to` and `args`, and the value */
         if (!e->name || e->result < 0) rp_bad();
         if (e->result == EVR_DENIED) { /* only what records it: files and a run (fs.c, process.c) */
-            if (e->kind > EVK_RUN && e->kind != EVK_FILE_BLOCK) rp_bad();
+            if (e->kind > EVK_RUN && e->kind != EVK_FILE_BLOCK && e->kind != EVK_DETACH) rp_bad();
             return;
         }
-        if ((e->kind == EVK_RENAME || e->kind == EVK_RUN) && !e->request) rp_bad();
-        if (e->result == EVR_OK && e->kind >= EVK_APPEND_FILE && e->kind <= EVK_RENAME) return; /* ok() */
+        if ((e->kind == EVK_RENAME || e->kind == EVK_RUN || e->kind == EVK_DETACH) && !e->request) rp_bad();
+        if (e->result == EVR_OK && ((e->kind >= EVK_APPEND_FILE && e->kind <= EVK_RENAME) || e->kind == EVK_DETACH)) return; /* ok() */
         if (!e->value.p) rp_bad();
         return;
     }
@@ -1871,7 +1876,7 @@ void rt_begin(Node *test)
 static Str *rp_has(Event *e)
 {
     return rp_describe((char *)n_table[e->kind], e->kind == EVK_HTTP  ? http_desc(e->name, e->port, e->request, e->tls)
-                                                 : e->kind == EVK_RUN ? run_desc(e->name, e->request, e->dir)
+                                                 : e->kind == EVK_RUN || e->kind == EVK_DETACH ? run_desc(e->name, e->request, e->dir)
                                                                       : e->name);
 }
 

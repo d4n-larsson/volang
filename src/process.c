@@ -364,7 +364,7 @@ static Variant *rt_run(List *argv, Str *input, List *env, int raw, long dir_fd)
 
 /* The argument checks (R0007) and the program against both grants (R0010) for a run of argv with
  * env: the program as given. Spec 057: then dir against the file.read grant (R0010), unless "./". */
-static Str *run_check(List *argv, List *env, Str *dir)
+static Str *run_check(List *argv, List *env, Str *dir, long kind)
 {
     if (!argv->len) raise_arg("A program to run is needed.");
     Str *program = (Str *)argv->data[0].p;
@@ -380,7 +380,7 @@ static Str *run_check(List *argv, List *env, Str *dir)
     }
     if (!dir->len || has_nul(dir)) raise_arg("A directory must be a non-empty path without NUL bytes.");
     Str *name = process_name(program);
-    io_pend(EVK_RUN, program);
+    io_pend(kind, program);
     rt_check_name(EF_PROCESS, name ? name : program);
     if (!start_dir(dir)) rt_check_path(EF_FREAD, dir);
     return program;
@@ -405,7 +405,7 @@ Variant *io_run(List *all, Str *input, List *env, int raw)
     GC_ROOT(&dir);
     List *argv = split_dir(all, &dir);
     GC_ROOT(&argv);
-    Str *program = run_check(argv, env, dir);
+    Str *program = run_check(argv, env, dir, EVK_RUN);
     GC_ROOT(&program);
     Str *to = start_dir(dir) ? 0 : dir;
     Variant *r = 0;
@@ -421,6 +421,117 @@ Variant *io_run(List *all, Str *input, List *env, int raw)
         io_record(EVK_RUN, program, to, argv, r);
     }
     GC_UNROOT(6);
+    return r;
+}
+
+/* ---- spec 087: a detached start (std.process.start_detached) ----
+ * A first child makes a session of its own and forks the program, then exits at once: the program
+ * is in no group vo kills, has init (or the nearest subreaper) as its parent, and its end is never
+ * seen. It gets /dev/null as 0, 1 and 2, nothing else, an empty signal mask, and is not tied to vo's
+ * life. vo reaps the first child and reads the error pipe: its end means started. */
+
+#define O_RDWR_ 2
+
+static Variant *rt_run_detached(List *argv, List *env)
+{
+    GC_ROOT(&argv);
+    GC_ROOT(&env);
+    Str *path = resolve_program((Str *)argv->data[0].p);
+    GC_ROOT(&path);
+    if (path) path = exec_path(path, -1);
+    if (!path) {
+        GC_UNROOT(3);
+        return make_result(1, (long)str_from_cstr("not found"));
+    }
+    char **av = alloc_bytes((argv->len + 1) * 8);
+    GC_ROOT(&av);
+    char **ev = alloc_bytes((env->len + 1) * 8);
+    GC_ROOT(&ev);
+    for (long i = 0; i < argv->len; i++) av[i] = ((Str *)argv->data[i].p)->data;
+    for (long i = 0; i < env->len; i++) ev[i] = ((Str *)env->data[i].p)->data;
+    int pex[2] = {-1, -1};
+    if (sys_pipe(pex) < 0) {
+        GC_UNROOT(5);
+        return make_result(1, (long)str_from_cstr("cannot run: no pipes"));
+    }
+    long first = sys_fork();
+    if (first == 0) {
+        vo_syscall0(SYS_setsid);
+        if (sys_fork() != 0) vo_syscall1(SYS_exit_group, 0); /* the first child: done (or the fork failed) */
+        int ex = pex[1];
+        if (ex < 3) { /* above the three replaced below */
+            int moved = (int)vo_syscall3(SYS_fcntl, ex, 1030 /* F_DUPFD_CLOEXEC */, 3);
+            if (moved >= 0) ex = moved;
+        }
+        long null = vo_syscall4(SYS_openat, AT_FDCWD, (long)"/dev/null", O_RDWR_, 0);
+        for (int k = 0; k < 3; k++) sys_dup_to((int)null, k);
+        if (ex != 3) vo_syscall3(SYS_dup3, ex, 3, O_CLOEXEC);
+        if (vo_syscall3(SYS_close_range, 4, ~0UL, 0) < 0)
+            for (int fd = 4; fd < 4096; fd++) sys_close(fd);
+        unsigned long none = 0;
+        vo_syscall4(SYS_rt_sigprocmask, SIG_SETMASK, (long)&none, 0, 8);
+        long r = vo_syscall3(SYS_execve, (long)path->data, (long)av, (long)ev);
+        int code = (int)-r;
+        sys_write(3, &code, sizeof code);
+        vo_syscall1(SYS_exit_group, 127);
+    }
+    close_fd(&pex[1]);
+    int failed = 0;
+    if (first > 0) {
+        int status = 0;
+        sys_wait(first, &status);
+        int code = 0;
+        long n;
+        do {
+            n = sys_read(pex[0], &code, sizeof code);
+        } while (n == -E_INTR);
+        if (n == sizeof code) failed = code ? code : 1;
+    }
+    close_fd(&pex[0]);
+    GC_UNROOT(5);
+    if (first < 0) return make_result(1, (long)msg("cannot run: error $1", int_to_str(-first), 0, 0));
+    if (failed == E_NOENT) return make_result(1, (long)str_from_cstr("not found"));
+    if (failed == E_ACCES) return make_result(1, (long)str_from_cstr("permission denied"));
+    if (failed) return make_result(1, (long)msg("cannot run: error $1", int_to_str(failed), 0, 0));
+    return make_result(0, 0);
+}
+
+static List *test_starts; /* under vo test: the running test's starts, [program, args...] each */
+
+void proc_test_reset(void)
+{
+    test_starts = 0;
+}
+
+List *rt_started(void)
+{
+    return test_starts ? test_starts : list_new(1);
+}
+
+/* `__run_detached([dir, program, args...], env)`: checked as a run (R0007, R0010); under vo test
+ * nothing starts and the start is listed; in a replay the recorded result. */
+Variant *io_run_detached(List *all, List *env)
+{
+    Str *dir = 0;
+    GC_ROOT(&env);
+    GC_ROOT(&dir);
+    List *argv = split_dir(all, &dir);
+    GC_ROOT(&argv);
+    Str *program = run_check(argv, env, dir, EVK_DETACH);
+    GC_ROOT(&program);
+    Variant *r = 0;
+    GC_ROOT(&r);
+    if (t_running) { /* every vo test, recorded or not (rt_testing is only the recorded ones) */
+        if (!test_starts) test_starts = list_new(2);
+        list_push(test_starts, (long)argv);
+        r = make_result(0, 0);
+    } else if (rcd_mode == 2) {
+        r = io_replay(EVK_DETACH, program, 0, argv); /* nothing starts */
+    } else {
+        r = rt_run_detached(argv, env);
+        io_record(EVK_DETACH, program, 0, argv, r);
+    }
+    GC_UNROOT(5);
     return r;
 }
 
@@ -577,7 +688,7 @@ Variant *io_proc_start(List *all, Str *input, List *env)
     GC_ROOT(&dir);
     List *argv = split_dir(all, &dir);
     GC_ROOT(&argv);
-    Str *program = run_check(argv, env, dir);
+    Str *program = run_check(argv, env, dir, EVK_RUN);
     GC_ROOT(&program);
     Str *to = start_dir(dir) ? 0 : dir;
     GC_ROOT(&to);

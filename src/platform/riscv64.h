@@ -67,6 +67,7 @@
 #define SYS_mkdirat 34
 #define SYS_execve 221
 #define SYS_setpgid 154
+#define SYS_setsid 157 /* spec 087 */
 #define SYS_fchdir 50
 #define SYS_close_range 436
 #define SYS_pread64 67 /* spec 026: SQLite's file layer (src/sqlite_vfs.c) */

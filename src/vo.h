@@ -464,7 +464,9 @@
 #define B_TLS_LOAD (132) /* spec 083: __tls_load(address, cert, key) -> result[str]: "tls:N:ADDRESS" (src/tls_front.c) */
 #define B_GUNZIP (133) /* spec 085: __gunzip(b, max) -> result[bytes] (src/inflate.c) */
 #define B_ANCHOR (134) /* spec 086: __anchor(kind, p) -> result[str]: p under the home (1) or configuration (2) directory */
-#define B_LAST (134) /* the last builtin id with a btab entry */
+#define B_RUN_DETACHED (135) /* spec 087: __run_detached([dir, program, args...], env) -> result[void] (src/process.c) */
+#define B_STARTED (136) /* spec 087: __started() -> list[list[str]]: a test's detached starts */
+#define B_LAST (136) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -840,7 +842,8 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_TERMINAL (46) /* spec 082: what std.terminal gave (name: mode, size or key) */
 #define EVK_TLS (47) /* spec 083: what tls() gave (name: "CERT KEY"; value: "ok tls:N:ADDRESS" or "err TEXT") */
 #define EVK_ANCHOR (48) /* spec 086: an anchor's base (name: home or config; value: "ok BASE" or "err TEXT") */
-#define EVK_LAST (48)
+#define EVK_DETACH (49) /* spec 087: a detached start (as run: the program, its arguments, the result) */
+#define EVK_LAST (49)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)
@@ -2015,6 +2018,9 @@ extern void rt_test_home(Str *path);
 extern Str *rt_test_home_now(void);
 extern int rt_test_home_made(void);
 extern Variant *rt_anchor_path(long kind, Str *p);
+extern Variant *io_run_detached(List *all, List *env); /* spec 087 (src/process.c) */
+extern List *rt_started(void);
+extern void proc_test_reset(void);
 extern int es_pair_covered(EffSet *set, long bit, Str *str);
 extern int es_has_pair(EffSet *set, long bit, Str *str);
 extern int es_has_evar(EffSet *set, void *param);

@@ -94,6 +94,7 @@ scripts() { # one per line, with arguments
     lsp) printf '%s\n' lsp.py mcp.py ;; # spec 038
     tcp) printf '%s\n' catalog.py ref_examples.py doc_conformance.py tcp.py ;; # spec 039
     stream) printf '%s\n' catalog.py ref_examples.py doc_conformance.py stream.py ;; # spec 040
+    fs) printf '%s\n' "detached.py --quick" ;; # spec 087
     bits) printf '%s\n' catalog.py ref_examples.py doc_conformance.py bits.py ;; # spec 043
     decimal) printf '%s\n' ref_examples.py doc_conformance.py decimals.py ;; # spec 044
     web_security) printf '%s\n' ref_examples.py doc_conformance.py web_security.py ;; # spec 045
@@ -186,7 +187,7 @@ area_of() {
     std/collections.vo|src/rt_coll.c) echo collections ;;
     third_party/shim/*) echo "math http" ;; # both vendored libraries
     std/http.vo|src/net.c|src/serve.c|src/tls.c|src/tls_libc.c|src/tls_*.h|src/replay.c|third_party/mbedtls/*|tests/tls/*|tests/http*.py|tests/https*.py|tests/tls*.py) echo http ;;
-    std/fs.vo|std/process.vo|src/fs.c|src/process.c|tests/process_helpers/*) echo fs ;;
+    std/fs.vo|std/process.vo|src/fs.c|src/process.c|tests/process_helpers/*|tests/detached.py) echo fs ;;
     src/lex.c|src/parse.c|src/ast.c|src/check*.c|src/types.c|src/diag.c|src/fmt.c|src/effects*.c|src/loader.c) echo front ;;
     src/query.c|src/edit.c) echo query ;;
     src/testrun.c|src/rt_test.c|src/mutate.c|src/prop.c) echo testing ;;

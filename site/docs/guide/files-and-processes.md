@@ -139,6 +139,40 @@ exit 0
   program's other scopes. Granting `process("git")` grants whatever `git` can do: grant the programs you
   would run by hand.
 
+### Starting a program and going on
+
+`run` waits for the program and, when it ends, ends everything it started. A program that must keep
+running, such as a browser opening a link, is started with `start_detached(program, arguments, vars)`:
+the call returns as soon as the program runs, and the program outlives the call and your program, in a
+session of its own with standard input, output and error on `/dev/null`. Its exit status is never
+seen; `err` means it could not start, as for `run`. The grant is the same `process("NAME")`, and no
+shell is involved, so a URL is passed as it is.
+
+A desktop program needs a few of your program's environment variables; `inherited(names)` gives
+`NAME=value` for each one that is set, under your `env` scope. Under `vo test` nothing is started:
+the call returns `ok` and `started()` lists what the test asked for.
+
+```vo-test
+import std.process;
+
+effects Opening = env("DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "WAYLAND_DISPLAY"), process("xdg-open");
+
+fn open(url: str) -> result[void] uses Opening {
+    let vars = process.inherited(["DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS"]);
+    return process.start_detached("xdg-open", [url], vars);
+}
+
+test "opens the link" uses Opening {
+    expect(open("https://example.com/a b") == ok());
+    expect(process.started() == [["xdg-open", "https://example.com/a b"]]);
+}
+```
+
+```output
+PASS opens the link (0ms)
+1 passed, 0 failed
+```
+
 ## Large inputs
 
 `read_file`, `std.http.get` and `run` return everything at once, so the whole file, body or output has
