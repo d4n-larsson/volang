@@ -145,6 +145,14 @@ down.
 **Proposal.** `const` lists and maps of constant scalars, built once and immutable. That fits
 tables, keyword sets and lookup maps.
 
+**Decision (2026-12-09, declined).** The motivating case is gone: spec 088's `text.display_width`
+replaces all of `width.vo`. Across the vo programs written so far (91 files) there are 9 zero-argument
+functions returning a list or map; the others are small (2 to 29 entries, read once per request), and
+the largest left (kvitter's `rules()`) calls functions, so a constant of scalars could not hold it. A
+constant that is really built once must not be changed, which means a frozen flag checked by every
+mutating operation or a read-only type; a constant copied at each use gains nothing over
+`fn t() -> list[T] { return [...]; }` and would be a second spelling of it. The function idiom stays.
+
 ## 9. Doc-comment examples that start with `let`
 
 **Problem.** std's doc comments contain 102 examples that start with `let`
@@ -225,7 +233,7 @@ where it happens.
 | 5 | Export percent-encoding, base64url, URL parsing; add uuid4, display width, trim_start/end, rfind | Small | done (spec 088) |
 | 6 | Record update syntax | Medium | done (spec 089: `clone(v)` instead of spread syntax; see the spec's review) |
 | 7 | Grouped match arms, `ignore(r)` | Small | done (spec 090: grouped arms; `ignore(r)` declined, see the spec) |
-| 8 | List and map constants | Medium | open |
+| 8 | List and map constants | Medium | declined (2026-12-09, see the decision under 8) |
 | 9 | Doc examples with `let` in programs | Small | open |
 | 10 | HTTP keep-alive | Medium | open |
 | 11 | Workers guide: following changing values | Small | open |
