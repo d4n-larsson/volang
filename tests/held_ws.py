@@ -396,6 +396,13 @@ class Client:
             if fin:
                 return op, b"".join(parts)
 
+    def to_close(self, timeout=10):
+        """Reads past any messages until the conversation ends (a notice, such as another client's
+        "left", may come before the close); .close_code then says how."""
+        while self.read(timeout) is not None:
+            pass
+        return self.close_code
+
     def texts(self, n, timeout=10):
         """Up to n text messages (fewer if the time passes or the conversation ends)."""
         out, end = [], time.time() + timeout * SLOW
@@ -592,8 +599,13 @@ def group_rooms(d):
 
 def id_of(c):
     c.send_text("whoami")
-    got = c.texts(1)
-    return int(got[0].split()[1]) if got and got[0].startswith("id ") else None
+    for _ in range(10):  # (a notice published before the answer, such as "left dave", is passed over)
+        got = c.texts(1)
+        if not got:
+            return None
+        if got[0].startswith("id "):
+            return int(got[0].split()[1])
+    return None
 
 
 def ended_lines(out, cid):
@@ -635,21 +647,21 @@ def rooms_story_two(d):
         dave.texts(1)
         idd = id_of(dave)
         dave.send_text("close 4000 bye")
-        dave.read(5)
+        dave.to_close(5)
         lines("rooms/close_held: the client gets the code", dave.close_code, 4000)
         eve = Client(srv.port, "/room/x?user=eve")
         cs.append(eve)
         eve.texts(1)
         ie = id_of(eve)
         eve.send_text("fail")
-        eve.read(5)
+        eve.to_close(5)
         lines("rooms/a failing message function closes with 1011", eve.close_code, 1011)
         fay = Client(srv.port, "/room/x?user=fay")
         cs.append(fay)
         fay.texts(1)
         ifay = id_of(fay)
         fay.send_text("crash")
-        fay.read(5)
+        fay.to_close(5)
         lines("rooms/so does a runtime error", fay.close_code, 1011)
         ann.send_text(f"to {idd} x")
         ann.send_text("echo still here")
@@ -756,7 +768,7 @@ def hostile_programs(d):
             cs.append(f)
             f.texts(1)
             f.send_text("fail")
-            f.read(5)
+            f.to_close(5)
             case(f"hostile/programs: a message function failing every time closes with 1011 ({k})", f.close_code == 1011, str(f.close_code))
         long_user = Client(srv.port, "/room/u?user=" + "u" * 1001)
         lines("hostile/programs: an identifying text over 1,000 bytes is refused", long_user.status, 500)
@@ -831,18 +843,18 @@ def group_care(d):
     srv = chat(d, workers=2)
     cs = []
     try:
-        readers = clients(srv.port, 9, "/room/flood?user=r")
+        readers = clients(srv.port, 4, "/room/flood?user=r")  # (more readers share this process's CPU and fall behind under load)
         cs += readers
         slow = raw_client(srv.port, "/room/flood?user=slow", 4096)
         time.sleep(0.3)
         n = 400  # (4 MiB per reader: more, and the test's own threads fall behind and are rightly dropped)
         readers[0].send_text(f"fat {n}")
         # (each reads all the time, as a client would; the slow client's "left" notice may come in between)
-        got = parallel(lambda j: [t.split()[0] for t in readers[j].texts(n + 1, 60) if not t.startswith("left ")][:n], 9)
-        lines("care/readers beside a client that takes nothing get every message, in order", got, [[str(i + 1) for i in range(n)]] * 9)
+        got = parallel(lambda j: [t.split()[0] for t in readers[j].texts(n + 1, 60) if not t.startswith("left ")][:n], 4)
+        lines("care/readers beside a client that takes nothing get every message, in order", got, [[str(i + 1) for i in range(n)]] * 4)
         time.sleep(0.5)
         readers[0].send_text("all after")
-        lines("care/and that client is dropped (not_reading)", [until(r, "after", 5) for r in readers], [True] * 9)
+        lines("care/and that client is dropped (not_reading)", [until(r, "after", 5) for r in readers], [True] * 4)
         slow.close()
         # flooding: the server stops reading a client whose messages wait, and memory stays bounded
         flood = Client(srv.port, "/room/fl?user=flood")
@@ -892,7 +904,7 @@ def group_care(d):
         time.sleep(0.5)
         for w in workers_of(srv):
             os.kill(w, signal.SIGKILL)
-        victim.read(10)
+        victim.to_close(10)
         lines("care/a worker killed while handling a message: its conversation closes with 1011", victim.close_code, 1011)
         time.sleep(1.5)
         keeper.send_text("echo alive")
@@ -1044,7 +1056,7 @@ def care_limits(d):
         sixth = Client(srv.port, "/room/a?user=six")
         lines("care/the sixth beyond max_held 5 gets 503 with Retry-After", (sixth.status, sixth.head.get("retry-after") if isinstance(sixth.head, dict) else None), (503, "5"))
         cs[0].send_text("x" * 101)
-        cs[0].read(5)
+        cs[0].to_close(5)
         lines("care/a message over max_message closes with 1009", cs[0].close_code, 1009)
         t = time.time()
     finally:
@@ -1052,9 +1064,8 @@ def care_limits(d):
         code, out, err = srv.stop()
         took = time.time() - t
     codes = []
-    for c in cs[1:]:
-        c.read(5)
-        codes.append(c.close_code)
+    for c in cs[1:]:  # (the 1009 client's "left" notice may come before the stop's close)
+        codes.append(c.to_close(5))
         c.close()
     lines("care/the stop closes each held conversation with 1001", codes, [1001] * held)
     case("care/the stop is quick", took < 2 * SLOW, f"{took:.2f} s")

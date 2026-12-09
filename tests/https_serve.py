@@ -16,7 +16,7 @@ warn    a group-readable key and a certificate expiring in 3 days give their log
 secret  no output, log, trace or recording of TLS runs and start mistakes holds 9 bytes of the key; a
         recorded TLS server replays with the files gone (SC-002, SC-006)
 speed   kept-connection throughput over TLS against plain HTTP, handshakes per second per terminator,
-        terminators' resident memory (SC-004); checked on x86-64 outside emulation
+        terminators' resident memory (SC-004); checked on x86-64 outside emulation; skipped with --quick
 tcp     a TLS echo server on std.tcp; a plain client's accept fails and the next one is answered
 
 Certificates: tests/tls/certs/ (spec 019: a.test is for 127.0.0.1 and chains to test-ca.pem); openssl
@@ -435,7 +435,7 @@ def group_refuse():
 # ---- renew ----
 
 def group_renew():
-    clients = 50 if not QUICK else 10
+    clients = 50 if not QUICK else 3  # (--quick runs beside other timed suites: a light load)
     with workdir() as d:
         put_pair(d, "a.test")
         s = Server(d, SERVER, ["workers", "tls", "{port}"])
@@ -450,6 +450,8 @@ def group_renew():
                         failed.append("status")
                 except OSError as e:
                     failed.append(repr(e))
+                if QUICK:
+                    time.sleep(0.05)
 
         threads = [threading.Thread(target=load, daemon=True) for _ in range(clients)]
         for t in threads:
@@ -553,6 +555,9 @@ def group_secret():
 # ---- speed ----
 
 def group_speed():
+    if QUICK:  # (make test runs --quick beside other timed suites: no load test there)
+        print("https_serve: speed skipped with --quick")
+        return
     with workdir() as d:
         put_pair(d)
         n = 2000 if not QUICK else 300
