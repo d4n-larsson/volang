@@ -378,7 +378,9 @@ static Frame *path_next(PathIt *it)
 /* ---- spec 086: scopes anchored at the home or configuration directory ---- */
 
 static Variant *anchor_cache[3]; /* per kind (1 home, 2 config): the base, found once per run or test */
-static Str *test_home;           /* under vo test: the running test's home, or 0 */
+static long test_home_n;         /* under vo test: the running test's number (0: not in a test) */
+static long test_home_pid;       /* and the test runner's process id (a worker builds the same path) */
+static Str *test_home;           /* its home's path, built on first use (no allocation otherwise) */
 static int test_home_made;       /* made by this test (a directory already there is refused, not used) */
 
 /* The value of environment variable name as the process got it, or 0 (no grant: the runtime's own read). */
@@ -400,6 +402,18 @@ static Str *no_trailing(char *s)
 
 static Variant *anchor_find(int kind)
 {
+    if (test_home_n && !test_home) { /* $TMPDIR (when absolute) or /tmp, then vo-test-PID-N */
+        char *tmp = env_raw("TMPDIR");
+        SB *sb = sb_new();
+        GC_ROOT(&sb);
+        sb_cstr(sb, tmp && tmp[0] == '/' ? tmp : "/tmp");
+        sb_cstr(sb, "/vo-test-");
+        sb_str(sb, int_to_str(test_home_pid));
+        sb_byte(sb, '-');
+        sb_str(sb, int_to_str(test_home_n));
+        test_home = sb_finish(sb);
+        GC_UNROOT(1);
+    }
     if (test_home) { /* made on first use, private; the configuration directory below it */
         if (!test_home_made && vo_syscall3(SYS_mkdirat, AT_FDCWD, (long)test_home->data, 0700) < 0)
             return make_result(1, (long)msg("unavailable: the test's home $1 cannot be made", test_home, 0, 0));
@@ -460,10 +474,13 @@ int rt_test_home_made(void)
     return test_home_made;
 }
 
-/* Under vo test: the running test's home (0 after it); the bases are found again. */
-void rt_test_home(Str *path)
+/* Under vo test: the running test's number n (0 after it) and the runner's pid; the bases are found
+ * again, and the home's path is built only if the test uses an anchor. */
+void rt_test_home(long n, long pid)
 {
-    test_home = path;
+    test_home_n = n;
+    test_home_pid = pid;
+    test_home = 0;
     test_home_made = 0;
     anchor_cache[1] = anchor_cache[2] = 0;
 }

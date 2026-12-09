@@ -111,6 +111,14 @@ fn char_count(s: str) -> int
     The number of characters (code points) in s; len(s) counts bytes.
 fn equal_fold(a: str, b: str) -> bool
     Whether a and b are equal when letter case is ignored (lower(a) == lower(b)): Latin, Greek and Cyrillic letters.
+fn display_width(s: str) -> int
+    How many columns s takes in a terminal (spec 088, Unicode 16): 2 for East Asian wide and fullwidth characters and emoji, 0 for controls, combining marks, joiners, variation selectors and skin-tone modifiers, 1 for the rest; an emoji sequence joined by U+200D or with a skin tone is one 2-column cell, a flag 2, and VS16/VS15 make a character 2/1 columns.
+fn trim_start(s: str) -> str
+    s without the whitespace trim removes (space, tab, line breaks and other ASCII 9 to 13) at its start only.
+fn trim_end(s: str) -> str
+    s without the whitespace trim removes at its end only.
+fn rfind(s: str, sub: str) -> int
+    The byte offset of the last occurrence of sub in s, or -1 (find gives the first); an empty sub is found at len(s).
 ```
 
 A package's modules are documented the same way once it is in `vo.packages`; see [vo package](package.md).

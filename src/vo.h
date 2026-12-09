@@ -466,7 +466,8 @@
 #define B_ANCHOR (134) /* spec 086: __anchor(kind, p) -> result[str]: p under the home (1) or configuration (2) directory */
 #define B_RUN_DETACHED (135) /* spec 087: __run_detached([dir, program, args...], env) -> result[void] (src/process.c) */
 #define B_STARTED (136) /* spec 087: __started() -> list[list[str]]: a test's detached starts */
-#define B_LAST (136) /* the last builtin id with a btab entry */
+#define B_TEXT_WIDTH (137) /* spec 088: __text_width(s) -> int: terminal columns (src/text_width.c) */
+#define B_LAST (137) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -2014,13 +2015,14 @@ extern void es_put_pair(EffSet *set, long bit, Str *str);
 extern int es_add_scope(EffSet *set, long bit, Str *str);
 extern int scope_anchor(Str *s, long *pre); /* spec 086 */
 extern Variant *anchor_base(int kind);        /* spec 086 (src/rt_effects.c) */
-extern void rt_test_home(Str *path);
+extern void rt_test_home(long n, long pid);
 extern Str *rt_test_home_now(void);
 extern int rt_test_home_made(void);
 extern Variant *rt_anchor_path(long kind, Str *p);
 extern Variant *io_run_detached(List *all, List *env); /* spec 087 (src/process.c) */
 extern List *rt_started(void);
 extern void proc_test_reset(void);
+extern long rt_text_width(Str *s); /* spec 088 */
 extern int es_pair_covered(EffSet *set, long bit, Str *str);
 extern int es_has_pair(EffSet *set, long bit, Str *str);
 extern int es_has_evar(EffSet *set, void *param);

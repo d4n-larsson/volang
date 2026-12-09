@@ -104,3 +104,12 @@ export fn password_outdated(stored: str) -> bool {
         }
     }
 }
+
+# A random version-4 UUID (RFC 9562), lower case: 16 bytes of random_bytes with the version and variant bits set. Under vo test, as random_bytes, the same sequence every run.
+#     len(uuid4()) is 36
+export fn uuid4() -> str uses entropy {
+    let r = random_bytes(16);
+    let h = bytes.to_hex(r);
+    let kind = slice("89ab", r[8] % 4, r[8] % 4 + 1);
+    return slice(h, 0, 8) + "-" + slice(h, 8, 12) + "-4" + slice(h, 13, 16) + "-" + kind + slice(h, 17, 20) + "-" + slice(h, 20, 32);
+}

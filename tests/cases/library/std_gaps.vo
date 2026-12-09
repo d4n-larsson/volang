@@ -1,0 +1,64 @@
+# Spec 088: small standard-library gaps, one line per row of the contract.
+import std.bytes;
+import std.http;
+import std.text;
+
+fn shown(r: result[str]) -> str {
+    match r {
+        case ok(s) {
+            return "ok " + s;
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn url(u: str) -> str {
+    match http.parse_url(u) {
+        case ok(p) {
+            return "ok " + str(p.tls) + " " + p.host + " " + str(p.port) + " " + p.target;
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn shown_bytes(r: result[bytes]) -> str {
+    match r {
+        case ok(b) {
+            return "ok " + bytes.to_hex(b);
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn main() uses console {
+    # US1: URLs
+    print(http.percent_encode("a b&c/d"));
+    print(http.percent_encode("é"));
+    print(http.percent_encode_path("19:a_b@unq.gbl.spaces"));
+    print(http.percent_encode_path("a/b;c"));
+    print(shown(http.percent_decode("a%20b+c")));
+    print(shown(http.percent_decode("50%")));
+    print(shown(http.percent_decode("%FF")));
+    print(url("https://Example.com/a?b#c"));
+    print(url("http://[::1]:8080/"));
+    print(url("ftp://x"));
+    print(url("http://a:0/"));
+    # US2: base64url
+    print(bytes.to_base64url(bytes.from_text("hi?")));
+    print(shown_bytes(bytes.from_base64url("aGk")));
+    print(shown_bytes(bytes.from_base64url("aGk=")));
+    print(shown_bytes(bytes.from_base64url("aGk+")));
+    print(shown_bytes(bytes.from_base64url("aGl")));
+    print(bytes.to_base64url(bytes.from_text("")) + "|" + shown_bytes(bytes.from_base64url("")));
+    # US3: display width
+    print(str(text.display_width("abc")) + " " + str(text.display_width("日本")) + " " + str(text.display_width("e\u{301}")) + " " + str(text.display_width("👍🏽")) + " " + str(text.display_width("🇸🇪")));
+    # US4: trim one end, rfind
+    print("[" + text.trim_start("  a  ") + "][" + text.trim_end("  a  ") + "][" + text.trim_start(" \t\n") + "]");
+    print(str(text.rfind("a-b-c", "-")) + " " + str(text.rfind("abc", "x")) + " " + str(text.rfind("ab", "")) + " " + str(text.rfind("", "")));
+}

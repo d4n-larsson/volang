@@ -513,25 +513,10 @@ fn unreserved_decoded(path: str) -> str {
 
 fn percent_decoded(s: str, plus_is_space: bool) -> result[str] {
     # `+` is a space in form data and query strings only; in a path it is itself (bug sweep 2, finding 43)
-    if find(s, "%") < 0 and (find(s, "+") < 0 or not plus_is_space) {
-        return ok(s);
+    if plus_is_space {
+        return http.percent_decode(join(split(s, "+"), "%20"));
     }
-    var out = bytes.from_text("");
-    var i = 0;
-    while i < len(s) {
-        let c = slice(s, i, i + 1);
-        if c == "%" and i + 3 <= len(s) {
-            set out = out + try bytes.from_hex(slice(s, i + 1, i + 3));
-            set i = i + 3;
-        } else if c == "+" and plus_is_space {
-            set out = out + bytes.from_text(" ");
-            set i = i + 1;
-        } else {
-            set out = out + bytes.from_text(c);
-            set i = i + 1;
-        }
-    }
-    return bytes.to_text(out);
+    return http.percent_decode(s);
 }
 
 fn answer_of[C, E: effects](app: App[C, uses E], answered: result[http.Response]) -> http.Response {

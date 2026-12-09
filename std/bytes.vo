@@ -90,3 +90,61 @@ export fn read_stdin() -> bytes uses input {
 export fn write_stdout(b: bytes) uses console {
     __stdout_bytes(b);
 }
+
+# Base64url (RFC 4648 section 5: - and _ for + and /), without padding, as JWTs and many API ids use it (spec 088).
+#     to_base64url(from_text("hi?")) is "aGk_"
+export fn to_base64url(b: bytes) -> str {
+    let out = new list[str];
+    for c in to_base64(b) {
+        if c == "+" {
+            push(out, "-");
+        } else if c == "/" {
+            push(out, "_");
+        } else if c != "=" {
+            push(out, c);
+        }
+    }
+    return join(out, "");
+}
+
+# Bytes from base64url, padded or not; err("invalid base64url: S; not base64url at position N") for another character, err("invalid base64url: S; not canonical") when the text is not what to_base64url gives for its bytes.
+#     from_base64url("aGk") == ok(from_text("hi")) is true
+#     from_base64url("aGk+") == err("invalid base64url: aGk+; not base64url at position 3") is true
+export fn from_base64url(s: str) -> result[bytes] {
+    var t = s;
+    while len(t) > 0 and slice(t, len(t) - 1, len(t)) == "=" {
+        set t = slice(t, 0, len(t) - 1);
+    }
+    let out = new list[str];
+    var i = 0;
+    for c in t {
+        if c == "-" {
+            push(out, "+");
+        } else if c == "_" {
+            push(out, "/");
+        } else if c == "+" or c == "/" or c == "=" {
+            return err("invalid base64url: " + s + "; not base64url at position " + str(i));
+        } else {
+            push(out, c);
+        }
+        set i = i + 1;
+    }
+    var padded = join(out, "");
+    while len(padded) % 4 != 0 {
+        set padded = padded + "=";
+    }
+    match __bytes_unb64(padded) {
+        case ok(b) {
+            if to_base64url(b) != t {
+                return err("invalid base64url: " + s + "; not canonical");
+            }
+            return ok(b);
+        }
+        case err(e) {
+            if find(e, "not base64 at position ") == 0 {
+                return err("invalid base64url: " + s + "; not base64url at position " + slice(e, 23, len(e)));
+            }
+            return err("invalid base64url: " + s + "; not canonical");
+        }
+    }
+}

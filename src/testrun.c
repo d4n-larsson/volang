@@ -669,24 +669,6 @@ static void rm_contents(long fd, int depth)
 
 static long test_homes; /* tests run so far in this process: the N of vo-test-PID-N */
 
-/* The running test's home: $TMPDIR (when absolute) or /tmp, then vo-test-PID-N (not made yet). */
-static Str *test_home_path(void)
-{
-    char *tmp = 0;
-    for (char **env = (char **)envp; env && *env; env++)
-        if (mem_eq(*env, "TMPDIR=", 7)) tmp = *env + 7;
-    SB *sb = sb_new();
-    GC_ROOT(&sb);
-    sb_cstr(sb, tmp && tmp[0] == '/' ? tmp : "/tmp");
-    sb_cstr(sb, "/vo-test-");
-    sb_str(sb, int_to_str(sys_getpid()));
-    sb_byte(sb, '-');
-    sb_str(sb, int_to_str(++test_homes));
-    Str *s = sb_finish(sb);
-    GC_UNROOT(1);
-    return s;
-}
-
 static void test_home_remove(Str *path)
 {
     if (!path || !rt_test_home_made()) return; /* never made (or not by this test: left alone) */
@@ -705,7 +687,7 @@ long run_one_test(Node *test_in, long index_in)
     volatile long i = index_in;
     {
         gc_start(); /* every test starts with an empty heap (spec 003 FR-009) */
-        rt_test_home(test_home_path()); /* spec 086: its own home, on the new heap */
+        rt_test_home(++test_homes, sys_getpid()); /* spec 086: its own home, made only if used */
         cap_len = cap_dropped = 0; /* spec 018: its output is kept for its report */
         cap_on = 1;
         tf_node = 0;
@@ -740,7 +722,7 @@ long run_one_test(Node *test_in, long index_in)
         }
         proc_sweep(); /* spec 040: a child a failed test was following */
         test_home_remove(rt_test_home_now()); /* spec 086: its home, whatever it left there */
-        rt_test_home(0);
+        rt_test_home(0, 0);
         tcp_sweep(); /* spec 063: and the connections it left open */
         workers_end(0); /* spec 047: no worker outlives its test */
         gc_mark_on_raise = 0;

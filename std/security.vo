@@ -411,7 +411,7 @@ fn sign_in_first[C, E: effects](p: Policy[C, uses E], r: http.Request) -> http.R
             if r.query != "" {
                 set back = back + "?" + r.query;
             }
-            return see_other(w.sign_in_page + "?next=" + query_escape(back));
+            return see_other(w.sign_in_page + "?next=" + http.percent_encode(back));
         }
     }
     return challenge(p, "sign in");
@@ -428,22 +428,6 @@ fn without_session[C, E: effects](w: Way[C, uses E], resp: http.Response) -> htt
             return resp;
         }
     }
-}
-
-fn query_escape(s: str) -> str {
-    # Percent-encoding of everything but letters, digits and -._~ (RFC 3986 unreserved).
-    let hex = "0123456789ABCDEF";
-    var out = "";
-    for c in s {
-        if (c >= "0" and c <= "9") or (c >= "A" and c <= "Z") or (c >= "a" and c <= "z") or c == "-" or c == "." or c == "_" or c == "~" {
-            set out = out + c;
-        } else {
-            for b in bytes.to_ints(bytes.from_text(c)) {
-                set out = out + "%" + slice(hex, b / 16, b / 16 + 1) + slice(hex, b % 16, b % 16 + 1);
-            }
-        }
-    }
-    return out;
 }
 
 fn refuse[C, E: effects](p: Policy[C, uses E], ctx: C, r: http.Request, reason: str) -> http.Response uses E {
@@ -662,25 +646,6 @@ fn keys_fit(key_list: list[bytes]) -> bool {
     return len(key_list) > 0;
 }
 
-fn base64url(b: bytes) -> str {
-    return join(split(join(split(join(split(bytes.to_base64(b), "="), ""), "+"), "-"), "/"), "_");
-}
-
-fn from_base64url(s: str) -> result[bytes] {
-    if find(s, "+") >= 0 or find(s, "/") >= 0 or find(s, "=") >= 0 {
-        return err("not base64url");
-    }
-    var t = join(split(join(split(s, "-"), "+"), "_"), "/");
-    while len(t) % 4 != 0 {
-        set t = t + "=";
-    }
-    let b = try bytes.from_base64(t);
-    if base64url(b) != s {
-        return err("not canonical");
-    }
-    return ok(b);
-}
-
 # A signed token (a JWT, HMAC-SHA256) saying who user is until lifetime_s seconds after now_ms: claims sub (the name), roles, iat and exp. The key (32 bytes or more, R0012 otherwise) is a secret of the application, such as std.crypto.random_bytes(32) kept in its settings.
 #     issue_token(from_text("0123456789abcdef0123456789abcdef"), new User { name: "ada", roles: ["admin"] }, 900000, 600) == ok("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZGEiLCJyb2xlcyI6WyJhZG1pbiJdLCJpYXQiOjkwMCwiZXhwIjoxNTAwfQ.vwNTJ6snKKuxPLAgS1RJgLNS5ZtHENgAGJRR5ws8dAQ") is true
 export fn issue_token(key: bytes, user: User, now: int, lifetime_s: int) -> result[str]
@@ -692,8 +657,8 @@ export fn issue_token(key: bytes, user: User, now: int, lifetime_s: int) -> resu
     set claims["roles"] = json.to_json(user.roles);
     set claims["iat"] = json.Json.integer(now / 1000);
     set claims["exp"] = json.Json.integer(now / 1000 + lifetime_s);
-    let signed = base64url(bytes.from_text("{\"alg\":\"HS256\",\"typ\":\"JWT\"}")) + "." + base64url(bytes.from_text(try json.write_json(json.Json.object(claims))));
-    return ok(signed + "." + base64url(crypto.hmac_sha256(key, bytes.from_text(signed))));
+    let signed = bytes.to_base64url(bytes.from_text("{\"alg\":\"HS256\",\"typ\":\"JWT\"}")) + "." + bytes.to_base64url(bytes.from_text(try json.write_json(json.Json.object(claims))));
+    return ok(signed + "." + bytes.to_base64url(crypto.hmac_sha256(key, bytes.from_text(signed))));
 }
 
 # The user of a token at now (ms), or err("unauthorized: REASON"): "not a token", "signature" (signed by none of the keys), "signing method" (anything but HS256), "content" (sub, roles or exp missing or of the wrong type), "expired", "not yet valid" (an nbf claim in the future). Claims the module does not know are ignored.
@@ -703,7 +668,7 @@ export fn check_token(key_list: list[bytes], now: int, token: str) -> result[Use
     if len(parts) != 3 {
         return err("unauthorized: not a token");
     }
-    match from_base64url(parts[2]) {
+    match bytes.from_base64url(parts[2]) {
         case err(_) {
             return err("unauthorized: signature");
         }
@@ -744,11 +709,11 @@ export fn check_token(key_list: list[bytes], now: int, token: str) -> result[Use
 }
 
 fn token_alg(part: str) -> result[str] {
-    return json.text_field(try json.parse_json(try bytes.to_text(try from_base64url(part))), "alg");
+    return json.text_field(try json.parse_json(try bytes.to_text(try bytes.from_base64url(part))), "alg");
 }
 
 fn token_user(part: str, now_s: int) -> result[User] {
-    let c = try json.parse_json(try bytes.to_text(try from_base64url(part)));
+    let c = try json.parse_json(try bytes.to_text(try bytes.from_base64url(part)));
     let name = try json.text_field(c, "sub");
     let roles: list[str] = try json.from_json(try json.member(c, "roles"));
     let exp = try json.int_field(c, "exp");
@@ -1057,7 +1022,7 @@ fn sign_in_form[C, E: effects](b: Browser[C, uses E], p: Policy[C, uses E], ctx:
     if o.reason != "" {
         p.on_event(ctx, browser_event("refused", o.reason, f.name, b.sign_in, now));
         # No reason in the address: the frontend says the same for every failure.
-        return ok(see_other(b.sign_in + "?failed=1&next=" + query_escape(next)));
+        return ok(see_other(b.sign_in + "?failed=1&next=" + http.percent_encode(next)));
     }
     if o.outdated {
         p.on_event(ctx, browser_event("outdated_hash", "the stored hash is weaker than hash_password makes now", o.user.name, b.sign_in, now));

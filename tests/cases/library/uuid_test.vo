@@ -1,0 +1,11 @@
+# Spec 088: crypto.uuid4() is a version-4 UUID; under vo test its sequence is the same every run.
+import std.crypto;
+import std.text;
+
+test "version 4, reproducible" uses console, entropy {
+    let a = crypto.uuid4();
+    let b = crypto.uuid4();
+    expect(a != b);
+    expect(len(a) == 36 and slice(a, 14, 15) == "4" and text.contains("89ab", slice(a, 19, 20)));
+    print(a);
+}

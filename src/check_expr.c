@@ -25,7 +25,7 @@ static int is_ok_or_err(Node *n); /* spec 056 */
 #define B_MIN 34
 #define B_MAX 35
 #define B_SERVE_CALL 59 /* spec 011 */
-#define B_COUNT 136 /* names up to here (50, 51 and 83 are internal and unnamed) */
+#define B_COUNT 137 /* names up to here (50, 51 and 83 are internal and unnamed) */
 
 static const char *const builtin_names[B_COUNT + 1] = {
     0,          "print",       "write",     "eprint",  "read_line",    "read_all",     "read_file",
@@ -66,6 +66,7 @@ static const char *const builtin_names[B_COUNT + 1] = {
     "__gunzip", /* spec 085 */
     "__anchor", /* spec 086 */
     "__run_detached", "__started", /* spec 087 */
+    "__text_width", /* spec 088 */
 };
 
 /* Fixed signatures: argument codes, '>', result code. i int, f float, b bool, s str, v void,
@@ -96,6 +97,7 @@ static const char *const builtin_sigs[B_COUNT + 1] = {
     [133] = "yi>Y", /* spec 085: __gunzip */
     [134] = "is>r", /* spec 086: __anchor */
     [135] = "SS>u", [136] = ">L", /* spec 087: __run_detached, __started */
+    [137] = "s>i", /* spec 088: __text_width */
     [123] = "iss>r", /* spec 070 */
     [127] = "i>b", /* spec 072 */
     [130] = "s>S", [131] = "iss>u", /* spec 074 */

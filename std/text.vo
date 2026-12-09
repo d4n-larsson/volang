@@ -146,3 +146,49 @@ fn bytes_equal(s: str, start: int, part: str) -> bool {
     }
     return true;
 }
+
+# How many columns s takes in a terminal (spec 088, Unicode 16): 2 for East Asian wide and fullwidth characters and emoji, 0 for controls, combining marks, joiners, variation selectors and skin-tone modifiers, 1 for the rest; an emoji sequence joined by U+200D or with a skin tone is one 2-column cell, a flag 2, and VS16/VS15 make a character 2/1 columns.
+#     display_width("abc") is 3
+#     display_width("日本") is 4
+#     display_width("e\u{301}") is 1
+export fn display_width(s: str) -> int {
+    return __text_width(s);
+}
+
+# s without the whitespace trim removes (space, tab, line breaks and other ASCII 9 to 13) at its start only.
+#     trim_start("  a  ") is "a  "
+export fn trim_start(s: str) -> str {
+    var i = 0;
+    while i < len(s) and is_trim_space(byte_at(s, i)) {
+        set i = i + 1;
+    }
+    return slice(s, i, len(s));
+}
+
+# s without the whitespace trim removes at its end only.
+#     trim_end("  a  ") is "  a"
+export fn trim_end(s: str) -> str {
+    var n = len(s);
+    while n > 0 and is_trim_space(byte_at(s, n - 1)) {
+        set n = n - 1;
+    }
+    return slice(s, 0, n);
+}
+
+fn is_trim_space(b: int) -> bool {
+    return b == 32 or (b >= 9 and b <= 13);
+}
+
+# The byte offset of the last occurrence of sub in s, or -1 (find gives the first); an empty sub is found at len(s).
+#     rfind("a-b-c", "-") is 3
+#     rfind("abc", "x") is -1
+export fn rfind(s: str, sub: str) -> int {
+    var i = len(s) - len(sub);
+    while i >= 0 {
+        if bytes_equal(s, i, sub) {
+            return i;
+        }
+        set i = i - 1;
+    }
+    return -1;
+}

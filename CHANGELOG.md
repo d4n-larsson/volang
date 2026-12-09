@@ -12,6 +12,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   A file scope starting `home:` or `config:` now names a directory in the user's home or configuration
   directory, no longer one by that name under the start directory, and a scope starting `~/` is E0506
   (fix: `home:`) (spec 086).
+  std.web answers a request with a malformed percent escape (a `%` without two hex digits) with a
+  400 problem; it used to keep the `%` as it was. `parse_url` refuses IPv6 literal hosts by name
+  (spec 088).
 - `@json("key")` on a record field names its JSON key, both ways: `to_json`, `json_reply` and std.web's
   answers write it, `from_json` and request bodies read it, and problems name it. Database rows,
   settings and std.web's top-level input fields keep the field's name (spec 084).
@@ -29,6 +32,10 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   exit status is never seen. `inherited(names)` gives `NAME=value` for the named variables that are set
   (under `env`). Under `vo test` nothing starts and `started()` lists the starts asked for; recordings
   hold a `detach` event and a replay starts nothing (spec 087).
+- Small std gaps (spec 088): std.http `percent_encode` (query values), `percent_encode_path` (a path
+  segment: keeps `:` and `@`), `percent_decode`, and `parse_url` with its `Url` record; std.bytes
+  `to_base64url`, `from_base64url`; std.crypto `uuid4()` (entropy); std.text `display_width` (terminal
+  columns, Unicode 16), `trim_start`, `trim_end`, `rfind`. std.web and std.security use them.
 
 ## 0.18.0
 

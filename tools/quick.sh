@@ -81,7 +81,7 @@ scripts() { # one per line, with arguments
     structure) printf '%s\n' apply_fixes.py catalog.py structure_corpus.py ;;
     serve_workers) printf '%s\n' doc_conformance.py "serve_workers.py --quick" ;;
     web) printf '%s\n' doc_conformance.py "web_fuzz.py --quick" ;;
-    text) printf '%s\n' doc_conformance.py catalog.py ref_examples.py strings.py ;; # spec 042
+    text) printf '%s\n' doc_conformance.py catalog.py ref_examples.py strings.py "std_gaps.py --quick" text_width.py "../tools/unicode_width.py --check" ;; # spec 042, 088
     effects) printf '%s\n' fmt_corpus.py catalog.py effect_sets_records.py apply_fixes.py "scope_paths.py --count 300 --seed 1" "scope_fuzz.py --iterations 300 --seed 1" "scope_calls.py --iterations 300 --seed 1" anchored_scopes.py ;; # spec 050, 062, 086
     const) printf '%s\n' apply_fixes.py catalog.py fmt_corpus.py ref_examples.py const_equiv.py ;; # spec 031
     typed_errors) printf '%s\n' catalog.py apply_fixes.py ref_examples.py doc_conformance.py ;; # spec 032
@@ -179,7 +179,7 @@ area_of() {
     src/bytes.c|std/bytes.vo|tests/bytes/*|tests/bytes_*.py|tests/process_helpers/allbytes|tests/gzip_check.py) echo bytes ;;
     src/inflate.c) echo packages bytes ;; # spec 085: vo package's reader is also std.bytes' from_gzip
     std/json.vo) echo json ;;
-    std/text.vo|src/text.c) echo text ;;
+    std/text.vo|src/text.c|src/text_width.c|src/text_width_table.c|tools/unicode_width.py|tests/text_width.py|tests/std_gaps.py) echo text ;;
     std/time.vo|src/tz.c|tests/zones.py|third_party/tzdata/*|tools/vendor_tzdata.sh) echo zones ;; # spec 048
     tests/sleep_check.py) echo time ;;
     src/spec.c|tests/spec_identity.py|tests/spec_speed.py) echo spec ;; # spec 064

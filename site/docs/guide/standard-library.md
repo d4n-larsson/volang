@@ -427,7 +427,9 @@ true
 Text helpers beyond the builtins: `starts_with`, `ends_with`, `contains`, `replace`, `repeat`,
 `pad_left` and `pad_right`, `align_left` and `align_right` for columns, `lines` and `words` for
 splitting input. Widths count characters, not bytes, so a column of names with accents still lines up.
-The `format` builtin pads the same way in one call: `format("{:<18}{:>6}", page, visits)`.
+The `format` builtin pads the same way in one call: `format("{:<18}{:>6}", page, visits)`. For a
+terminal, `display_width` counts columns instead: 2 for CJK characters and emoji, 0 for combining
+marks. `trim_start` and `trim_end` trim one end, `rfind` finds the last match.
 
 ```vo
 import std.text;
@@ -497,7 +499,9 @@ Details: [std.random](../std/random.md).
 
 HTTP and HTTPS. `get` and `post` send a request and return a `Response` with the status, the
 headers in order and the body; `response_header` reads a header without regard to case (`none` when it is missing). They need `net`, scoped
-to the hosts the program may reach.
+to the hosts the program may reach. To build a URL, put text into a query value with
+`percent_encode` and into a path segment with `percent_encode_path` (which keeps `:` and `@`);
+`percent_decode` reverses both, and `parse_url` splits a URL into `tls`, `host`, `port` and `target`.
 
 ```vo
 import std.http;
@@ -732,7 +736,8 @@ not UTF-8 at byte 4
 `sha256` and `hmac_sha256` hash `bytes` to 32 bytes, `same_bytes` compares two values without showing
 where they differ, `random_bytes` draws secrets from the operating system, and `hash_password` with
 `verify_password` store passwords. Text goes in through `std.bytes.from_text`, results come out through
-`to_hex` or `to_base64`.
+`to_hex`, `to_base64` or `to_base64url` (JWTs, URL-safe ids). `uuid4()` makes a random UUID (`entropy`,
+as `random_bytes`).
 
 A webhook is checked by computing the signature again and comparing in constant time:
 

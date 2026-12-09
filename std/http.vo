@@ -4,6 +4,7 @@
 # ponytail: one request per connection (Connection: close), redirects returned, not followed; a
 # server answers one request at a time.
 
+import std.bytes;
 import std.option;
 import std.tcp;
 
@@ -27,15 +28,24 @@ export record Response {
     body: str;
 }
 
-record Url {
+# The parts of an http:// or https:// URL, as parse_url reads them.
+#     new Url { tls: true, host: "example.com", port: 443, target: "/" }.port is 443
+export record Url {
+    # Whether the scheme is https.
     tls: bool;
+    # The host, in lower case.
     host: str;
+    # The port: the URL's, else 80 for http and 443 for https.
     port: int;
+    # The path and query (starting "/", "/" when empty), without the fragment.
     target: str;
 }
 
+# The parts of an http:// or https:// URL (spec 088), as the clients here read URLs for their requests: err("not an http:// or https:// URL: ..."), "bad port in ...", "bad host in ..." (empty, with a user part, or port outside 1..65535), "IPv6 addresses are not supported: ...", or a space, a control character or non-ASCII.
+#     parse_url("https://Example.com/a?b#c") == ok(new Url { tls: true, host: "example.com", port: 443, target: "/a?b" }) is true
+#     parse_url("ftp://x") == err("not an http:// or https:// URL: ftp://x") is true
 @allow("W0702", "one module per import path: std.http is one file")
-fn parse_url(url: str) -> result[Url] {
+export fn parse_url(url: str) -> result[Url] {
     for i in 0..len(url) {
         let b = byte_at(url, i);
         if b <= 32 or b >= 127 {
@@ -60,6 +70,10 @@ fn parse_url(url: str) -> result[Url] {
         }
     }
     let authority = slice(rest, 0, cut);
+    # an IPv6 literal, "[...]"
+    if len(authority) > 0 and byte_at(authority, 0) == 91 {
+        return err("IPv6 addresses are not supported: " + url);
+    }
     var target = slice(rest, cut, len(rest));
     let hash = find(target, "#");
     if hash >= 0 {
@@ -1059,4 +1073,72 @@ export fn send_stream[E: effects](
 #     tls("8443", "no-such-cert.pem", "no-such-key.pem") == err("cannot read no-such-cert.pem") is true
 export fn tls(address: str, certificate_file: str, key_file: str) -> result[str] uses file.read {
     return __tls_load(address, certificate_file, key_file);
+}
+
+# s percent-encoded for a URL's query value (spec 088): every UTF-8 byte but the letters, the digits and -._~ becomes %XX (upper-case hex), so the text can stand between = and & or anywhere in a URL.
+#     percent_encode("a b&c/d") is "a%20b%26c%2Fd"
+#     percent_encode("é") is "%C3%A9"
+export fn percent_encode(s: str) -> str {
+    return encoded(s, "");
+}
+
+# s percent-encoded as one segment of a URL's path: as percent_encode, but : and @ are kept (RFC 3986 allows them in a segment) and / is encoded.
+#     percent_encode_path("19:a_b@unq.gbl.spaces") is "19:a_b@unq.gbl.spaces"
+#     percent_encode_path("a/b;c") is "a%2Fb%3Bc"
+export fn percent_encode_path(s: str) -> str {
+    return encoded(s, ":@");
+}
+
+fn encoded(s: str, also: str) -> str {
+    let hex = "0123456789ABCDEF";
+    let out = new list[str];
+    for b in bytes.to_ints(bytes.from_text(s)) {
+        let c = chr(b);
+        if b < 128 and ((b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or c == "-" or c == "." or c == "_" or c == "~" or find(also, c) >= 0) {
+            push(out, c);
+        } else {
+            push(out, "%" + slice(hex, b / 16, b / 16 + 1) + slice(hex, b % 16, b % 16 + 1));
+        }
+    }
+    return join(out, "");
+}
+
+# s with each %XX (either case) replaced by its byte; + stays + (forms' + for a space is std.web's). err("invalid percent-encoding: S; bad escape at position N") for a % without two hex digits, err("invalid percent-encoding: S; not UTF-8") when the bytes are not text.
+#     percent_decode("a%20b+c") == ok("a b+c") is true
+#     percent_decode("50%") == err("invalid percent-encoding: 50%; bad escape at position 2") is true
+export fn percent_decode(s: str) -> result[str] {
+    if find(s, "%") < 0 {
+        return ok(s);
+    }
+    var out = bytes.from_text("");
+    var start = 0;
+    var i = 0;
+    while i < len(s) {
+        if byte_at(s, i) == 37 {
+            if i + 3 > len(s) {
+                return err("invalid percent-encoding: " + s + "; bad escape at position " + str(i));
+            }
+            match bytes.from_hex(slice(s, i + 1, i + 3)) {
+                case ok(b) {
+                    set out = out + bytes.from_text(slice(s, start, i)) + b;
+                }
+                case err(_) {
+                    return err("invalid percent-encoding: " + s + "; bad escape at position " + str(i));
+                }
+            }
+            set i = i + 3;
+            set start = i;
+        } else {
+            set i = i + 1;
+        }
+    }
+    set out = out + bytes.from_text(slice(s, start, len(s)));
+    match bytes.to_text(out) {
+        case ok(t) {
+            return ok(t);
+        }
+        case err(_) {
+            return err("invalid percent-encoding: " + s + "; not UTF-8");
+        }
+    }
 }
