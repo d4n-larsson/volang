@@ -628,6 +628,9 @@ static long from_record(Map *obj, Type *t, long depth, int *ok)
         for (long k = 0; k < n && f < 0; k++)
             if (str_eq(by_name ? member_name(t, k) : json_key(t, k), key)) f = k;
         if (f < 0 && (jd_mode & 32)) continue; /* from_json_lenient: skipped, its value not read */
+        if (f >= 0 && (jd_mode & 32) && (uint32_t)((Variant *)obj->entries[i].val.i)->tag == J_NULL &&
+            annot(member_at(t->decl.n->b.v, f), "default"))
+            continue; /* spec 094: in a lenient read, null for a field with @default is absent: the default */
         path_key(key);
         if (f < 0) {
             prob(0, "unknown_field", "unknown field", 0, 0, 0, 0);

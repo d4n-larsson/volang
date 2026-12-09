@@ -1,0 +1,69 @@
+# Spec 094: in a lenient read, null for a field with @default is the default, as an absent key is;
+# strict reads, fields without a default and list elements read null as before.
+import std.json;
+import std.option;
+
+record Item {
+    id: int;
+    @default("")
+    url: str;
+    @default("")
+    author: str;
+    @default([])
+    kids: list[int];
+    title: option.Option[str];
+}
+
+record Page {
+    items: list[Item];
+}
+
+fn show(r: result[Item]) -> str {
+    match r {
+        case ok(i) {
+            return "ok url=" + i.url + " author=" + i.author + " kids=" + str(len(i.kids)) + " title=" + option.or_else(i.title, "-");
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn read(text: str) -> json.Json {
+    match json.parse_json(text) {
+        case ok(j) {
+            return j;
+        }
+        case err(e) {
+            return json.Json.text(e);
+        }
+    }
+}
+
+fn main() uses console {
+    for text in [`{"id": 1, "url": null, "author": null, "kids": null, "title": null}`,
+                 `{"id": 2}`,
+                 `{"id": 3, "url": "x", "author": "a", "kids": [4], "title": "t"}`,
+                 `{"id": null, "url": null}`] {
+        print("lenient " + show(json.from_json_lenient(read(text))));
+        print("strict  " + show(json.from_json(read(text))));
+    }
+    let page: result[Page] = json.from_json_lenient(read(`{"items": [{"id": 5, "url": null, "more": 1}]}`));
+    match page {
+        case ok(p) {
+            print("nested url=[" + p.items[0].url + "]");
+        }
+        case err(e) {
+            print("nested err " + e);
+        }
+    }
+    let bad: result[Page] = json.from_json_lenient(read(`{"items": [null]}`));
+    match bad {
+        case ok(_) {
+            print("element ok");
+        }
+        case err(e) {
+            print("element err " + e);
+        }
+    }
+}

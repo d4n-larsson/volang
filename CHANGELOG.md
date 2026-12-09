@@ -48,6 +48,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   names it (spec 091).
 - R0009's message says when its limit was the default (no `--timeout` given) and how a program meant to
   run longer is run: `--timeout 0` or `vo build` (for a test: `vo test --timeout SEC`) (spec 093).
+- `json.from_json_lenient` reads `null` for a field with `@default(v)` as `v`, as it reads an absent key;
+  `from_json` and std.web inputs still refuse it (spec 094).
 
 ## 0.18.0
 

@@ -58,3 +58,6 @@ No new problem codes.
 | `@json("")` | `` `@json` needs a key that is not empty. `` |
 | `@json("b")` where another field's JSON key is `b` | `` Field `$1` already uses the JSON key "b". `` |
 | `@jsn("x")` | the unknown-annotation message, now listing `@json`; fix: `json` |
+
+**Spec 094**: in `from_json_lenient`, `null` for a field with `@default(v)` gives `v`, as an absent key
+does; `from_json` and std.web inputs still refuse it.

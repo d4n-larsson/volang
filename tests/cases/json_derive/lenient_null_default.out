@@ -1,0 +1,10 @@
+lenient ok url= author= kids=0 title=-
+strict  err url: expected string, got null; author: expected string, got null; kids: expected array, got null
+lenient ok url= author= kids=0 title=-
+strict  ok url= author= kids=0 title=-
+lenient ok url=x author=a kids=1 title=t
+strict  ok url=x author=a kids=1 title=t
+lenient err id: expected integer, got null
+strict  err id: expected integer, got null; url: expected string, got null
+nested url=[]
+element err items[0]: expected object, got null

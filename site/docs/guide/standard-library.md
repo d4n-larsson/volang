@@ -135,7 +135,8 @@ neither. Details: [std.json](../std/json.md).
 
 To read another service's answer into records, declare the fields the program uses and read with
 `from_json_lenient`, which skips every key the records do not declare. `@json("key")` gives a field
-the key the service uses, and an `option.Option` field is `none` when its key is absent or `null`.
+the key the service uses, and an `option.Option` field is `none` when its key is absent or `null`. A field
+with `@default(v)` is `v` when its key is absent and, in the lenient read, when it is `null`.
 `from_json` is the strict form, for input a server checks: there an undeclared key is a problem.
 
 ```vo

@@ -288,4 +288,4 @@ veamo's `int_or_zero` accepts both forms.
 | 10 | HTTP keep-alive | Medium | already done (perf sweep 2026-11-28, spec 080); stale comment fixed, see under 10 |
 | 11 | Workers guide: following changing values | Small | done (spec 092; veamo's `take_news` takes one message per round: see there) |
 | 12 | R0009 hint about `--timeout 0` | Small | done (spec 093) |
-| 13 | `@default` also for `null` (numbers as text: probably not) | Small | open |
+| 13 | `@default` also for `null` (numbers as text: probably not) | Small | done (spec 094: lenient reads only; numbers as text declined) |
