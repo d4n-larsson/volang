@@ -1,0 +1,20 @@
+# Spec 086: the effects record names anchored scopes as written; vo.effects here was made before
+# `forget` widened its scope to the whole configuration directory, which is E0504.
+import std.fs;
+
+effects Storage = file.read("config:veamo/"), file.write("config:veamo/");
+
+fn save(text: str) -> result[void] uses Storage {
+    return write_file(try fs.config_path("veamo/session.json"), text);
+}
+
+fn forget() -> result[void] uses file.delete("config:") {
+    return fs.delete(try fs.config_path("veamo/session.json"));
+}
+
+fn main() -> result[void] uses console, Storage, file.delete("config:") {
+    try save("{}");
+    try forget();
+    print("done");
+    return ok();
+}

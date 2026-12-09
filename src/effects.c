@@ -158,6 +158,22 @@ Str *process_name(Str *s)
     return i ? str_new(p, n) : s;
 }
 
+/* Spec 086: the anchor a file scope starts with: 1 "home:", 2 "config:", else 0; *pre its length. */
+int scope_anchor(Str *s, long *pre)
+{
+    static char *const names[] = {"home:", "config:"};
+    for (int k = 0; k < 2; k++) {
+        long n = 0;
+        while (names[k][n]) n++;
+        if (s->len >= n && mem_eq(s->data, names[k], n)) {
+            if (pre) *pre = n;
+            return k + 1;
+        }
+    }
+    if (pre) *pre = 0;
+    return 0;
+}
+
 /* Normalizes the scope (directories for file effects) and adds it. 0 when the scope is invalid:
  * empty, absolute, or with a ".." component (E0506). */
 int es_add_scope(EffSet *set, long bit, Str *str)
@@ -178,13 +194,16 @@ int es_add_scope(EffSet *set, long bit, Str *str)
         }
     }
     if (bit & (EF_FREAD | EF_FWRITE | EF_FDELETE)) { /* env, net: kept verbatim */
-        if (str->data[0] == '/') { /* absolute */
+        long pre = 0;
+        int anchor = scope_anchor(str, &pre); /* spec 086: "home:" or "config:", then the rest */
+        if ((pre < n && str->data[pre] == '/') || (str->data[0] == '~' && (n == 1 || str->data[1] == '/'))) { /* absolute (after an anchor too), or `~/`: home: (spec 086) */
             GC_UNROOT(2);
             return 0;
         }
         SB *sb = sb_new();
         GC_ROOT(&sb);
-        for (long i = 0; i < n;) {
+        sb_bytes(sb, str->data, pre);
+        for (long i = pre; i < n;) {
             long j = i; /* the end of the component */
             while (j < n && str->data[j] != '/') j++;
             long len = j - i;
@@ -202,6 +221,10 @@ int es_add_scope(EffSet *set, long bit, Str *str)
         }
         str = sb_finish(sb);
         GC_UNROOT(1);
+        if (anchor == 1 && str->len == pre) { /* "home:": the whole home directory (E0506) */
+            GC_UNROOT(2);
+            return 0;
+        }
     }
     es_put_pair(set, bit, str);
     GC_UNROOT(2);
@@ -233,6 +256,7 @@ int es_pair_covered(EffSet *set, long bit, Str *str)
         if (p->bit != bit) continue;
         if (bit & (EF_FREAD | EF_FWRITE | EF_FDELETE)) { /* prefix test */
             if ((unsigned long)str->len < (unsigned long)p->str->len) continue;
+            if (!scope_anchor(p->str, 0) && scope_anchor(str, 0)) continue; /* spec 086: "./" is not an anchor's */
             if (mem_eq(p->str->data, str->data, p->str->len)) return 1;
         } else if (str_eq(p->str, str)) {
             return 1;

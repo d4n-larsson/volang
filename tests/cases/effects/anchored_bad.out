@@ -1,0 +1,24 @@
+anchored_bad.vo:4:4: warning[W0501]: `fine` declares file.read("config:", "home:notes/"), file.write("config:veamo/"), net("config"), which it never needs.
+   4 | fn fine() uses file.read("config:", "home:notes/"), file.write("config:veamo/"), net("config") {
+     |    ^^^^
+  fix: remove `uses file.read("config:", "home:notes/"), file.write("config:veamo/"), net("config") `
+anchored_bad.vo:7:33: error[E0506]: "home:" grants the whole home directory: name a directory under it, such as "home:notes/".
+   7 | fn whole_home() uses file.write("home:") {
+     |                                 ^^^^^^^
+anchored_bad.vo:10:36: error[E0506]: "home:" grants the whole home directory: name a directory under it, such as "home:notes/".
+  10 | fn whole_home_dot() uses file.read("home:./") {
+     |                                    ^^^^^^^^^
+anchored_bad.vo:13:27: error[E0506]: "~/notes/" is not a valid scope: write a relative directory without `..`, a directory under the home or configuration directory ("home:notes/", "config:app/"), or a non-empty name.
+  13 | fn tilde() uses file.read("~/notes/") {
+     |                           ^^^^^^^^^^
+  fix: replace with `home:`
+anchored_bad.vo:16:30: error[E0506]: "/home/u/x/" is not a valid scope: write a relative directory without `..`, a directory under the home or configuration directory ("home:notes/", "config:app/"), or a non-empty name.
+  16 | fn absolute() uses file.read("/home/u/x/") {
+     |                              ^^^^^^^^^^^^
+anchored_bad.vo:19:24: error[E0506]: "config:../x/" is not a valid scope: write a relative directory without `..`, a directory under the home or configuration directory ("home:notes/", "config:app/"), or a non-empty name.
+  19 | fn up() uses file.read("config:../x/") {
+     |                        ^^^^^^^^^^^^^^
+anchored_bad.vo:22:28: error[E0506]: "config:/x/" is not a valid scope: write a relative directory without `..`, a directory under the home or configuration directory ("home:notes/", "config:app/"), or a non-empty name.
+  22 | fn rooted() uses file.read("config:/x/") {
+     |                            ^^^^^^^^^^^^
+6 errors, 1 warning

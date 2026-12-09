@@ -1,0 +1,38 @@
+# Spec 086: under vo test the home and configuration anchors are the test's own directory, empty at its
+# start and removed at its end: a session written by one test is gone in the next, and the real home is
+# never touched. No test prints an absolute path (it holds the run's process id).
+import std.fs;
+
+effects Storage = file.read("config:veamo/"), file.write("config:veamo/");
+
+fn save(text: str) -> result[void] uses Storage {
+    let dir = try fs.config_path("veamo");
+    try fs.make_dir(dir);
+    return write_file(try fs.config_path("veamo/session.json"), text);
+}
+
+fn load() -> result[str] uses file.read("config:veamo/") {
+    return read_file(try fs.config_path("veamo/session.json"));
+}
+
+test "writes and reads" uses Storage {
+    expect(save("{}") == ok());
+    expect(load() == ok("{}"));
+}
+
+test "starts empty" uses file.read("config:veamo/") {
+    match fs.config_path("veamo/session.json") {
+        case ok(p) {
+            expect(fs.info(p) == ok(fs.Info.missing));
+        }
+        case err(e) {
+            expect_eq(e, "");
+        }
+    }
+}
+
+test "invalid paths" {
+    expect(fs.config_path("/x") == err("invalid path: /x"));
+    expect(fs.home_path("a/../b") == err("invalid path: a/../b"));
+    expect(fs.home_path("") == err("invalid path: "));
+}

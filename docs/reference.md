@@ -307,7 +307,7 @@ test "loads fixtures" uses file.read("fixtures/") { ... }
 
 - No `uses` clause means pure: the function cannot do any of these, so the same arguments always give the same result.
 - A function must declare everything it does and everything its callees declare (E0501; its fix adds exactly the missing effects). An effect nothing needs is W0501; its fix removes it.
-- Scopes (string literals or constants) narrow an effect: directories for `file.read`/`file.write`/`file.delete` (relative to where the program starts, e.g. `"out/"`; `"./"` is that directory), variable names for `env`, hosts for `net` (`"db"`: any port; `"db:5432"`: that port), addresses for `serve` (`"8000"`: this machine only; `"0.0.0.0:8000"`: the network), programs for `process` (`"git"`: found through `PATH`; `"tools/gen"`, `"/usr/bin/git"`: that file; required, E0512; matched exactly). A scope covers the directories under it. A caller's scopes must cover its callees' scopes (E0503); a callee's effect without scopes takes its callers'; an empty or absolute scope, or one with `..`, is E0506.
+- Scopes (string literals or constants) narrow an effect: directories for `file.read`/`file.write`/`file.delete` (relative to where the program starts, e.g. `"out/"`; `"./"` is that directory; or in the user's home or configuration directory: `"home:notes/"`, `"config:app/"`, paths from `std.fs.home_path(p)`, `config_path(p)`), variable names for `env`, hosts for `net` (`"db"`: any port; `"db:5432"`: that port), addresses for `serve` (`"8000"`: this machine only; `"0.0.0.0:8000"`: the network), programs for `process` (`"git"`: found through `PATH`; `"tools/gen"`, `"/usr/bin/git"`: that file; required, E0512; matched exactly). A scope covers the directories under it. A caller's scopes must cover its callees' scopes (E0503); a callee's effect without scopes takes its callers'; an empty or absolute scope, or one with `..`, is E0506.
 - Canonical order (`vo fmt`): console, input, file.read, file.write, file.delete, net, clock, random, env, serve, process, entropy, log; scopes sorted; then effect parameters and sets, alphabetically.
 - An effect set names effects a program repeats: `effects Storage = file.read("data/"), file.write("data/");` (an item, `export` like others). `uses console, Storage` means the union; a set may include sets (a cycle is E0513), and an unused private set is W0505. In a type's effect argument (`Db[uses Storage]`) its scopes are dropped. Records and reports show the effects it stands for.
 - `main`'s clause is the grant of `vo run`, a test's clause the grant of that test. Paths and names are also checked at run time, after resolving `..`, absolute paths and symbolic links, against every scoped declaration on the call path: one outside is R0010 (exit 70). A literal target outside the scopes is E0503 at check time.
@@ -351,7 +351,7 @@ report.vo:save_report uses file.write("out/reports/")
 util.vo:clamp pure
 ```
 
-`vo check` compares the program with it. A function or test that gained an effect or a wider scope is E0504, noting the calls that brought it in. Fewer effects are W0502, a rename with unchanged effects is W0503, and a multi-file program without a record is W0504. Only `vo effects --update` changes the record, printing exactly the changes it writes, so a reviewer approves "save_report gains file.write" instead of reading every line. `vo effects FILE` prints the capabilities of `main` and of each test.
+`vo check` compares the program with it. A function or test that gained an effect or a wider scope is E0504, noting the calls that brought it in. Fewer effects are W0502, a rename with unchanged effects is W0503, and a multi-file program without a record is W0504. Only `vo effects --update` changes the record, printing exactly the changes it writes, so a reviewer approves "save_report gains file.write". `vo effects FILE` prints the capabilities of `main` and of each test.
 
 ## Statements
 
@@ -1248,7 +1248,7 @@ fn pad_left(s: str, width: int, fill: str) -> str
 
 ## Querying and editing programs
 
-Ask the toolchain instead of searching text: answers follow the checker, so strings, comments (not examples) and other same-named things never match. Every command takes the entry file first; only files it imports are searched or changed.
+Answers follow the checker: strings, comments (not examples) and other same-named things never match. Every command takes the entry file first; only files it imports are searched or changed.
 
 ```text
 vo query callers ENTRY NAME              call sites, and uses as a value, of a function or builtin

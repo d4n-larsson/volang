@@ -129,6 +129,14 @@ void fx_declare(Node *item)
     fx->declared = fx_build_set(fx->uses, fx);
 }
 
+/* Spec 086: whether a "home:" scope names nothing under it ("home:", "home:./", "home:."). */
+static int is_whole_home(Str *s)
+{
+    for (long i = 5; i < s->len; i++) /* every component empty or "." */
+        if (s->data[i] == '.' ? i + 1 < s->len && s->data[i + 1] != '/' : s->data[i] != '/') return 0;
+    return 1;
+}
+
 /* The set a `uses` clause (or 0) declares: E0506 for invalid scopes, E0509 for unknown names
  * (and FX_BAD on fx, when given, so its effect reports are skipped). */
 EffSet *fx_build_set(Node *uses, Fx *fx)
@@ -189,10 +197,17 @@ EffSet *fx_build_set(Node *uses, Fx *fx)
                 ck_err1("E0506", sc, "\"$1\" is not a valid program: write a name, or a path without `..`.", sc->a.s);
             else if (bit == EF_NET && sc->a.s->len)
                 ck_err1("E0506", sc, "\"$1\" is not a valid host: write \"HOST\" or \"HOST:PORT\" with a port from 1 to 65535.", sc->a.s);
-            else
-                ck_err1("E0506", sc,
-                        "\"$1\" is not a valid scope: write a relative directory without `..`, or a non-empty name.",
-                        sc->a.s);
+            else if (bit & (EF_FREAD | EF_FWRITE | EF_FDELETE) && scope_anchor(sc->a.s, 0) == 1 && is_whole_home(sc->a.s))
+                ck_err("E0506", sc, str_from_cstr("\"home:\" grants the whole home directory: name a directory under it, such as \"home:notes/\"."));
+            else {
+                Diag *d = ck_err1("E0506", sc,
+                                  "\"$1\" is not a valid scope: write a relative directory without `..`, a directory under the home or configuration directory (\"home:notes/\", \"config:app/\"), or a non-empty name.",
+                                  sc->a.s);
+                Str *t = sc->a.s; /* spec 086: "~/x" is "home:x" */
+                if (d && bit & (EF_FREAD | EF_FWRITE | EF_FDELETE) && t->len > 2 && t->data[0] == '~' && t->data[1] == '/' &&
+                    !(sc->flags & NF_CONST))
+                    diag_add_fix(d, (int)sc->file, sc->start + 1, sc->start + 3, str_from_cstr("home:"));
+            }
         }
     }
     return set;
@@ -523,7 +538,7 @@ static void fx_report_literals(Vec *items)
             int inside = !real;
             for (long k = 0; !inside && k < d->scopes->n; k++) {
                 EffScope *sc = vec_get(d->scopes, k);
-                Str *dir = sc->bit == bit ? rt_resolve(sc->str) : 0;
+                Str *dir = sc->bit == bit && !scope_anchor(sc->str, 0) ? rt_resolve(sc->str) : 0; /* (spec 086: an anchor is no directory here) */
                 inside = dir && path_under(real, dir);
             }
             if (inside) continue;

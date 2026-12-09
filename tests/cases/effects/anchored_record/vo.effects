@@ -1,0 +1,4 @@
+# vo effects record: update with `vo effects --update`
+main.vo:forget uses file.delete("config:veamo/")
+main.vo:main uses console, file.read("config:veamo/"), file.write("config:veamo/"), file.delete("config:veamo/")
+main.vo:save uses file.read("config:veamo/"), file.write("config:veamo/")

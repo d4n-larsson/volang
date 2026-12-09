@@ -82,7 +82,7 @@ scripts() { # one per line, with arguments
     serve_workers) printf '%s\n' doc_conformance.py "serve_workers.py --quick" ;;
     web) printf '%s\n' doc_conformance.py "web_fuzz.py --quick" ;;
     text) printf '%s\n' doc_conformance.py catalog.py ref_examples.py strings.py ;; # spec 042
-    effects) printf '%s\n' fmt_corpus.py catalog.py effect_sets_records.py apply_fixes.py "scope_paths.py --count 300 --seed 1" "scope_fuzz.py --iterations 300 --seed 1" "scope_calls.py --iterations 300 --seed 1" ;; # spec 050, 062
+    effects) printf '%s\n' fmt_corpus.py catalog.py effect_sets_records.py apply_fixes.py "scope_paths.py --count 300 --seed 1" "scope_fuzz.py --iterations 300 --seed 1" "scope_calls.py --iterations 300 --seed 1" anchored_scopes.py ;; # spec 050, 062, 086
     const) printf '%s\n' apply_fixes.py catalog.py fmt_corpus.py ref_examples.py const_equiv.py ;; # spec 031
     typed_errors) printf '%s\n' catalog.py apply_fixes.py ref_examples.py doc_conformance.py ;; # spec 032
     map_keys) printf '%s\n' catalog.py apply_fixes.py ref_examples.py doc_conformance.py ;; # spec 033
@@ -173,7 +173,7 @@ area_of() {
     src/fs.c|src/process.c|std/fs.vo|std/process.vo|tests/stream.py) echo stream fs ;; # spec 040
     editors/*|tests/grammars.py|site/pygments_vo/pygments_vo.py) echo grammars ;; # spec 037
     src/replay.c|src/testrun.c|tests/recorded_tests.py) echo recorded ;; # spec 054
-    src/check_effects.c|src/fmt.c|tests/effect_sets_*.py) echo effects ;; # spec 030
+    src/check_effects.c|src/fmt.c|tests/effect_sets_*.py|src/effects.c|src/rt_effects.c|tests/anchored_scopes.py) echo effects ;; # spec 030, 086
     src/num.c|src/stdprim.c) echo float ;;
     src/bytes.c|std/bytes.vo|tests/bytes/*|tests/bytes_*.py|tests/process_helpers/allbytes|tests/gzip_check.py) echo bytes ;;
     src/inflate.c) echo packages bytes ;; # spec 085: vo package's reader is also std.bytes' from_gzip

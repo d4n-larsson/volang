@@ -82,7 +82,7 @@ An effect without a scope is not narrowed: `file.read` may read any file the pro
 
 | Effect | Scope | Example |
 |---|---|---|
-| `file.read`, `file.write`, `file.delete` | directories, relative to where the program starts | `file.write("out/")`; `"./"` is that directory itself |
+| `file.read`, `file.write`, `file.delete` | directories, relative to where the program starts, or under the user's home or configuration directory | `file.write("out/")`; `"./"` is that directory itself; `file.write("config:app/")` |
 | `env` | variable names | `env("HOME", "LANG")` |
 | `net` | host names | `net("api.example.com")` |
 | `serve` | addresses | `serve("8000")` (this machine only), `serve("0.0.0.0:8000")` (the network) |
@@ -112,7 +112,7 @@ fn main() -> result[void] uses console, file.read("data/") {
 
 A scope must be a non-empty relative directory or name. An absolute path, a path with `..`, or an
 empty scope is [E0506](../errors/E0506.md): a program cannot declare its way out of the directory it
-runs in.
+runs in, except into the user's own directories, by name (next section).
 
 ```vo
 fn main() uses console, file.read("/etc/") {
@@ -121,6 +121,50 @@ fn main() uses console, file.read("/etc/") {
 ```
 
 ```error E0506
+```
+
+### State in the user's home
+
+A command-line tool keeps its settings or session in the user's configuration directory, wherever it
+is started from. Its file scopes then start with an anchor instead of being relative to the start
+directory:
+
+- `"config:app/"`: `app/` in the configuration directory, `$XDG_CONFIG_HOME` when that is an absolute
+  path, else `$HOME/.config`;
+- `"home:notes/"`: `notes/` in the home directory, `$HOME`. `"home:"` alone, the whole home, is refused.
+
+`std.fs.config_path(p)` and `home_path(p)` give the absolute path of `p` there; they need no effect,
+and the program never reads `HOME` itself. Everything outside the anchored directory is refused at run
+time, as outside any scope, and the effects record shows `"config:app/"`, the same on every machine.
+
+Under `vo test` both anchors are the test's own directory, empty at its start and removed at its end,
+so a test never touches the real home. That directory's name holds the run's process id: compare
+contents, not absolute paths.
+
+```vo-test
+import std.fs;
+
+effects Storage = file.read("config:app/"), file.write("config:app/");
+
+fn save(text: str) -> result[void] uses Storage {
+    let dir = try fs.config_path("app");
+    try fs.make_dir(dir);
+    return write_file(try fs.config_path("app/session.json"), text);
+}
+
+fn load() -> result[str] uses file.read("config:app/") {
+    return read_file(try fs.config_path("app/session.json"));
+}
+
+test "keeps the session" uses Storage {
+    expect(save("{}") == ok());
+    expect(load() == ok("{}"));
+}
+```
+
+```output
+PASS keeps the session (0ms)
+1 passed, 0 failed
 ```
 
 ## Naming effects a program repeats

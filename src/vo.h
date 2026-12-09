@@ -463,7 +463,8 @@
 #define B_SQL_SCRIPT (131) /* spec 074: __sql_script(id, name, text) -> result[void]: a migration file */
 #define B_TLS_LOAD (132) /* spec 083: __tls_load(address, cert, key) -> result[str]: "tls:N:ADDRESS" (src/tls_front.c) */
 #define B_GUNZIP (133) /* spec 085: __gunzip(b, max) -> result[bytes] (src/inflate.c) */
-#define B_LAST (133) /* the last builtin id with a btab entry */
+#define B_ANCHOR (134) /* spec 086: __anchor(kind, p) -> result[str]: p under the home (1) or configuration (2) directory */
+#define B_LAST (134) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -838,7 +839,8 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_ROOM_CALL (45) /* spec 073: starts a room call's block (value: the call's text, its state included) */
 #define EVK_TERMINAL (46) /* spec 082: what std.terminal gave (name: mode, size or key) */
 #define EVK_TLS (47) /* spec 083: what tls() gave (name: "CERT KEY"; value: "ok tls:N:ADDRESS" or "err TEXT") */
-#define EVK_LAST (47)
+#define EVK_ANCHOR (48) /* spec 086: an anchor's base (name: home or config; value: "ok BASE" or "err TEXT") */
+#define EVK_LAST (48)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)
@@ -2007,6 +2009,12 @@ extern long es_bit_by_name(char *p, long n);
 extern int es_scoped(EffSet *set, long bit);
 extern void es_put_pair(EffSet *set, long bit, Str *str);
 extern int es_add_scope(EffSet *set, long bit, Str *str);
+extern int scope_anchor(Str *s, long *pre); /* spec 086 */
+extern Variant *anchor_base(int kind);        /* spec 086 (src/rt_effects.c) */
+extern void rt_test_home(Str *path);
+extern Str *rt_test_home_now(void);
+extern int rt_test_home_made(void);
+extern Variant *rt_anchor_path(long kind, Str *p);
 extern int es_pair_covered(EffSet *set, long bit, Str *str);
 extern int es_has_pair(EffSet *set, long bit, Str *str);
 extern int es_has_evar(EffSet *set, void *param);

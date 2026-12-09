@@ -9,6 +9,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - **What may stop or change a program written for 0.18.0**: an absent key for an `option.Option[T]`
   field now reads as `none`, as `null` does; it was `missing`. A JSON input (`from_json`, a std.web
   body) that leaves out an `Option` field is now accepted (spec 084).
+  A file scope starting `home:` or `config:` now names a directory in the user's home or configuration
+  directory, no longer one by that name under the start directory, and a scope starting `~/` is E0506
+  (fix: `home:`) (spec 086).
 - `@json("key")` on a record field names its JSON key, both ways: `to_json`, `json_reply` and std.web's
   answers write it, `from_json` and request bodies read it, and problems name it. Database rows,
   settings and std.web's top-level input fields keep the field's name (spec 084).
@@ -16,6 +19,11 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   depth: for reading another service's answer (spec 084).
 - std.bytes: `from_gzip(b, max_bytes)` reads gzip data (one or more members) into at most `max_bytes`
   bytes; damaged data, or more than `max_bytes`, is `err("invalid gzip: ...")` (spec 085).
+- File scopes in the user's own directories: `file.write("config:app/")` (`$XDG_CONFIG_HOME`, else
+  `$HOME/.config`) and `file.read("home:notes/")` (`$HOME`); `std.fs.config_path(p)` and `home_path(p)`
+  give their paths without an `env` effect. Confined at run time as other scopes; under `vo test` each
+  test gets its own home, removed when it ends; recordings keep the directories found, so a replay with
+  another `HOME` gives the same run (new event `anchor`) (spec 086).
 
 ## 0.18.0
 

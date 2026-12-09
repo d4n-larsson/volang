@@ -375,13 +375,143 @@ static Frame *path_next(PathIt *it)
 }
 
 /* 1 when the resolved path lies under one of e's scopes for bit (or bit is unscoped in e). */
+/* ---- spec 086: scopes anchored at the home or configuration directory ---- */
+
+static Variant *anchor_cache[3]; /* per kind (1 home, 2 config): the base, found once per run or test */
+static Str *test_home;           /* under vo test: the running test's home, or 0 */
+static int test_home_made;       /* made by this test (a directory already there is refused, not used) */
+
+/* The value of environment variable name as the process got it, or 0 (no grant: the runtime's own read). */
+static char *env_raw(char *name)
+{
+    long n = cstr_len(name);
+    for (char **env = (char **)envp; env && *env; env++)
+        if (mem_eq(*env, name, n) && (*env)[n] == '=') return *env + n + 1;
+    return 0;
+}
+
+/* s without trailing slashes ("" for the root). */
+static Str *no_trailing(char *s)
+{
+    long n = cstr_len(s);
+    while (n > 0 && s[n - 1] == '/') n--;
+    return str_new(s, n);
+}
+
+static Variant *anchor_find(int kind)
+{
+    if (test_home) { /* made on first use, private; the configuration directory below it */
+        if (!test_home_made && vo_syscall3(SYS_mkdirat, AT_FDCWD, (long)test_home->data, 0700) < 0)
+            return make_result(1, (long)msg("unavailable: the test's home $1 cannot be made", test_home, 0, 0));
+        test_home_made = 1;
+        if (kind == 1) return make_result(0, (long)test_home);
+        Str *c = msg("$1/.config", test_home, 0, 0);
+        GC_ROOT(&c);
+        vo_syscall3(SYS_mkdirat, AT_FDCWD, (long)c->data, 0700);
+        GC_UNROOT(1);
+        return make_result(0, (long)c);
+    }
+    char *home = env_raw("HOME");
+    if (!home || !*home) return make_result(1, (long)str_from_cstr("unavailable: HOME is not set"));
+    if (home[0] != '/') return make_result(1, (long)str_from_cstr("unavailable: HOME is not an absolute path"));
+    char *xdg = kind == 2 ? env_raw("XDG_CONFIG_HOME") : 0;
+    if (xdg && xdg[0] == '/') return make_result(0, (long)no_trailing(xdg)); /* (relative or empty: ignored) */
+    Str *h = no_trailing(home);
+    if (kind == 1) return make_result(0, (long)h);
+    GC_ROOT(&h);
+    Str *c = msg("$1/.config", h, 0, 0);
+    GC_UNROOT(1);
+    return make_result(0, (long)c);
+}
+
+/* ok(the anchor's base, absolute, without a trailing "/") or err("unavailable: ..."): the one place a
+ * base is found. Recorded the first time in a run (event "anchor", "ok BASE" or "err TEXT") and taken
+ * from the recording in a replay, so paths and grants agree with the recorded run. */
+Variant *anchor_base(int kind)
+{
+    if (anchor_cache[kind]) return anchor_cache[kind];
+    Str *name = str_from_cstr(kind == 1 ? "home" : "config");
+    GC_ROOT(&name);
+    Variant *r = 0;
+    GC_ROOT(&r);
+    if (rcd_mode == 2) {
+        Str *v = rp_take(EVK_ANCHOR, name)->value.s;
+        int ok = v && v->len >= 3 && mem_eq(v->data, "ok ", 3);
+        r = make_result(!ok, (long)(ok ? str_new(v->data + 3, v->len - 3) : v && v->len >= 4 ? str_new(v->data + 4, v->len - 4) : str_from_cstr("")));
+    } else {
+        r = anchor_find(kind);
+        if (rcd_mode == 1) {
+            Str *v = msg(r->tag == 0 ? "ok $1" : "err $1", r->pay.s, 0, 0);
+            rcd_event(EVK_ANCHOR, name, -1, v, 0);
+        }
+    }
+    anchor_cache[kind] = r;
+    GC_UNROOT(2);
+    return r;
+}
+
+Str *rt_test_home_now(void)
+{
+    return test_home;
+}
+
+int rt_test_home_made(void)
+{
+    return test_home_made;
+}
+
+/* Under vo test: the running test's home (0 after it); the bases are found again. */
+void rt_test_home(Str *path)
+{
+    test_home = path;
+    test_home_made = 0;
+    anchor_cache[1] = anchor_cache[2] = 0;
+}
+
+/* `__anchor(kind, p)`: ok(the base joined with p) or err; p relative, not empty, without `..`. */
+Variant *rt_anchor_path(long kind, Str *p)
+{
+    int bad = !p->len || p->data[0] == '/';
+    for (long i = 0; i < p->len && !bad; i++) {
+        int start = i == 0 || p->data[i - 1] == '/';
+        bad = start && p->data[i] == '.' && i + 1 < p->len && p->data[i + 1] == '.' && (i + 2 == p->len || p->data[i + 2] == '/');
+        bad |= !p->data[i];
+    }
+    if (bad) return make_result(1, (long)msg("invalid path: $1", p, 0, 0));
+    GC_ROOT(&p);
+    Variant *b = anchor_base(kind == 2 ? 2 : 1);
+    Variant *r = b->tag ? b : make_result(0, (long)msg("$1/$2", b->pay.s, p, 0));
+    GC_UNROOT(1);
+    return r;
+}
+
+/* A scope's directory, resolved: from the start directory, or (spec 086) from its anchor's base; 0
+ * when it cannot be resolved (an anchor without a base: nothing is under it). */
+static Str *scope_dir(Str *scope)
+{
+    long pre = 0;
+    int kind = scope_anchor(scope, &pre);
+    if (!kind) return rt_resolve(scope);
+    GC_ROOT(&scope);
+    Variant *b = anchor_base(kind);
+    Str *r = 0;
+    if (!b->tag) {
+        Str *rest = str_new(scope->data + pre, scope->len - pre);
+        GC_ROOT(&rest);
+        r = rt_resolve(msg("$1/$2", b->pay.s, rest, 0));
+        GC_UNROOT(1);
+    }
+    GC_UNROOT(1);
+    return r;
+}
+
 static int grant_has_path(EffSet *e, long bit, Str *resolved)
 {
     if (!e || !es_scoped(e, bit)) return 1;
     for (long i = 0; resolved && i < e->scopes->n; i++) {
         EffScope *sc = vec_get(e->scopes, i);
         if (sc->bit != bit) continue;
-        Str *dir = rt_resolve(sc->str);
+        Str *dir = scope_dir(sc->str);
         if (dir && path_under(resolved, dir)) return 1;
     }
     return 0;
@@ -768,7 +898,7 @@ static long open_parent(long bit, Str *path, Str **name, int strict, int scoped)
         for (long i = 0; i < it.set->scopes->n; i++) {
             EffScope *sc = vec_get(it.set->scopes, i);
             if (sc->bit != bit) continue;
-            Str *d = rt_resolve(sc->str);
+            Str *d = scope_dir(sc->str); /* spec 086: an anchored scope from its base */
             if (!d || !path_under(resolved, d)) continue;
             held = 1;
             if (d->len > deepest) deepest = d->len;
@@ -783,7 +913,9 @@ static long open_parent(long bit, Str *path, Str **name, int strict, int scoped)
         GC_UNROOT(4);
         rt_denied(bit, path);
     }
-    long fd = vo_syscall4(SYS_openat, base, (long)(scope->len ? scope->data : "."), O_PATH | O_DIRECTORY | O_CLOEXEC, 0);
+    long fd = scope_anchor(scope, 0) /* spec 086: an anchored scope by its resolved absolute directory */
+                  ? vo_syscall4(SYS_openat, AT_FDCWD, (long)(dir->len ? dir->data : "/"), O_PATH | O_DIRECTORY | O_CLOEXEC, 0)
+                  : vo_syscall4(SYS_openat, base, (long)(scope->len ? scope->data : "."), O_PATH | O_DIRECTORY | O_CLOEXEC, 0);
     /* the resolved path below the scope (no links, no ".."), one component at a time without following
        links: a component swapped for a link after the check fails the open instead of escaping (H4) */
     char *rel = resolved->data + dir->len, *end = resolved->data + resolved->len;

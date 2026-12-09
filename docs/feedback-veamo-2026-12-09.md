@@ -220,7 +220,7 @@ where it happens.
 |---|---|---|---|
 | 1 | JSON keys and unknown fields | Medium | done (spec 084) |
 | 2 | gzip / inflate in std | Small | done (spec 085; gzip only) |
-| 3 | File scopes anchored outside the start directory | Medium | open |
+| 3 | File scopes anchored outside the start directory | Medium | done (spec 086) |
 | 4 | Detached processes, desktop open | Medium | open |
 | 5 | Export percent-encoding, base64url, URL parsing; add uuid4, display width, trim_start/end, rfind | Small | open |
 | 6 | Record update syntax | Medium | open |

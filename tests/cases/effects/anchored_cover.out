@@ -1,0 +1,20 @@
+anchored_cover.vo:3:4: warning[W0501]: `store` declares file.write("config:veamo/x/"), which it never needs.
+   3 | fn store() uses file.write("config:veamo/x/") {
+     |    ^^^^^
+  fix: remove `uses file.write("config:veamo/x/") `
+anchored_cover.vo:10:4: error[E0503]: `start_dir` declares too narrow a scope: it needs file.write("config:veamo/x/").
+  10 | fn start_dir() uses file.write("./") {
+     |    ^^^^^^^^^
+  fix: replace with `uses file.write("./", "config:veamo/x/") `
+  note: anchored_cover.vo:3:12: `store` declares file.write("config:veamo/x/") here.
+anchored_cover.vo:14:4: error[E0503]: `home_config` declares too narrow a scope: it needs file.write("config:veamo/x/").
+  14 | fn home_config() uses file.write("home:.config/") {
+     |    ^^^^^^^^^^^
+  fix: replace with `uses file.write("config:veamo/x/", "home:.config/") `
+  note: anchored_cover.vo:3:12: `store` declares file.write("config:veamo/x/") here.
+anchored_cover.vo:18:4: error[E0503]: `sibling` declares too narrow a scope: it needs file.write("config:veamo/x/").
+  18 | fn sibling() uses file.write("config:veamo2/") {
+     |    ^^^^^^^
+  fix: replace with `uses file.write("config:veamo/x/", "config:veamo2/") `
+  note: anchored_cover.vo:3:12: `store` declares file.write("config:veamo/x/") here.
+3 errors, 1 warning

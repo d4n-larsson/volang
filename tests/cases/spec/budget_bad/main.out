@@ -1,7 +1,7 @@
 vo.spec:2:10: error[E0509]: `network` is not an effect: use console, input, file.read, file.write, file.delete, net, clock, random, env, serve, process, entropy or log.
    2 |     uses network("a.example.com")
      |          ^^^^^^^^^^^^^^^^^^^^^^^^
-vo.spec:4:20: error[E0506]: "../up/" is not a valid scope: write a relative directory without `..`, or a non-empty name.
+vo.spec:4:20: error[E0506]: "../up/" is not a valid scope: write a relative directory without `..`, a directory under the home or configuration directory ("home:notes/", "config:app/"), or a non-empty name.
    4 |     uses file.read("../up/")
      |                    ^^^^^^^^
 vo.spec:6:14: error[E0201]: `missing_host` is not defined.

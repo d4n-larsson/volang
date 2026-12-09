@@ -1,0 +1,4 @@
+PASS writes and reads (0ms)
+PASS starts empty (0ms)
+PASS invalid paths (0ms)
+3 passed, 0 failed

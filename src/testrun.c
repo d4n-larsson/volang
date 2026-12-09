@@ -635,6 +635,67 @@ void report_test(Node *test, int status, long ms)
     GC_UNROOT(1);
 }
 
+/* ---- spec 086: each test's own home, made on first use (src/rt_effects.c) and removed at its end ---- */
+
+#define RM_DEPTH 256
+#define AT_REMOVEDIR_ 0x200
+
+/* Empties the directory fd (closed here): files and links unlinked, never followed; directories
+ * emptied the same way and removed. ponytail: deeper than RM_DEPTH is left in place and reported;
+ * a test making that many levels is not expected. */
+static void rm_contents(long fd, int depth)
+{
+    char dents[1024];
+    long n;
+    while ((n = sys_getdents64((int)fd, dents, sizeof dents)) > 0) {
+        for (long off = 0; off < n;) {
+            char *d = dents + off;
+            off += *(uint16_t *)(d + 16); /* d_reclen */
+            char *nm = d + 19;
+            if (nm[0] == '.' && (!nm[1] || (nm[1] == '.' && !nm[2]))) continue;
+            if (vo_syscall3(SYS_unlinkat, fd, (long)nm, 0) >= 0) continue; /* a file or a link */
+            if (depth >= RM_DEPTH) {
+                out_cstr(2, "vo test: a test's home is nested too deeply to remove all of it\n");
+                continue;
+            }
+            long sub = vo_syscall4(SYS_openat, fd, (long)nm, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC, 0);
+            if (sub < 0) continue;
+            rm_contents(sub, depth + 1);
+            vo_syscall3(SYS_unlinkat, fd, (long)nm, AT_REMOVEDIR_);
+        }
+    }
+    sys_close((int)fd);
+}
+
+static long test_homes; /* tests run so far in this process: the N of vo-test-PID-N */
+
+/* The running test's home: $TMPDIR (when absolute) or /tmp, then vo-test-PID-N (not made yet). */
+static Str *test_home_path(void)
+{
+    char *tmp = 0;
+    for (char **env = (char **)envp; env && *env; env++)
+        if (mem_eq(*env, "TMPDIR=", 7)) tmp = *env + 7;
+    SB *sb = sb_new();
+    GC_ROOT(&sb);
+    sb_cstr(sb, tmp && tmp[0] == '/' ? tmp : "/tmp");
+    sb_cstr(sb, "/vo-test-");
+    sb_str(sb, int_to_str(sys_getpid()));
+    sb_byte(sb, '-');
+    sb_str(sb, int_to_str(++test_homes));
+    Str *s = sb_finish(sb);
+    GC_UNROOT(1);
+    return s;
+}
+
+static void test_home_remove(Str *path)
+{
+    if (!path || !rt_test_home_made()) return; /* never made (or not by this test: left alone) */
+    long fd = vo_syscall4(SYS_openat, AT_FDCWD, (long)path->data, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC, 0);
+    if (fd < 0) return;
+    rm_contents(fd, 0);
+    vo_syscall3(SYS_unlinkat, AT_FDCWD, (long)path->data, AT_REMOVEDIR_);
+}
+
 /* Runs one test or property (items[index] of its file) with its own heap, recovery point and deadline;
  * its status (ST_*). The report reads the tf_* and rt_err_* globals it leaves. */
 long run_one_test(Node *test_in, long index_in)
@@ -644,6 +705,7 @@ long run_one_test(Node *test_in, long index_in)
     volatile long i = index_in;
     {
         gc_start(); /* every test starts with an empty heap (spec 003 FR-009) */
+        rt_test_home(test_home_path()); /* spec 086: its own home, on the new heap */
         cap_len = cap_dropped = 0; /* spec 018: its output is kept for its report */
         cap_on = 1;
         tf_node = 0;
@@ -676,6 +738,8 @@ long run_one_test(Node *test_in, long index_in)
             sql_close_since(sql_mark); /* closed however it ended: the next test's heap starts empty */
         }
         proc_sweep(); /* spec 040: a child a failed test was following */
+        test_home_remove(rt_test_home_now()); /* spec 086: its home, whatever it left there */
+        rt_test_home(0);
         tcp_sweep(); /* spec 063: and the connections it left open */
         workers_end(0); /* spec 047: no worker outlives its test */
         gc_mark_on_raise = 0;

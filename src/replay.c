@@ -45,7 +45,8 @@ static const char *const ev_names[] = {0,         "read_line", "read_all",    "r
                                        "serve_stopping", "teardown", "teardown_end", /* spec 072 */
                                        "room_call", /* spec 073 */
                                        "terminal", /* spec 082 */
-                                       "tls"}; /* spec 083 */
+                                       "tls", /* spec 083 */
+                                       "anchor"}; /* spec 086 */
 static const char *const ev_results[] = {"ok", "err", "denied"};
 static Str *run_desc(Str *program, Str *joined, Str *dir);
 static Str *rt_id;     /* spec 054: the replayed test's FILE::NAME (0 outside tests) */
@@ -103,7 +104,8 @@ static const char *const d_table[] = {0,
                                       "finishes a teardown",
                                       "calls a room",
                                       "uses the terminal (`$1`)",
-                                      "loads the TLS pair `$1`"};
+                                      "loads the TLS pair `$1`",
+                                      "finds the $1 directory"}; /* spec 086 */
 static const char *const n_table[] = {0,
                                       "a line of stdin",
                                       "the rest of stdin",
@@ -151,7 +153,8 @@ static const char *const n_table[] = {0,
                                       "the end of a teardown",
                                       "a room call",
                                       "the terminal's answer to `$1`",
-                                      "a TLS pair `$1`"};
+                                      "a TLS pair `$1`",
+                                      "the $1 directory"}; /* spec 086 */
 /* spec 082: every kind has its words (kinds 42 to 45 had none, and a mismatch on one read past the end) */
 _Static_assert(sizeof d_table / sizeof *d_table == EVK_LAST + 1, "d_table covers every event kind");
 _Static_assert(sizeof n_table / sizeof *n_table == EVK_LAST + 1, "n_table covers every event kind");
@@ -1362,7 +1365,7 @@ void rp_check_event(Event *e)
         return;
     }
     if (rf_isint) rp_bad(); /* everything else: no integer value */
-    if (e->kind == EVK_WORKER || e->kind == EVK_TERMINAL || e->kind == EVK_TLS) { /* spec 047, 082, 083: the operation, and its answer */
+    if (e->kind == EVK_WORKER || e->kind == EVK_TERMINAL || e->kind == EVK_TLS || e->kind == EVK_ANCHOR) { /* spec 047, 082, 083, 086: the operation, and its answer */
         if (!e->name || !e->value.p) rp_bad();
         return;
     }

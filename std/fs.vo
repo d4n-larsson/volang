@@ -227,3 +227,15 @@ fn line_error(m: str, number: int) -> str {
     }
     return m;
 }
+
+# The absolute path of p under the home directory ($HOME), for files a "home:DIR/" file scope grants; err("invalid path: P") when p is empty, absolute or has a `..` component, err("unavailable: HOME is not set") (or "... is not an absolute path"). Under vo test, the test's own home. Needs no effect.
+#     home_path("a/../b") == err("invalid path: a/../b") is true
+export fn home_path(p: str) -> result[str] {
+    return __anchor(1, p);
+}
+
+# The absolute path of p under the configuration directory ($XDG_CONFIG_HOME when that is absolute, else $HOME/.config), for files a "config:DIR/" file scope grants; errors as home_path's. Under vo test, .config in the test's own home. Needs no effect.
+#     config_path("/x") == err("invalid path: /x") is true
+export fn config_path(p: str) -> result[str] {
+    return __anchor(2, p);
+}

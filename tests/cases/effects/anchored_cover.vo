@@ -1,0 +1,23 @@
+# Spec 086: an anchored scope covers only scopes under the same anchor: config:veamo/ covers
+# config:veamo/x/; neither ./ nor home:.config/ nor config:veamo2/ covers it (E0503).
+fn store() uses file.write("config:veamo/x/") {
+}
+
+fn covered() uses file.write("config:veamo/") {
+    store();
+}
+
+fn start_dir() uses file.write("./") {
+    store();
+}
+
+fn home_config() uses file.write("home:.config/") {
+    store();
+}
+
+fn sibling() uses file.write("config:veamo2/") {
+    store();
+}
+
+fn main() {
+}

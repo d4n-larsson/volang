@@ -1,0 +1,26 @@
+# Spec 086: file scopes anchored at the home or configuration directory. "home:" alone (the whole home)
+# is E0506, `~/` gets the fix `home:`, an absolute path or `..` after an anchor is E0506; anchors are
+# file scopes only, so net("config:x") is a host.
+fn fine() uses file.read("config:", "home:notes/"), file.write("config:veamo/"), net("config") {
+}
+
+fn whole_home() uses file.write("home:") {
+}
+
+fn whole_home_dot() uses file.read("home:./") {
+}
+
+fn tilde() uses file.read("~/notes/") {
+}
+
+fn absolute() uses file.read("/home/u/x/") {
+}
+
+fn up() uses file.read("config:../x/") {
+}
+
+fn rooted() uses file.read("config:/x/") {
+}
+
+fn main() {
+}

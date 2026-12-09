@@ -1,0 +1,8 @@
+main.vo:11:4: error[E0504]: `forget` gains file.delete("config:"); approve with `vo effects --update`.
+  11 | fn forget() -> result[void] uses file.delete("config:") {
+     |    ^^^^^^
+main.vo:15:4: error[E0504]: `main` gains file.delete("config:"); approve with `vo effects --update`.
+  15 | fn main() -> result[void] uses console, Storage, file.delete("config:") {
+     |    ^^^^
+  note: main.vo:17:9: `main` calls `forget`, which uses file.delete("config:").
+2 errors, 0 warnings
