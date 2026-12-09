@@ -292,7 +292,11 @@ void rt_poll(void)
 void rt_timeout(Node *node)
 {
     deadline_ms = 0; /* one report: the polls inside it must not raise again */
-    rt_raise(r0009, msg("Time limit of $1 s exceeded.", int_to_str(opt_timeout), 0, 0), node);
+    char *tmpl = opt_timeout_given ? "Time limit of $1 s exceeded." /* spec 093: the default names its way out */
+                 : t_running ? "Time limit of $1 s exceeded: each test gets $1 s unless `vo test --timeout SEC` gives it more."
+                             : "Time limit of $1 s exceeded: `vo run` stops a program after $1 s unless given `--timeout SEC`; a "
+                               "program meant to run longer takes `--timeout 0` (no limit) or is built with `vo build`.";
+    rt_raise(r0009, msg(tmpl, int_to_str(opt_timeout), 0, 0), node);
 }
 
 /* R0005 when the native stack is nearly used up. */

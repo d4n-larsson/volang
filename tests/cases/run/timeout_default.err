@@ -1,0 +1,5 @@
+timeout_default.vo:4:5: runtime error[R0009]: Time limit of 10 s exceeded: `vo run` stops a program after 10 s unless given `--timeout SEC`; a program meant to run longer takes `--timeout 0` (no limit) or is built with `vo build`.
+   4 |     while true {
+     |     ^^^^^^^^^^^^
+trace:
+  at main (timeout_default.vo:4:5)

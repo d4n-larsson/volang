@@ -5630,7 +5630,7 @@ The program ran longer than the time limit.
 
 Fixable: no
 
-The program ran longer than the limit set by `vo run --timeout SECONDS` and was stopped. The usual cause is a loop whose condition never becomes false. Make sure the loop ends, or raise the limit if the work is really that long.
+The program ran longer than its time limit and was stopped. `vo run` stops a program after 10 s and `vo test` each test after 10 s, unless `--timeout SECONDS` says otherwise (`--timeout 0`: no limit); an executable made by `vo build` has none. The usual cause is a loop whose condition never becomes false: make sure the loop ends. A program meant to run longer (a client that stays connected, a tool waiting for keys) is run with `--timeout 0` or built with `vo build`; when the limit was the default, the message says so (spec 093).
 
 ### Example
 

@@ -1,0 +1,6 @@
+# Spec 093: without --timeout, vo run stops a program after 10 s, and R0009 says that was the default
+# and how a program meant to run longer is run.
+fn main() {
+    while true {
+    }
+}

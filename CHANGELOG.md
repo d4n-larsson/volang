@@ -46,6 +46,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - A program's doc example may start with statements before `EXPR is VALUE`
   (`#     let b = new Box { n: 2 }; twice(b) is 4`), the form std's examples use; E0605's message
   names it (spec 091).
+- R0009's message says when its limit was the default (no `--timeout` given) and how a program meant to
+  run longer is run: `--timeout 0` or `vo build` (for a test: `vo test --timeout SEC`) (spec 093).
 
 ## 0.18.0
 

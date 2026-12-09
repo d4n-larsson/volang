@@ -246,4 +246,4 @@ where it happens.
 | 9 | Doc examples with `let` in programs | Small | done (spec 091; two other std/program example differences noted there) |
 | 10 | HTTP keep-alive | Medium | already done (perf sweep 2026-11-28, spec 080); stale comment fixed, see under 10 |
 | 11 | Workers guide: following changing values | Small | done (spec 092; veamo's `take_news` takes one message per round: see there) |
-| 12 | R0009 hint about `--timeout 0` | Small | open |
+| 12 | R0009 hint about `--timeout 0` | Small | done (spec 093) |

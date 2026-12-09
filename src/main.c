@@ -24,6 +24,7 @@ enum {
 
 long opt_json;
 long opt_timeout = 10;
+long opt_timeout_given; /* spec 093: `--timeout` was given (R0009 names the default otherwise) */
 long opt_mem_stats;
 long opt_workers; /* spec 028: vo run --workers N (0: as declared) */
 long opt_log_level = 1; /* spec 055: --log-level: 0 debug, 1 info, 2 warn, 3 error */
@@ -301,6 +302,7 @@ int vo_main(long argc, char **argv, char **env)
             if (i >= argc || option_number(argv[i++], &v) || v < 0 || v > 1000000000) /* (times 1000 as ms) */
                 usage_error(str_from_cstr("`--timeout` needs a whole number of seconds, at most 1000000000."));
             opt_timeout = v;
+            opt_timeout_given = 1;
             opt_run_given = a;
         } else if (cstr_eq(a, "--filter")) {
             if (i >= argc) usage_error(str_from_cstr("`--filter` needs a text to match."));

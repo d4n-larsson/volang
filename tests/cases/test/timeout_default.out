@@ -1,0 +1,3 @@
+TIMEOUT never ends (0ms)
+  timeout_default.vo:8:5: runtime error[R0009]: Time limit of 10 s exceeded: each test gets 10 s unless `vo test --timeout SEC` gives it more.
+0 passed, 0 failed, 1 timed out

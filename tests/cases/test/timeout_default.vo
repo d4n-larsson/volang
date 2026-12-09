@@ -1,0 +1,10 @@
+# Spec 093: without --timeout, vo test gives each test 10 s, and R0009 says how to give it more.
+fn one() -> int {
+    return 1;
+}
+
+test "never ends" {
+    expect(one() == 1);
+    while true {
+    }
+}

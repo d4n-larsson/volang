@@ -2233,6 +2233,7 @@ extern long import_insert_at(int file);
 /* src/main.c */
 extern long opt_json;
 extern long opt_timeout;
+extern long opt_timeout_given; /* spec 093 */
 extern long opt_mem_stats;
 extern long opt_remove;
 extern long opt_filter;
