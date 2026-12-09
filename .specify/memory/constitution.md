@@ -1,21 +1,21 @@
 <!--
 Sync Impact Report
-- Version change: 1.6.0 → 1.7.0
-- Bump rationale: MINOR. The SESI assembly lint is no longer a quality gate: since spec 008 the
-  toolchain is C, and the only assembly left is the per-platform layer, under 300 lines each and
-  covered by the suite on every platform. Decided with the user on 2026-12-07. No principle is
-  removed; the prototype-comment and size rules for assembly stay.
-- Modified principles: none
+- Version change: 1.7.0 → 1.8.0
+- Bump rationale: MINOR. Principle V's reference budget is 15,200 tokens, not 15,000: the tooling
+  (tests/ref_examples.py) and CONTRIBUTING.md have used 15,200 since commit f44474bd, and the
+  constitution was never amended. This records the budget every spec since then shipped against.
+  Decided with the user on 2026-12-09.
+- Modified principles: V. Single Source of Truth, Minimal Surface (the budget number)
 - Added principles: none
-- Modified sections: Technical Constraints (assembly), Development Workflow (when a change is
-  complete)
+- Modified sections: none
 - Removed sections: none
 - Templates reviewed (read-only, not modified): plan-template.md, spec-template.md,
-  tasks-template.md; none names SESI.
-- Follow-up TODOs: none. Plans in progress: none.
-- Earlier amendments: 1.5.0 → 1.6.0 (VI, backend network services), 1.4.1 → 1.5.0 (public-domain
-  vendored code), 1.4.0 → 1.4.1 (pinning to a commit when no releases exist), 1.3.0 → 1.4.0 (rules
-  for vendored third-party code).
+  tasks-template.md; none names the budget.
+- Follow-up TODOs: none. Plans in progress: specs/081-stdin-with-workers (its Constitution Check
+  already measured against 15,200; unchanged).
+- Earlier amendments: 1.6.0 → 1.7.0 (SESI lint no longer a gate), 1.5.0 → 1.6.0 (VI, backend network
+  services), 1.4.1 → 1.5.0 (public-domain vendored code), 1.4.0 → 1.4.1 (pinning to a commit when no
+  releases exist), 1.3.0 → 1.4.0 (rules for vendored third-party code).
 -->
 
 # vo-lang Constitution
@@ -87,8 +87,8 @@ cheapest complete specification and also exercise the implementation beneath the
 - The language reference and the error catalog are product inputs embedded in the binary. A
   change to syntax, builtins, CLI, schema, or codes MUST update them, and the matching
   `contracts/` documents, in the same change.
-- The complete language reference MUST stay within 15,000 tokens. A feature that does not fit
-  the budget does not ship until something else is simplified.
+- The complete language reference MUST stay within 15,200 tokens, as `tests/ref_examples.py` counts
+  them. A feature that does not fit the budget does not ship until something else is simplified.
 - Build only what a current requirement needs (YAGNI). A deliberate shortcut with a known limit
   (for example, the arena with no GC) MUST be marked in code with a `ponytail:` comment naming
   the ceiling and the upgrade path.
@@ -191,4 +191,4 @@ other document, this constitution wins until it is amended.
 - **Compliance**: Every `/speckit-plan` runs the Constitution Check gate, and every change is
   reviewed against the quality gates above before it is considered complete.
 
-**Version**: 1.7.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-07
+**Version**: 1.8.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-09
