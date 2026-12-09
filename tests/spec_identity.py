@@ -40,7 +40,11 @@ def run(binary, cwd, args):
     p = subprocess.run([binary] + args, cwd=cwd, capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
     # (and the summary's count of files read: it counts the standard library's modules, and std.sqlite
     # imports two more since it gives rows as records)
-    mask = lambda b: re.sub(rb"\"files\":\d+", b"FILES", re.sub(rb"\"ms\":\d+|\b\d+ms\b", b"MS", b))
+    # (spec 084: E0329 lists @json among the annotations, and points to option.Option for an optional field)
+    def mask(b):
+        b = re.sub(rb"\"files\":\d+", b"FILES", re.sub(rb"\"ms\":\d+|\b\d+ms\b", b"MS", b))
+        b = re.sub(rb"make it (a list of at most one item|an `option.Option\[T\]`) to make", b"OPTIONAL", b)
+        return re.sub(rb"@default(,| or) @header( or @json)?", b"ANNOTATIONS", b)
     return p.returncode, mask(p.stdout), mask(p.stderr)
 
 
@@ -56,7 +60,7 @@ def main():
             sibling = os.path.join(d, mod.replace(".", "/") + ".vo")
             if os.path.exists(sibling):
                 text += open(sibling, encoding="utf-8", errors="replace").read()
-        if NEW_SYNTAX.search(text) or "import std.image;" in text:  # (spec 068: a module the old build lacks)
+        if NEW_SYNTAX.search(text) or "import std.image;" in text or "@json(" in text:  # (spec 068: a module the old build lacks; spec 084: @json)
             skipped += 1
             continue
         with tempfile.TemporaryDirectory() as tmp:

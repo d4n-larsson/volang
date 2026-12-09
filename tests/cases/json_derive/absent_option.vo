@@ -1,0 +1,65 @@
+# An absent key for an option.Option field reads as none (spec 084), as null does, in from_json,
+# from_json_lenient and a std.web body; none is still written as null. Other fields stay required.
+import std.http;
+import std.json;
+import std.option;
+import std.web;
+
+record R {
+    a: int;
+    b: option.Option[int];
+}
+
+record Body {
+    body: R;
+}
+
+fn show(n: int, input: Body) -> result[http.Response] {
+    return ok(web.json_reply(200, input.body));
+}
+
+fn written(r: R) -> str {
+    match json.write_json(json.to_json(r)) {
+        case ok(t) {
+            return t;
+        }
+        case err(e) {
+            return "error: " + e;
+        }
+    }
+}
+
+fn shown(r: result[R]) -> str {
+    match r {
+        case ok(v) {
+            return written(v);
+        }
+        case err(e) {
+            return "error: " + e;
+        }
+    }
+}
+
+fn read(text: str) -> str {
+    match json.parse_json(text) {
+        case ok(j) {
+            let strict: result[R] = json.from_json(j);
+            let lenient: result[R] = json.from_json_lenient(j);
+            return shown(strict) + " " + shown(lenient);
+        }
+        case err(e) {
+            return "error: " + e;
+        }
+    }
+}
+
+fn main() uses console {
+    print(read(`{"a": 1}`));
+    print(read(`{"a": 1, "b": null}`));
+    print(read(`{"a": 1, "b": 2}`));
+    print(read("{}"));
+    let routes: list[web.Route[int]] = [web.on_post("/show", show)];
+    let app = web.web_app(routes);
+    let r = web.handle_request(app, 0, web.request("POST", "/show", `{"a": 3}`));
+    print(str(r.status) + " " + r.body);
+}

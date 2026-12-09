@@ -1,0 +1,28 @@
+# Misused @json annotations (spec 084): each is E0329, all reported in one pass. A key given by a
+# constant is fine.
+const from_const: str = "fromConst";
+
+record Wrong {
+    @json()
+    a: str;
+    @json(1)
+    b: str;
+    @json("x", "y")
+    c: str;
+    @json("")
+    d: str;
+    @json("e")
+    f: str;
+    e: str;
+    @json("k")
+    g: str;
+    @json("k")
+    h: str;
+    @jsn("x")
+    i: str;
+    @json(from_const)
+    j: str;
+}
+
+fn main() {
+}

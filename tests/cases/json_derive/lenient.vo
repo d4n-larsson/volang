@@ -1,0 +1,71 @@
+# json.from_json_lenient (spec 084) skips keys the record does not declare, at every depth, without
+# reading their values; from_json lists each as an unknown field. A missing field or a wrong type is
+# still a problem in a lenient read.
+import std.json;
+
+record Person {
+    name: str;
+}
+
+record Message {
+    id: str;
+    sender: Person;
+}
+
+record Page {
+    messages: list[Message];
+}
+
+fn show(r: result[Page]) -> str {
+    match r {
+        case ok(p) {
+            return p.messages[0].id + " " + p.messages[0].sender.name;
+        }
+        case err(e) {
+            return "error: " + e;
+        }
+    }
+}
+
+fn parsed(text: str) -> json.Json {
+    match json.parse_json(text) {
+        case ok(j) {
+            return j;
+        }
+        case err(_) {
+            return json.Json.null;
+        }
+    }
+}
+
+fn main() uses console {
+    let text = `{"_metadata": {"syncState": "x"}, "messages": [{"id": "1", "type": "Message", "version": 3, "sender": {"name": "Ada", "mri": "8:ada"}}]}`;
+    let lenient: result[Page] = json.from_json_lenient(parsed(text));
+    print(show(lenient));
+    let strict: result[Page] = json.from_json(parsed(text));
+    print(show(strict));
+    let missing: result[Page] = json.from_json_lenient(parsed(
+        `{"messages": [{"extra": 1, "sender": {"name": "Ada"}}]}`
+    ));
+    print(show(missing));
+    let wrong: result[Page] = json.from_json_lenient(parsed(
+        `{"messages": [{"id": "1", "sender": {"name": 5}}]}`
+    ));
+    print(show(wrong));
+    var deep = json.Json.integer(0);
+    for _ in 0..600 {
+        let m = new map[str, json.Json];
+        set m["d"] = deep;
+        set deep = json.Json.object(m);
+    }
+    let person = new map[str, json.Json];
+    set person["name"] = json.Json.text("Bo");
+    set person["deep"] = deep;
+    let message = new map[str, json.Json];
+    set message["id"] = json.Json.text("2");
+    set message["sender"] = json.Json.object(person);
+    let top = new map[str, json.Json];
+    set top["messages"] = json.Json.array([json.Json.object(message)]);
+    let skipped: result[Page] = json.from_json_lenient(json.Json.object(top));
+    print(show(skipped));
+}

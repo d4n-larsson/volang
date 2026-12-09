@@ -1,0 +1,126 @@
+# @json("key") names the JSON key of a field (spec 084): to_json, json_reply and from_json use it, a
+# std.web body is bound by it, and problem paths name it. The field's own name is then an unknown key.
+# A database row (from_row) still binds the top-level record by field names.
+import std.http;
+import std.json;
+import std.web;
+
+record Person {
+    @json("displayName")
+    name: str;
+}
+
+record Message {
+    id: str;
+    @json("createdDateTime")
+    created: str;
+    @json("from")
+    sender: Person;
+}
+
+record Page {
+    messages: list[Message];
+}
+
+record Body {
+    body: Message;
+}
+
+fn show(n: int, input: Body) -> result[http.Response] {
+    return ok(web.json_reply(200, input.body));
+}
+
+fn written[T: json](v: T) -> str {
+    match json.write_json(json.to_json(v)) {
+        case ok(t) {
+            return t;
+        }
+        case err(e) {
+            return "error: " + e;
+        }
+    }
+}
+
+fn read_page(text: str) -> str {
+    match json.parse_json(text) {
+        case ok(j) {
+            let r: result[Page] = json.from_json(j);
+            match r {
+                case ok(p) {
+                    return p.messages[0].created + " " + p.messages[0].sender.name;
+                }
+                case err(e) {
+                    return "error: " + e;
+                }
+            }
+        }
+        case err(e) {
+            return "error: " + e;
+        }
+    }
+}
+
+fn read_message(text: str) -> str {
+    match json.parse_json(text) {
+        case ok(j) {
+            let r: result[Message] = json.from_json(j);
+            match r {
+                case ok(m) {
+                    return m.created;
+                }
+                case err(e) {
+                    return "error: " + e;
+                }
+            }
+        }
+        case err(e) {
+            return "error: " + e;
+        }
+    }
+}
+
+fn read_row(text: str) -> str {
+    match json.parse_json(text) {
+        case ok(j) {
+            let r: result[Person] = json.from_row(j);
+            match r {
+                case ok(p) {
+                    return p.name;
+                }
+                case err(e) {
+                    return "error: " + e;
+                }
+            }
+        }
+        case err(e) {
+            return "error: " + e;
+        }
+    }
+}
+
+fn main() uses console {
+    let m = new Message { id: "1", created: "2026-12-09", sender: new Person { name: "Ada" } };
+    let text = written(new Page { messages: [m] });
+    print(text);
+    print(read_page(text));
+    print(read_message(`{"id": "1", "created": "x", "from": {"displayName": "A"}}`));
+    print(read_page(
+        `{"messages": [{"id": "1", "createdDateTime": 7, "from": {"displayName": false}}]}`
+    ));
+    let routes: list[web.Route[int]] = [web.on_post("/show", show)];
+    let app = web.web_app(routes);
+    let r = web.handle_request(app, 0, web.request(
+        "POST",
+        "/show",
+        `{"id": "2", "createdDateTime": "today", "from": {"displayName": "Bo"}}`
+    ));
+    print(str(r.status) + " " + r.body);
+    let bad = web.handle_request(app, 0, web.request(
+        "POST",
+        "/show",
+        `{"id": "2", "created": "today", "from": {"displayName": "Bo"}}`
+    ));
+    print(str(bad.status) + " " + bad.body);
+    print(read_row(`{"name": "Cy"}`));
+    print(read_row(`{"displayName": "Cy"}`));
+}

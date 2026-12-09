@@ -189,7 +189,7 @@ fn main() uses console {
 
 ### Records
 
-A record is a named set of fields, each ending with `;`. Create one with `new Name { field: value, ... }`, every field once (E0305 if one is missing), in any order; without fields, `new Name {}`. Annotations on the lines above a field limit what `from_json` and std.web accept: `@size(min, max)` (characters of a `str`, items of a list or map), `@range(min, max)` (`int`, `float`), `@pattern("re")` (the whole `str`), `@default(v)` (the field may be absent: a literal or constant, an enum-like case or `[]`), `@header("Name")` (std.web input) (E0329). Read `p.x`; write `set p.x = v;`. Records are references: a copied variable, an argument or a list element points to the same record.
+A record is a named set of fields, each ending with `;`. Create one with `new Name { field: value, ... }`, every field once (E0305 if one is missing), in any order; without fields, `new Name {}`. Annotations on the lines above a field limit what `from_json` and std.web accept: `@size(min, max)` (characters of a `str`, items of a list or map), `@range(min, max)` (`int`, `float`), `@pattern("re")` (the whole `str`), `@default(v)` (the field may be absent: a literal or constant, an enum-like case or `[]`), `@header("Name")` (std.web input), `@json("key")` (its JSON key) (E0329). Read `p.x`; write `set p.x = v;`. Records are references: a copied variable, an argument or a list element points to the same record.
 
 ```vo
 record Point {
@@ -1149,11 +1149,11 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 
 ## Standard library and packages
 
-`import std.MODULE;` imports a standard library module (built into `vo`), its items written `MODULE.NAME`. Items are not listed here: `vo doc` prints every module and builtin, `vo doc std.json` one module, and `vo doc std.json.parse_json` one item (`--json` gives records).
+`import std.MODULE;` imports a standard library module (built into `vo`), its items written `MODULE.NAME`. Items are not listed here: `vo doc std.json` prints a module, `vo doc std.json.parse_json` one item.
 
 | Module | Contents |
 |---|---|
-| std.json | `Json` values: `parse_json`, `write_json`, `write_json_pretty`, field readers; `to_json(v)`, `from_json(j)` for any `T: json` (`none` is `null`) |
+| std.json | `Json` values: `parse_json`, `write_json`, `write_json_pretty`, field readers; `to_json(v)`, `from_json(j)` (`from_json_lenient` skips undeclared keys) for any `T: json` (`none` is `null` or absent) |
 | std.time | calendar times in UTC and zones (`load_zone`, `in_zone`), ISO 8601 text, durations (ms), `sleep` (clock); `expiring(value, until)`: read by `.value_at(now)` |
 | std.text | `replace`, `contains`, `pad_left`, `lines`, ... |
 | std.random | `unit`, `pick`, `shuffled` (random) |

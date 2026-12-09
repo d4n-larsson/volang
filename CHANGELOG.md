@@ -4,6 +4,17 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **What may stop or change a program written for 0.18.0**: an absent key for an `option.Option[T]`
+  field now reads as `none`, as `null` does; it was `missing`. A JSON input (`from_json`, a std.web
+  body) that leaves out an `Option` field is now accepted (spec 084).
+- `@json("key")` on a record field names its JSON key, both ways: `to_json`, `json_reply` and std.web's
+  answers write it, `from_json` and request bodies read it, and problems name it. Database rows,
+  settings and std.web's top-level input fields keep the field's name (spec 084).
+- std.json: `from_json_lenient(j)` is `from_json` that skips keys the record does not declare, at every
+  depth: for reading another service's answer (spec 084).
+
 ## 0.18.0
 
 - **What may stop or change a program written for 0.17.0**: nothing known.

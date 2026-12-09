@@ -8,6 +8,9 @@ export fn to_json[T: json](v: T) -> Json
 
 # The value of type T that j describes, checking every field's limits; err lists every problem with its path.
 export fn from_json[T: json](j: Json) -> result[T]
+
+# Spec 084: from_json, except that a key T does not declare is skipped, at every depth.
+export fn from_json_lenient[T: json](j: Json) -> result[T]
 ```
 
 `T: json` is a new constraint (beside `ordered` and `effects`): `int`, `float`, `bool`, `str`, `bytes`,
@@ -19,7 +22,7 @@ type is bound, naming the part: "`Note` cannot be converted to JSON: field `on_s
 | `int` / `float` / `bool` / `str` | integer / number / `true`,`false` / string |
 | `bytes` | base64 string |
 | `list[T]` / `map[str, V]` | array / object (map order) |
-| record | object, keys = field names, declaration order |
+| record | object, keys = JSON keys (`@json`, else the field name; spec 084), declaration order |
 | case without a value | `"case"` |
 | case with a value | `{"case": value}` |
 | std.option `Option[T]` (spec 076) | `null` for `none`, the value's form for `some` (both ways) |
@@ -57,8 +60,11 @@ record NewNote {
 | `@pattern("re")` | `str` | whole-text match, std.regex syntax, checked as `regex("...")` |
 | `@default(v)` | scalars, enum-like variants (`Priority.normal`), lists (`[]` only) | must satisfy the field's other limits |
 | `@header("Name")` | `str`, `int`, `float`, `bool` fields of a std.web input record | see web.md |
+| `@json("key")` | any field | the field's JSON key, both ways (spec 084): non-empty, unique in the record; a row, settings and std.web's top-level input fields keep the field's name |
 
-Annotations affect `from_json` (and std.web binding) only. Misuse is E0329.
+Annotations affect `from_json` (and std.web binding) only, except `@json`, which also names the key `to_json` writes. Misuse is E0329.
+
+A key that is absent (spec 084): the field's `@default`; for an `option.Option[T]` field `none`; otherwise `missing`.
 
 ## `new Name {}`
 

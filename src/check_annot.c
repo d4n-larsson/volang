@@ -1,11 +1,12 @@
 /* Checker, spec 029: annotations on record fields (research R3, contracts/json.md). `@size(min, max)` on
  * `str` (characters), lists and maps; `@range(min, max)` on `int` and `float` (literals of the field's
  * type); `@pattern("re")` on `str` (checked as a regex literal); `@default(v)` on scalars, enum-like
- * variants and lists (`[]` only), satisfying the field's other limits; `@header("Name")` on scalars.
+ * variants and lists (`[]` only), satisfying the field's other limits; `@header("Name")` on scalars;
+ * `@json("key")` on any field (spec 084): its JSON key, non-empty and unique among the record's keys.
  * Every misuse is E0329. The annotations themselves are read at run time by src/json_derive.c. */
 #include "vo.h"
 
-static char *const annot_names[] = {"size", "range", "pattern", "default", "header", 0};
+static char *const annot_names[] = {"size", "range", "pattern", "default", "header", "json", 0};
 
 static void bad(Node *at, char *tmpl, Str *a)
 {
@@ -139,7 +140,7 @@ static void check_default(Node *a, Node *field, Type *ft)
         bad(e, "The default of this field is one of `$1`'s cases, written `$1.case`.", ft->decl.n->a.n->a.s);
         return;
     default:
-        bad(a, "A field of this type cannot have a default: make it a list of at most one item to make it optional.", 0);
+        bad(a, "A field of this type cannot have a default: make it an `option.Option[T]` to make it optional.", 0);
         return;
     }
     if (!ok) {
@@ -170,7 +171,7 @@ static void check_field_annots(Node *field, Type *ft)
         for (int k = 0; annot_names[k]; k++)
             if (str_eq_cstr(name, annot_names[k])) known = k;
         if (known < 0) {
-            Diag *d = ck_err("E0329", a->a.n, msg("`@$1` is not a field annotation: use @size, @range, @pattern, @default or @header.", name, 0, 0));
+            Diag *d = ck_err("E0329", a->a.n, msg("`@$1` is not a field annotation: use @size, @range, @pattern, @default, @header or @json.", name, 0, 0));
             long best = 3;
             char *fix = 0;
             for (int k = 0; annot_names[k]; k++) {
@@ -222,9 +223,27 @@ static void check_field_annots(Node *field, Type *ft)
             else if (a->b.v->n != 1 || ((Node *)vec_get(a->b.v, 0))->kind != N_STR)
                 bad(a, "`@header` takes the header's name as a string literal or constant.", 0);
             break;
+        case 5: /* json (spec 084) */
+            if (a->b.v->n != 1 || ((Node *)vec_get(a->b.v, 0))->kind != N_STR)
+                bad(a, "`@json` takes the JSON key as a string literal or constant.", 0);
+            else if (!((Node *)vec_get(a->b.v, 0))->a.s->len)
+                bad(a, "`@json` needs a key that is not empty.", 0);
+            break;
         }
     next:;
     }
+}
+
+/* A field's JSON key (spec 084): its well-formed `@json` text (*a its annotation), else its name (*a 0). */
+static Str *field_key(Node *m, Node **a)
+{
+    Node *j = find_annot(m->c.v, "json");
+    *a = 0;
+    if (j && j->b.v && j->b.v->n == 1) {
+        Node *e = vec_get(j->b.v, 0);
+        if (e->kind == N_STR && e->a.s->len) return *a = j, e->a.s;
+    }
+    return m->a.n->a.s;
 }
 
 void check_field_annotations(Node *record)
@@ -233,5 +252,18 @@ void check_field_annotations(Node *record)
     for (long i = 0; i < members->n; i++) {
         Node *m = vec_get(members, i);
         if (m->kind == N_FIELD_DECL && m->c.v && m->b.n) check_field_annots(m, m->b.n->type ? m->b.n->type : resolve_type(m->b.n));
+    }
+    for (long i = 0; i < members->n; i++) { /* two fields with one JSON key */
+        Node *m = vec_get(members, i), *am;
+        if (m->kind != N_FIELD_DECL) continue;
+        Str *k = field_key(m, &am);
+        for (long j = 0; j < i; j++) {
+            Node *p = vec_get(members, j), *ap;
+            if (p->kind != N_FIELD_DECL || !str_eq(field_key(p, &ap), k)) continue;
+            Node *at = am ? am : ap;
+            if (!at) break; /* two fields of one name: reported elsewhere */
+            ck_err("E0329", at, msg("Field `$1` already uses the JSON key \"$2\".", (am ? p : m)->a.n->a.s, k, 0));
+            break;
+        }
     }
 }

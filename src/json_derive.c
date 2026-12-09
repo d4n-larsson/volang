@@ -18,7 +18,11 @@
  * `none`, any other value `some` of it, and to_json writes them so.
  * A BLOB column comes as an array of one text, its base64 (std.sqlite's row_as): a `bytes` field takes it, a
  * `str` field does not. mode bit 16 (row_as): a `bytes` field takes only that, not a text (bug sweep 2,
- * finding 36: a BLOB filled a `str` field with base64, and base64 TEXT a `bytes` field). */
+ * finding 36: a BLOB filled a `str` field with base64, and base64 TEXT a `bytes` field).
+ * mode bit 32 (std.json's from_json_lenient, spec 084): a key the record does not declare is skipped, at
+ * every depth.
+ * Spec 084: a record field's JSON key is its `@json` text, else its name, both ways; the top-level record
+ * of modes 1 and 8 (settings, a row) and std.web's request record (web_record) use the fields' names. */
 #include "vo.h"
 
 enum { J_NULL, J_BOOL, J_INT, J_NUM, J_TEXT, J_ARRAY, J_OBJECT }; /* std.json's Json cases, in order */
@@ -52,6 +56,15 @@ static long as_bits(double d)
 static Str *member_name(Type *t, long i)
 {
     return member_at(t->decl.n->b.v, i)->a.n->a.s;
+}
+
+static Node *annot(Node *field, char *name);
+
+/* Spec 084: the JSON key of field i of a record type: its `@json` text, else its name. */
+static Str *json_key(Type *t, long i)
+{
+    Node *a = annot(member_at(t->decl.n->b.v, i), "json");
+    return a ? ((Node *)vec_get(a->b.v, 0))->a.s : member_name(t, i);
 }
 
 /* Whether t is the standard library's variant `name` of the module file `file`. */
@@ -131,7 +144,7 @@ static long to_j(long v, Type *t, Node *call)
         long n = pg_nmembers(t);
         for (long i = 0; i < n; i++) {
             long e = to_j(((Record *)v)->fields[i].i, pg_member(t, i), call);
-            map_set(out, (long)member_name(t, i), e, t_str);
+            map_set(out, (long)json_key(t, i), e, t_str);
         }
         r = jv(J_OBJECT, (long)out);
         GC_UNROOT(1);
@@ -249,7 +262,7 @@ static void jt_value(SB *sb, long v, Type *t, Node *call)
         sb_byte(sb, '{');
         for (long i = 0; i < pg_nmembers(t); i++) {
             if (i) sb_byte(sb, ',');
-            json_quote(sb, member_name(t, i));
+            json_quote(sb, json_key(t, i));
             sb_byte(sb, ':');
             jt_value(sb, ((Record *)v)->fields[i].i, pg_member(t, i), call);
         }
@@ -606,11 +619,15 @@ static long from_record(Map *obj, Type *t, long depth, int *ok)
     char *seen = alloc(n + 1);
     GC_ROOT(&seen);
     long base = jd_plen;
+    int by_name = depth == 0 && (jd_mode & (1 | 8)); /* settings, a row: the fields' own names (spec 084) */
     for (long i = 0; i < obj->used; i++) { /* the keys, in document order */
         MapEntry *me = &obj->entries[i];
         if (!me->live) continue;
         Str *key = me->key.s;
-        long f = member_index(t->decl.n->b.v, key);
+        long f = -1;
+        for (long k = 0; k < n && f < 0; k++)
+            if (str_eq(by_name ? member_name(t, k) : json_key(t, k), key)) f = k;
+        if (f < 0 && (jd_mode & 32)) continue; /* from_json_lenient: skipped, its value not read */
         path_key(key);
         if (f < 0) {
             prob(0, "unknown_field", "unknown field", 0, 0, 0, 0);
@@ -635,7 +652,7 @@ static long from_record(Map *obj, Type *t, long depth, int *ok)
         }
         jd_plen = base;
     }
-    for (long f = 0; f < n; f++) { /* the fields not given: their default, or missing */
+    for (long f = 0; f < n; f++) { /* the fields not given: their default, none, or missing */
         if (seen[f]) continue;
         Node *field = member_at(t->decl.n->b.v, f);
         Node *d = annot(field, "default");
@@ -643,7 +660,12 @@ static long from_record(Map *obj, Type *t, long depth, int *ok)
             rec->fields[f].i = annot_value(vec_get(d->b.v, 0), rt_concrete(pg_member(t, f)));
             continue;
         }
-        jp_push(field->a.n->a.s->data, field->a.n->a.s->len, 1);
+        if (is_option(rt_concrete(pg_member(t, f)))) { /* spec 084: an absent Option is none, as null is */
+            rec->fields[f].i = (long)pg_new_variant(1, 0);
+            continue;
+        }
+        Str *key = by_name ? member_name(t, f) : json_key(t, f);
+        jp_push(key->data, key->len, 1);
         prob(0, "missing", "missing", 0, 0, 0, 0);
         jd_plen = base;
         *ok = 0;

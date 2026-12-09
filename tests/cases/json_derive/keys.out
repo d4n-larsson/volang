@@ -1,0 +1,8 @@
+{"messages":[{"id":"1","createdDateTime":"2026-12-09","from":{"displayName":"Ada"}}]}
+2026-12-09 Ada
+error: created: unknown field; createdDateTime: missing
+error: messages[0].createdDateTime: expected string, got number; messages[0].from.displayName: expected string, got boolean
+200 {"id":"2","createdDateTime":"today","from":{"displayName":"Bo"}}
+400 {"type":"about:blank","title":"Bad Request","status":400,"errors":[{"field":"created","reason":"unknown field","code":"unknown_field"},{"field":"createdDateTime","reason":"missing","code":"missing"}]}
+Cy
+error: displayName: unknown field; name: missing

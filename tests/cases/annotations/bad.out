@@ -1,4 +1,4 @@
-bad.vo:3:6: error[E0329]: `@sise` is not a field annotation: use @size, @range, @pattern, @default or @header.
+bad.vo:3:6: error[E0329]: `@sise` is not a field annotation: use @size, @range, @pattern, @default, @header or @json.
    3 |     @sise(1, 2)
      |      ^^^^
   fix: replace with `size`
@@ -24,7 +24,7 @@ bad.vo:17:14: error[E0329]: The default breaks the field's own limits.
 bad.vo:19:14: error[E0329]: A list field's default can only be `[]`.
   19 |     @default(["x"])
      |              ^^^^^
-bad.vo:21:5: error[E0329]: A field of this type cannot have a default: make it a list of at most one item to make it optional.
+bad.vo:21:5: error[E0329]: A field of this type cannot have a default: make it an `option.Option[T]` to make it optional.
   21 |     @default(new Inner { x: 1 })
      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 bad.vo:23:11: error[E0329]: `@size` bounds are whole numbers from 0.

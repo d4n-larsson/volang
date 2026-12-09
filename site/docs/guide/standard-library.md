@@ -133,6 +133,53 @@ Object members keep their order, both when reading and when writing. A number th
 `integer`; anything else is `number`. Writing a NaN or an infinite number is an error, since JSON has
 neither. Details: [std.json](../std/json.md).
 
+To read another service's answer into records, declare the fields the program uses and read with
+`from_json_lenient`, which skips every key the records do not declare. `@json("key")` gives a field
+the key the service uses, and an `option.Option` field is `none` when its key is absent or `null`.
+`from_json` is the strict form, for input a server checks: there an undeclared key is a problem.
+
+```vo
+import std.json;
+import std.option;
+
+record Message {
+    id: str;
+    @json("createdDateTime")
+    created: str;
+    @json("editedDateTime")
+    edited: option.Option[str];
+}
+
+record Page {
+    messages: list[Message];
+}
+
+fn main() -> result[void] uses console {
+    let doc = try json.parse_json(
+        `{"messages": [{"id": "1", "createdDateTime": "2026-12-09T08:00:00Z", "type": "Message"}], "_metadata": {}}`
+    );
+    let page: Page = try json.from_json_lenient(doc);
+    for m in page.messages {
+        print(m.id + " " + m.created + " " + str(m.edited == option.Option.none));
+    }
+    let strict: result[Page] = json.from_json(doc);
+    match strict {
+        case ok(_) {
+            print("read");
+        }
+        case err(e) {
+            print("error: " + e);
+        }
+    }
+    return ok();
+}
+```
+
+```output
+1 2026-12-09T08:00:00Z true
+error: messages[0].type: unknown field; _metadata: unknown field
+```
+
 ## std.time
 
 Times are `int` milliseconds since 1970-01-01 UTC, which makes arithmetic plain addition: `days`,

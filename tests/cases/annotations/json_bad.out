@@ -1,0 +1,23 @@
+json_bad.vo:6:5: error[E0329]: `@json` takes the JSON key as a string literal or constant.
+   6 |     @json()
+     |     ^^^^^^^
+json_bad.vo:8:5: error[E0329]: `@json` takes the JSON key as a string literal or constant.
+   8 |     @json(1)
+     |     ^^^^^^^^
+json_bad.vo:10:5: error[E0329]: `@json` takes the JSON key as a string literal or constant.
+  10 |     @json("x", "y")
+     |     ^^^^^^^^^^^^^^^
+json_bad.vo:12:5: error[E0329]: `@json` needs a key that is not empty.
+  12 |     @json("")
+     |     ^^^^^^^^^
+json_bad.vo:14:5: error[E0329]: Field `e` already uses the JSON key "e".
+  14 |     @json("e")
+     |     ^^^^^^^^^^
+json_bad.vo:19:5: error[E0329]: Field `g` already uses the JSON key "k".
+  19 |     @json("k")
+     |     ^^^^^^^^^^
+json_bad.vo:21:6: error[E0329]: `@jsn` is not a field annotation: use @size, @range, @pattern, @default, @header or @json.
+  21 |     @jsn("x")
+     |      ^^^
+  fix: replace with `json`
+7 errors, 0 warnings
