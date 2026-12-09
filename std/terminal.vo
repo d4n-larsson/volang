@@ -1,0 +1,274 @@
+# std.terminal: Keys as they are pressed, and the window's size, for consoles and clients in a terminal.
+# Part of the vo standard library. Import the module, `import std.terminal;`, and write its items as `terminal.NAME`.
+# `key_mode()` stops the terminal echoing and waiting for Enter: `receive_key_or_first` then gives each key
+# as it is pressed, together with the arrivals of std.workers workers. Ctrl-C still ends the program.
+# The terminal is restored by `line_mode()` and whenever the program ends (return, exit, a runtime error,
+# --timeout, Ctrl-C, SIGTERM, SIGHUP; Ctrl-Z restores it until the program continues); a program killed
+# with SIGKILL cannot restore it: `reset` does. Drawing is the program's own: print the terminal's control
+# sequences ("\u{1b}[2J" clears the screen). Input that is not a terminal is read as keys too; under
+# `vo test`, `key_mode()` and `size()` say "not a terminal". In a worker or a task: R0007 and E0511.
+import std.bytes;
+import std.workers;
+
+# One key press. A key the module does not name comes as `unknown`, with its bytes.
+#     Key.ctrl("a") == Key.ctrl("a") is true
+export variant Key {
+    # A printable key: one character.
+    text(str);
+    # Enter (or Return).
+    enter;
+    # Tab.
+    tab;
+    # Backspace.
+    backspace;
+    # Escape, pressed alone.
+    escape;
+    # The up arrow.
+    up;
+    # The down arrow.
+    down;
+    # The left arrow.
+    left;
+    # The right arrow.
+    right;
+    # Home.
+    home;
+    # End.
+    end;
+    # Page Up.
+    page_up;
+    # Page Down.
+    page_down;
+    # Insert.
+    insert;
+    # Delete.
+    delete;
+    # F1 to F12.
+    f(int);
+    # Ctrl with a letter, the letter in lower case: ctrl("a").
+    ctrl(str);
+    # Anything else (Alt with a key, a key with modifiers, bytes that are not UTF-8), as it came.
+    unknown(bytes);
+}
+
+# The terminal's size.
+#     new Size { rows: 24, columns: 80 }.rows is 24
+export record Size {
+    # Lines of text.
+    rows: int;
+    # Characters on a line.
+    columns: int;
+}
+
+# What `receive_key_or_first` gives.
+#     let k: KeyOrArrival[int] = KeyOrArrival.key(Key.enter); k == KeyOrArrival.key(Key.enter) is true
+export variant KeyOrArrival[Out] {
+    # A key.
+    key(Key);
+    # The window changed size, or the program continued after Ctrl-Z: draw the screen again.
+    resized;
+    # The end of input, given once; after it only the workers are waited on.
+    input_ended;
+    # A worker's message, end or failure, as `receive_first` gives it.
+    arrival(workers.Arrival[Out]);
+}
+
+# Keys reach the program one at a time, without echo; Ctrl-C still ends it. `err("not a terminal")` when
+# standard input is not one, and always under `vo test`. Again when on: nothing.
+#     key_mode() == err("not a terminal") is true
+export fn key_mode() -> result[void] uses input {
+    let r: result[void] = __worker(9);
+    return r;
+}
+
+# Echo and line editing again, as before `key_mode()`. When not in key mode: nothing.
+#     let before = key_mode(); line_mode(); key_mode() == before is true
+export fn line_mode() uses input {
+    __worker(10);
+}
+
+# The terminal's rows and columns (of standard output's terminal, else standard input's);
+# `err("not a terminal")` without one, and always under `vo test`.
+#     size() == err("not a terminal") is true
+export fn size() -> result[Size] uses console {
+    let r: result[list[int]] = __worker(11);
+    let rc = try r;
+    return ok(new Size { rows: rc[0], columns: rc[1] });
+}
+
+# The next key, a resize, or the first arrival from the workers, whichever comes first: a pending resize,
+# then a key, then the workers in list order. With no workers: the next key, with a time limit. The end of
+# input comes once, as `input_ended`; then `err(ended)` when every worker has ended too.
+#     let ws: list[workers.Worker[int, int]] = []; receive_key_or_first(ws, workers.Wait.forever) == ok(KeyOrArrival.input_ended) is true
+export fn receive_key_or_first[In, Out](ws: list[workers.Worker[In, Out]], wait: workers.Wait)
+    -> result[KeyOrArrival[Out], workers.WorkerError] uses input {
+    let ready: int = __worker(12, ws, wait);
+    if ready == 0 {
+        return err(workers.WorkerError.timed_out);
+    }
+    if ready == 3 {
+        return ok(KeyOrArrival.resized);
+    }
+    if ready == 1 {
+        let b: bytes = __worker(13);
+        if len(b) == 0 {
+            return ok(KeyOrArrival.input_ended);
+        }
+        return ok(KeyOrArrival.key(name_of(b)));
+    }
+    match workers.receive_first(ws, workers.Wait.at_most(0)) {
+        case ok(a) {
+            return ok(KeyOrArrival.arrival(a));
+        }
+        case err(e) {
+            return err(e);
+        }
+    }
+}
+
+fn name_of(b: bytes) -> Key {
+    # research R3: the bytes terminals in common use send for each key
+    match bytes.to_hex(b) {
+        case "0a" {
+            return Key.enter;
+        }
+        case "0d" {
+            return Key.enter;
+        }
+        case "09" {
+            return Key.tab;
+        }
+        case "7f" {
+            return Key.backspace;
+        }
+        case "08" {
+            return Key.backspace;
+        }
+        case "1b" {
+            return Key.escape;
+        }
+        case "1b5b41" {
+            return Key.up;
+        }
+        case "1b4f41" {
+            return Key.up;
+        }
+        case "1b5b42" {
+            return Key.down;
+        }
+        case "1b4f42" {
+            return Key.down;
+        }
+        case "1b5b43" {
+            return Key.right;
+        }
+        case "1b4f43" {
+            return Key.right;
+        }
+        case "1b5b44" {
+            return Key.left;
+        }
+        case "1b4f44" {
+            return Key.left;
+        }
+        case "1b5b48" {
+            return Key.home;
+        }
+        case "1b4f48" {
+            return Key.home;
+        }
+        case "1b5b317e" {
+            return Key.home;
+        }
+        case "1b5b377e" {
+            return Key.home;
+        }
+        case "1b5b46" {
+            return Key.end;
+        }
+        case "1b4f46" {
+            return Key.end;
+        }
+        case "1b5b347e" {
+            return Key.end;
+        }
+        case "1b5b387e" {
+            return Key.end;
+        }
+        case "1b5b327e" {
+            return Key.insert;
+        }
+        case "1b5b337e" {
+            return Key.delete;
+        }
+        case "1b5b357e" {
+            return Key.page_up;
+        }
+        case "1b5b367e" {
+            return Key.page_down;
+        }
+        case "1b4f50" {
+            return Key.f(1);
+        }
+        case "1b4f51" {
+            return Key.f(2);
+        }
+        case "1b4f52" {
+            return Key.f(3);
+        }
+        case "1b4f53" {
+            return Key.f(4);
+        }
+        case "1b5b31317e" {
+            return Key.f(1);
+        }
+        case "1b5b31327e" {
+            return Key.f(2);
+        }
+        case "1b5b31337e" {
+            return Key.f(3);
+        }
+        case "1b5b31347e" {
+            return Key.f(4);
+        }
+        case "1b5b31357e" {
+            return Key.f(5);
+        }
+        case "1b5b31377e" {
+            return Key.f(6);
+        }
+        case "1b5b31387e" {
+            return Key.f(7);
+        }
+        case "1b5b31397e" {
+            return Key.f(8);
+        }
+        case "1b5b32307e" {
+            return Key.f(9);
+        }
+        case "1b5b32317e" {
+            return Key.f(10);
+        }
+        case "1b5b32337e" {
+            return Key.f(11);
+        }
+        case "1b5b32347e" {
+            return Key.f(12);
+        }
+        else {
+        }
+    }
+    if len(b) == 1 and b[0] >= 1 and b[0] <= 26 {
+        return Key.ctrl(chr(b[0] + 96));
+    }
+    match bytes.to_text(b) {
+        case ok(t) {
+            if b[0] >= 32 and len(chars(t)) == 1 {
+                return Key.text(t);
+            }
+        }
+        case err(_) {
+        }
+    }
+    return Key.unknown(b);
+}

@@ -1,0 +1,139 @@
+# Spec 082: waiting for keys needs the input effect.
+import std.bytes;
+import std.terminal;
+import std.workers;
+
+fn name(k: terminal.Key) -> str {
+    match k {
+        case text(t) {
+            return "text " + t;
+        }
+        case enter {
+            return "enter";
+        }
+        case tab {
+            return "tab";
+        }
+        case backspace {
+            return "backspace";
+        }
+        case escape {
+            return "escape";
+        }
+        case up {
+            return "up";
+        }
+        case down {
+            return "down";
+        }
+        case left {
+            return "left";
+        }
+        case right {
+            return "right";
+        }
+        case home {
+            return "home";
+        }
+        case end {
+            return "end";
+        }
+        case page_up {
+            return "page_up";
+        }
+        case page_down {
+            return "page_down";
+        }
+        case insert {
+            return "insert";
+        }
+        case delete {
+            return "delete";
+        }
+        case f(n) {
+            return "f " + str(n);
+        }
+        case ctrl(c) {
+            return "ctrl " + c;
+        }
+        case unknown(b) {
+            return "unknown " + bytes.to_hex(b);
+        }
+    }
+}
+
+fn why(e: workers.WorkerError) -> str {
+    match e {
+        case timed_out {
+            return "timed_out";
+        }
+        case ended {
+            return "ended";
+        }
+        case failed(text) {
+            return "failed: " + text;
+        }
+        case full {
+            return "full";
+        }
+        case too_large {
+            return "too_large";
+        }
+        case too_many {
+            return "too_many";
+        }
+    }
+}
+
+fn show(r: result[terminal.KeyOrArrival[int], workers.WorkerError]) -> str {
+    match r {
+        case ok(event) {
+            match event {
+                case key(k) {
+                    return "key " + name(k);
+                }
+                case resized {
+                    return "resized";
+                }
+                case input_ended {
+                    return "input_ended";
+                }
+                case arrival(a) {
+                    match a.message {
+                        case ok(n) {
+                            return "arrival " + str(a.index) + " ok " + str(n);
+                        }
+                        case err(e) {
+                            return "arrival " + str(a.index) + " " + why(e);
+                        }
+                    }
+                }
+            }
+        }
+        case err(e) {
+            return "err " + why(e);
+        }
+    }
+}
+
+fn wait_all(ws: list[workers.Worker[int, int]]) uses console, input {
+    var open = true;
+    while open {
+        let r = terminal.receive_key_or_first(ws, workers.Wait.forever);
+        print(show(r));
+        if r == err(workers.WorkerError.ended) {
+            set open = false;
+        }
+    }
+}
+
+fn quiet() -> str {
+    return show(terminal.receive_key_or_first(
+        new list[workers.Worker[int, int]],
+        workers.Wait.at_most(0)
+    ));
+}
+
+fn main() uses console {
+    print(quiet());
+}

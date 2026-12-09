@@ -43,6 +43,7 @@ cases() {
     match) echo "value_match case_fields check parse fmt run query edit doc json prop" ;; # spec 060
     iteration) echo "run check fmt doc" ;; # spec 046
     workers) echo "workers tasks test doc" ;; # spec 047
+    terminal) echo "terminal workers test doc" ;; # spec 082
     events) echo "sse websocket web serve_workers_steps tcp doc" ;; # spec 063
     held) echo "held sse serve serve_concurrent serve_workers_steps doc" ;; # spec 070
     held_ws) echo "held_ws held websocket serve_workers_steps doc" ;; # spec 071
@@ -103,6 +104,7 @@ scripts() { # one per line, with arguments
     match) printf '%s\n' apply_fixes.py catalog.py ref_examples.py fmt_corpus.py lsp.py doc_conformance.py ;; # spec 060
     iteration) printf '%s\n' ref_examples.py doc_conformance.py catalog.py apply_fixes.py iteration.py ;; # spec 046
     workers) printf '%s\n' ref_examples.py doc_conformance.py catalog.py workers.py ;; # spec 047
+    terminal) printf '%s\n' ref_examples.py doc_conformance.py terminal.py ;; # spec 082
     events) printf '%s\n' doc_conformance.py std_names.py "events.py --quick" ;; # spec 063
     held) printf '%s\n' doc_conformance.py std_names.py "held.py --quick" ;; # spec 070
     held_ws) printf '%s\n' doc_conformance.py std_names.py "held_ws.py --quick" ;; # spec 071
@@ -157,6 +159,7 @@ area_of() {
     src/tcp.c|src/tls.c|src/net.c|std/tcp.vo|tests/tcp.py|tests/tcp_server.py) echo tcp ;; # spec 039
     std/bits.vo|tests/bits.py|tests/bits/*) echo bits ;; # spec 043
     src/workers.c|std/workers.vo|tests/workers.py) echo workers ;; # spec 047
+    src/terminal.c|std/terminal.vo|tests/terminal.py) echo terminal ;; # spec 082
     src/held.c|tests/held.py) echo held ;; # spec 070
     src/held_ws.c|tests/held_ws.py) echo held_ws ;; # spec 071
     tests/teardown.py) echo teardown ;; # spec 072

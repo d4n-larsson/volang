@@ -10,6 +10,12 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   and gives a `LineOrArrival`: a line, as `read_line` gives it, or an arrival, as `receive_first` gives
   it. A line waiting comes first; a partial line is not a line; the end of input is given once.
   Recorded and replayed (spec 081).
+- std.terminal (new): `key_mode()` stops the terminal echoing and waiting for Enter, and
+  `receive_key_or_first(workers, wait)` gives each key as it is pressed (`Key`: text, Enter, arrows,
+  F1–F12, Ctrl with a letter, ...), a resize, or a worker's arrival, whichever comes first; `size()` gives
+  rows and columns. The terminal is given back however the program ends (Ctrl-C, SIGTERM and SIGHUP
+  included; Ctrl-Z until it continues), except SIGKILL. Piped input is read as keys too; under `vo test`
+  key mode and the size say "not a terminal". Recorded and replayed (spec 082).
 
 ## 0.17.0
 

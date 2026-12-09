@@ -348,7 +348,7 @@ A line that is waiting comes before a waiting message, so input that is all ther
 as here) is read first. A partial line, typed but not ended, is not a line yet. The end of input comes
 once, as `line(err("eof"))`; after it only the workers are waited on, and `err(ended)` means everything
 has ended. A recording holds which of the two each call gave, so a replay runs the same way without a
-terminal.
+terminal. For keys as they are pressed instead of lines, see [Keys and the terminal](terminal.md).
 
 ## Computing on several cores
 

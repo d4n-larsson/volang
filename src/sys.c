@@ -28,6 +28,7 @@ long sys_start(void)
 
 void vo_exit(int code)
 {
+    term_restore(); /* spec 082: the terminal as it was, however the program ends */
     proc_sweep(); /* spec 040: no followed child outlives the program (or the task) that started it */
     if (task_depth) task_exit(code); /* spec 016: a task's end of the program is the parent's to do */
     if (worker_self) worker_exit(code); /* spec 047: a worker's end is a message to the program */

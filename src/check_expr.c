@@ -326,6 +326,7 @@ Type *check_builtin(Node *call, long id, Type *expected)
     fx_builtin(id);
     if (id == B_FS) fx_builtin_fs(call); /* spec 017: the effect of __fs depends on its operation */
     if (id == B_FSB) fx_builtin_fsb(call); /* spec 021: the same for __fsb */
+    if (id == B_WORKER) fx_builtin_worker(call); /* spec 081, 082: the input and the terminal */
     if (id == B_SQL_OPEN) fx_builtin_sql_open(call); /* spec 026: by mode */
     if (id == B_TCP) fx_builtin_tcp(call); /* spec 039: by operation */
     if (id == B_RUN || id == B_RUN_BYTES || id == B_PROC_START) fx_builtin_run(call); /* spec 057: by directory */

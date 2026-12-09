@@ -475,6 +475,7 @@ static void child_run(Group *g, int *pipes, long pos, List *xs, Closure *fn, Nod
 {
     sys_die_with_parent(parent);
     workers_forget(); /* spec 047: the program's workers are not this process's */
+    term_forget(); /* spec 082: nor is the terminal */
     for (int i = 0; i < TASK_MAX; i++) slot_close(&g->slots[i]); /* the other tasks' pipes */
     sys_dup_to(pipes[1], 1);
     sys_dup_to(pipes[3], 2);

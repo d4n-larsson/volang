@@ -86,6 +86,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [079](../specs/079-sqlite-wal/) | SQLite in WAL mode: readers beside a writer, across processes; the index mapped shared in the database's scope | **Implemented** |
 | [080](../specs/080-post-keep-alive/) | Kept connections for clients that only send POSTs: proven by staying open 50 ms after a response | **Implemented** |
 | [081](../specs/081-stdin-with-workers/) | Waiting on standard input and workers at once: `receive_line_or_first`, a line or a worker's arrival, recorded and replayed | **Implemented** |
+| [082](../specs/082-terminal-input/) | Terminal input: `std.terminal`, keys as they are pressed (with workers), the window's size, the terminal given back however the program ends | **Implemented** |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code
@@ -910,7 +911,6 @@ question puts them; the first that a program in hand needs is next.
 | Confined child programs | a program started under `process` runs with the user's full rights | opt-in confinement to the grant (Landlock); spec 017 follow-up |
 | UDP, IPv6 | TCP over IPv4 only (spec 039) | when a program needs them; IPv6 for the HTTP client and `std.tcp` together |
 | A registry | versions and dependencies are resolved from git repositories and their tags (spec 061); there is no index to search or to publish to | when there are enough packages that finding them is the problem |
-| Terminal input | no raw mode, single keys or window size: line input only | needed for a full-screen client (seen sketching a Microsoft Teams chat client, 2026-12-09); not a network service, so after the gaps the target question puts first |
 | Debugger | traces, locals in errors and replay, but no stepping | replay makes a deterministic stepper possible |
 | `old()` in `ensures` | contracts cannot compare with values from before the call | spec 005 follow-up |
 | Tuples | no tuple type | map keys done in spec 033; tuples declined for now: a record groups values and is a key |

@@ -95,6 +95,66 @@ int stdin_at_end(void)
     return in_eof && in_pos >= in_len;
 }
 
+/* spec 082: the length of the key at the read position, 0 while it is not all there (research R3):
+ * ESC [ parameters final, ESC O x, ESC alone before another ESC, ESC with another byte (Alt), a UTF-8
+ * character (an invalid one: its first byte), any other byte alone. */
+#define ESC_MS 25 /* a partial key complete as it is after this long: Escape alone (SC-001: within 50 ms) */
+static long key_since; /* the clock when a partial key was first seen at the read position, else 0 */
+
+static long key_len(void)
+{
+    long n = in_len - in_pos;
+    unsigned char *p = (unsigned char *)in_buf + in_pos;
+    if (n <= 0) return 0;
+    if (p[0] == 0x1b) {
+        if (n == 1) return 0;
+        if (p[1] == '[') {
+            for (long i = 2; i < n; i++)
+                if (p[i] >= 0x40 && p[i] <= 0x7e) return i + 1;
+            return 0;
+        }
+        if (p[1] == 'O') return n >= 3 ? 3 : 0;
+        return p[1] == 0x1b ? 1 : 2;
+    }
+    long need = p[0] < 0xc0 || p[0] >= 0xf8 ? 1 : p[0] >= 0xf0 ? 4 : p[0] >= 0xe0 ? 3 : 2;
+    for (long i = 1; i < need; i++) {
+        if (i >= n) return 0;
+        if ((p[i] & 0xc0) != 0x80) return 1; /* not UTF-8: the first byte alone, an unknown key */
+    }
+    return need;
+}
+
+/* 1 when a key (or the end of input) is there to read; a partial key counts after ESC_MS. */
+int stdin_key_ready(Node *node)
+{
+    if (worker_self) stdin_line_ready(node); /* R0007, read_line's message */
+    if (in_eof || key_len() > 0) return 1;
+    if (in_pos >= in_len) {
+        key_since = 0;
+        return 0;
+    }
+    long now = sys_clock_ms();
+    if (!key_since) key_since = now;
+    return now - key_since >= ESC_MS;
+}
+
+long stdin_key_deadline(void)
+{
+    return key_since ? key_since + ESC_MS : -1;
+}
+
+/* The bytes of one key (what stdin_key_ready found), or empty at the end of input. */
+Str *rt_read_key(Node *node)
+{
+    if (in_pos >= in_len && !in_eof) stdin_fill(node); /* (the wait came first; an empty buffer only) */
+    long n = key_len();
+    if (!n) n = in_len - in_pos; /* a partial key past ESC_MS, or at the end: whole */
+    Str *k = str_new(in_buf + in_pos, n);
+    in_pos += n;
+    key_since = 0;
+    return k;
+}
+
 /* result[str]: the next line without its newline, or err("eof"). */
 Variant *rt_read_line(Node *node)
 {

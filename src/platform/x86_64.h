@@ -39,6 +39,10 @@
 #define SYS_getsockname 51
 #define SYS_accept4 288
 #define SYS_signalfd4 289
+#define SYS_ioctl 16
+#define SYS_rt_sigaction 13
+#define SA_HAS_RESTORER 1 /* spec 082: the kernel sigaction has the field, and x86-64 needs it (vo_sigreturn) */
+#define SA_HAS_FIELD 1
 
 /* spec 013 */
 #define SYS_getrandom 318

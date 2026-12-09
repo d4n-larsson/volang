@@ -834,7 +834,8 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_TEARDOWN (43) /* starts a worker's teardown block (index: the worker) */
 #define EVK_TEARDOWN_END (44) /* ends it (value: "" when it returned ok, else its error) */
 #define EVK_ROOM_CALL (45) /* spec 073: starts a room call's block (value: the call's text, its state included) */
-#define EVK_LAST (45)
+#define EVK_TERMINAL (46) /* spec 082: what std.terminal gave (name: mode, size or key) */
+#define EVK_LAST (46)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)
@@ -1807,6 +1808,7 @@ extern long rt_open_parent(long bit, Str *path, Str **name, int strict); /* spec
 extern long fs_op_effects(long op);  /* check_effects.c, spec 017 */
 extern void fx_builtin_fs(Node *call);
 extern void fx_builtin_fsb(Node *call); /* spec 021 */
+extern void fx_builtin_worker(Node *call); /* spec 082 */
 extern void rt_check_effect(long bit); /* rt_effects.c, spec 017: R0010 unless both grants have bit */
 extern int rt_bit_scoped(long bit);
 extern void io_pend(long kind, Str *name);                               /* replay.c, spec 017 */
@@ -2539,6 +2541,16 @@ extern int stdin_fill(Node *node);
 extern int stdin_line_ready(Node *node);
 extern void stdin_more(void);
 extern int stdin_at_end(void);
+extern int stdin_key_ready(Node *node);   /* spec 082 */
+extern long stdin_key_deadline(void);     /* spec 082: when a partial key counts as complete, or -1 */
+extern Str *rt_read_key(Node *node);      /* spec 082: one key's bytes; empty at the end */
+extern int term_resize_pending;           /* spec 082 (src/terminal.c) */
+extern void term_restore(void);
+extern void term_forget(void);
+extern int term_winch_fd(void);
+extern void term_winch_take(void);
+extern long terminal_op(long op, Node *call);
+extern void vo_sigreturn(void);           /* spec 082: src/platform/x86_64.S */
 extern Variant *rt_read_line(Node *node);
 extern Str *rt_read_all(Node *node);
 extern Variant *rt_read_file(Str *path);

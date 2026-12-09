@@ -1,0 +1,5 @@
+size_effect.vo:130:4: error[E0501]: `rows` does not declare console, which it needs.
+ 130 | fn rows() -> int {
+     |    ^^^^
+  fix: insert `uses console `
+1 error, 0 warnings

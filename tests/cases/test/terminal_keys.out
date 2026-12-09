@@ -1,0 +1,2 @@
+{"v":1,"kind":"test","id":"terminal_keys.vo::no terminal under vo test","name":"no terminal under vo test","status":"pass","file":"terminal_keys.vo","start":{"line":5,"col":1},"uses":"console, input","ms":0}
+{"v":1,"kind":"summary","command":"test","errors":0,"warnings":0,"truncated":0,"files":1,"passed":1,"failed":0,"errored":0,"timed_out":0,"selected":1}

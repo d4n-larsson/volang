@@ -32,6 +32,10 @@
 
 /* spec 011: serving */
 #define SYS_signalfd4 74
+#define SYS_ioctl 29
+#define SYS_rt_sigaction 134
+#define SA_HAS_RESTORER 0 /* spec 082: no such field; the kernel returns through the vDSO */
+#define SA_HAS_FIELD 0
 #define SYS_rt_sigprocmask 135
 #define SYS_bind 200
 #define SYS_listen 201

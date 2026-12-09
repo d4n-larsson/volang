@@ -1,0 +1,4 @@
+key_task.vo:145:41: error[E0511]: Tasks cannot read stdin: read it before `concurrent_map` and pass the text in.
+ 145 |     print(str(concurrent_map([1, 2], 2, asks)[0]));
+     |                                         ^^^^
+1 error, 0 warnings

@@ -14,6 +14,13 @@
 vo_data_begin:
 
     .text
+# void vo_sigreturn(void)
+# spec 082: where a signal handler returns (sa_restorer): x86-64 has the kernel no other way back.
+    .globl vo_sigreturn
+vo_sigreturn:
+    mov $15, %eax               # rt_sigreturn
+    syscall
+
 #ifndef VO_HOSTED
 # void _start(void)
 # sys_start maps the native stack and returns its top; vo_main's status goes to vo_exit.

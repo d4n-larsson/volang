@@ -1,0 +1,26 @@
+$ vo run --record r.jsonl main.vo < keys.txt
+true
+true
+key text a
+key text b
+key up
+input_ended
+arrival 0 ok 1
+arrival 0 ok 2
+arrival 0 ended
+err ended
+--- stderr
+--- exit 0
+$ vo replay r.jsonl
+true
+true
+key text a
+key text b
+key up
+input_ended
+arrival 0 ok 1
+arrival 0 ok 2
+arrival 0 ended
+err ended
+--- stderr
+--- exit 0

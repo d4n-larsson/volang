@@ -359,6 +359,18 @@ void fx_builtin_fs(Node *call)
     if (op->kind == N_INT) own_other((unsigned long)fs_op_effects(op->a.i));
 }
 
+/* spec 082: __worker(op, ...): 8 to 10, 12 and 13 read the input or switch the terminal (input); 11 asks
+ * the terminal's size (console); the others none. */
+void fx_builtin_worker(Node *call)
+{
+    if (!ck_fx || !ck_fx->direct || call->b.v->n < 1) return;
+    Node *op = vec_get(call->b.v, 0);
+    if (op->kind != N_INT) return;
+    unsigned long bit = op->a.i == 11 ? EF_CONSOLE : (op->a.i >= 8 && op->a.i <= 13) ? EF_INPUT : 0;
+    ck_fx->direct->any |= bit;
+    own_other(bit);
+}
+
 /* spec 021: __fsb(op, ...): 1 reads (file.read), 2 and 3 write (file.write). */
 void fx_builtin_fsb(Node *call)
 {

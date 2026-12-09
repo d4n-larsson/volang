@@ -1,0 +1,13 @@
+# Spec 082: under vo test, key mode and the size say "not a terminal"; keys come from the test's input.
+import std.terminal;
+import std.workers;
+
+test "no terminal under vo test" uses console, input {
+    expect_eq(terminal.key_mode(), err("not a terminal"));
+    expect(terminal.size() == err("not a terminal"));
+    let none = new list[workers.Worker[int, int]];
+    let ended: result[terminal.KeyOrArrival[int], workers.WorkerError] = ok(
+        terminal.KeyOrArrival.input_ended
+    );
+    expect_eq(terminal.receive_key_or_first(none, workers.Wait.forever), ended);
+}

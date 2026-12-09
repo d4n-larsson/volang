@@ -24,7 +24,8 @@
 
 /* Frames on the control pipe. 4 is task.c's TM_TRACE: the trace buffer's fd -4 sends it. */
 enum { WM_TRACE = 4, WM_MSG = 10, WM_OUT, WM_ERR, WM_END, WM_FAIL, WM_TIMEOUT /* in recordings only */ };
-enum { WO_START = 1, WO_TELL, WO_RECEIVE, WO_FIRST, WO_STOP, WO_NEXT, WO_EMIT, WO_WAIT_INPUT /* spec 081 */ };
+enum { WO_START = 1, WO_TELL, WO_RECEIVE, WO_FIRST, WO_STOP, WO_NEXT, WO_EMIT, WO_WAIT_INPUT /* spec 081 */,
+       WO_KEY_MODE, WO_LINE_MODE, WO_SIZE, WO_WAIT_KEYS, WO_KEY /* spec 082: std.terminal */ };
 enum { WE_TIMEOUT, WE_ENDED, WE_FAILED, WE_FULL, WE_TOO_LARGE, WE_TOO_MANY }; /* WorkerError's cases, std/workers.vo */
 enum { GOT_NONE, GOT_MSG, GOT_END, GOT_FAIL, GOT_TIMEOUT };
 
@@ -279,11 +280,15 @@ static void w_free(WSlot *s)
  * --timeout's deadline is R0009, as everywhere. */
 static int w_wait(WSlot **slots, long count, long until, Node *call, int with_input)
 {
-    PollFd p[W_MAX + 1];
-    WSlot *owner[W_MAX + 1];
-    long np = 0;
+    PollFd p[W_MAX + 2];
+    WSlot *owner[W_MAX + 2];
+    long np = 0, winch = with_input > 1 ? term_winch_fd() : -1; /* spec 082: keys also wait on resizes */
     if (with_input) {
         p[np] = (PollFd){0, POLLIN, 0};
+        owner[np++] = 0;
+    }
+    if (winch >= 0) {
+        p[np] = (PollFd){(int)winch, POLLIN, 0};
         owner[np++] = 0;
     }
     for (long i = 0; i < count; i++)
@@ -307,6 +312,7 @@ static int w_wait(WSlot **slots, long count, long until, Node *call, int with_in
     for (long i = 0; i < np && r > 0; i++)
         if (p[i].revents) {
             if (owner[i]) w_fill(owner[i]);
+            else if (p[i].fd == winch) term_winch_take();
             else stdin_more();
         }
     return r != 0 || until < 0 || sys_clock_ms() < until;
@@ -463,7 +469,7 @@ static Variant *w_first(List *handles, Variant *wait, Node *call)
  * none is left and the input has ended: receive_first then says so), 0 the limit passed. It reads
  * neither: std/workers.vo calls read_line or receive_first, which read, record and replay as always.
  * A recording holds the answer, a `wait` event of one word. */
-static long w_wait_input(List *handles, Variant *wait, Node *call)
+static long w_wait_input(List *handles, Variant *wait, Node *call, int keys)
 {
     if (worker_self) stdin_line_ready(call); /* R0007, as read_line raises it, also in a replay */
     long ms = w_wait_ms(wait, call);
@@ -478,7 +484,17 @@ static long w_wait_input(List *handles, Variant *wait, Node *call)
     GC_ROOT(&handles);
     for (;;) {
         int input = !in_said_end;
-        if (input && stdin_line_ready(call)) {
+        if (keys && term_resize_pending) { /* spec 082: a resize first */
+            term_resize_pending = 0;
+            answer = 3;
+            break;
+        }
+        int ready = input && (keys ? stdin_key_ready(call) : stdin_line_ready(call));
+        if (input && !ready && sys_wait_stdin(0)) { /* input already there (a file's end too) comes first */
+            stdin_more();
+            continue;
+        }
+        if (ready) {
             if (stdin_at_end()) in_said_end = 1; /* read_line answers err("eof"): once for the wait */
             answer = 1;
             break;
@@ -497,7 +513,9 @@ static long w_wait_input(List *handles, Variant *wait, Node *call)
             answer = 2;
             break;
         }
-        if (!w_wait(live, n, until, call, input)) {
+        long partial = keys && input ? stdin_key_deadline() : -1; /* spec 082: Escape alone, after ESC_MS */
+        long upto = partial >= 0 && (until < 0 || partial < until) ? partial : until;
+        if (!w_wait(live, n, upto, call, input ? 1 + keys : 0) && upto == until) {
             answer = 0;
             break;
         }
@@ -849,6 +867,7 @@ static void worker_child(int *a, int *b, Closure *fn, Node *call, long parent, l
 {
     sys_die_with_parent(parent);
     workers_forget(); /* the other workers are the program's */
+    term_forget(); /* spec 082: the terminal is the program's too */
     sw_child_forget(); /* spec 075: started by a server's background process, it is not part of the server */
     task_depth = task_top_depth = 0; /* ... nor a task: its exit and its errors are a worker's */
     sys_close(a[1]);
@@ -932,7 +951,12 @@ long worker_op(Node *call, long a0, long a1, long a2)
     case WO_STOP: w_stop(a0, call); return 0;
     case WO_NEXT: return (long)w_next((Variant *)a0, call);
     case WO_EMIT: return (long)w_emit(a0, call);
-    case WO_WAIT_INPUT: return w_wait_input((List *)a0, (Variant *)a1, call);
+    case WO_WAIT_INPUT: return w_wait_input((List *)a0, (Variant *)a1, call, 0);
+    case WO_WAIT_KEYS: return w_wait_input((List *)a0, (Variant *)a1, call, 1); /* spec 082 */
+    case WO_KEY_MODE:
+    case WO_LINE_MODE:
+    case WO_SIZE:
+    case WO_KEY: return terminal_op(((Node *)call->b.v->data[0].p)->a.i, call);
     }
     w_internal("unknown worker operation");
 }
