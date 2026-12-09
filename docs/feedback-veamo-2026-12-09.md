@@ -7,7 +7,7 @@ against vo 0.18.0 (commit `1a6fbee5`). This is what was missing or awkward along
 costly first. Each item gives the problem, where it showed up in veamo, and a proposal; all are
 open.
 
-**Summary: 12 findings.**
+**Summary: 13 findings** (13 was added after the first 12 were done).
 - Four cost the most code or safety: JSON keys (1), gzip (2), file scopes outside the start
   directory (3), detached processes (4).
 - One is an inconsistency between std and programs (9): doc examples starting with `let`.
@@ -218,6 +218,47 @@ build` has no limit. It is documented, but it surprised once. A hint in R0009's 
 `--timeout` was not given ("long-running program? `--timeout 0` or `vo build`") would answer it
 where it happens.
 
+## 13. `@default` does not cover `null`
+
+Found porting veamo to spec 084 (veamo commit `6dcf1a7`, vo at `e89cf7c5`), after the batch above.
+
+**Problem.** `@default(v)` applies only when a key is absent. A key that is present with `null`
+fails the read, even under `from_json_lenient`:
+
+```vo
+record R {
+    @default("")
+    url: str;
+}
+# {"url":null} read as R: err("url: expected string, got null")
+```
+
+Only an `option.Option[T]` field takes `null` (spec 076). So a field that one service may send as
+absent or as `null` must be an `Option`, and every read of it needs `option.or_else(x, "")`.
+
+**In veamo.** Hacker News sends `null` for a deleted comment's `author` and `text` and for a text
+post's `url`. Those fields became `Option[str]`, with a local `or_empty` helper around each read
+(`src/hn.vo`).
+
+Chat messages were not ported at all, nor the Trouter push envelope and allocation, nor cards. That
+leaves 84 hand reads in `chatsvc.vo`, `events.vo`, `attach.vo`, `trouter.vo` and `main.vo`. Teams
+payloads there carry many optional text fields whose `null`-or-absent behavior is unknown. With a
+strict field, one unexpected `null` fails the whole history page, which the hand reads never did.
+An `Option` for every field would cost as many `or_else` calls as the helpers it replaces.
+
+A second, smaller gap sits next to this one. Teams sends some numbers as text (`"deletetime":
+"1700000000005"`), and `{"n":"5"}` read into an `int` is `err("n: expected integer, got string")`.
+veamo's `int_or_zero` accepts both forms.
+
+**Proposal.**
+- `@default(v)` also applies to `null`, so `null` and absent read the same, as they already do for
+  `Option` fields. This is a behavior change only for programs that rely on `null` being refused
+  for a field with a default.
+- Or, to keep that refusal possible, a separate annotation, `@default_null(v)` or
+  `@default(v, null)`.
+- Numbers as text: probably leave it. A `@json("key", text)` mode that reads `"5"` as `5` would
+  fit, but it is rarer and easy to keep by hand.
+
 ## What worked well
 
 - **Effects and the effects record.** Every new capability showed up as a one-line diff to approve
@@ -247,3 +288,4 @@ where it happens.
 | 10 | HTTP keep-alive | Medium | already done (perf sweep 2026-11-28, spec 080); stale comment fixed, see under 10 |
 | 11 | Workers guide: following changing values | Small | done (spec 092; veamo's `take_news` takes one message per round: see there) |
 | 12 | R0009 hint about `--timeout 0` | Small | done (spec 093) |
+| 13 | `@default` also for `null` (numbers as text: probably not) | Small | open |
