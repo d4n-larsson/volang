@@ -909,6 +909,8 @@ question puts them; the first that a program in hand needs is next.
 | Confined child programs | a program started under `process` runs with the user's full rights | opt-in confinement to the grant (Landlock); spec 017 follow-up |
 | UDP, IPv6 | TCP over IPv4 only (spec 039) | when a program needs them; IPv6 for the HTTP client and `std.tcp` together |
 | A registry | versions and dependencies are resolved from git repositories and their tags (spec 061); there is no index to search or to publish to | when there are enough packages that finding them is the problem |
+| Waiting on standard input and workers at once | `read_line` blocks, `receive_first` waits on workers only, and a worker reading stdin is a runtime error (spec 047), so an interactive client cannot show what a polling worker brings while the user types | stdin as a source for `receive_first`, recorded like a worker's messages; seen sketching a Microsoft Teams chat client over Graph (2026-12-09) |
+| Terminal input | no raw mode, single keys or window size: line input only | needed for a full-screen client (the Teams sketch); not a network service, so after the gaps the target question puts first |
 | Debugger | traces, locals in errors and replay, but no stepping | replay makes a deterministic stepper possible |
 | `old()` in `ensures` | contracts cannot compare with values from before the call | spec 005 follow-up |
 | Tuples | no tuple type | map keys done in spec 033; tuples declined for now: a record groups values and is a key |
