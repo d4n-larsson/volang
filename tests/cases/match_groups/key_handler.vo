@@ -1,0 +1,36 @@
+# Spec 090: several cases in one match arm. veamo's key handler: the keys it ignores share one arm
+# instead of one arm each, and every case is still named, so a key added later is E0401.
+variant Key {
+    char(str);
+    enter;
+    backspace;
+    home;
+    end;
+    insert;
+    page_up;
+    page_down;
+    left;
+    right;
+    up;
+    down;
+}
+
+fn on_key(k: Key) -> list[str] {
+    match k {
+        case char(c) {
+            return [c];
+        }
+        case enter {
+            return ["\n"];
+        }
+        case backspace, home, end, insert, page_up, page_down, left, right, up, down {
+            return new list[str];
+        }
+    }
+}
+
+fn main() uses console {
+    for k in [Key.char("a"), Key.enter, Key.home, Key.down] {
+        print(str(len(on_key(k))));
+    }
+}

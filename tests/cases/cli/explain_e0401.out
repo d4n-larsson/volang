@@ -4,7 +4,7 @@ A `match` does not handle every case.
 
 Fixable: yes
 
-A `match` must have an arm for every case of the variant or `result` it inspects. The message lists the missing cases, and the fix inserts empty arms for them, which you then fill in. A `result` match needs both `ok` and `err`.
+A `match` must have an arm for every case of the variant or `result` it inspects. The message lists the missing cases, and the fix inserts empty arms for them, which you then fill in. A `result` match needs both `ok` and `err`. A case listed in a shared arm (`case a, b { }`, spec 090) counts as handled.
 
 ### Example
 

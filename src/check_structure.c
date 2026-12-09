@@ -200,7 +200,8 @@ static int walk_stmt(Node *st, Count *c)
     case N_WHILE: nested |= walk_block(st->b.n, c); break;
     case N_FOR: nested |= walk_block(st->d.n, c); break;
     case N_MATCH:
-        for (long i = 0; st->b.v && i < st->b.v->n; i++) nested |= walk_block(((Node *)vec_get(st->b.v, i))->c.n, c);
+        for (long i = 0; st->b.v && i < st->b.v->n; i++) /* (spec 090: a joined arm has no body) */
+            if (((Node *)vec_get(st->b.v, i))->c.n) nested |= walk_block(((Node *)vec_get(st->b.v, i))->c.n, c);
         break;
     default: break;
     }
@@ -613,7 +614,8 @@ static void stmt_windows(Node *n, Node *fn)
         return;
     case N_MATCH:
         stmt_windows(n->a.n, fn);
-        for (long i = 0; n->b.v && i < n->b.v->n; i++) stmt_windows(((Node *)vec_get(n->b.v, i))->c.n, fn);
+        for (long i = 0; n->b.v && i < n->b.v->n; i++)
+            if (((Node *)vec_get(n->b.v, i))->c.n) stmt_windows(((Node *)vec_get(n->b.v, i))->c.n, fn);
         return;
     case N_LET: stmt_windows(n->c.n, fn); return;
     case N_SET:
@@ -935,7 +937,8 @@ static void calls_of(Node *n, Vec *files, long *calls)
         return;
     case N_MATCH:
         calls_of(n->a.n, files, calls);
-        for (long i = 0; n->b.v && i < n->b.v->n; i++) calls_of(((Node *)vec_get(n->b.v, i))->c.n, files, calls);
+        for (long i = 0; n->b.v && i < n->b.v->n; i++)
+            if (((Node *)vec_get(n->b.v, i))->c.n) calls_of(((Node *)vec_get(n->b.v, i))->c.n, files, calls);
         return;
     case N_LET: calls_of(n->c.n, files, calls); return;
     case N_WHILE:

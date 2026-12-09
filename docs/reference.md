@@ -367,7 +367,7 @@ Simple statements (`let`, `var`, `set`, `return`, `break`, `continue`, calls, `t
 | discard a value | `let _ = expr;` (not for `result` values: E0404) |
 | condition | `if c { } else if c { } else { }` |
 | loops | `while c { }`, `for x in list { }`, `for i, x in list { }`, `for k, v in map { }`, `for c in text { }`, `for i in a..b { }`, `for _ in 0..n { }` |
-| match | `match e { case name(binding) { } case other { } }`, `match n { case 0 { } else { } }` |
+| match | `match e { case name(binding) { } case a, b { } }`, `match n { case 0 { } else { } }` |
 | leave | `return;`, `return expr;`, `break;`, `continue;` |
 | call | `f(args);` (only if `f` returns nothing; see below) |
 | propagate | `try f();` (only if `f` returns `result[void]`) |
@@ -380,7 +380,7 @@ Details:
 - `if` and `while` conditions must be `bool` (E0301). Parentheses around a condition are optional.
 - `for x in xs` visits list elements, `for c in s` the characters of a `str`. `for i in a..b` visits the ints `a, a+1, ..., b-1` (empty when `a >= b`). `for _ in 0..n` repeats n times. `..` exists only in `for`. `for k, v in m` visits a map's keys with their values, `for i, x in xs` a list's indexes with their elements (`_` for either): what was there when the loop began; additions are not visited, removed entries are skipped. No C-style `for (;;)`, `do`, `loop` or `until`.
 - `break` and `continue` apply to the innermost `while` or `for` (E0407 outside a loop), also from inside a `match` arm.
-- `match` takes a variant or `result`, each case once (E0401 if missing, with a fix; E0402 if repeated), no `else` (E0415); or an `int` or `str`, literal or constant arms once each, then `else` (E0414). Bind a case's value or fields with `case name(v)`, ignore it with `case name(_)`, and write a case without a value as `case name`.
+- `match` takes a variant or `result`, each case once (E0401 if missing, with a fix; E0402 if repeated), no `else` (E0415); cases or values sharing a body share an arm, `case a, b { }`, binding nothing (E0416); or an `int` or `str`, literal or constant arms once each, then `else` (E0414). Bind a case's value or fields with `case name(v)`, ignore it with `case name(_)`, and write a case without a value as `case name`.
 
 ```vo
 fn main() uses console {
@@ -1263,9 +1263,9 @@ vo edit add-field [--dry-run] ENTRY RECORD FIELD: TYPE = DEFAULT
 
 Comment lines directly above an item, field or case document it (`#` alone: new paragraph; `#     EXPR is VALUE`: an example, which `vo test` runs): `type-at` adds the signature and that text, and `vo doc ENTRY NAME` prints the program's own items.
 
-A TARGET is `name` (a function, record or variant), `Record.field`, `Variant.case`, or `FILE:LINE:COL` (anything at that position: also parameters, locals and type parameters). A name declared in two files is T0005; a missing one T0004. Answers list `FILE:LINE:COL ROLE in FUNCTION: line`, with ROLE `declaration`, `call`, `value`, `type`, `import` or `use`.
+A TARGET is `name` (a function, record or variant), `Record.field`, `Variant.case`, or `FILE:LINE:COL` (anything at that position: also parameters, locals and type parameters). Answers list `FILE:LINE:COL ROLE in FUNCTION: line`, with ROLE `declaration`, `call`, `value`, `type`, `import` or `use`.
 
-`rename` changes every reference (and the function's line in `vo.effects`); `add-field` adds the field and `FIELD: DEFAULT` to every `new RECORD { ... }`. Before writing, the edited program is checked again: if it gains an error, or a name would mean something else, the edit is refused (T0006) and no file changes. All changed files are written, or none. `--dry-run` only lists the changes.
+`rename` changes every reference (and the function's line in `vo.effects`); `add-field` adds the field and `FIELD: DEFAULT` to every `new RECORD { ... }`. Before writing, the edited program is checked again: if it gains an error, or a name would mean something else, the edit is refused (T0006) and no file changes. `--dry-run` only lists the changes.
 
 ```vo
 fn area(w: int, h: int) -> int {

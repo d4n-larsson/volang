@@ -398,6 +398,7 @@ static void cmatch(Node *st)
     Vec *ends = vec_new(); /* jumps to the end */
     Vec *arms = st->b.v;
     int values = st->a.n->type && (st->a.n->type->kind == TY_INT || st->a.n->type->kind == TY_STR);
+    Vec *group = vec_new(); /* spec 090: jumps from a group's joined arms to its body */
     for (long i = 0; i < arms->n; i++) {
         Node *arm = vec_get(arms, i);
         if (arm->kind == N_ELSE_ARM) {
@@ -406,18 +407,28 @@ static void cmatch(Node *st)
             continue;
         }
         if (arm->kind != N_ARM) continue;
+        long next;
         if (values) {
-            long next = c_value_arm(arm, scrut, st->a.n->type->kind == TY_INT);
-            c_cover(arm, COV_CASE);
+            next = c_value_arm(arm, scrut, st->a.n->type->kind == TY_INT);
+        } else {
+            next = c_emit(OPC_JTAG_NE, arm->d.i, scrut, 0, arm); /* not this case: the next arm */
+            vec_push(c_fix, (void *)next);
+            if (arm->e.i >= 0) c_emit(OPC_PAYLOAD, arm->e.i * 8, scrut, 0, arm); /* the binding */
+        }
+        c_cover(arm, COV_CASE); /* spec 018 */
+        if (arm->flags & NF_ARM_JOINED) { /* matched: on to the group's body */
+            vec_push(group, (void *)c_jump(OPC_JMP, 0, 0, arm));
+            c_target(next, c_here());
+            continue;
+        }
+        c_patch_all(group, c_here());
+        group->n = 0;
+        if (values) {
             cblock(arm->c.n);
             vec_push(ends, (void *)c_jump(OPC_JMP, 0, 0, arm));
             c_target(next, c_here());
             continue;
         }
-        long next = c_emit(OPC_JTAG_NE, arm->d.i, scrut, 0, arm); /* not this case: the next arm */
-        vec_push(c_fix, (void *)next);
-        if (arm->e.i >= 0) c_emit(OPC_PAYLOAD, arm->e.i * 8, scrut, 0, arm); /* the binding */
-        c_cover(arm, COV_CASE); /* spec 018 */
         cblock(arm->c.n);
         long j = c_jump(OPC_JMP, 0, 0, arm);
         vec_push(ends, (void *)j);
@@ -471,7 +482,7 @@ static void c_find_appends(Node *block)
         case N_MATCH:
             for (long k = 0; k < st->b.v->n; k++) {
                 Node *arm = vec_get(st->b.v, k);
-                if (arm->kind == N_ARM) c_find_appends(arm->c.n);
+                if (arm->kind == N_ARM && arm->c.n) c_find_appends(arm->c.n); /* (spec 090: joined arms have none) */
             }
             break;
         default: break;

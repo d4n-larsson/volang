@@ -239,15 +239,13 @@ module.exports = grammar({
       field('body', $.block),
     ),
     match_statement: $ => seq('match', field('value', $._expression), '{', repeat($.match_arm), optional($.else_arm), '}'),
-    match_arm: $ => seq(
-      'case',
-      choice(
-        seq(field('case', choice($.identifier, $.type_identifier)),
-            optional(seq('(', optional(field('binding', choice($.identifier, '_'))), ')'))),
-        // spec 060: a value of an int or str match: a literal, or a module's constant
-        field('value', choice($.integer, seq('-', $.integer), $.string, seq($.identifier, '.', $.identifier))),
-      ),
-      field('body', $.block),
+    // spec 090: several cases or values may share an arm, `case a, b, c { }`
+    match_arm: $ => seq('case', commaSep1($._match_pattern), field('body', $.block)),
+    _match_pattern: $ => choice(
+      seq(field('case', choice($.identifier, $.type_identifier)),
+          optional(seq('(', optional(field('binding', choice($.identifier, '_'))), ')'))),
+      // spec 060: a value of an int or str match: a literal, or a module's constant
+      field('value', choice($.integer, seq('-', $.integer), $.string, seq($.identifier, '.', $.identifier))),
     ),
     else_arm: $ => seq('else', field('body', $.block)), // spec 060
     return_statement: $ => seq('return', optional($._expression), ';'),

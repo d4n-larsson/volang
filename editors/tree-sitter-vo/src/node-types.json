@@ -2224,7 +2224,7 @@
     "named": true,
     "fields": {
       "binding": {
-        "multiple": false,
+        "multiple": true,
         "required": false,
         "types": [
           {
@@ -2248,7 +2248,7 @@
         ]
       },
       "case": {
-        "multiple": false,
+        "multiple": true,
         "required": false,
         "types": [
           {

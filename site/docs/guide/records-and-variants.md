@@ -216,6 +216,8 @@ case:
 - `case circle(_)` matches the case and ignores the payload.
 - `case point` matches a case without a payload. Writing `case point()` is
   [E0411](../errors/E0411.md).
+- `case point, line(_)` runs one block for several cases. Every case is still named, so a case added
+  later is still reported; an arm with several cases binds nothing ([E0416](../errors/E0416.md)).
 
 `match` also takes an `int` or a `str` (see [Matching values](#matching-values) below); any other
 type is [E0345](../errors/E0345.md). `match` is a statement, not an expression: to compute a value, `return` it from each arm

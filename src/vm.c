@@ -1164,7 +1164,7 @@ static void fl_stmt(Vec *vec, Node *stmt, long off)
         Vec *arms = stmt->b.v;
         for (long i = 0; i < arms->n; i++) {
             Node *arm = vec_get(arms, i);
-            if (!fl_contains(arm->c.n, off)) continue;
+            if (!arm->c.n || !fl_contains(arm->c.n, off)) continue; /* (spec 090: a joined arm has no body) */
             if (arm->b.n && arm->type) fl_add(vec, arm->b.n->a.s, arm->type, arm->e.i);
             fl_block(vec, arm->c.n, off);
             return;

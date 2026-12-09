@@ -1,0 +1,3 @@
+shapes.vo:8:5 declaration: closed;
+shapes.vo:19:23 use in text: case refused, closed, not_found, unreachable, in_use, too_many {
+2 references

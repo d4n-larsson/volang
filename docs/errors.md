@@ -2769,7 +2769,7 @@ A `match` does not handle every case.
 
 Fixable: yes
 
-A `match` must have an arm for every case of the variant or `result` it inspects. The message lists the missing cases, and the fix inserts empty arms for them, which you then fill in. A `result` match needs both `ok` and `err`.
+A `match` must have an arm for every case of the variant or `result` it inspects. The message lists the missing cases, and the fix inserts empty arms for them, which you then fill in. A `result` match needs both `ok` and `err`. A case listed in a shared arm (`case a, b { }`, spec 090) counts as handled.
 
 ### Example
 
@@ -2804,7 +2804,7 @@ A `match` handles the same case twice.
 
 Fixable: yes
 
-Each case may appear only once in a `match`. The second arm could never run. The fix removes it; merge its body into the first arm if it was needed.
+Each case may appear only once in a `match`, also within one shared arm (`case a, a`). The second could never run. The fix removes it (in a shared arm, only that case); merge its body into the first arm if it was needed.
 
 ### Example
 
@@ -3306,6 +3306,59 @@ fn main() uses console {
             print("go");
         }
     }
+}
+```
+
+## E0416 grouped_arm_binding
+
+A `match` arm with several cases binds a name.
+
+Fixable: no
+
+Cases or values that share a body can share an arm, `case a, b { }` (spec 090), but such an arm binds nothing: a name bound by one case would not exist when another case matched. Ignore the value with `(_)` in the group, or give the case that needs its value an arm of its own.
+
+### Example
+
+```vo
+variant Shape {
+    dot;
+    line(int);
+}
+
+fn length(s: Shape) -> int {
+    match s {
+        case line(n), dot {
+            return n;
+        }
+    }
+}
+
+fn main() uses console {
+    print(str(length(Shape.line(3))));
+}
+```
+
+### Fixed
+
+```vo
+variant Shape {
+    dot;
+    line(int);
+}
+
+fn length(s: Shape) -> int {
+    match s {
+        case line(n) {
+            return n;
+        }
+        case dot {
+            return 0;
+        }
+    }
+}
+
+fn main() uses console {
+    print(str(length(Shape.line(3))));
 }
 ```
 

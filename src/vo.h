@@ -366,6 +366,7 @@
 #define NF_FNVAL (32) /* N_IDENT naming a function used as a value (N_D: the declaration) */
 #define NF_PROP (64) /* N_TEST that is a property (parameters in FX_PARAMS) */
 #define NF_EMPTY_ARM (128) /* spec 009: N_ARM written `case NAME()` */
+#define NF_ARM_JOINED (16384) /* spec 090: N_ARM whose case runs the next arm's body (its own C is 0) */
 #define NF_EXAMPLE (128) /* spec 066: N_TEST made from an example line of a doc comment (the value of NF_EMPTY_ARM) */
 #define NF_EXPORT (512) /* spec 010: item declared with `export` */
 #define NF_EXPECT_OPS (1024) /* spec 018: an `expect` call compiled with the comparison's operands */

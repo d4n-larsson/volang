@@ -371,6 +371,38 @@ fn main() -> result[void] uses file.write("out/") {
 When the function returns a result, the fix adds `try`. Otherwise, write a `match` and decide what an
 error means at that point.
 
+Some failures really do not matter: closing a connection that is going away, a rollback after an error
+that is already being reported, a best-effort notice. There is no `ignore(r)`: dropping an error stays a
+`match` with an empty `err` arm, so a reviewer sees it, and the name of the call says why it is safe.
+When the same drop recurs, a helper that logs the error says it once:
+
+```vo
+import std.log;
+
+fn send_goodbye() -> result[void] {
+    return err("the peer has gone");
+}
+
+fn best_effort(r: result[void]) uses log {
+    match r {
+        case ok() {
+        }
+        case err(e) {
+            log.log_info("ignored", [log.field("error", e)]);
+        }
+    }
+}
+
+fn main() uses console, log {
+    best_effort(send_goodbye());
+    print("closed");
+}
+```
+
+```output
+closed
+```
+
 ## `result[void]`
 
 A function that can fail but has no value to return, such as one that writes a file or validates

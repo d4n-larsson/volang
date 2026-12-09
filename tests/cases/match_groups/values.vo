@@ -1,0 +1,42 @@
+# Spec 090: values of an int or str match share an arm too (veamo's HTML tags), constants included.
+const big: int = 100;
+
+fn style(tag: str) -> str {
+    match tag {
+        case "s", "strike", "del" {
+            return "strike";
+        }
+        case "i", "em" {
+            return "italic";
+        }
+        case "p", "div" {
+            return "break";
+        }
+        else {
+            return "text";
+        }
+    }
+}
+
+fn size(n: int) -> str {
+    match n {
+        case 1, 2, 3 {
+            return "small";
+        }
+        case -1, big {
+            return "edge";
+        }
+        else {
+            return "other";
+        }
+    }
+}
+
+fn main() uses console {
+    for t in ["del", "em", "div", "b"] {
+        print(style(t));
+    }
+    for n in [2, 100, -1, 7] {
+        print(size(n));
+    }
+}

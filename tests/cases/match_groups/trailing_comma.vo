@@ -1,0 +1,19 @@
+# Spec 090: a comma after the last case of a group is a syntax error whose fix removes it.
+variant Light {
+    red;
+    green;
+}
+
+fn go(l: Light) -> bool {
+    match l {
+        case red, {
+            return false;
+        }
+        case green {
+            return true;
+        }
+    }
+}
+
+fn main() {
+}

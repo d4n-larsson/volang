@@ -1180,24 +1180,37 @@ static Node *parse_stmt(void)
             Node *arm = p_node(N_ARM);
             arm->e.i = -1;
             p_expect(T_CASE);
-            int vk = p_kind();
-            if (vk == T_INT || vk == T_STRING || (vk == T_MINUS && p_kind_at(1) == T_INT)) { /* spec 060: a value */
-                arm->a.n = parse_expr();
-                arm->c.n = parse_block();
-                vec_push(n->b.v, p_finish(arm, arm_start));
-                continue;
-            }
-            arm->a.n = p_at_module() ? p_qual_name() : p_name(); /* a case, or a constant (spec 060: `m.limit`) */
-            if (p_accept(T_LPAREN)) {
-                if (p_kind() == T_RPAREN) { /* spec 009: `case ok()` */
-                    arm->flags |= NF_EMPTY_ARM;
-                } else if (p_kind() == T_UNDERSCORE) {
-                    arm->flags |= NF_DISCARD;
-                    p_next();
+            for (;;) { /* spec 090: `case a, b, c { }`: one N_ARM per pattern, all but the last NF_ARM_JOINED */
+                int vk = p_kind();
+                if (vk == T_INT || vk == T_STRING || (vk == T_MINUS && p_kind_at(1) == T_INT)) { /* spec 060: a value */
+                    arm->a.n = parse_expr();
                 } else {
-                    arm->b.n = p_name();
+                    arm->a.n = p_at_module() ? p_qual_name() : p_name(); /* a case, or a constant (spec 060: `m.limit`) */
+                    if (p_accept(T_LPAREN)) {
+                        if (p_kind() == T_RPAREN) { /* spec 009: `case ok()` */
+                            arm->flags |= NF_EMPTY_ARM;
+                        } else if (p_kind() == T_UNDERSCORE) {
+                            arm->flags |= NF_DISCARD;
+                            p_next();
+                        } else {
+                            arm->b.n = p_name();
+                        }
+                        p_expect(T_RPAREN);
+                    }
                 }
-                p_expect(T_RPAREN);
+                if (p_kind() != T_COMMA || p_failed()) break;
+                long comma = p_start();
+                p_next();
+                if (p_kind() == T_LBRACE) { /* `case a, {`: E0110, the fix removes the `,` */
+                    Diag *d = p_soft_err("E0110", comma, comma + 1, "Expected another case after `,`: remove the `,` before `{`.");
+                    p_fix(d, comma, comma + 1, "");
+                    break;
+                }
+                arm->flags |= NF_ARM_JOINED;
+                vec_push(n->b.v, p_finish(arm, arm_start));
+                arm_start = p_start();
+                arm = p_node(N_ARM);
+                arm->e.i = -1;
             }
             arm->c.n = parse_block();
             vec_push(n->b.v, p_finish(arm, arm_start));

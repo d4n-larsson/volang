@@ -1,0 +1,35 @@
+variant Key {
+    char(str);
+    enter;
+    backspace_with_a_long_name;
+    home_with_a_long_name;
+    end_with_a_long_name;
+    insert_with_a_long_name;
+    left;
+    right;
+}
+
+fn on_key(k: Key) -> int {
+    match k {
+        case char(_) ,enter{
+            return 1;
+        }
+        case backspace_with_a_long_name, home_with_a_long_name, end_with_a_long_name, insert_with_a_long_name {
+            return 0;
+        }
+        case left,right {
+            return 2;
+        }
+    }
+}
+
+fn tag(t: str) -> str {
+    match t {
+        case "s" , "strike","del" {
+            return "strike";
+        }
+        else {
+            return t;
+        }
+    }
+}

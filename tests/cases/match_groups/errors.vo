@@ -1,0 +1,70 @@
+# Spec 090: groups keep every rule of single arms: a case missing from every arm is E0401, a case
+# named twice (in one group or across arms) is E0402, and a group cannot bind a name (E0416). A
+# case's value ignored with (_) may be grouped. A value repeated in a later group is E0402 too.
+variant Shape {
+    dot;
+    line(int);
+    square(int);
+    circle(int);
+}
+
+fn missing(s: Shape) -> int {
+    match s {
+        case dot, line(_) {
+            return 0;
+        }
+        case square(_) {
+            return 1;
+        }
+    }
+}
+
+fn twice(s: Shape) -> int {
+    match s {
+        case dot, dot {
+            return 0;
+        }
+        case line(_), square(_), circle(_) {
+            return 1;
+        }
+    }
+}
+
+fn across(s: Shape) -> int {
+    match s {
+        case dot, line(_) {
+            return 0;
+        }
+        case line(_), square(_), circle(_) {
+            return 1;
+        }
+    }
+}
+
+fn binds(s: Shape) -> int {
+    match s {
+        case line(n), square(_) {
+            return n;
+        }
+        case dot, circle(_) {
+            return 0;
+        }
+    }
+}
+
+fn value_twice(t: str) -> int {
+    match t {
+        case "a", "b" {
+            return 1;
+        }
+        case "c", "a" {
+            return 2;
+        }
+        else {
+            return 0;
+        }
+    }
+}
+
+fn main() {
+}

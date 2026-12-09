@@ -40,6 +40,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - `clone(v)` (a builtin): a deep copy of any value, so `let c = clone(s); set c.text = t;` changes
   only the copy; records, lists, maps and collections are copied all the way down, functions and
   handles kept. Instead of the `new T { ..s, f: v }` syntax the veamo feedback proposed (spec 089).
+- Several cases or values may share a `match` arm, `case home, end, insert { }`: every case is still
+  named (E0401 still reports one added later); such an arm binds nothing (new E0416). There is no
+  `ignore(r)`: dropping an error stays a visible `match` (spec 090).
 
 ## 0.18.0
 

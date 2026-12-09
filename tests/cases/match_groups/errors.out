@@ -1,0 +1,23 @@
+errors.vo:11:4: error[E0403]: `missing` can reach its end without returning a value.
+  11 | fn missing(s: Shape) -> int {
+     |    ^^^^^^^
+errors.vo:12:5: error[E0401]: This `match` is missing cases: `circle`.
+  12 |     match s {
+     |     ^^^^^^^
+  fix: insert `case circle(_) {\n}\n`
+errors.vo:24:19: error[E0402]: Case `dot` is handled twice.
+  24 |         case dot, dot {
+     |                   ^^^
+  fix: remove `, dot`
+errors.vo:38:14: error[E0402]: Case `line` is handled twice.
+  38 |         case line(_), square(_), circle(_) {
+     |              ^^^^
+  fix: remove `line(_), `
+errors.vo:46:19: error[E0416]: `n` would not exist when `square` matched: an arm with several cases binds nothing; write `case line(n) { ... }` as its own arm.
+  46 |         case line(n), square(_) {
+     |                   ^
+errors.vo:60:19: error[E0402]: This value is handled by an earlier arm.
+  60 |         case "c", "a" {
+     |                   ^^^
+  fix: remove `, "a"`
+6 errors, 0 warnings

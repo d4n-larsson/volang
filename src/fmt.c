@@ -697,6 +697,24 @@ static Node *fm_pick(long mark)
     return best;
 }
 
+/* One pattern of a match arm: a value (spec 060) or a case, with `()`, `(_)` or `(binding)`. */
+static void fm_arm_pattern(Node *arm)
+{
+    if (arm->a.n && arm->a.n->kind != N_NAME) /* spec 060: a value */
+        fm_expr(arm->a.n, 0);
+    else
+        fm_name(arm->a.n);
+    if (arm->flags & NF_EMPTY_ARM) { /* spec 009 */
+        fm_c("()");
+    } else if (arm->flags & NF_DISCARD) {
+        fm_c("(_)");
+    } else if (arm->b.n) {
+        fm_b('(');
+        fm_name(arm->b.n);
+        fm_b(')');
+    }
+}
+
 static void fm_stmt_once(Node *s, long level);
 
 /* One statement (with its indentation and newline), its long lines broken (FM_WIDTH). */
@@ -804,21 +822,23 @@ static void fm_stmt_once(Node *s, long level)
                 fm_b('\n');
                 continue;
             }
+            /* spec 090: a group, `case a, b, c {`, on one line when it fits, else one case per line */
+            long first = i, line = fm_sb->len - (level + 1) * 4;
+            while (arm->flags & NF_ARM_JOINED && i + 1 < s->b.v->n) arm = vec_get(s->b.v, ++i);
             fm_c("case ");
-            if (arm->a.n && arm->a.n->kind != N_NAME) /* spec 060: a value */
-                fm_expr(arm->a.n, 0);
-            else
-                fm_name(arm->a.n);
-            if (arm->flags & NF_EMPTY_ARM) { /* spec 009 */
-                fm_c("()");
-            } else if (arm->flags & NF_DISCARD) {
-                fm_b('(');
-                fm_c("_");
-                fm_b(')');
-            } else if (arm->b.n) {
-                fm_b('(');
-                fm_name(arm->b.n);
-                fm_b(')');
+            for (long k = first; k <= i; k++) {
+                fm_arm_pattern(vec_get(s->b.v, k));
+                if (k < i) fm_c(", ");
+            }
+            if (i > first && fm_chars(line, fm_sb->len) + 2 > FM_WIDTH) {
+                fm_sb->len = line + (level + 1) * 4;
+                fm_c("case");
+                for (long k = first; k <= i; k++) {
+                    fm_b('\n');
+                    fm_indent(level + 2);
+                    fm_arm_pattern(vec_get(s->b.v, k));
+                    if (k < i) fm_b(',');
+                }
             }
             fm_b(' ');
             fm_block(arm->c.n, level + 1);

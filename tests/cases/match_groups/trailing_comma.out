@@ -1,0 +1,5 @@
+trailing_comma.vo:9:17: error[E0110]: Expected another case after `,`: remove the `,` before `{`.
+   9 |         case red, {
+     |                 ^
+  fix: remove `,`
+1 error, 0 warnings

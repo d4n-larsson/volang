@@ -941,6 +941,9 @@ static int arm_value(Node *v, long *i, Str **s)
     return 0;
 }
 
+static Node *arm_prev, *arm_next; /* spec 090: check_match's neighbours of the arm being checked (fixes) */
+static void repeated_case_fix(Diag *d, Node *arm);
+
 /* Spec 060: a match on an int or str: each arm a literal or a constant of the scrutinee's type, distinct
  * (E0402), and one `else` last (E0414 when missing, with a fix inserting it). */
 static void check_value_match(Node *match, Type *st)
@@ -980,16 +983,21 @@ static void check_value_match(Node *match, Type *st)
                 }
                 if (repeat) {
                     Diag *d = ck_err("E0402", v, str_from_cstr("This value is handled by an earlier arm."));
-                    diag_add_fix(d, (int)arm->file, arm->start, arm->end, str_new(0, 0));
+                    arm_prev = k > 0 ? vec_get(arms, k - 1) : 0; /* spec 090: in a group, only the value */
+                    arm_next = k + 1 < arms->n ? vec_get(arms, k + 1) : 0;
+                    repeated_case_fix(d, arm);
+                    arm_prev = arm_next = 0;
                 } else {
                     vec_push(seen, arm);
                 }
             }
         }
         if (arm->b.n) ck_err1("E0301", arm->b.n, "An arm of a `match` on `$1` binds nothing.", ty_name(st));
-        check_block(arm->c.n);
+        if (arm->c.n) { /* (spec 090: a joined arm runs the next one's body) */
+            check_block(arm->c.n);
+            if (!terminates(arm->c.n)) all_end = 0;
+        }
         scope_leave(saved);
-        if (!terminates(arm->c.n)) all_end = 0;
     }
     if (!has_else) {
         Diag *d = diag_add("E0414", SEV_ERROR, (int)match->file, match->start, match->a.n->end,
@@ -1000,6 +1008,25 @@ static void check_value_match(Node *match, Type *st)
         return;
     }
     if (all_end) mark_terminates(match);
+}
+
+
+/* Spec 090: E0416 when arms[i] binds a name and is one of several cases sharing an arm. */
+static void check_group_binding(Vec *arms, long i)
+{
+    Node *arm = vec_get(arms, i);
+    if (!arm->b.n) return;
+    Node *other = 0; /* another case of its group: the next one, or the one before */
+    if (arm->flags & NF_ARM_JOINED) {
+        other = vec_get(arms, i + 1);
+    } else if (i > 0) {
+        Node *prev = vec_get(arms, i - 1);
+        if (prev->kind == N_ARM && (prev->flags & NF_ARM_JOINED)) other = prev;
+    }
+    if (!other || !other->a.n) return;
+    ck_err("E0416", arm->b.n,
+           msg("`$1` would not exist when `$2` matched: an arm with several cases binds nothing; write `case $3($1) { ... }` as its own arm.",
+               arm->b.n->a.s, src_text(other->a.n), arm->a.n->a.s));
 }
 
 void check_match(Node *match)
@@ -1031,6 +1058,7 @@ void check_match(Node *match)
     long *seen = alloc((ncases + 1) * 8);
     Vec *arms = match->b.v;
     int all_end = 1; /* all arms terminate */
+    Sym *group_scope = 0;
     for (long i = 0; i < arms->n; i++) {
         Node *arm = vec_get(arms, i);
         if (arm->kind == N_ELSE_ARM) { /* spec 060: a variant or result match lists every case instead */
@@ -1044,7 +1072,15 @@ void check_match(Node *match)
             continue;
         }
         if (arm->kind != N_ARM) continue;
+        check_group_binding(arms, i);
+        if (!group_scope) group_scope = ck_scope; /* spec 090: a group's bindings stay until its body (E0416 alone) */
+        arm_prev = i > 0 ? vec_get(arms, i - 1) : 0;
+        arm_next = i + 1 < arms->n ? vec_get(arms, i + 1) : 0;
         check_arm(arm, st, seen);
+        arm_prev = arm_next = 0;
+        if (arm->flags & NF_ARM_JOINED) continue;
+        scope_leave(group_scope);
+        group_scope = 0;
         if (!terminates(arm->c.n)) all_end = 0;
     }
     if (ty_bad(st)) return;
@@ -1130,7 +1166,8 @@ static void check_ok_pattern(Node *arm, Type *scrutinee, long idx)
     Node *cn = arm->a.n;
     Type *pt = case_payload(scrutinee, idx);
     int void_ok = scrutinee->kind == TY_RESULT && idx == 0 && scrutinee->a.t->kind == TY_VOID;
-    long end = arm->c.n->start; /* the block's `{` */
+    long end = arm->c.n ? arm->c.n->start : arm->end - 1; /* the block's `{`, or (spec 090) a joined arm's `,` */
+    char *gap = arm->c.n ? " " : ""; /* (the fixes keep the space before `{`) */
     if (arm->flags & NF_EMPTY_ARM) {
         if (void_ok) return;
         int value = pt != 0; /* the case carries a value (case_payload: 0 for none, and for ok() of void) */
@@ -1141,12 +1178,25 @@ static void check_ok_pattern(Node *arm, Type *scrutinee, long idx)
                                    : "`case $1()` matches only the success of a `result[void]`; `$1` has no value: "
                                      "write `case $2`.",
                              cn->a.s, form, 0));
-        diag_add_fix(d, (int)arm->file, cn->start, end, str_concat(form, str_from_cstr(" ")));
+        diag_add_fix(d, (int)arm->file, cn->start, end, str_concat(form, str_from_cstr(gap)));
     } else if (void_ok && !arm->b.n) { /* `case ok(_)` or `case ok` */
         Diag *d = ck_warn("W0402", cn, str_from_cstr("Match the success of a `result[void]` with `case ok()`, as `ok()` "
                                                      "builds it."));
-        diag_add_fix(d, (int)arm->file, cn->start, end, str_from_cstr("ok() "));
+        diag_add_fix(d, (int)arm->file, cn->start, end, str_concat(str_from_cstr("ok()"), str_from_cstr(gap)));
     }
+}
+
+/* The span a fix removes for a repeated case: the arm, or (spec 090) in a group only its pattern and a `,`. */
+static void repeated_case_fix(Diag *d, Node *arm)
+{
+    int joined = arm->flags & NF_ARM_JOINED;
+    int last = !joined && arm_prev && arm_prev->kind == N_ARM && (arm_prev->flags & NF_ARM_JOINED);
+    if (joined && arm_next) /* its pattern and the `, ` after it (`case` kept) */
+        diag_add_fix(d, (int)arm->file, arm->a.n->start, arm_next->start, str_new(0, 0));
+    else if (last) /* the last: from the `,` before it to its body's `{` (the space kept) */
+        diag_add_fix(d, (int)arm->file, arm_prev->end - 1, arm->c.n->start - 1, str_new(0, 0));
+    else
+        diag_add_fix(d, (int)arm->file, arm->start, arm->end, str_new(0, 0));
 }
 
 void check_arm(Node *arm, Type *scrutinee, long *seen)
@@ -1174,7 +1224,7 @@ void check_arm(Node *arm, Type *scrutinee, long *seen)
                 q_note((long)scrutinee->decl.p, idx, cn, RR_USE);
             if (seen[idx]) { /* duplicate arm: E0402, fix removes it */
                 Diag *d = ck_err1("E0402", cn, "Case `$1` is handled twice.", cn->a.s);
-                diag_add_fix(d, (int)arm->file, arm->start, arm->end, str_new(0, 0));
+                repeated_case_fix(d, arm);
             } else {
                 seen[idx] = 1;
             }
@@ -1196,6 +1246,7 @@ void check_arm(Node *arm, Type *scrutinee, long *seen)
         Sym *s = new_local(arm->b.n, t_error, 0);
         s->flags |= SYF_USED;
     }
+    if (!arm->c.n) return; /* spec 090: a joined arm: its binding stays for the group's body (check_match) */
     check_block(arm->c.n);
     scope_leave(saved);
 }

@@ -1,0 +1,75 @@
+# Spec 090: the shapes of groups found in vo programs: an error variant mapped to one message for most
+# cases (vo-postgres), a result whose two cases share an arm, two commands with one body (vositegen),
+# and an Option's cases together.
+import std.option;
+
+variant TcpError {
+    refused;
+    closed;
+    not_found;
+    unreachable;
+    in_use;
+    too_many;
+    timeout;
+    tls(str);
+}
+
+fn text(e: TcpError) -> str {
+    match e {
+        case refused, closed, not_found, unreachable, in_use, too_many {
+            return "connection";
+        }
+        case timeout {
+            return "timeout";
+        }
+        case tls(why) {
+            return "tls: " + why;
+        }
+    }
+}
+
+variant Command {
+    usage;
+    check;
+    build(str);
+}
+
+fn needs_files(c: Command) -> bool {
+    match c {
+        case usage, check {
+            return false;
+        }
+        case build(_) {
+            return true;
+        }
+    }
+}
+
+fn either(r: result[int]) -> str {
+    match r {
+        case ok(_), err(_) {
+            return "either";
+        }
+    }
+}
+
+fn known(o: option.Option[int]) -> str {
+    match o {
+        case some(_), none {
+            return "known";
+        }
+    }
+}
+
+fn main() uses console {
+    for e in [TcpError.refused, TcpError.too_many, TcpError.timeout, TcpError.tls("expired")] {
+        print(text(e));
+    }
+    print(
+        str(needs_files(Command.usage)) + " " + str(needs_files(Command.check)) + " " + str(needs_files(
+            Command.build("x")
+        ))
+    );
+    print(either(ok(1)) + " " + either(err("no")));
+    print(known(option.Option.none) + " " + known(option.Option.some(2)));
+}
