@@ -1852,9 +1852,24 @@ Node *parse_example_only(int file, Token *toks, long start, long end)
     Vec *modules0 = p_modules, *imports0 = p_module_imports;
     p_modules_of(file); /* the file's modules, as when it was parsed */
     Node *n = 0;
-    Node *expr = parse_expr();
+    /* spec 091: statements first, up to the last `;` outside brackets (std's form, spec 014) */
+    long semi = -1, depth = 0;
+    for (long i = 0; p_toks[i].kind; i++) {
+        int k = p_toks[i].kind;
+        if (k == T_LPAREN || k == T_LBRACE || k == T_LBRACKET) depth++;
+        else if (k == T_RPAREN || k == T_RBRACE || k == T_RBRACKET) depth--;
+        else if (k == T_SEMI && depth == 0) semi = i;
+    }
+    Vec *stmts = vec_new();
+    while (semi >= 0 && p_pos <= semi && !p_failed()) {
+        Node *st = parse_stmt();
+        if (st) vec_push(stmts, st);
+    }
+    Node *expr = 0;
     Node *value = 0;
-    int form = !p_failed() && p_kind() == T_IDENT && str_eq_cstr(p_tok_str(&p_toks[p_pos]), "is");
+    int form = !p_failed() && p_kind() != 0; /* (`let a = 1;` alone: no example, E0605) */
+    if (form) expr = parse_expr();
+    form = form && !p_failed() && p_kind() == T_IDENT && str_eq_cstr(p_tok_str(&p_toks[p_pos]), "is");
     if (form) {
         p_next();
         form = p_kind() != 0;
@@ -1874,14 +1889,14 @@ Node *parse_example_only(int file, Token *toks, long start, long end)
         Node *stmt = node_new(N_EXPR_STMT, start, end);
         stmt->a.n = call;
         Node *block = node_new(N_BLOCK, start, end);
-        block->a.v = vec_new();
+        block->a.v = stmts; /* the statements, then the comparison */
         vec_push(block->a.v, stmt);
         n = node_new(N_TEST, start, end);
         n->flags |= NF_EXAMPLE;
         n->b.n = block;
     } else if (!p_failed()) {
         diag_add("E0605", SEV_ERROR, file, start, end,
-                 str_from_cstr("An example is `EXPR is VALUE`: an expression, the word `is`, and the value it gives."));
+                 str_from_cstr("An example is `EXPR is VALUE`: an expression, the word `is`, and the value it gives, after any statements (`let b = ...; f(b) is 4`)."));
     }
     p_modules = modules0;
     p_module_imports = imports0;

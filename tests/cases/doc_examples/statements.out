@@ -1,0 +1,9 @@
+PASS twice#1 (0ms)
+FAIL twice#2 (0ms)
+  statements.vo:9:7: `expect_eq` failed: the values differ.
+    expected: 5
+    actual:   4
+PASS count#1 (0ms)
+PASS size#1 (0ms)
+PASS size#2 (0ms)
+4 passed, 1 failed

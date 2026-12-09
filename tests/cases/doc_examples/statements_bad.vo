@@ -1,0 +1,8 @@
+# Spec 091: an example whose statements are not followed by `EXPR is VALUE` is E0605; an error in a
+# statement points into the example line.
+# The same number.
+#     let a = 1;
+#     let b = nothing(); same(1) is 1
+export fn same(n: int) -> int {
+    return n;
+}

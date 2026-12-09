@@ -178,6 +178,26 @@ comment; only `vo test` reads examples, so a comment never stops `vo check`, `vo
 Examples above a `test` are not run, and neither are those of packages and the standard library a
 program imports.
 
+An example whose value has to be built first starts with statements, each ending with `;`, as the
+standard library's examples do (`vo doc std.collections` shows many):
+
+```vo-test
+record Box {
+    n: int;
+}
+
+# Doubles a box's number.
+#     let b = new Box { n: 2 }; twice(b) is 4
+fn twice(b: Box) -> int {
+    return b.n * 2;
+}
+```
+
+```output
+PASS twice#1 (0ms)
+1 passed, 0 failed
+```
+
 A `#` line with nothing after it separates paragraphs. Lists of items show the first paragraph, and
 `vo doc NAME` and hover show them all.
 

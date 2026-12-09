@@ -3973,11 +3973,11 @@ prop "halves" (n: int) {
 
 ## E0605 example_form
 
-An example line in a doc comment is not `EXPR is VALUE`.
+An example line in a doc comment is not `EXPR is VALUE` (after any statements).
 
 Fixable: no
 
-A comment line that starts with `#` and five spaces, directly above a function, record, variant, field or case, is an example: an expression, the word `is`, and the value the expression gives. `vo test` runs every example of the program as a test, so each must have this form. Write the example in full, or indent the line differently if it is not meant as one. Only `vo test` reports this.
+A comment line that starts with `#` and five spaces, directly above a function, record, variant, field or case, is an example: an expression, the word `is`, and the value the expression gives, after any statements that set it up, each ending with `;` (`let b = new Box { n: 2 }; twice(b) is 4`, the form std's examples use, spec 091). `vo test` runs every example of the program as a test, so each must have this form. Write the example in full, or indent the line differently if it is not meant as one. Only `vo test` reports this.
 
 ### Example
 

@@ -1,0 +1,25 @@
+# Spec 091: an example line may start with statements, each ending with `;`, before `EXPR is VALUE`,
+# as std's examples do. A `;` inside a block or a string does not split the line.
+export record Box {
+    n: int;
+}
+
+# Doubles a box's number.
+#     let b = new Box { n: 2 }; twice(b) is 4
+#     let b = new Box { n: 2 }; twice(b) is 5
+export fn twice(b: Box) -> int {
+    return b.n * 2;
+}
+
+# The number of items.
+#     let s = new list[int]; push(s, 1); push(s, 2); count(s) is 2
+export fn count(s: list[int]) -> int {
+    return len(s);
+}
+
+# The length of a text.
+#     let f: fn() -> str = fn() { let t = "a;b"; return t; }; size(f()) is 3
+#     size("ab") is 2
+export fn size(t: str) -> int {
+    return len(t);
+}

@@ -43,6 +43,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - Several cases or values may share a `match` arm, `case home, end, insert { }`: every case is still
   named (E0401 still reports one added later); such an arm binds nothing (new E0416). There is no
   `ignore(r)`: dropping an error stays a visible `match` (spec 090).
+- A program's doc example may start with statements before `EXPR is VALUE`
+  (`#     let b = new Box { n: 2 }; twice(b) is 4`), the form std's examples use; E0605's message
+  names it (spec 091).
 
 ## 0.18.0
 

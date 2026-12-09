@@ -1,0 +1,7 @@
+statements_bad.vo:4:7: error[E0605]: An example is `EXPR is VALUE`: an expression, the word `is`, and the value it gives, after any statements (`let b = ...; f(b) is 4`).
+   4 | #     let a = 1;
+     |       ^^^^^^^^^^
+statements_bad.vo:5:15: error[E0201]: `nothing` is not defined.
+   5 | #     let b = nothing(); same(1) is 1
+     |               ^^^^^^^
+2 errors, 0 warnings

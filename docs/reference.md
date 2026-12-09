@@ -1261,9 +1261,9 @@ vo edit rename [--dry-run] ENTRY TARGET NEW_NAME
 vo edit add-field [--dry-run] ENTRY RECORD FIELD: TYPE = DEFAULT
 ```
 
-Comment lines directly above an item, field or case document it (`#` alone: new paragraph; `#     EXPR is VALUE`: an example, which `vo test` runs): `type-at` adds the signature and that text, and `vo doc ENTRY NAME` prints the program's own items.
+Comment lines directly above an item, field or case document it (`#` alone: new paragraph; `#     EXPR is VALUE`: an example, which `vo test` runs, after any statements: `let b = ...; f(b) is 4`): `type-at` adds the signature and that text, and `vo doc ENTRY NAME` prints the program's own items.
 
-A TARGET is `name` (a function, record or variant), `Record.field`, `Variant.case`, or `FILE:LINE:COL` (anything at that position: also parameters, locals and type parameters). Answers list `FILE:LINE:COL ROLE in FUNCTION: line`, with ROLE `declaration`, `call`, `value`, `type`, `import` or `use`.
+A TARGET is `name` (a function, record or variant), `Record.field`, `Variant.case`, or `FILE:LINE:COL` (anything at that position: also parameters, locals and type parameters). Answers list `FILE:LINE:COL ROLE in FUNCTION: line`.
 
 `rename` changes every reference (and the function's line in `vo.effects`); `add-field` adds the field and `FIELD: DEFAULT` to every `new RECORD { ... }`. Before writing, the edited program is checked again: if it gains an error, or a name would mean something else, the edit is refused (T0006) and no file changes. `--dry-run` only lists the changes.
 

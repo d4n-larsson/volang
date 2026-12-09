@@ -1,0 +1,11 @@
+statements.vo::twice#1 (example, statements.vo:8:7)
+  let b = new Box { n: 2 }; twice(b) is 4
+statements.vo::twice#2 (example, statements.vo:9:7)
+  let b = new Box { n: 2 }; twice(b) is 5
+statements.vo::count#1 (example, statements.vo:15:7)
+  let s = new list[int]; push(s, 1); push(s, 2); count(s) is 2
+statements.vo::size#1 (example, statements.vo:21:7)
+  let f: fn() -> str = fn() { let t = "a;b"; return t; }; size(f()) is 3
+statements.vo::size#2 (example, statements.vo:22:7)
+  size("ab") is 2
+5 tests

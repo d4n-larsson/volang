@@ -124,7 +124,7 @@ scripts() { # one per line, with arguments
     http) echo https_interop.py ;;
     front) printf '%s\n' apply_fixes.py catalog.py fmt_corpus.py "fuzz.py --iterations 50 --seed 1" ;;
     packages) printf '%s\n' packages_check.py catalog.py ref_examples.py package_fetch.py package_git.py package_graphs.py ;;
-    docs) printf '%s\n' ref_examples.py site_examples.py doc_conformance.py catalog.py ;;
+    docs) printf '%s\n' ref_examples.py site_examples.py doc_conformance.py catalog.py example_forms.py ;; # spec 091
     query) printf '%s\n' lsp.py example_quiet.py catalog.py ;; # spec 067
     esac
 }

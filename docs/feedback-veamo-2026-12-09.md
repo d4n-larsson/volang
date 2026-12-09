@@ -234,7 +234,7 @@ where it happens.
 | 6 | Record update syntax | Medium | done (spec 089: `clone(v)` instead of spread syntax; see the spec's review) |
 | 7 | Grouped match arms, `ignore(r)` | Small | done (spec 090: grouped arms; `ignore(r)` declined, see the spec) |
 | 8 | List and map constants | Medium | declined (2026-12-09, see the decision under 8) |
-| 9 | Doc examples with `let` in programs | Small | open |
+| 9 | Doc examples with `let` in programs | Small | done (spec 091; two other std/program example differences noted there) |
 | 10 | HTTP keep-alive | Medium | open |
 | 11 | Workers guide: following changing values | Small | open |
 | 12 | R0009 hint about `--timeout 0` | Small | open |
