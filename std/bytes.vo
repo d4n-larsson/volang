@@ -94,17 +94,8 @@ export fn write_stdout(b: bytes) uses console {
 # Base64url (RFC 4648 section 5: - and _ for + and /), without padding, as JWTs and many API ids use it (spec 088).
 #     to_base64url(from_text("hi?")) is "aGk_"
 export fn to_base64url(b: bytes) -> str {
-    let out = new list[str];
-    for c in to_base64(b) {
-        if c == "+" {
-            push(out, "-");
-        } else if c == "/" {
-            push(out, "_");
-        } else if c != "=" {
-            push(out, c);
-        }
-    }
-    return join(out, "");
+    # (split and join run in the builtin: no loop over the characters here)
+    return join(split(join(split(join(split(to_base64(b), "="), ""), "+"), "-"), "/"), "_");
 }
 
 # Bytes from base64url, padded or not; err("invalid base64url: S; not base64url at position N") for another character, err("invalid base64url: S; not canonical") when the text is not what to_base64url gives for its bytes.
@@ -112,24 +103,16 @@ export fn to_base64url(b: bytes) -> str {
 #     from_base64url("aGk+") == err("invalid base64url: aGk+; not base64url at position 3") is true
 export fn from_base64url(s: str) -> result[bytes] {
     var t = s;
-    while len(t) > 0 and slice(t, len(t) - 1, len(t)) == "=" {
+    while len(t) > 0 and byte_at(t, len(t) - 1) == 61 {
         set t = slice(t, 0, len(t) - 1);
     }
-    let out = new list[str];
-    var i = 0;
-    for c in t {
-        if c == "-" {
-            push(out, "+");
-        } else if c == "_" {
-            push(out, "/");
-        } else if c == "+" or c == "/" or c == "=" {
-            return err("invalid base64url: " + s + "; not base64url at position " + str(i));
-        } else {
-            push(out, c);
+    for c in ["+", "/", "="] {
+        let at = find(t, c);
+        if at >= 0 {
+            return err("invalid base64url: " + s + "; not base64url at position " + str(at));
         }
-        set i = i + 1;
     }
-    var padded = join(out, "");
+    var padded = join(split(join(split(t, "-"), "+"), "_"), "/");
     while len(padded) % 4 != 0 {
         set padded = padded + "=";
     }

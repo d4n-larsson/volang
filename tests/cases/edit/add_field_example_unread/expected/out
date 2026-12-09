@@ -20,7 +20,7 @@ $ vo test main.vo
 main.vo:41:7: error[E0201]: `undefined_name` is not defined.
   41 | #     undefined_name(broken(1)) is 1
      |       ^^^^^^^^^^^^^^
-main.vo:42:7: error[E0605]: An example is `EXPR is VALUE`: an expression, the word `is`, and the value it gives.
+main.vo:42:7: error[E0605]: An example is `EXPR is VALUE`: an expression, the word `is`, and the value it gives, after any statements (`let b = ...; f(b) is 4`).
   42 | #     broken(2) gives 2
      |       ^^^^^^^^^^^^^^^^^
 2 errors, 0 warnings

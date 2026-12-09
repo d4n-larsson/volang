@@ -44,7 +44,9 @@ def run(binary, cwd, args):
     def mask(b):
         b = re.sub(rb"\"files\":\d+", b"FILES", re.sub(rb"\"ms\":\d+|\b\d+ms\b", b"MS", b))
         b = re.sub(rb"make it (a list of at most one item|an `option.Option\[T\]`) to make", b"OPTIONAL", b)
-        return re.sub(rb"@default(,| or) @header( or @json)?", b"ANNOTATIONS", b)
+        b = re.sub(rb"@default(,| or) @header( or @json)?", b"ANNOTATIONS", b)
+        # (spec 093: R0009 names the default limit and the way out when --timeout was not given)
+        return re.sub(rb"(Time limit of \d+ s exceeded)(: each test gets [^\n\"]*|: `vo run` stops [^\n\"]*)?\.", rb"\1.", b)
     return p.returncode, mask(p.stdout), mask(p.stderr)
 
 
