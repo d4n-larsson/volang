@@ -162,11 +162,11 @@ before the code.
 - [X] T017 [P] `CHANGELOG.md` `## Unreleased`: "std.bytes: `from_gzip(b, max_bytes)` reads gzip data (one
   or more members) into at most `max` bytes; damaged data, or more than `max`, is `err("invalid gzip:
   ...")` (spec 085)."
-- [ ] T018 Build the instrumented and stress binaries (`make INSTRUMENTED=1`, `make STRESS=1`); run
+- [X] T018 Build the instrumented and stress binaries (`make INSTRUMENTED=1`, `make STRESS=1`); run
   `tests/cases/bytes` under `VO_BIN=build-instrumented/vo tests/run.sh` and `tests/run.sh --stress 1
   tests/cases/bytes`; run `VO_BIN=build-instrumented/vo python3 tests/gzip_check.py` (the full 10,000
   fuzz, SC-002) if the script honours `VO_BIN` (make it do so in T007).
-- [ ] T019 `make test` once; all pass. Write `specs/085-gzip-bytes/results.md` (as spec 084's): SC-001
+- [X] T019 `make test` once; all pass. Write `specs/085-gzip-bytes/results.md` (as spec 084's): SC-001
   to SC-006 with measured numbers (corpus count, fuzz count, bomb time, speed), the reference count
   before and after. Mark spec.md Implemented (date; not released); `docs/feedback-veamo-2026-12-09.md`
   status row 2: "done (spec 085)".

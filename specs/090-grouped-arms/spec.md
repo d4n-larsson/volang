@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-09
 
-**Status**: Implemented (2026-12-09; not released; long tests pending)
+**Status**: Implemented (2026-12-09; not released)
 
 **Input**: finding 7 of `docs/feedback-veamo-2026-12-09.md`, reviewed critically with the user on
 2026-12-09. The finding had two parts.

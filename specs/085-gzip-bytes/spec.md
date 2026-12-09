@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-09
 
-**Status**: Implemented (2026-12-09; not released; long tests pending)
+**Status**: Implemented (2026-12-09; not released)
 
 **Input**: finding 2 of `docs/feedback-veamo-2026-12-09.md`. A vo program cannot decompress gzip
 data, although the toolchain reads gzip already: `src/inflate.c` unpacks package archives for

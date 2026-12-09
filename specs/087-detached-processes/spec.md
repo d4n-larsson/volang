@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-09
 
-**Status**: Implemented (2026-12-09; not released; long tests pending)
+**Status**: Implemented (2026-12-09; not released)
 
 **Input**: finding 4 of `docs/feedback-veamo-2026-12-09.md`. `std.process.run*` waits for the program
 to end, starts it with an empty environment, and ends everything the program started (its process

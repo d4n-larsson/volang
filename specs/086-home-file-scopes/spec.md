@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-09
 
-**Status**: Implemented (2026-12-09; not released; long tests pending)
+**Status**: Implemented (2026-12-09; not released)
 
 **Input**: finding 3 of `docs/feedback-veamo-2026-12-09.md`. File effect scopes are directories
 relative to where the program starts; an absolute scope is E0506. Per-user state belongs under the

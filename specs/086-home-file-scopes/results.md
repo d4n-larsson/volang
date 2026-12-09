@@ -35,3 +35,16 @@ after the test without following links.
 
 `make test`; the new cases under GC stress and the instrumented build (`rm_contents`, `anchor_base`);
 ARM64 and RISC-V; the gate.
+
+
+## Long tests (run 2026-12-09, after the feedback batch, over specs 084–093 together)
+
+- `make test`: passes, after three fixes the batch run found (commits `39589e14`, `117cda08`): std.bytes'
+  base64url back on builtins (spec 088 had made token-authenticated requests 16 µs slower), recordings'
+  fingerprints, and `migrate.py`/`spec_identity.py` following spec 093's R0009 message.
+- Instrumented build (ASan, UBSan): 1,652 of 1,652 golden cases, no report.
+- GC stress at interval 1: 1,652 of 1,652 (`run/oom_small` timed out once under the parallel load, passes
+  alone in 25 s; untouched by the batch).
+- ARM64 and RISC-V under qemu: all golden cases (`crypto/password` and `image/fit_sizes` timed out once under
+  load, pass alone on both).
+- The gate was not run.
