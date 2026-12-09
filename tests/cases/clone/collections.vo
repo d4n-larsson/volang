@@ -1,0 +1,99 @@
+# Spec 089: values taken from a collection and changed through clone leave the collection as it was
+# (veamo's test bug), and lists, maps and the ordered collections clone with their contents, order and
+# comparison: changing a clone, its elements or its record keys never changes the original.
+import std.collections;
+
+record Key {
+    id: int;
+}
+
+record Story {
+    id: int;
+    tags: list[str];
+}
+
+fn ids(xs: list[Story]) -> str {
+    var out = "";
+    for s in xs {
+        set out = out + str(s.id) + " ";
+    }
+    return out;
+}
+
+fn main() uses console {
+    let xs = [new Story { id: 1, tags: ["a"] }];
+    let s = clone(xs[0]);
+    set s.id = 2;
+    push(s.tags, "b");
+    push(xs, s);
+    print(ids(xs) + "| " + str(len(xs[0].tags)));
+
+    let l = [[1], [2]];
+    let lc = clone(l);
+    push(lc[0], 9);
+    push(lc, [3]);
+    print(str(len(l)) + " " + str(len(l[0])) + " " + str(len(lc)) + " " + str(len(lc[0])));
+
+    let m = new map[str, list[int]];
+    set m["a"] = [1];
+    let mc = clone(m);
+    push(mc["a"], 2);
+    set mc["b"] = [3];
+    remove(m, "zzz");
+    print(str(len(m)) + " " + str(len(m["a"])) + " " + str(len(mc)) + " " + str(len(mc["a"])));
+
+    let om = new ordered_map[str, Story];
+    set om["k"] = new Story { id: 5, tags: new list[str] };
+    let omc = clone(om);
+    set omc["k"].id = 6;
+    print(str(om["k"].id) + " " + str(omc["k"].id) + " " + str(clone(om) == om));
+
+    let os = new ordered_set[int];
+    push(os, 3);
+    push(os, 1);
+    let osc = clone(os);
+    push(osc, 2);
+    print(str(len(os)) + " " + str(len(osc)));
+
+    let d = new deque[Story];
+    push(d, new Story { id: 7, tags: new list[str] });
+    let dc = clone(d);
+    for e in dc {
+        push(e.tags, "x");
+    }
+    var n_d = 0;
+    var n_dc = 0;
+    for e in d {
+        set n_d = len(e.tags);
+    }
+    for e in dc {
+        set n_dc = len(e.tags);
+    }
+    print(str(n_d) + " " + str(n_dc));
+
+    let q: priority_queue[int] = collections.priority_queue_by(fn(a, b) => b - a);
+    push(q, 1);
+    push(q, 5);
+    push(q, 3);
+    let qc = clone(q);
+    push(qc, 9);
+    var order = "";
+    while len(qc) > 0 {
+        match pop(qc) {
+            case ok(x) {
+                set order = order + str(x) + " ";
+            }
+            case err(_) {
+            }
+        }
+    }
+    print(order + "| " + str(len(q)));
+
+    let keyed = new map[Key, int];
+    set keyed[new Key { id: 1 }] = 1;
+    let kc = clone(keyed);
+    for k in keys(kc) {
+        set k.id = 99;
+    }
+    print(str(keys(keyed)[0].id));
+}

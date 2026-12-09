@@ -1,0 +1,11 @@
+# Spec 089: a cyclic value cannot be cloned: R0005, as == gives for it, never a hang.
+record Tree {
+    children: list[Tree];
+}
+
+fn main() uses console {
+    let r = new Tree { children: new list[Tree] };
+    push(r.children, r);
+    let c = clone(r);
+    print(str(len(c.children)));
+}

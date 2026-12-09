@@ -25,7 +25,7 @@ static int is_ok_or_err(Node *n); /* spec 056 */
 #define B_MIN 34
 #define B_MAX 35
 #define B_SERVE_CALL 59 /* spec 011 */
-#define B_COUNT 137 /* names up to here (50, 51 and 83 are internal and unnamed) */
+#define B_COUNT 138 /* names up to here (50, 51 and 83 are internal and unnamed) */
 
 static const char *const builtin_names[B_COUNT + 1] = {
     0,          "print",       "write",     "eprint",  "read_line",    "read_all",     "read_file",
@@ -67,6 +67,7 @@ static const char *const builtin_names[B_COUNT + 1] = {
     "__anchor", /* spec 086 */
     "__run_detached", "__started", /* spec 087 */
     "__text_width", /* spec 088 */
+    "clone", /* spec 089 */
 };
 
 /* Fixed signatures: argument codes, '>', result code. i int, f float, b bool, s str, v void,
@@ -533,6 +534,9 @@ Type *check_builtin(Node *call, long id, Type *expected)
         Type *m = kind_arg(call, 1 << TY_MAP | 1 << TY_OMAP, "a map");
         return m ? ty_list(m->a.t) : t_error;
     }
+    case B_CLONE: /* clone(v: T) -> T (spec 089): any type, the expected one passed on */
+        if (!check_argc(call, 1)) return t_error;
+        return check_arg(call, 0, expected);
     case B_EXPECT_EQ: /* expect_eq(T, T): the first argument's type is the expected type of the second */
         if (check_argc(call, 2)) {
             Node *other = vec_get(call->b.v, 1); /* spec 056: `expect_eq(first(s), ok(1))` reads first(s) as a result */

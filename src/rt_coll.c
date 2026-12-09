@@ -678,3 +678,44 @@ int coll_equal(Coll *a, Coll *b, Type *t)
     GC_UNROOT(4);
     return eq;
 }
+
+/* ---- spec 089: clone ---- */
+
+/* An independent collection whose keys, values and elements are clones (a key or element may be a
+ * record), in the same order with the same comparison function. t is the collection's static type. */
+Coll *coll_clone(Coll *c, Type *t, Node *call)
+{
+    GC_ROOT(&c);
+    Coll *d = 0;
+    GC_ROOT(&d);
+    if (c->kind == TY_OMAP || c->kind == TY_OSET) {
+        d = coll_new(c->type, c->cmp);
+        List *ks = tree_list(c, 0, 0, 0, 0);
+        GC_ROOT(&ks);
+        List *vs = tree_list(c, 1, 0, 0, 0);
+        GC_ROOT(&vs);
+        for (long i = 0; i < ks->len; i++) {
+            long k = clone_value(ks->data[i].i, t->a.t, call);
+            GC_ROOT(&k);
+            long v = c->kind == TY_OMAP ? clone_value(vs->data[i].i, t->b.t, call) : vs->data[i].i;
+            tree_put(d, k, v);
+            GC_UNROOT(1);
+        }
+        GC_UNROOT(2);
+    } else {
+        d = coll_copy(c);
+        if (c->kind == TY_DEQUE)
+            for (long i = 0; i < d->count; i++) {
+                long k = (d->head + i) & (d->cap - 1);
+                long v = clone_value(d->data[k].i, t->a.t, call);
+                d->data[k].i = v;
+            }
+        else if (c->kind == TY_PQUEUE)
+            for (long i = 0; i < d->count; i++) {
+                long v = clone_value(d->data[2 * i].i, t->a.t, call);
+                d->data[2 * i].i = v;
+            }
+    }
+    GC_UNROOT(2);
+    return d;
+}

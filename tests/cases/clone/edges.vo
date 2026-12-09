@@ -1,0 +1,49 @@
+# Spec 089: what clone keeps as it is: scalars, text and bytes; a function value (the clone's gives the
+# same answers); a database handle (the clone names the same database). Generic code clones any T.
+# Sharing inside a value is not kept: two fields holding one list get one list each in the clone.
+import std.bytes;
+import std.sqlite;
+
+record Op {
+    name: str;
+    f: fn(int) -> int;
+}
+
+record Store {
+    db: sqlite.Database;
+}
+
+record Two {
+    a: list[int];
+    b: list[int];
+}
+
+fn dup[T](x: T) -> T {
+    return clone(x);
+}
+
+fn count(db: sqlite.Database) -> result[int] {
+    let rows = try sqlite.query(db, sqlite.sql("select x from t"), new list[sqlite.Value]);
+    return ok(len(rows));
+}
+
+fn main() -> result[void] uses console {
+    print(str(clone(3)) + " " + clone("text") + " " + bytes.to_hex(clone(bytes.from_text("hi"))) + " " + str(clone(2.5)) + " " + str(clone(true)));
+    let op = new Op { name: "double", f: fn(n) => n * 2 };
+    let oc = clone(op);
+    set oc.name = "copy";
+    let f = oc.f;
+    print(op.name + " " + oc.name + " " + str(f(21)));
+    let store = new Store { db: sqlite.open_memory() };
+    let _ = try sqlite.exec(store.db, sqlite.sql("create table t (x integer)"), new list[sqlite.Value]);
+    let sc = clone(store);
+    let _ = try sqlite.exec(sc.db, sqlite.sql("insert into t values (1)"), new list[sqlite.Value]);
+    print(str(try count(store.db)));
+    print(str(dup(4)) + " " + str(len(dup([1, 2]))) + " " + dup(op).name);
+    let shared = [1];
+    let two = new Two { a: shared, b: shared };
+    let tc = clone(two);
+    push(tc.a, 2);
+    print(str(len(two.a)) + " " + str(len(two.b)) + " " + str(len(tc.a)) + " " + str(len(tc.b)));
+    return ok();
+}

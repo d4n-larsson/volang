@@ -100,6 +100,36 @@ read-only (a parameter cannot be `set` to another record). When you want a separ
 with `new`, as `fresh` above. Returning a new record instead of changing the old one, as `moved` does in
 the [reference example](../reference/declarations.md#records), keeps a function easy to test.
 
+To change a copy of a record without listing every field, `clone` it and `set` what differs. `clone`
+copies all the way down, so the lists, maps and records inside the copy are its own too; a record
+taken from a list is changed the same way without changing the list:
+
+```vo
+record Span {
+    text: str;
+    bold: bool;
+    tags: list[str];
+}
+
+fn with_text(s: Span, t: str) -> Span {
+    let c = clone(s);
+    set c.text = t;
+    return c;
+}
+
+fn main() uses console {
+    let spans = [new Span { text: "hello", bold: true, tags: ["greeting"] }];
+    let other = with_text(spans[0], "bye");
+    push(other.tags, "farewell");
+    push(spans, other);
+    print(spans[0].text + " " + str(len(spans[0].tags)) + " | " + spans[1].text + " " + str(len(spans[1].tags)));
+}
+```
+
+```output
+hello 1 | bye 2
+```
+
 Comparing records with `==` compares their contents, field by field, not whether they are the same
 reference:
 

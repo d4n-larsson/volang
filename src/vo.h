@@ -467,7 +467,8 @@
 #define B_RUN_DETACHED (135) /* spec 087: __run_detached([dir, program, args...], env) -> result[void] (src/process.c) */
 #define B_STARTED (136) /* spec 087: __started() -> list[list[str]]: a test's detached starts */
 #define B_TEXT_WIDTH (137) /* spec 088: __text_width(s) -> int: terminal columns (src/text_width.c) */
-#define B_LAST (137) /* the last builtin id with a btab entry */
+#define B_CLONE (138) /* spec 089: clone(v: T) -> T, an independent copy (src/interp.c) */
+#define B_LAST (138) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -2187,6 +2188,8 @@ extern void check_stack(Node *node);
 extern long *local_addr(long slot);
 extern long call_fn(Node *fn, Node *call, void *args, long *vals, void *closure);
 extern int values_equal(long a, long b, Type *type);
+extern long rt_clone(long v, Type *type, Node *call); /* spec 089 */
+extern long clone_value(long v, Type *type, Node *call); /* (its walk, without resetting the depth) */
 extern int run_main(Node *main_fn);
 extern void interp_reset(void);
 extern long call_value(Closure *closure, Node *call, long *vals);
@@ -2292,6 +2295,7 @@ extern long coll_index(Coll *c, long k, Node *node);
 extern void coll_set_index(Coll *c, long k, long v, Node *node);
 extern long coll_op(Node *call, long a0, long a1, long a2);
 extern int coll_equal(Coll *a, Coll *b, Type *t);
+extern Coll *coll_clone(Coll *c, Type *t, Node *call); /* spec 089 */
 extern long render_depth;
 extern void expand_paths(void);
 extern long load_source(Str *path);

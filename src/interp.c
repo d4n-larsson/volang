@@ -396,6 +396,101 @@ int values_equal(long a, long b, Type *type)
     }
 }
 
+/* Spec 089: `clone(v)`, an independent copy by the static type, walked as values_equal walks it:
+ * records, lists, maps, collections and variants with a payload are new, with cloned contents; scalars,
+ * text, bytes and functions are immutable and returned as they are. Sharing inside v is not kept (each
+ * path is copied); a cycle or a value too deep is R0005, as for ==. */
+static long clone_depth;
+
+long clone_value(long v, Type *type, Node *call);
+
+long rt_clone(long v, Type *type, Node *call)
+{
+    clone_depth = 0; /* (a raise inside leaves it set: each call starts again) */
+    return clone_value(v, type, call);
+}
+
+long clone_value(long v, Type *type, Node *call)
+{
+    POLL(1);
+    /* too deep (or cyclic) for the native stack or the C root stack: R0005, as rt_render.c decides it
+       (the depth limit keeps the result the same on every build) */
+    if ((unsigned long)__builtin_frame_address(0) < (unsigned long)stack_floor + 0x10000 ||
+        gc_roots_n > ROOTS_LIMIT - 4096 || clone_depth >= 50000)
+        rt_raise_c("R0005", "Stack exhausted: the value is too deeply nested (or cyclic) to copy.", call);
+    clone_depth++;
+    type = rt_concrete(type);
+    long r = v;
+    GC_ROOT(&v);
+    switch (type->kind) {
+    case TY_OMAP:
+    case TY_OSET:
+    case TY_PQUEUE:
+    case TY_DEQUE: r = (long)coll_clone((Coll *)v, type, call); break;
+    case TY_LIST: {
+        List *out = list_new(((List *)v)->len ? ((List *)v)->len : 1);
+        GC_ROOT(&out);
+        for (long i = 0; i < ((List *)v)->len; i++) {
+            long e = clone_value(((List *)v)->data[i].i, type->a.t, call);
+            list_push(out, e);
+        }
+        r = (long)out;
+        GC_UNROOT(1);
+        break;
+    }
+    case TY_MAP: {
+        Map *out = map_new();
+        GC_ROOT(&out);
+        for (long i = 0; i < ((Map *)v)->used; i++) {
+            if (!((Map *)v)->entries[i].live) continue;
+            long k = clone_value(((Map *)v)->entries[i].key.i, type->a.t, call); /* (a key may be a record) */
+            GC_ROOT(&k);
+            long e = clone_value(((Map *)v)->entries[i].val.i, type->b.t, call);
+            map_set(out, k, e, type->a.t);
+            GC_UNROOT(1);
+        }
+        r = (long)out;
+        GC_UNROOT(1);
+        break;
+    }
+    case TY_RECORD: {
+        Vec *fields = type->decl.n->b.v;
+        long n = 0;
+        while (member_at(fields, n)) n++;
+        Record *out = alloc_obj(OBJ_RECORD, n * 8);
+        GC_ROOT(&out);
+        for (long i = 0; i < n; i++) {
+            Type *ft = field_type_in(type, member_at(fields, i)->b.n->type);
+            long f = clone_value(((Record *)v)->fields[i].i, ft, call);
+            out->fields[i].i = f;
+        }
+        r = (long)out;
+        GC_UNROOT(1);
+        break;
+    }
+    case TY_VARIANT: {
+        long tag = (long)(uint32_t)((Variant *)v)->tag;
+        Node *pt = member_at(type->decl.n->b.v, tag)->b.n; /* payload type node */
+        if (!pt) break; /* a case without a value: nothing to copy */
+        long p = clone_value(((Variant *)v)->pay.i, field_type_in(type, pt->type), call);
+        r = (long)pg_new_variant(tag, p);
+        break;
+    }
+    case TY_RESULT: {
+        long tag = (long)(uint32_t)((Variant *)v)->tag;
+        Type *pt = case_payload(type, tag);
+        if (!pt) break;
+        long p = clone_value(((Variant *)v)->pay.i, pt, call);
+        r = (long)make_result((int)tag, p);
+        break;
+    }
+    default: break; /* int, float, bool, void, str, bytes, functions: immutable */
+    }
+    GC_UNROOT(1);
+    clone_depth--;
+    return r;
+}
+
 /* Runs `main`; returns the process exit status (main returning err prints "error: msg", status 1). */
 int run_main(Node *main_fn)
 {

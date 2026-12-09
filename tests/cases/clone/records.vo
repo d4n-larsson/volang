@@ -1,0 +1,43 @@
+# Spec 089: clone(v) is an independent copy. veamo's with_text in two lines: the original Span is not
+# changed, and a nested record and list in the clone are its own.
+record Span {
+    text: str;
+    bold: bool;
+    italic: bool;
+    underline: bool;
+    strike: bool;
+    code: bool;
+    block: bool;
+    mention: str;
+    link: str;
+    tags: list[str];
+}
+
+record Inner {
+    n: int;
+}
+
+record Outer {
+    inner: Inner;
+    items: list[int];
+}
+
+fn with_text(s: Span, t: str) -> Span {
+    let c = clone(s);
+    set c.text = t;
+    return c;
+}
+
+fn main() uses console {
+    let s = new Span { text: "hello", bold: true, italic: false, underline: false, strike: false, code: false, block: false, mention: "", link: "", tags: ["a"] };
+    let w = with_text(s, "world");
+    print(s.text + " " + w.text + " " + str(w.bold));
+    print(str(clone(s) == s) + " " + str(w == s));
+    push(w.tags, "b");
+    print(str(len(s.tags)) + " " + str(len(w.tags)));
+    let o = new Outer { inner: new Inner { n: 1 }, items: [1, 2] };
+    let c = clone(o);
+    set c.inner.n = 5;
+    push(c.items, 3);
+    print(str(o.inner.n) + " " + str(len(o.items)) + " " + str(c.inner.n) + " " + str(len(c.items)));
+}

@@ -223,7 +223,7 @@ where it happens.
 | 3 | File scopes anchored outside the start directory | Medium | done (spec 086) |
 | 4 | Detached processes, desktop open | Medium | done (spec 087; no std.desktop) |
 | 5 | Export percent-encoding, base64url, URL parsing; add uuid4, display width, trim_start/end, rfind | Small | done (spec 088) |
-| 6 | Record update syntax | Medium | open |
+| 6 | Record update syntax | Medium | done (spec 089: `clone(v)` instead of spread syntax; see the spec's review) |
 | 7 | Grouped match arms, `ignore(r)` | Small | open |
 | 8 | List and map constants | Medium | open |
 | 9 | Doc examples with `let` in programs | Small | open |

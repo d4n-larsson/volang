@@ -1,0 +1,6 @@
+cycle.vo:9:13: runtime error[R0005]: Stack exhausted: the value is too deeply nested (or cyclic) to copy.
+   9 |     let c = clone(r);
+     |             ^^^^^^^^
+trace:
+  at main (cycle.vo:9:13)
+      r: Tree = new Tree { children: [new Tree { children: [new Tree { children: [new Tree { children: [new Tree { children: [new Tree { children: [new Tree { children: [new Tree { children: [new Tree { children: [ne...

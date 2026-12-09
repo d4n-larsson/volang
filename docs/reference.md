@@ -189,7 +189,7 @@ fn main() uses console {
 
 ### Records
 
-A record is a named set of fields, each ending with `;`. Create one with `new Name { field: value, ... }`, every field once (E0305 if one is missing), in any order; without fields, `new Name {}`. Annotations on the lines above a field limit what `from_json` and std.web accept: `@size(min, max)` (characters of a `str`, items of a list or map), `@range(min, max)` (`int`, `float`), `@pattern("re")` (the whole `str`), `@default(v)` (the field may be absent: a literal or constant, an enum-like case or `[]`), `@header("Name")` (std.web input), `@json("key")` (its JSON key) (E0329). Read `p.x`; write `set p.x = v;`. Records are references: a copied variable, an argument or a list element points to the same record.
+A record is a named set of fields, each ending with `;`. Create one with `new Name { field: value, ... }`, every field once (E0305 if one is missing), in any order; without fields, `new Name {}`. Annotations on the lines above a field limit what `from_json` and std.web accept: `@size(min, max)` (characters of a `str`, items of a list or map), `@range(min, max)` (`int`, `float`), `@pattern("re")` (the whole `str`), `@default(v)` (the field may be absent: a literal or constant, an enum-like case or `[]`), `@header("Name")` (std.web input), `@json("key")` (its JSON key) (E0329). Read `p.x`; write `set p.x = v;`. Records are references: a copied variable, an argument or a list element points to the same record; `clone(r)` copies one.
 
 ```vo
 record Point {
@@ -903,6 +903,7 @@ fn main() uses console {
 | get_or | `(m: map[K, T], k: K, default: T) -> T` | the default when the key is missing; never adds it |
 | remove | `(m: map[K, T], k: K)` | no effect if the key is missing |
 | keys | `(m: map[K, T]) -> list[K]` | in insertion order |
+| clone | `(v: T) -> T` | a deep copy: changing it leaves `v` |
 | ok | `(v: T) -> result[T]` | success; `ok()` for `result[void]`; its type comes from its place |
 | err | `(message: str) -> result[T]` | failure with a message |
 | todo | `(what: str) -> T` | a hole of any type: the program checks; reaching it is R0011; `todo(id, what)` names its requirement |
@@ -1190,7 +1191,7 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 - `parse_X` reads text, `from_X` decodes (`from_hex`); a failure is `err("invalid X: ...")`.
 - Large inputs come in pieces: `each_line(path, f)`, `each_chunk`, `send_stream` and `run_lines` call `f` per piece; `f` returns `ok(true)` to go on, `ok(false)` to stop.
 - File operations fail with `err` values (`"not found"`, `"already exists"`, `"not empty"`, `"cannot read PATH"`, ...); `info` reports `missing` as a value. `delete` and `rename` never remove a scope directory.
-- Packages: `vo.packages` (found like `vo.effects`) has one `NAME DIRECTORY sha256:HASH [SOURCE@VERSION [indirect]]` line per package; `import NAME.a.b;` loads `DIRECTORY/a/b.vo`. A directory whose `.vo` files no longer match the hash stops check and run (E0701). `vo package ENTRY NAME DIRECTORY` pins one; `https://HOST/REPO[@VERSION]` fetches that git tag and what its own `vo.packages` requires (`indirect`), each at the highest compatible version any manifest asks. `--update`/`--outdated` find newer versions; `--repair` completes a manifest (E0709). Package functions are `@NAME/path.vo:fn` in `vo.effects`; `vo doc NAME.module` documents them. A line `vo 0.9.0` pins the toolchain: an older one refuses the program (E0712), one a minor version newer warns (W0707).
+- Packages: `vo.packages` (found like `vo.effects`) has one `NAME DIRECTORY sha256:HASH [SOURCE@VERSION [indirect]]` line per package; `import NAME.a.b;` loads `DIRECTORY/a/b.vo`. A directory whose `.vo` files no longer match the hash stops check and run (E0701). `vo package ENTRY NAME DIRECTORY` pins one; `https://HOST/REPO[@VERSION]` fetches that git tag and what its own `vo.packages` requires (`indirect`), each at the highest compatible version any manifest asks. Package functions are `@NAME/path.vo:fn` in `vo.effects`; `vo doc NAME.module` documents them. A line `vo 0.9.0` pins the toolchain: an older one refuses the program (E0712), one a minor version newer warns (W0707).
 
 ```vo
 import std.json;
@@ -1248,7 +1249,7 @@ fn pad_left(s: str, width: int, fill: str) -> str
 
 ## Querying and editing programs
 
-Answers follow the checker: strings, comments (not examples) and other same-named things never match. Every command takes the entry file first; only files it imports are searched or changed.
+Answers follow the checker: strings, comments (not examples) and same-named things never match. Every command takes the entry file first; only files it imports are searched or changed.
 
 ```text
 vo query callers ENTRY NAME              call sites, and uses as a value, of a function or builtin
@@ -1260,7 +1261,7 @@ vo edit rename [--dry-run] ENTRY TARGET NEW_NAME
 vo edit add-field [--dry-run] ENTRY RECORD FIELD: TYPE = DEFAULT
 ```
 
-Comment lines directly above a function, record, variant, field or case document it (`#` alone: new paragraph; `#     EXPR is VALUE`: an example, which `vo test` runs): `type-at` adds the signature and that text (`doc` in JSON, as `vo doc --json`), and `vo doc ENTRY NAME` prints the program's own items.
+Comment lines directly above an item, field or case document it (`#` alone: new paragraph; `#     EXPR is VALUE`: an example, which `vo test` runs): `type-at` adds the signature and that text, and `vo doc ENTRY NAME` prints the program's own items.
 
 A TARGET is `name` (a function, record or variant), `Record.field`, `Variant.case`, or `FILE:LINE:COL` (anything at that position: also parameters, locals and type parameters). A name declared in two files is T0005; a missing one T0004. Answers list `FILE:LINE:COL ROLE in FUNCTION: line`, with ROLE `declaration`, `call`, `value`, `type`, `import` or `use`.
 

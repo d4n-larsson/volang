@@ -14,7 +14,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   (fix: `home:`) (spec 086).
   std.web answers a request with a malformed percent escape (a `%` without two hex digits) with a
   400 problem; it used to keep the `%` as it was. `parse_url` refuses IPv6 literal hosts by name
-  (spec 088).
+  (spec 088). `clone` is now a builtin name: a local, parameter or function of that name is E0203
+  (spec 089).
 - `@json("key")` on a record field names its JSON key, both ways: `to_json`, `json_reply` and std.web's
   answers write it, `from_json` and request bodies read it, and problems name it. Database rows,
   settings and std.web's top-level input fields keep the field's name (spec 084).
@@ -36,6 +37,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   segment: keeps `:` and `@`), `percent_decode`, and `parse_url` with its `Url` record; std.bytes
   `to_base64url`, `from_base64url`; std.crypto `uuid4()` (entropy); std.text `display_width` (terminal
   columns, Unicode 16), `trim_start`, `trim_end`, `rfind`. std.web and std.security use them.
+- `clone(v)` (a builtin): a deep copy of any value, so `let c = clone(s); set c.text = t;` changes
+  only the copy; records, lists, maps and collections are copied all the way down, functions and
+  handles kept. Instead of the `new T { ..s, f: v }` syntax the veamo feedback proposed (spec 089).
 
 ## 0.18.0
 

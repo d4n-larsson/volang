@@ -91,6 +91,8 @@ remove (m: map[K, T], k: K)
     no effect if the key is missing
 keys (m: map[K, T]) -> list[K]
     in insertion order
+clone (v: T) -> T
+    a deep copy: changing it leaves `v`
 ok (v: T) -> result[T]
     success; `ok()` for `result[void]`; its type comes from its place
 err (message: str) -> result[T]
