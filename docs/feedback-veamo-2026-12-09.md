@@ -190,6 +190,15 @@ Each one sets up TLS again, which is visible as latency on slow networks.
 **Proposal.** Keep connections alive per host for a short idle time; spec 080 did it for POST in
 one place. Recordings and replay are unchanged.
 
+**Decision (2026-12-09).** Already the case: since the perf sweep (2026-11-28, item 2) std.http keeps
+a connection per host and port, HTTPS included, and spec 080 extended it to clients that only send
+POSTs (`src/net.c`, `tests/http_keep.py`; the guide describes it). `Connection: close` is only in the
+recorded request text and is left out on the wire. The `ponytail:` line at the top of `std/http.vo` was
+stale and is corrected. Two limits remain and were kept: a connection is dropped 4 s after its answer
+(below the 5 s idle timeouts of Apache and Node, so a POST never races a server's close) and at most 4
+are kept; requests to one host more than 4 s apart, or to more than 4 hosts, open new connections.
+Honouring a server's `Keep-Alive: timeout=N` is possible if a program shows the need.
+
 ## 11. The worker gets new values only by message
 
 **Not a problem, noted for docs.** veamo's push worker needs the session again whenever tokens are
@@ -235,6 +244,6 @@ where it happens.
 | 7 | Grouped match arms, `ignore(r)` | Small | done (spec 090: grouped arms; `ignore(r)` declined, see the spec) |
 | 8 | List and map constants | Medium | declined (2026-12-09, see the decision under 8) |
 | 9 | Doc examples with `let` in programs | Small | done (spec 091; two other std/program example differences noted there) |
-| 10 | HTTP keep-alive | Medium | open |
+| 10 | HTTP keep-alive | Medium | already done (perf sweep 2026-11-28, spec 080); stale comment fixed, see under 10 |
 | 11 | Workers guide: following changing values | Small | open |
 | 12 | R0009 hint about `--timeout 0` | Small | open |

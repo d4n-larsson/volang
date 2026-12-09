@@ -1,8 +1,8 @@
 # std.http: HTTP and HTTPS requests (needs net), and serving plain HTTP requests (needs serve).
 # Part of the vo standard library (spec 007, serving spec 011, https spec 019). Import the module, `import std.http;`, and write its items as `http.NAME`.
 # The host is checked against the caller's net scope at run time, the address against its serve scope.
-# ponytail: one request per connection (Connection: close), redirects returned, not followed; a
-# server answers one request at a time.
+# ponytail: a connection is kept per host and port, at most 4 of them, each for 4 s after its answer
+# (src/net.c KEEP_MAX, KEEP_MS); redirects returned, not followed; a server answers one at a time.
 
 import std.bytes;
 import std.option;
