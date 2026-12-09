@@ -1,0 +1,16 @@
+$ vo run --record r.jsonl main.vo < in.txt
+line ok hi
+line err eof
+arrival 0 ok 7
+arrival 0 ended
+err ended
+--- stderr
+--- exit 0
+$ vo replay r.jsonl
+line ok hi
+line err eof
+arrival 0 ok 7
+arrival 0 ended
+err ended
+--- stderr
+--- exit 0

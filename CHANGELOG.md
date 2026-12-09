@@ -4,6 +4,13 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- std.workers: `receive_line_or_first(workers, wait)` waits on standard input and the workers together
+  and gives a `LineOrArrival`: a line, as `read_line` gives it, or an arrival, as `receive_first` gives
+  it. A line waiting comes first; a partial line is not a line; the end of input is given once.
+  Recorded and replayed (spec 081).
+
 ## 0.17.0
 
 - **What may stop or change a program written for 0.16.1**: `to_json`, `json_reply` and std.web's answers

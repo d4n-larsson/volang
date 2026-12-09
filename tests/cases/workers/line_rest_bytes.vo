@@ -1,0 +1,122 @@
+# Spec 081: bytes.read_stdin after the wait gets what the wait has not given.
+import std.bytes;
+import std.workers;
+
+fn why(e: workers.WorkerError) -> str {
+    match e {
+        case timed_out {
+            return "timed_out";
+        }
+        case ended {
+            return "ended";
+        }
+        case failed(text) {
+            return "failed: " + text;
+        }
+        case full {
+            return "full";
+        }
+        case too_large {
+            return "too_large";
+        }
+        case too_many {
+            return "too_many";
+        }
+    }
+}
+
+fn message(r: result[int, workers.WorkerError]) -> str {
+    match r {
+        case ok(n) {
+            return "ok " + str(n);
+        }
+        case err(e) {
+            return why(e);
+        }
+    }
+}
+
+fn line(l: result[str]) -> str {
+    match l {
+        case ok(text) {
+            return "line ok " + text;
+        }
+        case err(e) {
+            return "line err " + e;
+        }
+    }
+}
+
+fn show(r: result[workers.LineOrArrival[int], workers.WorkerError]) -> str {
+    match r {
+        case ok(event) {
+            match event {
+                case line(l) {
+                    return line(l);
+                }
+                case arrival(a) {
+                    return "arrival " + str(a.index) + " " + message(a.message);
+                }
+            }
+        }
+        case err(e) {
+            return "err " + why(e);
+        }
+    }
+}
+
+fn wait_all(ws: list[workers.Worker[int, int]]) uses console, input {
+    var open = true;
+    while open {
+        let r = workers.receive_line_or_first(ws, workers.Wait.forever);
+        print(show(r));
+        if r == err(workers.WorkerError.ended) {
+            set open = false;
+        }
+    }
+}
+
+fn emits(ns: list[int]) -> fn(workers.Link[int, int]) {
+    return fn(link) {
+        for n in ns {
+            if workers.emit(link, n) != ok() {
+                return;
+            }
+        }
+    };
+}
+
+fn silent(link: workers.Link[int, int]) {
+    match workers.next_message(link, workers.Wait.forever) {
+        case ok(_) {
+        }
+        case err(_) {
+        }
+    }
+}
+
+fn start(f: fn(workers.Link[int, int])) -> list[workers.Worker[int, int]] uses console {
+    let ws = new list[workers.Worker[int, int]];
+    match workers.start_worker(f) {
+        case ok(w) {
+            push(ws, w);
+        }
+        case err(e) {
+            print("no worker: " + why(e));
+        }
+    }
+    return ws;
+}
+
+fn main() uses console, input {
+    let none = new list[workers.Worker[int, int]];
+    print(show(workers.receive_line_or_first(none, workers.Wait.forever)));
+    match bytes.to_text(bytes.read_stdin()) {
+        case ok(text) {
+            write(text);
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}

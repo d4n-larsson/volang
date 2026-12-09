@@ -1,0 +1,8 @@
+std/workers.vo:193:22: runtime error[R0007]: The time limit -1 is negative.
+ 193 |     let ready: int = __worker(8, ws, wait);
+     |                      ^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at receive_line_or_first (std/workers.vo:193:22)
+      ws: list[Worker[int, int]] = [new Worker[int, int] { id: 64 }], wait: Wait = Wait.at_most(-1)
+  at main (line_wait.vo:114:16)
+      ws: list[Worker[int, int]] = [new Worker[int, int] { id: 64 }]

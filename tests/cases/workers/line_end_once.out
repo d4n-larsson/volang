@@ -1,0 +1,5 @@
+line err eof
+arrival 0 ok 1
+arrival 0 ok 2
+arrival 0 ended
+err ended

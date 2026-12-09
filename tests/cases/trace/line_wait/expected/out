@@ -1,0 +1,4 @@
+$ vo run --trace t.jsonl main.vo < in.txt
+true
+--- stderr
+--- exit 0

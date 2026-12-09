@@ -1,0 +1,21 @@
+# Spec 081: the trace shows the wait's call and the line it gave.
+import std.workers;
+
+fn main() uses console, input {
+    let none = new list[workers.Worker[int, int]];
+    match workers.receive_line_or_first(none, workers.Wait.forever) {
+        case ok(event) {
+            match event {
+                case line(l) {
+                    print(str(l == ok("hi")));
+                }
+                case arrival(_) {
+                    print("an arrival");
+                }
+            }
+        }
+        case err(_) {
+            print("no line");
+        }
+    }
+}

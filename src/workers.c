@@ -24,7 +24,7 @@
 
 /* Frames on the control pipe. 4 is task.c's TM_TRACE: the trace buffer's fd -4 sends it. */
 enum { WM_TRACE = 4, WM_MSG = 10, WM_OUT, WM_ERR, WM_END, WM_FAIL, WM_TIMEOUT /* in recordings only */ };
-enum { WO_START = 1, WO_TELL, WO_RECEIVE, WO_FIRST, WO_STOP, WO_NEXT, WO_EMIT };
+enum { WO_START = 1, WO_TELL, WO_RECEIVE, WO_FIRST, WO_STOP, WO_NEXT, WO_EMIT, WO_WAIT_INPUT /* spec 081 */ };
 enum { WE_TIMEOUT, WE_ENDED, WE_FAILED, WE_FULL, WE_TOO_LARGE, WE_TOO_MANY }; /* WorkerError's cases, std/workers.vo */
 enum { GOT_NONE, GOT_MSG, GOT_END, GOT_FAIL, GOT_TIMEOUT };
 
@@ -53,6 +53,7 @@ static int w_rec_msgs; /* ... messages among them (not when they are dropped) */
 static long w_fail_code, w_fail_node; /* the first failure w_close met: for a test's report */
 static Str *w_fail_msg;
 static char w_expect_code[] = "expect"; /* the code of a failure that is a failed expectation (bug sweep 2, finding 19) */
+static int in_said_end; /* spec 081: the end of input was handed on, so the wait leaves the input out */
 
 static void w_internal(char *what) NORETURN;
 static void w_internal(char *what)
@@ -273,13 +274,18 @@ static void w_free(WSlot *s)
     s->buf = 0;
 }
 
-/* Waits until one of the slots' control pipes has something (read into its slot) or `until` passes
- * (-1: never): 0 on that timeout. --timeout's deadline is R0009, as everywhere. */
-static int w_wait(WSlot **slots, long count, long until, Node *call)
+/* Waits until one of the slots' control pipes has something (read into its slot), standard input has
+ * (with_input: read into its buffer, spec 081), or `until` passes (-1: never): 0 on that timeout.
+ * --timeout's deadline is R0009, as everywhere. */
+static int w_wait(WSlot **slots, long count, long until, Node *call, int with_input)
 {
-    PollFd p[W_MAX];
-    WSlot *owner[W_MAX];
+    PollFd p[W_MAX + 1];
+    WSlot *owner[W_MAX + 1];
     long np = 0;
+    if (with_input) {
+        p[np] = (PollFd){0, POLLIN, 0};
+        owner[np++] = 0;
+    }
     for (long i = 0; i < count; i++)
         if (slots[i]->ctl >= 0) {
             p[np] = (PollFd){slots[i]->ctl, POLLIN, 0};
@@ -299,7 +305,10 @@ static int w_wait(WSlot **slots, long count, long until, Node *call)
     long r = vo_syscall5(SYS_ppoll, (long)p, np, wait < 0 ? 0 : (long)ts, 0, 8);
     if (r < 0 && r != -4) w_internal("cannot wait for a worker");
     for (long i = 0; i < np && r > 0; i++)
-        if (p[i].revents) w_fill(owner[i]);
+        if (p[i].revents) {
+            if (owner[i]) w_fill(owner[i]);
+            else stdin_more();
+        }
     return r != 0 || until < 0 || sys_clock_ms() < until;
 }
 
@@ -348,7 +357,7 @@ static Variant *w_take(WSlot *s, long wait_ms, Type *out, Node *call)
             GC_UNROOT(1);
             return w_err(WE_FAILED, text);
         }
-        if (!w_wait(&s, 1, until, call)) {
+        if (!w_wait(&s, 1, until, call, 0)) {
             w_rec_frame(WM_TIMEOUT, 0, 0);
             return w_err(WE_TIMEOUT, 0);
         }
@@ -435,7 +444,7 @@ static Variant *w_first(List *handles, Variant *wait, Node *call)
             GC_UNROOT(1);
             break;
         }
-        if (!w_wait(live, n, until, call)) {
+        if (!w_wait(live, n, until, call, 0)) {
             if (rcd_mode == 1) {
                 w_rec = sb_new();
                 put_word(w_rec, -1);
@@ -447,6 +456,59 @@ static Variant *w_first(List *handles, Variant *wait, Node *call)
     }
     GC_UNROOT(1);
     return r;
+}
+
+/* spec 081, receive_line_or_first: waits until a line of standard input (or its end) or an arrival from
+ * one of the workers is ready, and says which: 1 the input (checked first, FR-004), 2 the workers (or
+ * none is left and the input has ended: receive_first then says so), 0 the limit passed. It reads
+ * neither: std/workers.vo calls read_line or receive_first, which read, record and replay as always.
+ * A recording holds the answer, a `wait` event of one word. */
+static long w_wait_input(List *handles, Variant *wait, Node *call)
+{
+    if (worker_self) stdin_line_ready(call); /* R0007, as read_line raises it, also in a replay */
+    long ms = w_wait_ms(wait, call);
+    if (rcd_mode == 2) {
+        Event *e = rp_take(EVK_WORKER, str_from_cstr("wait"));
+        long answer = 0;
+        if (e->value.s && e->value.s->len >= 8) mem_copy((char *)&answer, e->value.s->data, 8);
+        return answer;
+    }
+    long until = ms < 0 ? -1 : sys_clock_ms() + ms;
+    long answer;
+    GC_ROOT(&handles);
+    for (;;) {
+        int input = !in_said_end;
+        if (input && stdin_line_ready(call)) {
+            if (stdin_at_end()) in_said_end = 1; /* read_line answers err("eof"): once for the wait */
+            answer = 1;
+            break;
+        }
+        WSlot *live[W_MAX];
+        long n = 0;
+        for (long i = 0; i < handles->len && n < W_MAX; i++) {
+            WSlot *s = w_slot(((Record *)handles->data[i].p)->fields[0].i, call);
+            long seen = 0;
+            while (s && seen < n && live[seen] != s) seen++;
+            if (s && seen == n) live[n++] = s;
+        }
+        long k = 0;
+        while (k < n && !w_ready(live[k])) k++;
+        if (k < n || (!input && !n)) {
+            answer = 2;
+            break;
+        }
+        if (!w_wait(live, n, until, call, input)) {
+            answer = 0;
+            break;
+        }
+    }
+    GC_UNROOT(1);
+    if (rcd_mode == 1) {
+        w_rec = sb_new();
+        put_word(w_rec, answer);
+        w_rec_event("wait");
+    }
+    return answer;
 }
 
 /* Ends the worker and passes what had arrived from it: its output is written, its messages are
@@ -870,6 +932,7 @@ long worker_op(Node *call, long a0, long a1, long a2)
     case WO_STOP: w_stop(a0, call); return 0;
     case WO_NEXT: return (long)w_next((Variant *)a0, call);
     case WO_EMIT: return (long)w_emit(a0, call);
+    case WO_WAIT_INPUT: return w_wait_input((List *)a0, (Variant *)a1, call);
     }
     w_internal("unknown worker operation");
 }

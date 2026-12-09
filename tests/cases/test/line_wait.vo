@@ -1,0 +1,9 @@
+# Spec 081: under vo test the wait reads the input read_line reads there (here /dev/null: its end).
+import std.workers;
+
+test "the input has ended" uses input {
+    let none = new list[workers.Worker[int, int]];
+    let eof: result[str] = err("eof");
+    let ended: result[workers.LineOrArrival[int], workers.WorkerError] = ok(workers.LineOrArrival.line(eof));
+    expect_eq(workers.receive_line_or_first(none, workers.Wait.forever), ended);
+}

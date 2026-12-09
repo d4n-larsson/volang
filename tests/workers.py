@@ -2,7 +2,7 @@
 """Spec 047: workers under volume, ended in every way, under time limits, timed, and replayed.
 
   workers.py                 every group (part of `make test`)
-  workers.py --group NAME    one group: exchange, leaks, deadline, speed, replay
+  workers.py --group NAME    one group: exchange, leaks, deadline, speed, replay, input
 
 exchange  64 workers exchange 10,000 messages each way with the program, none lost, repeated or out
           of order (SC-001); three workers with fixed delays arrive in that order; a worker forwards
@@ -17,10 +17,16 @@ speed     a round trip of a small message, a start from a program holding 100 Mi
           against one process (SC-004); reported everywhere, checked on x86-64 outside CI
 replay    100 recordings of a program whose workers race replay to their own output and status; a
           program that names its workers prints the same 1,000 times (SC-005)
+input     spec 081, receive_line_or_first: lines written to the program's input at set times and a
+          worker's ticks are handled in arrival order, each within 20 ms; a partial line waits for its
+          end; 2 s of waiting costs under 10 ms of CPU; 100,000 lines at most twice read_line's time;
+          100 racing runs replay to their own output; a server's background function waits on input
 
 Every run has --timeout and a subprocess timeout: a hang is a failure, not a stuck suite.
 """
 import os
+import random
+import resource
 import signal
 import socket
 import subprocess
@@ -932,8 +938,322 @@ def group_replay():
              f"{len(seen)} different results in {same_runs} runs; {one[0][-200:]!r} {one[1][-200:]!r} {one[2]}")
 
 
+# ---- input (spec 081) ----
+
+INPUT_SHOW = """
+fn show[Out](r: result[LineOrArrival[Out], WorkerError], text_of_message: fn(Out) -> str) -> str {
+    match r {
+        case ok(event) {
+            match event {
+                case line(l) {
+                    match l {
+                        case ok(text) {
+                            return "you: " + text;
+                        }
+                        case err(e) {
+                            return "input: " + e;
+                        }
+                    }
+                }
+                case arrival(a) {
+                    match a.message {
+                        case ok(m) {
+                            return text_of_message(m);
+                        }
+                        case err(e) {
+                            return "worker: " + why(e);
+                        }
+                    }
+                }
+            }
+        }
+        case err(e) {
+            return "all: " + why(e);
+        }
+    }
+}
+
+fn ticker(n: int, every: int) -> fn(Link[int, str]) uses clock {
+    return fn(link) {
+        for i in 0..n {
+            sleep(every);
+            give(link, "tick " + str(i));
+        }
+    };
+}
+
+fn silent(link: Link[int, str]) {
+    let m = next_message(link, Wait.forever);
+}
+"""
+
+INPUT_TICKS = INPUT_SHOW + """
+fn main() uses console, clock, input {
+    let ws = [started(start_worker(ticker(num(args()[0]), num(args()[1]))))];
+    print("ready");
+    var open = true;
+    while open {
+        let r = receive_line_or_first(ws, Wait.forever);
+        print(show(r, fn(m) => m));
+        set open = r != err(WorkerError.ended);
+    }
+}
+"""
+
+INPUT_IDLE = INPUT_SHOW + """
+fn main() uses console, input {
+    let ws = [started(start_worker(silent))];
+    print("ready");
+    print(show(receive_line_or_first(ws, Wait.at_most(num(args()[0]))), fn(m) => m));
+}
+"""
+
+INPUT_COUNT_WAIT = INPUT_SHOW + """
+fn main() uses console, input {
+    let ws = [started(start_worker(silent))];
+    var count = 0;
+    var open = true;
+    while open {
+        match receive_line_or_first(ws, Wait.forever) {
+            case ok(event) {
+                match event {
+                    case line(l) {
+                        if l == err("eof") {
+                            set open = false;
+                        } else {
+                            set count = count + 1;
+                        }
+                    }
+                    case arrival(_) {
+                    }
+                }
+            }
+            case err(_) {
+                set open = false;
+            }
+        }
+    }
+    print(str(count));
+}
+"""
+
+INPUT_COUNT_READ = """
+fn main() uses console, input {
+    var count = 0;
+    while read_line() != err("eof") {
+        set count = count + 1;
+    }
+    print(str(count));
+}
+"""
+
+INPUT_BACKGROUND = """
+fn answer(n: int, r: http.BytesRequest) -> http.BytesResponse {
+    return new http.BytesResponse { status: 200, headers: new list[http.Header], body: r.body };
+}
+
+fn console_loop(n: int) -> result[void] uses console, input {
+    let none = new list[Worker[int, int]];
+    var open = true;
+    while open {
+        match receive_line_or_first(none, Wait.forever) {
+            case ok(event) {
+                match event {
+                    case line(l) {
+                        match l {
+                            case ok(text) {
+                                print("bg: " + text);
+                            }
+                            case err(e) {
+                                set open = false;
+                            }
+                        }
+                    }
+                    case arrival(_) {
+                    }
+                }
+            }
+            case err(_) {
+                set open = false;
+            }
+        }
+    }
+    return ok();
+}
+
+fn main() uses console, input, serve {
+    let setup: fn() -> result[int] = fn() => ok(0);
+    match http.serve_workers_background(args()[0], 1, setup, answer, console_loop) {
+        case ok() {
+        }
+        case err(e) {
+            print("serve: " + e);
+        }
+    }
+}
+"""
+
+
+def live(d, source, writes, args=(), flags=(), head=""):
+    """Runs a program that prints "ready" first, writing `writes` ((ms after "ready", bytes or None to
+    close stdin)) to its input. ([(ms after "ready", line)], {index of write: ms written}, stderr, status)."""
+    with open(os.path.join(d, "main.vo"), "w") as f:
+        f.write(module_form(head + PRELUDE + source))
+    p = subprocess.Popen([VO, "run", "--timeout", str(60 * SLOW), *flags, "main.vo", *(["--", *args] if args else [])],
+                         cwd=d, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    first = p.stdout.readline()
+    t0 = time.monotonic()
+    written = {}
+
+    def feed():
+        for i, (at, data) in enumerate(writes):
+            delay = t0 + at / 1000 - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            try:
+                if data is None:
+                    p.stdin.close()
+                else:
+                    p.stdin.write(data)
+                    p.stdin.flush()
+            except (BrokenPipeError, ValueError):
+                pass
+            written[i] = (time.monotonic() - t0) * 1000
+
+    feeder = threading.Thread(target=feed, daemon=True)
+    feeder.start()
+    lines = [(0.0, first.decode().rstrip("\n"))]
+    for raw in p.stdout:
+        lines.append(((time.monotonic() - t0) * 1000, raw.decode().rstrip("\n")))
+    feeder.join(10 * SLOW)
+    err = p.stderr.read().decode()
+    p.wait(timeout=30 * SLOW)
+    return lines, written, err, p.returncode
+
+
+def group_input():
+    with tempfile.TemporaryDirectory(dir=os.path.join(ROOT, "build")) as d:
+        # order and latency: ticks every 100 ms; lines at 250 and 550 ms; the input closed at 750 ms
+        lines, written, err, status = live(d, INPUT_TICKS, [(250, b"hello\n"), (550, b"bye\n"), (750, None)],
+                                           args=("10", "100"))
+        texts = [t for _, t in lines]
+        want = ["ready", "tick 0", "tick 1", "you: hello", "tick 2", "tick 3", "tick 4", "you: bye", "tick 5",
+                "tick 6", "input: eof", "tick 7", "tick 8", "tick 9", "worker: ended", "all: ended"]
+        if EMULATED:  # timing under qemu is not the program's: only the lines' order and each once
+            mine = [t for t in texts if not t.startswith("tick")]
+            case("input/order-and-latency", status == 0 and sorted(texts) == sorted(want) and
+                 mine == ["ready", "you: hello", "you: bye", "input: eof", "worker: ended", "all: ended"],
+                 f"{texts} {err[-300:]}")
+        else:
+            late = [(t, round(at - written[i])) for i, t in ((0, "you: hello"), (1, "you: bye"), (2, "input: eof"))
+                    for at, u in lines if u == t and at - written[i] > 20]
+            case("input/order-and-latency", status == 0 and texts == want and not late,
+                 f"status {status}, late {late}, {texts} {err[-300:]}")
+
+        # a partial line is not a line: "hel" at 150 ms, "lo\n" at 450 ms
+        lines, written, err, status = live(d, INPUT_TICKS, [(150, b"hel"), (450, b"lo\n"), (550, None)],
+                                           args=("6", "100"))
+        texts = [t for _, t in lines]
+        at = [a for a, t in lines if t == "you: hello"]
+        want = ["ready", "tick 0", "tick 1", "tick 2", "tick 3", "you: hello", "tick 4", "input: eof", "tick 5",
+                "worker: ended", "all: ended"]
+        ok = status == 0 and texts.count("you: hello") == 1 and not any(t.startswith("you: hel") and t != "you: hello"
+                                                                        for t in texts)
+        if not EMULATED:
+            ok = ok and texts == want and at and at[0] >= written[1] - 1
+        case("input/partial-line", ok, f"status {status}, {texts}, hello at {at}, written {written} {err[-300:]}")
+
+        # idle: 2 s of waiting against none, on a held-open input
+        def cpu(ms):
+            before = resource.getrusage(resource.RUSAGE_CHILDREN)
+            lines, _, err, status = live(d, INPUT_IDLE, [(ms + 1000 * SLOW, None)], args=(str(ms),))
+            after = resource.getrusage(resource.RUSAGE_CHILDREN)
+            used = (after.ru_utime - before.ru_utime + after.ru_stime - before.ru_stime) * 1000
+            return used, [t for _, t in lines], status
+        base, t0, s0 = cpu(0)
+        idle, t1, s1 = cpu(2000)
+        ok = s0 == s1 == 0 and t0 == t1 == ["ready", "all: timeout"]
+        if not EMULATED:
+            ok = ok and idle - base < 10
+        case("input/idle-cpu", ok, f"{idle:.1f} ms of CPU waiting 2 s, {base:.1f} ms waiting 0: {t1} {s1}")
+        print(f"input: 2 s of waiting costs {idle - base:.1f} ms of CPU")
+
+        # volume: 100,000 lines through the wait (one idle worker) against read_line
+        text = "".join(f"line {i}\n" for i in range(100000))
+
+        def timed(source):
+            with open(os.path.join(d, "main.vo"), "w") as f:
+                f.write(module_form(PRELUDE + source))
+            best, out = None, None
+            for _ in range(3):
+                t = time.monotonic()
+                r = subprocess.run([VO, "run", "--timeout", str(120 * SLOW), "main.vo"], cwd=d, input=text,
+                                   capture_output=True, text=True, timeout=240 * SLOW)
+                took = time.monotonic() - t
+                best = took if best is None else min(best, took)
+                out = r.stdout + r.stderr
+            return best, out
+        waited, out_w = timed(INPUT_COUNT_WAIT)
+        read, out_r = timed(INPUT_COUNT_READ)
+        ok = out_w == out_r == "100000\n"
+        if not EMULATED:
+            ok = ok and waited <= 2 * read
+        case("input/volume", ok, f"wait {waited:.2f} s, read_line {read:.2f} s; {out_w[-200:]!r} {out_r[-200:]!r}")
+        print(f"input: 100,000 lines in {waited:.2f} s through the wait, {read:.2f} s with read_line")
+
+        # replay: lines at jittered times race a worker's ticks; each recording replays to its run
+        runs = 100 if not EMULATED else 10
+        differ, outputs = [], set()
+        rng = random.Random(81)
+        for i in range(runs):
+            writes = sorted(rng.uniform(0, 120) for _ in range(3))
+            lines, _, err, status = live(d, INPUT_TICKS, [(at, f"line {k}\n".encode()) for k, at in enumerate(writes)]
+                                         + [(140, None)], args=("6", "20"), flags=("--record", "r.jsonl"))
+            out = "".join(t + "\n" for _, t in lines)
+            p = subprocess.run([VO, "replay", "r.jsonl"], cwd=d, capture_output=True, text=True,
+                               stdin=subprocess.DEVNULL, timeout=120 * SLOW)
+            outputs.add(out)
+            if (out, err, status) != (p.stdout, p.stderr, p.returncode):
+                differ.append((i, status, p.returncode, out[-200:], p.stdout[-200:], p.stderr[-300:]))
+        case("input/replay", not differ, f"{len(differ)} of {runs}: {differ[:1]}")
+        print(f"input: {runs} recordings of lines racing ticks, {len(outputs)} different outputs")
+        if not EMULATED:
+            case("input/the-race-is-real", len(outputs) > 1, "every run printed the same: lines and ticks do not race")
+
+        # a server's background function waits on the input
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        with open(os.path.join(d, "main.vo"), "w") as f:
+            f.write(module_form("import std.http;\n" + PRELUDE + INPUT_BACKGROUND))
+        p = subprocess.Popen([VO, "run", "--timeout", str(60 * SLOW), "main.vo", "--", str(port)], cwd=d,
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        got = []
+        reader = threading.Thread(target=lambda: got.extend(l.decode().rstrip("\n") for l in p.stdout), daemon=True)
+        reader.start()
+        for k, data in enumerate((b"one\n", b"two\n")):
+            time.sleep(0.2 * SLOW * k)
+            try:
+                p.stdin.write(data)
+                p.stdin.flush()
+            except BrokenPipeError:
+                break
+        end = time.monotonic() + 10 * SLOW
+        while time.monotonic() < end and got.count("bg: two") < 1:
+            time.sleep(0.05)
+        p.send_signal(signal.SIGTERM)
+        try:
+            p.wait(timeout=10 * SLOW)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+        reader.join(5)
+        mine = [t for t in got if t.startswith("bg: ")]
+        case("input/background", mine == ["bg: one", "bg: two"], f"{got[-10:]} {p.stderr.read().decode()[-300:]}")
+
+
 GROUPS = {"exchange": group_exchange, "leaks": group_leaks, "deadline": group_deadline, "speed": group_speed,
-          "replay": group_replay}
+          "replay": group_replay, "input": group_input}
 
 
 def main():

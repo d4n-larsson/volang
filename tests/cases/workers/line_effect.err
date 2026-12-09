@@ -1,0 +1,9 @@
+line_effect.vo:110:4: error[E0501]: `quiet` does not declare input, which it needs.
+ 110 | fn quiet() -> str {
+     |    ^^^^^
+  fix: insert `uses input `
+line_effect.vo:115:4: error[E0501]: `main` does not declare input, which it needs.
+ 115 | fn main() uses console {
+     |    ^^^^
+  fix: replace with `uses console, input `
+2 errors, 0 warnings

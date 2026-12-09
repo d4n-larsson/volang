@@ -1,0 +1,6 @@
+line ok a
+line ok b
+line ok c
+line ok d
+line err eof
+err ended

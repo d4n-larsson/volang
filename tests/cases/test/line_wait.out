@@ -1,0 +1,2 @@
+{"v":1,"kind":"test","id":"line_wait.vo::the input has ended","name":"the input has ended","status":"pass","file":"line_wait.vo","start":{"line":4,"col":1},"uses":"input","ms":0}
+{"v":1,"kind":"summary","command":"test","errors":0,"warnings":0,"truncated":0,"files":1,"passed":1,"failed":0,"errored":0,"timed_out":0,"selected":1}

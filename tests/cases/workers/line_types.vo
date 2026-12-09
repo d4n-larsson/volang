@@ -1,0 +1,88 @@
+# Spec 081: lines and workers whose messages are records, waited on together (FR-002).
+import std.workers;
+
+record Note {
+    id: int;
+    text: str;
+}
+
+fn why(e: workers.WorkerError) -> str {
+    match e {
+        case timed_out {
+            return "timed_out";
+        }
+        case ended {
+            return "ended";
+        }
+        case failed(text) {
+            return "failed: " + text;
+        }
+        case full {
+            return "full";
+        }
+        case too_large {
+            return "too_large";
+        }
+        case too_many {
+            return "too_many";
+        }
+    }
+}
+
+fn show(r: result[workers.LineOrArrival[Note], workers.WorkerError]) -> str {
+    match r {
+        case ok(event) {
+            match event {
+                case line(l) {
+                    match l {
+                        case ok(text) {
+                            return "line ok " + text;
+                        }
+                        case err(e) {
+                            return "line err " + e;
+                        }
+                    }
+                }
+                case arrival(a) {
+                    match a.message {
+                        case ok(n) {
+                            return "arrival " + str(a.index) + " note " + str(n.id) + " " + n.text;
+                        }
+                        case err(e) {
+                            return "arrival " + str(a.index) + " " + why(e);
+                        }
+                    }
+                }
+            }
+        }
+        case err(e) {
+            return "err " + why(e);
+        }
+    }
+}
+
+fn notes(link: workers.Link[int, Note]) {
+    if workers.emit(link, new Note { id: 1, text: "first" }) != ok() {
+        return;
+    }
+}
+
+fn main() uses console, input {
+    let ws = new list[workers.Worker[int, Note]];
+    match workers.start_worker(notes) {
+        case ok(w) {
+            push(ws, w);
+        }
+        case err(e) {
+            print("no worker: " + why(e));
+        }
+    }
+    var open = true;
+    while open {
+        let r = workers.receive_line_or_first(ws, workers.Wait.forever);
+        print(show(r));
+        if r == err(workers.WorkerError.ended) {
+            set open = false;
+        }
+    }
+}

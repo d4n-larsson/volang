@@ -1,0 +1,7 @@
+std/workers.vo:193:22: runtime error[R0009]: Time limit of 1 s exceeded.
+ 193 |     let ready: int = __worker(8, ws, wait);
+     |                      ^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at receive_line_or_first (std/workers.vo:193:22)
+  at wait_all (line_timeout.vo:70:17)
+  at main (line_timeout.vo:111:5)

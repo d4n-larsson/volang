@@ -1,0 +1,2 @@
+vo run --record r.jsonl main.vo < in.txt
+vo replay r.jsonl

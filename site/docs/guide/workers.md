@@ -265,6 +265,91 @@ When several workers have a message waiting, the earliest in the list is chosen.
 job a deadline while the other workers go on (the
 [job-queue example](https://github.com/d4n-larsson/volang/tree/main/examples/job-queue) does).
 
+## Input and workers together
+
+`read_line` waits for a line and nothing else happens meanwhile, and a worker cannot read standard input.
+A program that must react to both, lines on its input and what its workers bring (a client that shows
+new messages while the user types, a tool driven over a pipe whose workers report results), uses
+`receive_line_or_first(workers, wait)`. It gives a `LineOrArrival`: `line` with what `read_line` would
+have returned, or `arrival` as `receive_first` gives it.
+
+```vo
+import std.time;
+import std.workers;
+
+fn ticker(link: workers.Link[int, str]) uses clock {
+    for i in 1..4 {
+        time.sleep(100);
+        if workers.emit(link, "tick " + str(i)) != ok() {
+            return;
+        }
+    }
+}
+
+fn main() uses console, input, clock {
+    let ws = new list[workers.Worker[int, str]];
+    match workers.start_worker(ticker) {
+        case ok(w) {
+            push(ws, w);
+        }
+        case err(_) {
+            print("no worker");
+        }
+    }
+    var open = true;
+    while open {
+        match workers.receive_line_or_first(ws, workers.Wait.forever) {
+            case ok(next) {
+                match next {
+                    case line(l) {
+                        match l {
+                            case ok(text) {
+                                print("you: " + text);
+                            }
+                            case err(e) {
+                                print("input: " + e);
+                            }
+                        }
+                    }
+                    case arrival(a) {
+                        match a.message {
+                            case ok(text) {
+                                print(text);
+                            }
+                            case err(_) {
+                                print("ticker done");
+                            }
+                        }
+                    }
+                }
+            }
+            case err(_) {
+                set open = false;
+            }
+        }
+    }
+}
+```
+
+```stdin
+hello
+```
+
+```output
+you: hello
+input: eof
+tick 1
+tick 2
+tick 3
+ticker done
+```
+
+A line that is waiting comes before a waiting message, so input that is all there at the start (a file,
+as here) is read first. A partial line, typed but not ended, is not a line yet. The end of input comes
+once, as `line(err("eof"))`; after it only the workers are waited on, and `err(ended)` means everything
+has ended. A recording holds which of the two each call gave, so a replay runs the same way without a
+terminal.
+
 ## Computing on several cores
 
 Workers that stay alive make computation on several cores pay: each is started once, and what goes

@@ -64,6 +64,37 @@ int stdin_fill(Node *node)
     return 1;
 }
 
+/* spec 081: 1 when read_line would answer without waiting for more input: a line end is buffered,
+ * or the input has ended. R0007 in a worker, as stdin_fill raises it.
+ * ponytail: a line over 64 KiB counts as ready when the buffer fills, and read_line then waits for its
+ * end; a growable buffer if long interactive lines matter. */
+int stdin_line_ready(Node *node)
+{
+    if (worker_self) rt_raise_c("R0007", "A worker cannot read standard input: the program reads it and sends what the worker needs.", node);
+    if (in_eof || in_len - in_pos == (long)sizeof in_buf) return 1;
+    for (long i = in_pos; i < in_len; i++)
+        if (in_buf[i] == '\n') return 1;
+    return 0;
+}
+
+/* spec 081: after a wait said fd 0 is readable, adds what it has to the buffer, keeping a partial line. */
+void stdin_more(void)
+{
+    for (long i = in_pos; i < in_len; i++) in_buf[i - in_pos] = in_buf[i];
+    in_len -= in_pos;
+    in_pos = 0;
+    long got = sys_read(0, in_buf + in_len, (long)sizeof in_buf - in_len);
+    if (got == -4 || got == -11) return; /* EINTR, EAGAIN */
+    if (got <= 0) in_eof = 1;
+    else in_len += got;
+}
+
+/* spec 081: 1 when the input has ended and nothing of it is left to read. */
+int stdin_at_end(void)
+{
+    return in_eof && in_pos >= in_len;
+}
+
 /* result[str]: the next line without its newline, or err("eof"). */
 Variant *rt_read_line(Node *node)
 {

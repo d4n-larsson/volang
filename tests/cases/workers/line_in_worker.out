@@ -1,0 +1,11 @@
+failed: std/workers.vo:193:22: runtime error[R0007]: A worker cannot read standard input: the program reads it and sends what the worker needs.
+ 193 |     let ready: int = __worker(8, ws, wait);
+     |                      ^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at receive_line_or_first (std/workers.vo:193:22)
+      ws: list[Worker[int, int]] = [], wait: Wait = Wait.forever
+  at asker (line_in_worker.vo:112:11)
+      link: Link[int, int] = new Link[int, int] { id: 0 }, none: list[Worker[int, int]] = []
+  at start_worker (std/workers.vo:66:45)
+      body: fn(Link[int, int]) uses input = <fn(Link[int, int]) uses input>
+  at main (line_in_worker.vo:121:11)

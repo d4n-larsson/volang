@@ -2536,6 +2536,9 @@ extern void hof_sort_by(List *list, void *fn, Node *call);
 /* src/rt_io.c */
 extern void rt_print(int fd, Str *s, int newline);
 extern int stdin_fill(Node *node);
+extern int stdin_line_ready(Node *node);
+extern void stdin_more(void);
+extern int stdin_at_end(void);
 extern Variant *rt_read_line(Node *node);
 extern Str *rt_read_all(Node *node);
 extern Variant *rt_read_file(Str *path);
