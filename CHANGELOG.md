@@ -14,6 +14,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   settings and std.web's top-level input fields keep the field's name (spec 084).
 - std.json: `from_json_lenient(j)` is `from_json` that skips keys the record does not declare, at every
   depth: for reading another service's answer (spec 084).
+- std.bytes: `from_gzip(b, max_bytes)` reads gzip data (one or more members) into at most `max_bytes`
+  bytes; damaged data, or more than `max_bytes`, is `err("invalid gzip: ...")` (spec 085).
 
 ## 0.18.0
 

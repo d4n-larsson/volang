@@ -717,6 +717,12 @@ not UTF-8 at byte 4
   `read_all` and `args`, which return no `result`, stop with [R0007](../errors/R0007.md). Read such data as `bytes`.
 - **Hex and base64**: `to_hex`/`from_hex` and `to_base64`/`from_base64` (RFC 4648, padded); decoding
   returns an `err` naming the first invalid position.
+- **gzip**: `from_gzip(b, max_bytes)` reads gzip data (one or more members) back into the bytes it
+  holds, at most `max_bytes` of them. The maximum is required: data from another system can be a
+  compression bomb, a few kilobytes that expand to gigabytes, and the read stops at the maximum with
+  `err("invalid gzip: more than N bytes")`. Damaged or cut-short data is `err("invalid gzip: ...")`
+  too. A base64 field holding gzip-compressed JSON is
+  `json.parse_json(try bytes.to_text(try bytes.from_gzip(try bytes.from_base64(field), 1048576)))`.
 - **Every bytes function has a text twin**: `read_bytes`, `write_bytes`, `append_bytes` (`std.fs`),
   `run_bytes`, `run_with_bytes` (`std.process`), `get_bytes`, `post_bytes`, `serve_bytes` (`std.http`),
   with the same effects and scopes.

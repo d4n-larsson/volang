@@ -20,6 +20,7 @@ typedef struct Inf {
     char *out;
     long len, cap, limit;
     char *why; /* the first failure */
+    int over;  /* spec 085: the failure is the output limit */
 } Inf;
 
 typedef struct Huff {
@@ -62,7 +63,7 @@ static int bits(Inf *s, int need)
 static int room(Inf *s, long need)
 {
     if (s->len + need <= s->cap) return 1;
-    if (s->len + need > s->limit) return fail(s, "it unpacks to more than 64 MiB") + 1;
+    if (s->len + need > s->limit) return s->over = 1, fail(s, "it unpacks to more than 64 MiB") + 1;
     long cap = s->cap ? s->cap : 1L << 20;
     while (cap < s->len + need) cap *= 2;
     if (cap > s->limit) cap = s->limit;
@@ -278,10 +279,11 @@ int gzip_is(char *in, long n)
 }
 
 /* Unpacks a gzip file (one or more members) of at most limit bytes of output into a mapped buffer
- * (*out, *cap bytes mapped: pk_unmap it). 0, or -1 with *why saying what is wrong. */
+ * (*out, *cap bytes mapped: pk_unmap it). 0, or -1 with *why saying what is wrong (-2 when the output
+ * passed limit; *why then says 64 MiB, `vo package`'s limit). */
 int gzip_unpack(char *in, long n, char **out, long *out_n, long *cap, long limit, char **why)
 {
-    Inf s = {(const uint8_t *)in, n, 0, 0, 0, 0, 0, 0, limit, 0};
+    Inf s = {(const uint8_t *)in, n, 0, 0, 0, 0, 0, 0, limit, 0, 0};
     for (;;) {
         const uint8_t *p = s.in + s.at;
         long left = s.n - s.at;
@@ -331,7 +333,7 @@ int gzip_unpack(char *in, long n, char **out, long *out_n, long *cap, long limit
     if (s.why) {
         pk_unmap(s.out, s.cap);
         *why = s.why;
-        return -1;
+        return s.over ? -2 : -1;
     }
     *out = s.out;
     *out_n = s.len;
@@ -344,7 +346,7 @@ int gzip_unpack(char *in, long n, char **out, long *out_n, long *cap, long limit
  * verified), or -1 with *why. */
 int zlib_unpack(char *in, long n, char *out, long cap, long *out_n, long *used, char **why)
 {
-    Inf s = {(const uint8_t *)in, n, 2, 0, 0, out, 0, cap, cap, 0};
+    Inf s = {(const uint8_t *)in, n, 2, 0, 0, out, 0, cap, cap, 0, 0};
     const uint8_t *p = s.in;
     if (n < 6 || (p[0] & 15) != 8 || (p[0] >> 4) > 7 || (p[0] << 8 | p[1]) % 31 || (p[1] & 0x20)) {
         *why = "a compressed object's header is damaged";
@@ -372,4 +374,18 @@ int zlib_unpack(char *in, long n, char *out, long cap, long *out_n, long *used, 
     *out_n = s.len;
     *used = s.at + 4;
     return 0;
+}
+
+/* Spec 085: std.bytes' from_gzip: ok(the bytes gzip data b holds) if at most max of them, else err(reason). */
+Variant *bytes_from_gzip(Str *b, long max)
+{
+    if (max < 0) return make_result(1, (long)str_from_cstr("the maximum is negative"));
+    char *out = 0, *why = 0;
+    long n = 0, cap = 0;
+    int r = gzip_unpack(b->data, b->len, &out, &n, &cap, max, &why); /* allocates nothing on the heap */
+    if (r == -2) return make_result(1, (long)msg("more than $1 bytes", int_to_str(max), 0, 0));
+    if (r) return make_result(1, (long)str_from_cstr(why));
+    Str *s = str_new(out, n);
+    pk_unmap(out, cap);
+    return make_result(0, (long)s);
 }

@@ -1,4 +1,4 @@
-# std.bytes: Conversions of binary data with text, integers, hex and base64, and standard input and output as bytes.
+# std.bytes: Conversions of binary data with text, integers, hex, base64 and gzip, and standard input and output as bytes.
 # Part of the vo standard library (spec 021). Import the module, `import std.bytes;`, and write its items as `bytes.NAME`.
 # `bytes` is an immutable sequence of integers 0 to 255: len, b[i], slice, + and comparisons work on it.
 # There is no bytes literal; make values with these functions or read them (std.fs.read_bytes, ...).
@@ -63,6 +63,20 @@ export fn to_base64(b: bytes) -> str {
 #     from_base64("a") == err("invalid base64: a; length is not a multiple of 4") is true
 export fn from_base64(s: str) -> result[bytes] {
     return invalid(__bytes_unb64(s), "base64", s);
+}
+
+# The bytes that gzip data b holds (one or more members, RFC 1952), at most max_bytes of them; err("invalid gzip: REASON") when b is not gzip, is damaged or cut short, or holds more than max_bytes (err("invalid gzip: more than N bytes")), which stops a compression bomb at the maximum.
+#     from_gzip(from_ints([31, 139, 8, 0, 0, 0, 0, 0, 2, 3, 203, 200, 4, 0, 172, 42, 147, 216, 2, 0, 0, 0]), 10) == ok(from_text("hi")) is true
+#     from_gzip(from_text("hi"), 10) == err("invalid gzip: the gzip header is damaged") is true
+export fn from_gzip(b: bytes, max_bytes: int) -> result[bytes] {
+    match __gunzip(b, max_bytes) {
+        case ok(out) {
+            return ok(out);
+        }
+        case err(e) {
+            return err("invalid gzip: " + e);
+        }
+    }
 }
 
 # All of standard input, as bytes (any bytes; read_all and read_line need UTF-8).

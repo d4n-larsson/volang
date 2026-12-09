@@ -1,0 +1,72 @@
+# bytes.from_gzip (spec 085): gzip data to its bytes, at most max_bytes of them; every damage, the limit and a
+# negative maximum are err("invalid gzip: ..."). Inputs are base64 of Python's gzip.compress(..., mtime=0).
+import std.bytes;
+
+fn show(r: result[bytes]) -> str {
+    match r {
+        case ok(b) {
+            match bytes.to_text(b) {
+                case ok(t) {
+                    return "ok " + t;
+                }
+                case err(_) {
+                    return "ok " + str(len(b)) + " bytes";
+                }
+            }
+        }
+        case err(e) {
+            return e;
+        }
+    }
+}
+
+fn gunzipped(b64: str, max_bytes: int) -> result[bytes] {
+    match bytes.from_base64(b64) {
+        case ok(b) {
+            return bytes.from_gzip(b, max_bytes);
+        }
+        case err(e) {
+            return err("test input: " + e);
+        }
+    }
+}
+
+fn main() uses console {
+    # "hello", max 100: gzip.compress(b'hello', mtime=0)
+    print(show(gunzipped("H4sIAAAAAAACA8tIzcnJBwCGphA2BQAAAA==", 100)));
+    # empty text, max 0: gzip.compress(b'', mtime=0)
+    print(show(gunzipped("H4sIAAAAAAACAwMAAAAAAAAAAAA=", 0)));
+    # two members: gz(b'ab') + gz(b'cd')
+    print(show(gunzipped("H4sIAAAAAAACA0tMAgBtSIOeAgAAAB+LCAAAAAAAAgNLTgEA2o/WRQIAAAA=", 100)));
+    # a name and a comment: FLG 0x18: name x.txt, comment
+    print(show(gunzipped("H4sIGAAAAAAAA3gudHh0AGEgY29tbWVudADLSM3JyQcAhqYQNgUAAAA=", 100)));
+    # zero padding after the last member: gz(b'hello') + b'\\0\\0'
+    print(show(gunzipped("H4sIAAAAAAACA8tIzcnJBwCGphA2BQAAAAAA", 100)));
+    # a byte after the last member: gz(b'hello') + b'x'
+    print(show(gunzipped("H4sIAAAAAAACA8tIzcnJBwCGphA2BQAAAHg=", 100)));
+    # first byte changed: byte 0 ^ 1
+    print(show(gunzipped("HosIAAAAAAACA8tIzcnJBwCGphA2BQAAAA==", 100)));
+    # method 7: byte 2 = 7
+    print(show(gunzipped("H4sHAAAAAAACA8tIzcnJBwCGphA2BQAAAA==", 100)));
+    # cut at half: first half
+    print(show(gunzipped("H4sIAAAAAAACA8tI", 100)));
+    # cut inside the compressed data: gzip.compress(bytes(range(256)) * 4, mtime=0), first half
+    print(show(gunzipped(
+        "H4sIAAAAAAACA2NgZGJmYWVj5+Dk4ubh5eMXEBQSFhEVE5eQlJKWkZWTV1BUUlZRVVPX0NTS1tHV0zcwNDI2MTUzt7C0sraxtbN3cHRydnF1c/fw9PL28fXzDwgMCg4JDQuPiIyKjomNi09ITEpOSU1Lz8jMys7JzcsvKCwqLiktK6+orKquqa2rb2hsam5pbWvv6Ow=",
+        2000
+    )));
+    # checksum flipped: CRC byte ^ 1
+    print(show(gunzipped("H4sIAAAAAAACA8tIzcnJBwCHphA2BQAAAA==", 100)));
+    # length flipped: length byte ^ 1
+    print(show(gunzipped("H4sIAAAAAAACA8tIzcnJBwCGphA2BAAAAA==", 100)));
+    # max 4 for 5 bytes: gz(b'hello')
+    print(show(gunzipped("H4sIAAAAAAACA8tIzcnJBwCGphA2BQAAAA==", 4)));
+    # max 5 for 5 bytes: gz(b'hello')
+    print(show(gunzipped("H4sIAAAAAAACA8tIzcnJBwCGphA2BQAAAA==", 5)));
+    # max -1: gz(b'hello')
+    print(show(gunzipped("H4sIAAAAAAACA8tIzcnJBwCGphA2BQAAAA==", -1)));
+    # block type 3: BTYPE 11 in byte 10
+    print(show(gunzipped("H4sIAAAAAAACA89IzcnJBwCGphA2BQAAAA==", 100)));
+    # the empty bytes value
+    print(show(bytes.from_gzip(bytes.from_text(""), 100)));
+}

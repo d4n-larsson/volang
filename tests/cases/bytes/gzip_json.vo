@@ -1,0 +1,35 @@
+# A pushed message as Teams sends some (spec 085, the veamo finding): base64 of gzip of JSON, read in four
+# steps with try: from_base64, from_gzip, to_text, parse_json. A damaged payload's error is passed up.
+import std.bytes;
+import std.json;
+
+fn payload(field: str) -> result[json.Json] {
+    let raw = try bytes.from_base64(field);
+    let text = try bytes.to_text(try bytes.from_gzip(raw, 1048576));
+    return json.parse_json(text);
+}
+
+fn show(field: str) -> str {
+    match payload(field) {
+        case ok(j) {
+            match json.write_json(j) {
+                case ok(t) {
+                    return t;
+                }
+                case err(e) {
+                    return e;
+                }
+            }
+        }
+        case err(e) {
+            return "error: " + e;
+        }
+    }
+}
+
+fn main() uses console {
+    # gzip.compress('{"type":"Message","content":"hé 😀"}'.encode(), mtime=0)
+    print(show("H4sIAAAAAAACA6tWKqksSFWyUvJNLS5OTE9V0lFKzs8rSc0rAYplHF6p8GH+jAalWgCok5ILJwAAAA=="));
+    # the same with a checksum byte flipped
+    print(show("H4sIAAAAAAACA6tWKqksSFWyUvJNLS5OTE9V0lFKzs8rSc0rAYplHF6p8GH+jAalWgCpk5ILJwAAAA=="));
+}

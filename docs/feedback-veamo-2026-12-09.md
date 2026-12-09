@@ -219,7 +219,7 @@ where it happens.
 | # | Finding | Size | Status |
 |---|---|---|---|
 | 1 | JSON keys and unknown fields | Medium | done (spec 084) |
-| 2 | gzip / inflate in std | Small | open |
+| 2 | gzip / inflate in std | Small | done (spec 085; gzip only) |
 | 3 | File scopes anchored outside the start directory | Medium | open |
 | 4 | Detached processes, desktop open | Medium | open |
 | 5 | Export percent-encoding, base64url, URL parsing; add uuid4, display width, trim_start/end, rfind | Small | open |

@@ -932,7 +932,7 @@ static int pkg_stage(Str *url, long *ver, Str *staging, Str **why)
     char *buf = body->data, *mapped = 0, *bad = 0;
     long n = body->len, cap = 0;
     if (gzip_is(buf, n)) {
-        if (gzip_unpack(body->data, body->len, &mapped, &n, &cap, UNPACK_MAX, &bad)) {
+        if (gzip_unpack(body->data, body->len, &mapped, &n, &cap, UNPACK_MAX, &bad)) { /* (-2: past the limit; bad says 64 MiB) */
             *why = str_from_cstr(bad);
             return -1;
         }

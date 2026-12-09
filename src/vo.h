@@ -462,7 +462,8 @@
 #define B_MIGRATION_SET (130) /* spec 074: __migration_set(name) -> list[str]: name, text, sha256 per file (src/migrations.c) */
 #define B_SQL_SCRIPT (131) /* spec 074: __sql_script(id, name, text) -> result[void]: a migration file */
 #define B_TLS_LOAD (132) /* spec 083: __tls_load(address, cert, key) -> result[str]: "tls:N:ADDRESS" (src/tls_front.c) */
-#define B_LAST (132) /* the last builtin id with a btab entry */
+#define B_GUNZIP (133) /* spec 085: __gunzip(b, max) -> result[bytes] (src/inflate.c) */
+#define B_LAST (133) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -2966,6 +2967,7 @@ extern char *pk_map(long n);
 extern void pk_unmap(char *p, long n);
 extern int gzip_is(char *in, long n);
 extern int gzip_unpack(char *in, long n, char **out, long *out_n, long *cap, long limit, char **why);
+extern Variant *bytes_from_gzip(Str *b, long max); /* spec 085 */
 extern Vec *untar(char *buf, long n, char **why);
 extern Vec *untar_select(Vec *files, Str *inner);
 extern char *path_unsafe(char *p, long n);

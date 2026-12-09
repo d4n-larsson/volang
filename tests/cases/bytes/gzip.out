@@ -1,0 +1,17 @@
+ok hello
+ok 
+ok abcd
+ok hello
+ok hello
+invalid gzip: the gzip header is damaged
+invalid gzip: the gzip header is damaged
+invalid gzip: the gzip file uses a method vo does not read
+invalid gzip: the gzip header is damaged
+invalid gzip: the compressed data ends early
+invalid gzip: the gzip checksum does not match: the file is damaged
+invalid gzip: the gzip length does not match: the file is damaged
+invalid gzip: more than 4 bytes
+ok hello
+invalid gzip: the maximum is negative
+invalid gzip: the compressed data is damaged (a block type)
+invalid gzip: the gzip header is damaged

@@ -1160,8 +1160,8 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.http | clients `get`, `post`, `send`, `send_stream` (net); servers `serve`, `serve_workers`, `with_teardown`, `stopping` (serve); `*_bytes` forms; `tls(address, cert, key)` (file.read) for HTTPS |
 | std.collections | neighbors and ranges of the ordered collections, set algebra, deque fronts, `_by(cmp)` orders |
 | std.fs | `info`, `list_dir`, `walk`, `read_bytes`, `each_line` (file.read); `append_file`, `write_bytes`, `make_dir` (file.write); `delete`, `rename` (file.delete) |
-| std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms): no shell (process) |
-| std.bytes | text, ints, hex and base64 to and from `bytes`; `read_stdin`, `write_stdout` |
+| std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms) (process) |
+| std.bytes | text, ints, hex and base64 to and from `bytes`; `from_gzip(b, max_bytes)`; `read_stdin`, `write_stdout` |
 | std.decimal | exact amounts: `parse_decimal`, arithmetic, `round_to`, `split_evenly` |
 | std.bits | `bit_and`, `shift_left`, `parse_hex`, ... on an `int`'s 64 bits |
 | std.math | `sqrt`, `pow`, `exp`, `log`, trigonometry; `floor`, `ceil`, `round` to `int` |

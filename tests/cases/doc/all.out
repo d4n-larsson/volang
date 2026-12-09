@@ -113,7 +113,7 @@ modules:
   std.fs Directories and file information (needs file.read), and file changes (needs file.write, file.delete).
   std.process Running other programs to their end, with no shell (needs process).
   std.math Square roots, powers, logarithms, trigonometry and rounding to int, correctly rounded.
-  std.bytes Conversions of binary data with text, integers, hex and base64, and standard input and output as bytes.
+  std.bytes Conversions of binary data with text, integers, hex, base64 and gzip, and standard input and output as bytes.
   std.regex Regular expressions that run in linear time: test, find, replace and split with compiled patterns.
   std.sqlite SQLite databases in files (file.read, file.write) or in memory (no effect), with checked statements and ? parameters.
   std.web Building HTTP APIs: a route table, typed request input, JSON answers, errors mapped in one place, steps around requests, settings, health, and tests without a network.

@@ -114,7 +114,7 @@ scripts() { # one per line, with arguments
     rooms) printf '%s\n' doc_conformance.py std_names.py "rooms.py --quick" ;; # spec 073
     migrations) printf '%s\n' catalog.py doc_conformance.py std_names.py "migrations.py --quick" ;; # spec 074
     zones) printf '%s\n' ref_examples.py doc_conformance.py time_check.py zones.py ;; # spec 048
-    bytes) echo doc_conformance.py ;;
+    bytes) printf '%s\n' doc_conformance.py "gzip_check.py --quick" ;; # spec 085
     float) printf '%s\n' math_vectors.py json_corpus.py json_stream.py ref_examples.py doc_conformance.py ;;
     json) printf '%s\n' json_corpus.py json_stream.py doc_conformance.py ;;
     time) printf '%s\n' time_check.py doc_conformance.py ;;
@@ -175,7 +175,8 @@ area_of() {
     src/replay.c|src/testrun.c|tests/recorded_tests.py) echo recorded ;; # spec 054
     src/check_effects.c|src/fmt.c|tests/effect_sets_*.py) echo effects ;; # spec 030
     src/num.c|src/stdprim.c) echo float ;;
-    src/bytes.c|std/bytes.vo|tests/bytes/*|tests/bytes_*.py|tests/process_helpers/allbytes) echo bytes ;;
+    src/bytes.c|std/bytes.vo|tests/bytes/*|tests/bytes_*.py|tests/process_helpers/allbytes|tests/gzip_check.py) echo bytes ;;
+    src/inflate.c) echo packages bytes ;; # spec 085: vo package's reader is also std.bytes' from_gzip
     std/json.vo) echo json ;;
     std/text.vo|src/text.c) echo text ;;
     std/time.vo|src/tz.c|tests/zones.py|third_party/tzdata/*|tools/vendor_tzdata.sh) echo zones ;; # spec 048
@@ -190,7 +191,7 @@ area_of() {
     src/query.c|src/edit.c) echo query ;;
     src/testrun.c|src/rt_test.c|src/mutate.c|src/prop.c) echo testing ;;
     src/task.c) echo tasks ;;
-    src/packages.c|src/sha256.c|src/fetch.c|src/inflate.c|src/untar.c|tests/package_fetch.py|src/gitfetch.c|src/sha1.c|src/pkgselect.c|tests/git_server.py|tests/package_git.py|tests/package_graphs.py) echo packages ;;
+    src/packages.c|src/sha256.c|src/fetch.c|src/untar.c|tests/package_fetch.py|src/gitfetch.c|src/sha1.c|src/pkgselect.c|tests/git_server.py|tests/package_git.py|tests/package_graphs.py) echo packages ;;
     src/doc.c|docs/*|site/*|tools/site.py|tools/embed.py) echo docs ;;
     tests/cases/*) rel=${1#tests/cases/}; d=${rel%%/*}; echo "dir:$d" ;;
     specs/*|README.md|.specify/*|examples/*|bench*/*|.claude/*) echo "" ;;
