@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.20.1
 
 - **What may stop or change a program written for 0.20.0**: nothing known.
 - A package pinned at a directory outside the program's (`vo package main.vo e2e ../src`) is named
