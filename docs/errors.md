@@ -5283,7 +5283,7 @@ A test calls only functions of one other file: move it into that file, next to t
 
 Fixable: no
 
-A test belongs next to the code it tests, so that reading, changing and moving that code takes its tests along. `vo test main.vo` runs the tests of every file the program loads, so a test in `money.vo` runs with the others. A test that calls functions of two or more files (or of its own file) tests how they work together and is not reported.
+A test belongs next to the code it tests, so that reading, changing and moving that code takes its tests along. `vo test main.vo` runs the tests of every file the program loads, so a test in `money.vo` runs with the others. A test that calls functions of two or more files (or of its own file) tests how they work together and is not reported. Neither is a test that calls a package's functions: it tests the package, which it cannot move into.
 
 ### Example
 

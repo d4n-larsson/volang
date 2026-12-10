@@ -1,0 +1,13 @@
+# A package pinned outside the program's directory (../shared/money): vo.effects names its functions
+# @money/format.vo, not by their absolute paths. A test that runs the package on a local helper's value
+# tests the package, so it is not W0705 (move it into sample.vo).
+import money.format;
+import sample;
+
+fn main() uses console {
+    print(format.cents(sample.amount()));
+}
+
+test "the package formats the sample amount" {
+    expect_eq(format.cents(sample.amount()), "12.34");
+}

@@ -4,6 +4,14 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **What may stop or change a program written for 0.20.0**: nothing known.
+- A package pinned at a directory outside the program's (`vo package main.vo e2e ../src`) is named
+  `@NAME/path.vo` in `vo.effects`, as one inside is; it was named by its absolute path.
+- W0705 no longer reports a test that calls a package's functions: it tests the package (with code of
+  the program's to run it on), and it cannot move into the package.
+
 ## 0.20.0
 
 - **What may stop or change a program written for 0.19.0**: nothing known.

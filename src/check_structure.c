@@ -906,8 +906,10 @@ static void rule_duplicates(Vec *files)
 
 /* ---- W0705 (User Story 4): a test in another file than the code it tests ---- */
 
+static int st_pkg_called; /* calls_of reached a function of a package */
+
 /* The files of the program functions that the calls in n (statements, expressions, anonymous functions)
- * reach, added to files once each; *calls counts them. */
+ * reach, added to files once each; *calls counts them. A call into a package sets st_pkg_called. */
 static void calls_of(Node *n, Vec *files, long *calls)
 {
     if (!n) return;
@@ -921,6 +923,8 @@ static void calls_of(Node *n, Vec *files, long *calls)
             for (long k = 0; k < files->n; k++) seen |= (long)vec_get(files, k) == f;
             if (!seen) vec_push(files, (void *)f);
             (*calls)++;
+        } else if (!n->d.i && n->c.n && !file_get((int)n->c.n->file)->std) {
+            st_pkg_called = 1;
         }
         for (long i = 0; n->b.v && i < n->b.v->n; i++) calls_of(vec_get(n->b.v, i), files, calls);
         return;
@@ -974,8 +978,11 @@ static void rule_test_placement(Node *test)
     if (test->flags & NF_EXAMPLE) return; /* spec 066: it stands where its item's comment stands */
     Vec *files = vec_new();
     long calls = 0;
+    st_pkg_called = 0;
     calls_of(test->b.n, files, &calls);
-    if (!calls || files->n != 1 || (long)vec_get(files, 0) == (long)test->file) return;
+    /* a test that calls into a package tests the package, which it cannot move into: its tests stand
+     * outside it, with the code they run it on */
+    if (!calls || st_pkg_called || files->n != 1 || (long)vec_get(files, 0) == (long)test->file) return;
     Str *other = file_get((int)(long)vec_get(files, 0))->path;
     st_report("W0705", test, (int)test->file, test->start, test->start + 4,
               msg("This test calls only functions of `$1`: move it into `$1`, next to the code it tests (`vo test` "

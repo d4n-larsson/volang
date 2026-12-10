@@ -1,0 +1,5 @@
+# vo effects record: update with `vo effects --update`
+@money/format.vo:cents pure
+main.vo:main uses console
+main.vo:test "the package formats the sample amount" pure
+sample.vo:amount pure

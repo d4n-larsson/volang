@@ -538,19 +538,26 @@ Str *pkg_relpath(Str *path)
 {
     Vec *v = pkg_entries;
     if (!v) return 0;
-    for (long i = 0; i < v->n; i++) {
+    Str *dir = 0, *rel = 0;
+    GC_ROOT(&path);
+    GC_ROOT(&dir);
+    for (long i = 0; i < v->n && !rel; i++) {
         Pkg *e = vec_get(v, i);
-        Str *dir = e->dir; /* a path as pkg_import_path made it, or an absolute one */
+        dir = e->dir; /* a path as pkg_import_path made it, or an absolute one */
         if (!path_under(path, dir)) dir = pkg_shown(e);
-        if (!path_under(path, dir)) continue;
+        /* a resolved path (vo.effects names files by them) against the directory resolved: e->dir is the
+         * manifest's directory joined with the entry, "/p/app/../shared/money" for a package outside */
+        if (!path_under(path, dir) && path->len && path->data[0] == '/') dir = rt_resolve(e->dir);
+        if (!dir || !path_under(path, dir)) continue;
         SB *sb = sb_new();
         sb_byte(sb, '@');
         sb_str(sb, e->name);
         long k = dir->len; /* the rest of the path, from its "/" */
         sb_bytes(sb, path->data + k, path->len - k);
-        return sb_finish(sb);
+        rel = sb_finish(sb);
     }
-    return 0;
+    GC_UNROOT(2);
+    return rel;
 }
 
 /* The name of the listed package the file lies in (however the path is written), or 0. */

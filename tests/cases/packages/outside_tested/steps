@@ -1,0 +1,5 @@
+vo package app/main.vo money shared/money
+vo effects --update app/main.vo
+vo check app/main.vo
+vo test app/main.vo
+keep app/vo.effects

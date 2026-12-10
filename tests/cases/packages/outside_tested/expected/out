@@ -1,0 +1,18 @@
+$ vo package app/main.vo money shared/money
+added money ../shared/money sha256:c254bf990e07bee2be247382b90dd9579f7782282060d7db081802ab349d730a
+--- stderr
+--- exit 0
+$ vo effects --update app/main.vo
++ main.vo:main: console
+0 errors, 0 warnings
+--- stderr
+--- exit 0
+$ vo check app/main.vo
+0 errors, 0 warnings
+--- stderr
+--- exit 0
+$ vo test app/main.vo
+PASS the package formats the sample amount (0ms)
+1 passed, 0 failed
+--- stderr
+--- exit 0
