@@ -4,6 +4,14 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- A program's tests may be in files under `tests/` beside its entry file (`src/tests/*.vo` for
+  `src/main.vo`). They import as the entry file does, so they reach every module of the program; `vo test`
+  runs them after the program's own, `vo check` and `vo effects` check and record them
+  (`tests/NAME.vo:...`), W0705 does not report them, and `vo run` and `vo build` leave them out: the
+  place for tests that reach across the program, such as end-to-end tests of a service (spec 100).
+
 ## 0.21.0
 
 - **What may stop or change a program written for 0.20.1**: under a fixed clock (`vo test`, `--clock-ms`),

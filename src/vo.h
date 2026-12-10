@@ -3074,6 +3074,7 @@ extern long cov_test;   /* the index of the running test, for reach */
 extern Node **cov_fns;  /* the functions, by index */
 extern void *map_shared(long size);
 extern int file_is_library(int file);
+extern int file_in_tests(int file);
 extern Str *test_id(Node *test); /* spec 018 */
 extern int test_id_eq(Node *test, Str *id);
 extern void json_test_id_into(SB *sb, Node *test);

@@ -1,0 +1,5 @@
+# Cents of whole units.
+#     cents(2) is 200
+export fn cents(units: int) -> int {
+    return units * 100;
+}

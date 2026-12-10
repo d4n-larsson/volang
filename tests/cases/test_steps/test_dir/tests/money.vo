@@ -1,0 +1,14 @@
+# The money module's tests, apart from it.
+import money;
+
+fn hundred() -> int {
+    return money.cents(1);
+}
+
+test "cents of units" {
+    expect_eq(money.cents(3), 300);
+}
+
+test "a helper of the tests" {
+    expect_eq(hundred(), 100);
+}

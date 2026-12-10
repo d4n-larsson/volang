@@ -976,6 +976,7 @@ static void calls_of(Node *n, Vec *files, long *calls)
 static void rule_test_placement(Node *test)
 {
     if (test->flags & NF_EXAMPLE) return; /* spec 066: it stands where its item's comment stands */
+    if (file_in_tests((int)test->file)) return; /* spec 100: tests/ holds the tests that stand apart */
     Vec *files = vec_new();
     long calls = 0;
     st_pkg_called = 0;

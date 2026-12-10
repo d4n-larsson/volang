@@ -1,0 +1,36 @@
+$ vo effects --update main.vo
++ main.vo:main: console
++ tests/more.vo:test "twelve": console
+0 errors, 0 warnings
+--- stderr
+--- exit 0
+$ vo check main.vo
+0 errors, 0 warnings
+--- stderr
+--- exit 0
+$ vo test main.vo
+PASS cents#1 (0ms)
+PASS cents of units (0ms)
+PASS a helper of the tests (0ms)
+PASS twelve (0ms)
+4 passed, 0 failed
+--- stderr
+--- exit 0
+$ vo test --list main.vo
+money.vo::cents#1 (example, money.vo:2:7)
+  cents(2) is 200
+tests/money.vo::cents of units (test, tests/money.vo:8:1)
+tests/money.vo::a helper of the tests (test, tests/money.vo:12:1)
+tests/more.vo::twelve (test, tests/more.vo:3:1) uses console
+4 tests
+--- stderr
+--- exit 0
+$ vo test --test "tests/more.vo::twelve" main.vo
+PASS twelve (0ms)
+1 passed, 0 failed
+--- stderr
+--- exit 0
+$ vo run main.vo
+1200
+--- stderr
+--- exit 0

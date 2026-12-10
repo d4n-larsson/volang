@@ -1,0 +1,6 @@
+import money;
+
+test "twelve" uses console {
+    print(str(money.cents(12)));
+    expect_eq(money.cents(12), 1200);
+}

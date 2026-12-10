@@ -15,6 +15,18 @@ file, the tests and properties of every file its program loads run (the file's o
 imports'; never the standard library's or packages'), each once. A file with tests needs no `main`. Each test runs with the grant of its own `uses` clause (see
 [Tests](../reference/tests.md) and [Effects](../guide/effects.md)); `vo run` ignores tests.
 
+### A tests/ folder
+
+A program's tests stand next to the code they test, but tests that reach across the program (a service's
+real server over HTTP, a database of the test's own) belong to no one module. They go in `tests/` beside
+the entry file: `src/tests/accounts.vo` for `src/main.vo`. Every `.vo` file there is part of the program
+for `vo test`, `vo check`, `vo effects` and the other commands that check it, in name order after the
+entry's imports. Such a file imports as the entry file does (`import store;`, `import e2e.server;`), so it
+reaches every module and package of the program. Its tests run after the program's own and are named
+`tests/accounts.vo::NAME`; its functions and tests are checked and recorded in `vo.effects`
+(`tests/accounts.vo:...`). W0705, which asks for a test to move next to its code, does not report them.
+`vo run` and `vo build` leave the folder out. Folders under `tests/` are not read.
+
 The files are checked first, in test mode. If any has an error, the diagnostics and a summary are
 printed, no test runs, and the status is 65. Otherwise the warnings are printed, then the tests run in
 file order.

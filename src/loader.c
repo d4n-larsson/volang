@@ -14,6 +14,7 @@ static Vec *ex_decls; /* spec 010: declarations already reported as needing `exp
 static Vec *ex_diags; /* ... and the diagnostic that carries the fix for each */
 static Vec *ld_stack; /* import nodes on the current DFS path */
 static Str *ld_tree;  /* spec 013 (M4): the program's tree (the entry file's directory, resolved) */
+static Vec *ld_tests; /* spec 100: the files of tests/ beside the entry file, loaded as part of the program */
 
 /* 1 when the file at path, links followed, lies in the program's tree or a listed package (or does
  * not exist: reported as missing instead). */
@@ -254,6 +255,58 @@ void load_imports(int file)
     }
     f->state = FS_LOADED;
     vec_push(ld_order, (void *)(long)file);
+}
+
+/* Spec 100: 1 for a file of the tests/ folder beside the entry file (W0705 does not report its tests). */
+int file_in_tests(int file)
+{
+    for (long i = 0; ld_tests && i < ld_tests->n; i++)
+        if ((long)vec_get(ld_tests, i) == file) return 1;
+    return 0;
+}
+
+/* Spec 100: loads the .vo files of tests/ beside the entry file, in name order, after the entry's
+ * imports. A file there imports as the entry file does (its directory is taken to be the entry's), so it
+ * reaches the program's modules; one the program already imports by name stays an ordinary import. */
+static void load_tests(FileRec *entry)
+{
+    Str *dir = str_join2_c(entry->dir, "tests/");
+    long fd = sys_open(dir->data, O_DIRECTORY);
+    if (fd < 0) return;
+    Vec *names = vec_new();
+    char *buf = alloc(32768);
+    for (;;) {
+        long got = sys_getdents64((int)fd, buf, 32768);
+        if (got <= 0) break;
+        for (long off = 0; off < got;) {
+            char *ent = buf + off; /* linux_dirent64: reclen at 16, type at 18, name at 19 */
+            off += *(uint16_t *)(ent + 16);
+            Str *name = str_from_cstr(ent + 19);
+            if (ent[19] == '.' || ent[18] == 4 /* DT_DIR */ || !ends_with_vo(name)) continue;
+            vec_push(names, name);
+        }
+    }
+    sys_close((int)fd);
+    long n = names->n;
+    Str **sorted = alloc((n + 1) * 8); /* in name order (insertion) */
+    for (long i = 0; i < n; i++) {
+        Str *name = vec_get(names, i);
+        long j = i;
+        for (; j > 0 && str_cmp(sorted[j - 1], name) > 0; j--) sorted[j] = sorted[j - 1];
+        sorted[j] = name;
+    }
+    for (long i = 0; i < n; i++) {
+        Str *path = str_join2(dir, sorted[i]);
+        if (!inside_tree(path)) continue; /* spec 013 (M4): never read outside */
+        long seen = file_find(path);
+        if (seen >= 0 && file_get((int)seen)->state != FS_NEW) continue; /* already an import of the program */
+        long id = load_file(path);
+        if (id < 0) continue;
+        FileRec *t = file_get((int)id);
+        t->dir = entry->dir;
+        vec_push(ld_tests, (void *)id);
+        load_imports((int)id);
+    }
 }
 
 /* spec 018: 1 for a standard library or package file (coverage and mutation leave them out). */
@@ -641,7 +694,9 @@ void check_program(int file, int mode)
     mm_names = 0;
     ex_diags = vec_new();
     ld_tree = rt_resolve(f->dir);
+    ld_tests = vec_new();
     load_imports(file);
+    if (mode != 1) load_tests(f); /* spec 100: not for vo run and vo build */
     pkg_program(f); /* the manifest's toolchain line, also when nothing imports a package */
     if (ld_hard) return;
     req_program_begin();

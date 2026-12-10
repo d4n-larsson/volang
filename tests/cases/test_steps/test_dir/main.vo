@@ -1,0 +1,8 @@
+# Spec 100: a program's tests may be in files under tests/ beside its entry file. They import as the
+# entry file does, run with the program's tests, are checked and recorded with it, and vo run leaves
+# them out.
+import money;
+
+fn main() uses console {
+    print(str(money.cents(12)));
+}
