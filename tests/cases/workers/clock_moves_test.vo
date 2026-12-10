@@ -1,0 +1,65 @@
+# Spec 099: in vo test, what the test sleeps moves the clock of every worker it started (a server it
+# serves in one sees the test's time); a worker's own sleep moves only its own clock.
+import std.time;
+import std.workers;
+
+fn reading(r: result[int, workers.WorkerError]) -> int {
+    match r {
+        case ok(n) {
+            return n;
+        }
+        case err(_) {
+            return -1;
+        }
+    }
+}
+
+# Answers 1 with its clock; 2 with its clock after sleeping a minute itself.
+fn clock(link: workers.Link[int, int]) uses clock {
+    while true {
+        match workers.next_message(link, workers.Wait.forever) {
+            case ok(n) {
+                if n == 2 {
+                    time.sleep(60000);
+                }
+                match workers.emit(link, now_ms()) {
+                    case ok() {
+                    }
+                    case err(_) {
+                    }
+                }
+            }
+            case err(_) {
+                return;
+            }
+        }
+    }
+}
+
+fn ask(w: workers.Worker[int, int], n: int) -> int {
+    match workers.tell(w, n) {
+        case ok() {
+        }
+        case err(_) {
+            return -1;
+        }
+    }
+    return reading(workers.receive(w, workers.Wait.forever));
+}
+
+test "the test's sleep moves its worker's clock" uses clock {
+    match workers.start_worker(clock) {
+        case ok(w) {
+            expect_eq(ask(w, 1), 0);
+            time.sleep(5000);
+            expect_eq(ask(w, 1), 5001);
+            expect_eq(now_ms(), 5000);
+            expect_eq(ask(w, 2), 65002);
+            expect_eq(now_ms(), 5001);
+            workers.stop_worker(w);
+        }
+        case err(e) {
+            expect_eq(workers.worker_error_text(e), "");
+        }
+    }
+}

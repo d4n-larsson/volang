@@ -311,7 +311,7 @@ test "loads fixtures" uses file.read("fixtures/") { ... }
 - Canonical order (`vo fmt`): console, input, file.read, file.write, file.delete, net, clock, random, env, serve, process, entropy, log; scopes sorted; then effect parameters and sets, alphabetically.
 - An effect set names effects a program repeats: `effects Storage = file.read("data/"), file.write("data/");` (an item, `export` like others). `uses console, Storage` means the union; a set may include sets (a cycle is E0513), and an unused private set is W0505. In a type's effect argument (`Db[uses Storage]`) its scopes are dropped. Records and reports show the effects it stands for.
 - `main`'s clause is the grant of `vo run`, a test's clause the grant of that test. Paths and names are also checked at run time, after resolving `..`, absolute paths and symbolic links, against every scoped declaration on the call path: one outside is R0010 (exit 70). A literal target outside the scopes is E0503 at check time.
-- `--seed N` fixes `random_int`; `--clock-ms N` makes `now_ms` return N, N+1, ... (`sleep` then does not wait but moves the clock on) `vo test` uses seed 1 and clock 0 for every test.
+- `--seed N` fixes `random_int`; `--clock-ms N` makes `now_ms` return N, N+1, ... (`sleep` moves it at once, for started workers too; theirs, their own). `vo test`: seed 1, clock 0, per test.
 
 ```vo
 fn area(w: int, h: int) -> int {

@@ -1,0 +1,65 @@
+# Spec 099: under a fixed clock (--clock-ms, every vo test), what the program sleeps moves the clock of
+# every worker it started; a worker's own sleep moves only its own clock.
+import std.time;
+import std.workers;
+
+fn reading(r: result[int, workers.WorkerError]) -> int {
+    match r {
+        case ok(n) {
+            return n;
+        }
+        case err(_) {
+            return -1;
+        }
+    }
+}
+
+# Answers 1 with its clock; 2 with its clock after sleeping a minute itself.
+fn clock(link: workers.Link[int, int]) uses clock {
+    while true {
+        match workers.next_message(link, workers.Wait.forever) {
+            case ok(n) {
+                if n == 2 {
+                    time.sleep(60000);
+                }
+                match workers.emit(link, now_ms()) {
+                    case ok() {
+                    }
+                    case err(_) {
+                    }
+                }
+            }
+            case err(_) {
+                return;
+            }
+        }
+    }
+}
+
+fn ask(w: workers.Worker[int, int], n: int) -> int {
+    match workers.tell(w, n) {
+        case ok() {
+        }
+        case err(_) {
+            return -1;
+        }
+    }
+    return reading(workers.receive(w, workers.Wait.forever));
+}
+
+fn main() uses console, clock {
+    match workers.start_worker(clock) {
+        case ok(w) {
+            print("worker " + str(ask(w, 1)));
+            time.sleep(5000);
+            print("worker after the program slept 5 s: " + str(ask(w, 1)));
+            print("program " + str(now_ms()));
+            print("worker after it slept a minute itself: " + str(ask(w, 2)));
+            print("program " + str(now_ms()));
+            workers.stop_worker(w);
+        }
+        case err(_) {
+            print("no worker");
+        }
+    }
+}

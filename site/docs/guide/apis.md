@@ -498,6 +498,10 @@ PASS the app answers over HTTP on a free port (0ms)
 1 passed, 0 failed
 ```
 
+The server shares the test's fixed clock: what the test sleeps (`time.sleep(1100)`, which returns at
+once), the server's `now_ms()` sees, so a test can let time pass for it, for a token from an earlier second
+or an expiry. What a worker sleeps itself moves only its own clock.
+
 Close the program's own copy of the listener with `close_listener` after stopping the worker: while it is
 open, the port stays bound, and a request to it waits instead of failing. A program run with `vo run` can do
 the same in `main`: print `l.port`, then serve on `tcp.serve_address(l)`.

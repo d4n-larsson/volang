@@ -4,6 +4,14 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **What may stop or change a program written for 0.20.1**: under a fixed clock (`vo test`, `--clock-ms`),
+  a worker now sees the time the program or test slept; it saw only the clock's value when it started.
+- A test's `time.sleep` moves the clock of the workers it started, and of the servers they run, so an
+  end-to-end test can let time pass for its server (a token from an earlier second, an expiry). A worker's
+  own sleep still moves only its own clock (spec 099).
+
 ## 0.20.1
 
 - **What may stop or change a program written for 0.20.0**: nothing known.

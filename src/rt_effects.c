@@ -21,6 +21,12 @@ long opt_clock;
 long opt_clock_set;
 static long clock_next;
 long clock_fixed;
+/* spec 099: under a fixed clock, the time its owner (the process that started the run or the test) has
+ * slept, in memory shared with every process it forks (workers, their servers, tasks): each process reads
+ * its own counter plus this, so what a test sleeps, the server it started sees. Only the owner writes it;
+ * a worker's sleep moves its own counter. */
+static long *clock_slept;
+static long clock_owner;
 
 /* which 1: --seed, 2: --clock-ms. */
 void rt_set_option(long which, long value)
@@ -46,6 +52,12 @@ void rt_effects_start(int is_test)
     } else if (is_test) { /* tests: a fixed clock from 0 */
         clock_next = 0;
         clock_fixed = 1;
+    }
+    if (clock_fixed) {
+        if (!clock_slept) clock_slept = map_shared_try(4096, 1);
+        if (!clock_slept) rt_raise("R0006", str_from_cstr("Out of memory: the system refused the shared memory for the fixed clock."), 0);
+        __atomic_store_n(clock_slept, 0, __ATOMIC_RELAXED);
+        clock_owner = sys_getpid();
     }
     clock_stamp = clock_next; /* spec 055: log record stamps */
     long seed;
@@ -166,9 +178,13 @@ void rt_sleep(long ms, Node *node)
     if (ms < 0) rt_raise("R0007", msg("`sleep` needs a duration of at least 0 ms, found $1.", int_to_str(ms), 0, 0),
                          std_user_call(node));
     if (rcd_mode == 2) return;
-    if (clock_fixed) {
-        if (clock_next > 9223372036854775807L - ms) rt_overflow(std_user_call(node));
-        clock_next += ms;
+    if (clock_fixed) { /* spec 099: the owner's sleep moves every process's clock, a worker's its own */
+        long slept = __atomic_load_n(clock_slept, __ATOMIC_RELAXED);
+        if (clock_next > 9223372036854775807L - ms - slept) rt_overflow(std_user_call(node));
+        if (sys_getpid() == clock_owner)
+            __atomic_store_n(clock_slept, slept + ms, __ATOMIC_RELAXED);
+        else
+            clock_next += ms;
         return;
     }
     out_flush(); /* spec 047: what was printed is seen before the wait, not after it */
@@ -189,7 +205,7 @@ void rt_sleep(long ms, Node *node)
 
 long rt_now_ms(void)
 {
-    if (clock_fixed) return clock_stamp = clock_next++;
+    if (clock_fixed) return clock_stamp = clock_next++ + __atomic_load_n(clock_slept, __ATOMIC_RELAXED);
     return sys_clock_real_ms(); /* spec 007: wall-clock time, as documented (deadlines stay monotonic) */
 }
 

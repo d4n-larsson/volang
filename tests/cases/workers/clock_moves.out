@@ -1,0 +1,5 @@
+worker 1000
+worker after the program slept 5 s: 6001
+program 6000
+worker after it slept a minute itself: 66002
+program 6001
