@@ -13,4 +13,6 @@ its field has `@default`; the pass that fills fields not given then gives the de
 
 Documentation: `from_json_lenient`'s doc comment (line count kept), the guide's std.json paragraph,
 spec 084's contract, CHANGELOG. The reference is unchanged (budget). Numbers sent as text: declined
-(finding 13). Long tests (`make test`, instrumented, ARM64/RISC-V) not run for this change alone.
+(finding 13).
+
+Long tests (run 2026-12-10, over specs 094 and 095 together): `make test` passes; the instrumented build (ASan, UBSan) 1,654 of 1,654 with no report; GC stress at interval 1, ARM64 and RISC-V under qemu all pass (`run/oom_small` under stress, `crypto/password`, `image/fit_clean` and `image/fit_sizes` under qemu timed out under the parallel load and pass alone).
