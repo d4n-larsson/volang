@@ -30,9 +30,14 @@ fn export_everything_to_disk(
 }
 
 fn main() uses console {
-    let n = import_rows("x", new list[map[str, str]], fn(i: int, s: str) -> result[void] {
-        print(s + str(i));
-        return ok();
-    }, 3);
+    let n = import_rows(
+        "x",
+        new list[map[str, str]],
+        fn(i: int, s: str) -> result[void] {
+            print(s + str(i));
+            return ok();
+        },
+        3
+    );
     print(str(n == ok(0)));
 }

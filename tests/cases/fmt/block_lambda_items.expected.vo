@@ -1,0 +1,74 @@
+# Spec 095: a group whose item before the last spans lines (a block function literal) is written one
+# item per line; a block literal as the last item, and arrow literals, keep their layout.
+record Ops {
+    name: str;
+    keep: fn(int) -> int;
+    drop: fn(int) -> int;
+    label: str;
+}
+
+fn make(name: str) -> Ops {
+    return new Ops {
+        name: name,
+        keep: fn(x) {
+            let y = x + 1;
+            return y;
+        },
+        drop: fn(x) {
+            let y = x - 1;
+            return y;
+        },
+        label: "a label long enough to matter here, and some more words"
+    };
+}
+
+fn short() -> Ops {
+    return new Ops { name: "n", keep: fn(x) => x, drop: fn(x) => x, label: "l" };
+}
+
+fn apply(f: fn(int) -> int, x: int) -> int {
+    return f(x);
+}
+
+fn wrap(f: fn(int) -> int) -> fn(int) -> int {
+    return f;
+}
+
+fn main() uses console {
+    let fs: list[fn(int) -> int] = [
+        fn(x) {
+            let y = x * 2;
+            return y;
+        },
+        fn(x) {
+            let y = x * 3;
+            return y;
+        }
+    ];
+    print(str(apply(
+        fn(x) {
+            let y = x + 2;
+            return y;
+        },
+        5
+    )));
+    print(str(apply(
+        wrap(fn(x) {
+            let y = x + 3;
+            return y;
+        }),
+        5
+    )));
+    print(str(apply(fn(x) => x, 5)));
+    print(str(apply(wrap(fn(x) => x), 5)));
+    let last = new Ops { name: "n", keep: fn(x) => x, drop: fn(x) => x, label: "l" };
+    print(str(len(fs)) + last.name + make("m").name + short().name);
+    print(str(apply(apply2(), 1)));
+}
+
+fn apply2() -> fn(int) -> int {
+    return wrap(fn(x) {
+        let y = x + 4;
+        return y;
+    });
+}

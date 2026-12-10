@@ -64,10 +64,48 @@ static long fm_chars(long from, long to)
     return n;
 }
 
+/* Spec 095: 1 when e is written over several lines: a function literal with a block (not `=> expr`, the
+ * test fm_lambda makes), or a call, list, record or `try` holding one.
+ * ponytail: other expressions (an operand, a field of a call) are not followed; their groups keep the
+ * one-line layout. */
+static int fm_spans(Node *e)
+{
+    if (!e) return 0;
+    Vec *v = 0;
+    switch (e->kind) {
+    case N_LAMBDA: {
+        Vec *body = e->d.n ? e->d.n->a.v : 0;
+        Node *only = body && body->n == 1 ? vec_get(body, 0) : 0;
+        return !((e->flags & NF_ARROW) || (!lambda_written(e) && only && only->kind == N_RETURN && only->a.n));
+    }
+    case N_TRY: return fm_spans(e->a.n);
+    case N_CALL: v = e->b.v; break;
+    case N_CALL_VALUE: v = e->b.v; break;
+    case N_LIST: v = e->a.v; break;
+    case N_NEW_RECORD:
+        for (long i = 0; e->b.v && i < e->b.v->n; i++)
+            if (fm_spans(((Node *)vec_get(e->b.v, i))->b.n)) return 1;
+        return 0;
+    default: return 0;
+    }
+    for (long i = 0; v && i < v->n; i++)
+        if (fm_spans(vec_get(v, i))) return 1;
+    return 0;
+}
+
+/* Whether group n is written one item per line: picked for a line over FM_WIDTH, or (spec 095) an item
+ * before its last spans lines, so that nothing follows a body's closing `}` on its line. */
 static int fm_wrapped(Node *n)
 {
     for (long i = 0; i < fm_wrap->n; i++)
         if (vec_get(fm_wrap, i) == n) return 1;
+    Vec *v = n->kind == N_CALL || n->kind == N_CALL_VALUE ? n->b.v : n->kind == N_LIST ? n->a.v : 0;
+    int fields = n->kind == N_NEW_RECORD;
+    if (fields) v = n->b.v;
+    for (long i = 0; v && i + 1 < v->n; i++) {
+        Node *e = vec_get(v, i);
+        if (fm_spans(fields ? e->b.n : e)) return 1;
+    }
     return 0;
 }
 

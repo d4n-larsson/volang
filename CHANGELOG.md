@@ -50,6 +50,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   run longer is run: `--timeout 0` or `vo build` (for a test: `vo test --timeout SEC`) (spec 093).
 - `json.from_json_lenient` reads `null` for a field with `@default(v)` as `v`, as it reads an absent key;
   `from_json` and std.web inputs still refuse it (spec 094).
+- `vo fmt` writes a call, list or record literal one item per line when an item before its last is a
+  function literal with a block body (or holds one): nothing follows a body's closing `}` on its line, and
+  no line ran past 100 columns unbroken behind one (spec 095).
 
 ## 0.18.0
 
