@@ -95,9 +95,10 @@ it got.
    it returns `err` as it does now, and the message names the way that works:
    ``"`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\", or listen with tcp.listen(\"0\") and serve on tcp.serve_address(listener)"``.
 2. **Given** a listener closed with `close_listener` in this process, **Then** serving on its
-   address returns `err("the listener is closed")`, before anything is served.
-3. **Given** a listener that this process already serves on, **Then** a second serve returns an
-   `err` saying so.
+   address returns `err("the listener is closed, or a server took it")`, before anything is served.
+3. **Given** a listener that a server in this process took (it is serving, or served and stopped),
+   **Then** serving on it again returns the same `err`. A server owns its listener: to `std.tcp` it
+   is closed from then on.
 4. **Given** a listener opened on a `tls(...)` address, **Then** serving on it returns an `err` that
    says to give the `tls(...)` address to the serve function instead (see Assumptions).
 5. **Given** address text in the `serve_address` form that this process never made (written by hand,
