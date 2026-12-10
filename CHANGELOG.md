@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.22.0
 
 - A program's tests may be in files under `tests/` beside its entry file (`src/tests/*.vo` for
   `src/main.vo`). They import as the entry file does, so they reach every module of the program; `vo test`
