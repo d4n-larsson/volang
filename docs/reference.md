@@ -1330,6 +1330,7 @@ vo edit      [--json] [--dry-run] rename|add-field ENTRY ...
 vo replay    [--json] [--trace FILE] [--timeout SEC] [--max-memory MiB] [--mem-stats] RECORDING
 vo doc       [--json] [MODULE | ENTRY NAME]
 vo package   [--json] [--dry-run] [--ca-file FILE] [--dir DIR] ENTRY NAME DIRECTORY|URL[@VERSION] | --update ENTRY [NAME] | --outdated|--repair|--restore ENTRY | --remove ENTRY NAME
+vo init      [--json] [TEMPLATE | --list]
 vo mcp
 vo lsp
 ```
@@ -1342,7 +1343,7 @@ vo lsp
 - `--timeout SEC` is in whole seconds, default 10; `0` disables it. For `test` it applies to each test.
 - Memory: unreachable values are reclaimed. The limit applies to live data (512 MiB by default; `--max-memory MiB`, 1 to 65536); holding more is R0006. `--mem-stats` reports the peak live size, the total allocated and the collections (on stderr; a `memory` record with `--json`).
 - `fmt` rewrites files in canonical form; `fmt --check` only lists the non-canonical files.
-- `mcp` serves the commands as Model Context Protocol tools (the same JSON; this document as `vo://reference`) and `lsp` the Language Server Protocol (diagnostics, fixes, hover, navigation, rename, formatting), on stdin/stdout.
+- `mcp` serves the commands as Model Context Protocol tools (the same JSON; this document as `vo://reference`) and `lsp` the Language Server Protocol, on stdin/stdout.
 - `reference` prints this document. `version` prints `vo <semver> schema 1` and `tzdata <release>`.
 - `--json` works with every command but `mcp` and `lsp` and switches reports to JSON lines (see Machine-readable output).
 - `run` writes its own reports (diagnostics, runtime errors) to stderr, so the program's stdout stays clean. Every other command reports on stdout.

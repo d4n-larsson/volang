@@ -1,0 +1,2 @@
+hello  a program with a pure function and its test (the default)
+web    a JSON service on SQLite under data/, its routes tested without a network

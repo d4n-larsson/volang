@@ -6116,11 +6116,11 @@ vo replay r.jsonl
 
 ## T0009 cannot_write_output
 
-A trace, a recording or a built executable could not be written.
+A trace, a recording, a built executable or a file of `vo init` could not be written.
 
 Fixable: no
 
-`--trace FILE` and `--record FILE` write their file next to the program's own output. When the file cannot be created (a missing directory, no permission) or a write fails (a full disk), the run still happens, the error is reported once at the end, and the exit status is 74 unless the run already failed. Choose a path that can be written. `vo build` reports it the same way when its output cannot be written, and leaves nothing behind.
+`--trace FILE` and `--record FILE` write their file next to the program's own output. When the file cannot be created (a missing directory, no permission) or a write fails (a full disk), the run still happens, the error is reported once at the end, and the exit status is 74 unless the run already failed. Choose a path that can be written. `vo build` reports it the same way when its output cannot be written, and leaves nothing behind. So does `vo init`: it removes the files and directories it made before the failure.
 
 ### Example
 
@@ -6253,4 +6253,24 @@ vo spec status main.vo
 
 ```sh
 printf 'FR-001 A note is saved and gets a new id.\n' > vo.spec && vo spec status main.vo
+```
+
+## T0016 init_would_overwrite
+
+`vo init` would write a file that already exists.
+
+Fixable: no
+
+`vo init` writes a template's files into the current directory and never overwrites. It checks every file it would write first. When any of them already exists (a link counts, even one that leads nowhere), it names them all and writes nothing (exit status 65). Other files in the directory don't matter. Run it in an empty directory, or move the named files away.
+
+### Example
+
+```sh
+vo init && vo init
+```
+
+### Fixed
+
+```sh
+mkdir second && cd second && vo init
 ```

@@ -1,0 +1,4 @@
+$ vo init
+error[T0016]: `vo init` would overwrite `src/main.vo`: nothing was written. Run it in an empty directory, or move those files away.
+--- stderr
+--- exit 65

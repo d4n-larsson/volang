@@ -33,7 +33,7 @@ GUIDE = ["basics", "types", "records-and-variants", "functions", "generics", "re
          "collections", "effects", "tests", "properties", "contracts", "holes", "requirements", "modules-and-packages",
          "standard-library", "files-and-processes", "concurrency", "workers", "terminal", "apis", "events", "operating", "postgres", "determinism", "structure"]
 TOOLS = ["check", "run", "test", "spec", "build", "fmt", "effects", "explain", "doc", "reference", "query", "impact", "edit",
-         "replay", "package", "mcp", "lsp", "editors", "version", "json-output", "exit-statuses"]
+         "replay", "package", "init", "mcp", "lsp", "editors", "version", "json-output", "exit-statuses"]
 
 # repository file -> generated page (site-src path), for rewriting links between sources
 # (the site is language documentation only: the roadmap, the specs and the security reviews stay in the repository)

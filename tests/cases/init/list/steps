@@ -1,0 +1,4 @@
+# vo init --list, as text and JSON (spec 096, US3).
+vo init --list
+vo init --list --json
+vo init --list web

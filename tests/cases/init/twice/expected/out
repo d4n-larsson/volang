@@ -1,0 +1,11 @@
+$ vo init
+wrote src/main.vo
+wrote src/vo.effects
+next: vo run src/main.vo
+      vo test src/main.vo
+--- stderr
+--- exit 0
+$ vo init
+error[T0016]: `vo init` would overwrite `src/main.vo`, `src/vo.effects`: nothing was written. Run it in an empty directory, or move those files away.
+--- stderr
+--- exit 65

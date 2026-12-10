@@ -1,0 +1,15 @@
+$ vo init web
+error[T0009]: Cannot write `src/app.vo`.
+--- stderr
+--- exit 74
+$ vo init web
+wrote data/.gitignore
+wrote src/app.vo
+wrote src/main.vo
+wrote src/vo.effects
+wrote src/vo.spec
+next: vo run src/main.vo
+      vo test src/main.vo
+      http://localhost:8080/items
+--- stderr
+--- exit 0

@@ -1,0 +1,14 @@
+$ vo init --list
+hello  a program with a pure function and its test (the default)
+web    a JSON service on SQLite under data/, its routes tested without a network
+--- stderr
+--- exit 0
+$ vo init --list --json
+{"v":1,"kind":"template","name":"hello","description":"a program with a pure function and its test (the default)"}
+{"v":1,"kind":"template","name":"web","description":"a JSON service on SQLite under data/, its routes tested without a network"}
+--- stderr
+--- exit 0
+$ vo init --list web
+error[T0001]: `init --list` takes no template name.
+--- stderr
+--- exit 64

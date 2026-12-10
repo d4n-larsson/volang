@@ -4,7 +4,8 @@
   embed.py build/embedded.c docs/reference.md docs/errors.md std/json.vo std/time.vo ...
 
 Writes ref_md and errors_md (each NUL-terminated, with ref_md_len and errors_md_len), a .bin argument as tz_blob
-and tz_blob_len (spec 048: third_party/tzdata/zones.bin), and the std
+and tz_blob_len (spec 048: third_party/tzdata/zones.bin), templates/list as template_list and every other
+templates/ file in template_files (spec 096: vo init; paths relative to templates/), and the std
 library: one NUL-terminated array per file and std_files, a table of {path, text, length} ending
 with a zero entry, in the order given (the order `vo doc` and std_lookup see).
 """
@@ -26,8 +27,18 @@ def main():
         data = open(path, "rb").read()
         parts.append(array(name, data))
         parts.append(f"const long {name}_len = {len(data)};\n")
-    table = []
+    table, templates = [], []
     for path in stds:
+        if path.startswith("templates/"):  # spec 096: vo init's templates
+            data = open(path, "rb").read()
+            if path == "templates/list":
+                parts.append(array("template_list", data))
+                parts.append(f"const long template_list_len = {len(data)};\n")
+                continue
+            sym = f"tpl_{len(templates)}"
+            parts.append(f"static {array(sym, data)}")
+            templates.append(f'    {{"{path[len("templates/"):]}", {sym}, {len(data)}}},')
+            continue
         if path.endswith(".bin"):  # spec 048: the packed tz database
             data = open(path, "rb").read()
             parts.append(array("tz_blob", data, "unsigned char"))
@@ -38,6 +49,7 @@ def main():
         parts.append(f"static {array(sym, data)}")
         table.append(f'    {{"std/{os.path.basename(path)}", {sym}, {len(data)}}},')
     parts.append("const StdFile std_files[] = {\n" + "\n".join(table) + "\n    {0, 0, 0},\n};\n")
+    parts.append("const StdFile template_files[] = {\n" + "\n".join(templates) + "\n    {0, 0, 0},\n};\n")
     open(out, "w", encoding="utf-8").write("\n".join(parts))
 
 

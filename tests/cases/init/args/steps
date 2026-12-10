@@ -1,0 +1,3 @@
+# Two template names: usage error (spec 096).
+vo init hello web
+vo init --timeout 3

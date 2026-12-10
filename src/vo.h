@@ -1401,6 +1401,9 @@ extern const long ref_md_len;
 extern const char errors_md[];
 extern const long errors_md_len;
 extern const StdFile std_files[];
+extern const StdFile template_files[]; /* spec 096: vo init's templates, paths relative to templates/ */
+extern const char template_list[];
+extern const long template_list_len;
 extern const unsigned char tz_blob[]; /* spec 048: third_party/tzdata/zones.bin (contracts/timezones.md) */
 extern const long tz_blob_len;
 
@@ -2728,6 +2731,7 @@ extern char **app_start(long *argc, char **argv);
 extern int cmd_build(char *output, char *base);
 extern int cmd_mcp(void); /* src/mcp.c (spec 036) */
 extern int cmd_lsp(void); /* src/lsp.c (spec 038) */
+extern int cmd_init(void); /* src/init.c (spec 096) */
 extern SB *out_capture;
 extern long (*read_overlay)(char *path, char **out);
 extern int (*lsp_finish)(int code);

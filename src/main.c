@@ -19,7 +19,8 @@ enum {
     CMD_PACKAGE,
     CMD_BUILD, /* spec 034 */
     CMD_MCP,   /* spec 036 */
-    CMD_LSP    /* spec 038 */
+    CMD_LSP,   /* spec 038 */
+    CMD_INIT   /* spec 096 (before "spec" in cmd_names: `spec` runs as `test`) */
 };
 
 long opt_json;
@@ -65,7 +66,7 @@ long path_n;
 static long path_cap;
 
 static char *const cmd_names[] = {"check", "run",    "test",   "fmt",  "explain", "reference", "version",
-                                  "effects", "query", "impact", "edit", "replay",  "doc",       "package", "build", "mcp", "lsp", "spec", 0};
+                                  "effects", "query", "impact", "edit", "replay",  "doc",       "package", "build", "mcp", "lsp", "init", "spec", 0};
 long opt_status; /* spec 064: `vo spec status`: the test command with another selection and report */
 
 int cstr_eq(char *a, char *b)
@@ -248,13 +249,13 @@ int vo_main(long argc, char **argv, char **env)
     pos_args = (long)alloc(argc * 8L);
     if (argc < 2)
         usage_error(str_from_cstr("Missing command. Commands: check, run, test, build, fmt, effects, query, impact, "
-                                  "edit, replay, doc, package, spec, mcp, lsp, explain, reference, version."));
+                                  "edit, replay, doc, package, spec, init, mcp, lsp, explain, reference, version."));
     char *cmd = argv[1];
     long c = 0;
     while (cmd_names[c] && !cstr_eq(cmd, cmd_names[c])) c++;
     if (!cmd_names[c])
         usage_error_arg("Unknown command `$1`. Commands: check, run, test, build, fmt, effects, query, impact, edit, "
-                        "replay, doc, package, spec, mcp, lsp, explain, reference, version.",
+                        "replay, doc, package, spec, init, mcp, lsp, explain, reference, version.",
                         cmd);
     opt_cmd = c + 1;
     opt_status = 0;
@@ -403,6 +404,7 @@ int vo_main(long argc, char **argv, char **env)
         return 0;
     }
     case CMD_BUILD: return cmd_build(opt_output, opt_base);
+    case CMD_INIT: return cmd_init(); /* spec 096 */
     case CMD_CHECK: return cmd_check();
     case CMD_EXPLAIN: return cmd_explain();
     case CMD_REFERENCE: return cmd_reference();
@@ -472,7 +474,7 @@ void opt_spec006_check(void)
         if (opt_filter) only_with("--filter", "test");
     }
     if (cmd != CMD_TEST || opt_status) { /* spec 018: the options of `vo test` */
-        if (opt_list) only_with("--list", "test");
+        if (opt_list && cmd != CMD_INIT) only_with("--list", "test` or `init"); /* spec 096 */
         if (opt_coverage) only_with("--coverage", "test");
         if (opt_mutate) only_with("--mutate", "test");
         if (opt_tests) only_with("--test", "test");

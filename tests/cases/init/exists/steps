@@ -1,0 +1,9 @@
+# Files that would be overwritten: T0016 names them all and nothing is written (spec 096, US4).
+mkdir src
+write src/vo.effects mine\n
+mkdir data
+write data/.gitignore mine\n
+vo init web
+vo init web --json
+vo check src/main.vo
+keep src/vo.effects data/.gitignore

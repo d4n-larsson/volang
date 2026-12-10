@@ -1,0 +1,5 @@
+# vo init: the hello template, then the commands it names (spec 096, US1).
+vo init
+vo check src/main.vo
+vo test src/main.vo
+vo run src/main.vo

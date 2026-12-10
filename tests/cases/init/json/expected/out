@@ -1,0 +1,4 @@
+$ vo init --json
+{"v":1,"kind":"init","template":"hello","files":["src/main.vo","src/vo.effects"]}
+--- stderr
+--- exit 0

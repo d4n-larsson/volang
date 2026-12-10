@@ -1,0 +1,23 @@
+$ vo init web
+wrote data/.gitignore
+wrote src/app.vo
+wrote src/main.vo
+wrote src/vo.effects
+wrote src/vo.spec
+next: vo run src/main.vo
+      vo test src/main.vo
+      http://localhost:8080/items
+--- stderr
+--- exit 0
+$ vo test src/main.vo
+PASS POST /items adds an item with the next id, and GET /items lists them (0ms)
+PASS one item: read it, delete it (0ms)
+PASS a missing text is 400, an empty one 422, an unknown item or path 404 (0ms)
+PASS GET /health answers 200 (0ms)
+spec FR-001: 1 test, all passing
+spec FR-002: 1 test, all passing
+spec FR-003: 1 test, all passing
+spec FR-004: 1 test, all passing
+4 passed, 0 failed
+--- stderr
+--- exit 0

@@ -1,0 +1,8 @@
+$ vo init hello web
+error[T0001]: `init` takes at most one template name; it writes into the current directory.
+--- stderr
+--- exit 64
+$ vo init --timeout 3
+error[T0001]: `--timeout` only works with `run`, `test` or `replay`.
+--- stderr
+--- exit 64

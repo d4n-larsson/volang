@@ -4,6 +4,16 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **What may stop or change a program written for 0.19.0**: nothing known.
+- `vo init [TEMPLATE]` starts a project in the current directory from a template built into `vo`:
+  `hello` (the default: a pure function, its test and a `main`) or `web` (a JSON service on SQLite under
+  `data/`, its routes tested without a network, with `vo.spec`). The project passes `vo check` and
+  `vo test` as written, and `vo init` prints the commands to run next. It never overwrites: if a file it
+  would write exists, it names them all and writes nothing (new T0016). `vo init --list` lists the
+  templates (spec 096).
+
 ## 0.19.0
 
 - **What may stop or change a program written for 0.18.0**: an absent key for an `option.Option[T]`

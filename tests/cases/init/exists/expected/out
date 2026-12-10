@@ -1,0 +1,12 @@
+$ vo init web
+error[T0016]: `vo init` would overwrite `data/.gitignore`, `src/vo.effects`: nothing was written. Run it in an empty directory, or move those files away.
+--- stderr
+--- exit 65
+$ vo init web --json
+{"v":1,"kind":"toolchain_error","code":"T0016","name":"init_would_overwrite","message":"`vo init` would overwrite `data/.gitignore`, `src/vo.effects`: nothing was written. Run it in an empty directory, or move those files away."}
+--- stderr
+--- exit 65
+$ vo check src/main.vo
+error[T0002]: Cannot read `src/main.vo`.
+--- stderr
+--- exit 66

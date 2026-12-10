@@ -1,0 +1,15 @@
+# vo effects record: update with `vo effects --update`
+app.vo:add_item uses D
+app.vo:call pure
+app.vo:delete_item uses D
+app.vo:items_app pure
+app.vo:list_items uses D
+app.vo:memory pure
+app.vo:open_items uses file.read("data/"), file.write("data/")
+app.vo:prepare uses D
+app.vo:show_item uses D
+app.vo:test "GET /health answers 200" pure
+app.vo:test "POST /items adds an item with the next id, and GET /items lists them" pure
+app.vo:test "a missing text is 400, an empty one 422, an unknown item or path 404" pure
+app.vo:test "one item: read it, delete it" pure
+main.vo:main uses console, file.read("data/"), file.write("data/"), serve("8080")

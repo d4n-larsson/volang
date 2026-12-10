@@ -175,6 +175,23 @@ The canonical form uses 4-space indentation, `{` on the same line, one statement
 spaces around operators. There are no options. The full rules are in
 [Command line](../reference/command-line.md).
 
+## Starting a project
+
+The programs on this page are single files. For a program you mean to keep, `vo init` writes a starting
+point into the current directory: `src/main.vo` with a test, and its `vo.effects`. It also prints the
+commands to run next:
+
+```console
+$ mkdir hello && cd hello && vo init
+wrote src/main.vo
+wrote src/vo.effects
+next: vo run src/main.vo
+      vo test src/main.vo
+```
+
+`vo init web` starts a JSON service on SQLite instead, with its routes tested without a network, and
+`vo init --list` lists the templates. `vo init` never overwrites a file (see [vo init](../tools/init.md)).
+
 ## Next
 
 [Tests and effects](tests-and-effects.md): add tests, a property and a file read to a program, and see

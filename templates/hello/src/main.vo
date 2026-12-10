@@ -1,0 +1,15 @@
+# A first vo program: a pure function, its test, and a main that prints.
+#   vo run src/main.vo
+#   vo test src/main.vo
+
+fn greeting(name: str) -> str {
+    return "hello, " + name + "!";
+}
+
+fn main() uses console {
+    print(greeting("vo"));
+}
+
+test "greeting names who it greets" {
+    expect_eq(greeting("vo"), "hello, vo!");
+}

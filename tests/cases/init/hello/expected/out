@@ -1,0 +1,20 @@
+$ vo init
+wrote src/main.vo
+wrote src/vo.effects
+next: vo run src/main.vo
+      vo test src/main.vo
+--- stderr
+--- exit 0
+$ vo check src/main.vo
+0 errors, 0 warnings
+--- stderr
+--- exit 0
+$ vo test src/main.vo
+PASS greeting names who it greets (0ms)
+1 passed, 0 failed
+--- stderr
+--- exit 0
+$ vo run src/main.vo
+hello, vo!
+--- stderr
+--- exit 0

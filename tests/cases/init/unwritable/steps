@@ -1,0 +1,6 @@
+# A directory that cannot be written: T0009, and what was written is removed (spec 096, US4).
+mkdir src
+chmod 555 src
+vo init web
+chmod 755 src
+vo init web

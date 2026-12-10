@@ -1,0 +1,136 @@
+# The items: their table, the routes, and the tests, which run each route on a database in memory.
+import std.http;
+import std.sqlite;
+import std.web;
+
+# The program reads and writes data/ and nothing else.
+export effects Storage = file.read("data/"), file.write("data/");
+
+# Each worker's context: its connection to the database.
+export record Items[D: effects] {
+    db: sqlite.Database[uses D];
+}
+
+record Item {
+    id: int;
+    text: str;
+}
+
+record NewItem {
+    body: ItemText;
+}
+
+record ItemText {
+    @size(1, 200)
+    text: str;
+}
+
+record ItemId {
+    id: int;
+}
+
+# GET and POST /items, GET and DELETE /items/ID, GET /health. A database error is answered 500.
+export fn items_app[D: effects]() -> web.App[Items[uses D], uses D] {
+    let checks: list[web.HealthCheck[Items[uses D], uses D]] = [];
+    return web.web_app([
+        web.on_get("/items", list_items),
+        web.on_post("/items", add_item),
+        web.on_get("/items/{id}", show_item),
+        web.on_delete("/items/{id}", delete_item),
+        web.health_route(checks)
+    ]);
+}
+
+# serve_app's setup: data/app.db, with its table the first time.
+export fn open_items() -> result[Items[uses Storage]] uses Storage {
+    let db = try sqlite.open("data/app.db");
+    try prepare(db);
+    return ok(new Items { db: db });
+}
+
+fn prepare[D: effects](db: sqlite.Database[uses D]) -> result[void] uses D {
+    let sql = sqlite.sql(
+        "create table if not exists items (id integer primary key, text text not null)"
+    );
+    let _ = try sqlite.exec(db, sql, new list[sqlite.Value]);
+    return ok();
+}
+
+fn list_items[D: effects](app: Items[uses D], input: web.NoInput) -> result[http.Response] uses D {
+    let sql = sqlite.sql("select id, text from items order by id");
+    let found: list[Item] = try sqlite.query_as(app.db, sql, new list[sqlite.Value]);
+    return ok(web.json_reply(200, found));
+}
+
+fn add_item[D: effects](app: Items[uses D], input: NewItem) -> result[http.Response] uses D {
+    let sql = sqlite.sql("insert into items (text) values (?) returning id, text");
+    let added: list[Item] = try sqlite.query_as(app.db, sql, [sqlite.Value.text(input.body.text)]);
+    return ok(web.created("/items/" + str(added[0].id), added[0]));
+}
+
+fn show_item[D: effects](app: Items[uses D], input: ItemId) -> result[http.Response] uses D {
+    let sql = sqlite.sql("select id, text from items where id = ?");
+    let found: list[Item] = try sqlite.query_as(app.db, sql, [sqlite.Value.integer(input.id)]);
+    if len(found) == 0 {
+        return ok(web.problem_reply(404, "no item " + str(input.id)));
+    }
+    return ok(web.json_reply(200, found[0]));
+}
+
+fn delete_item[D: effects](app: Items[uses D], input: ItemId) -> result[http.Response] uses D {
+    let sql = sqlite.sql("delete from items where id = ?");
+    let changes = try sqlite.exec(app.db, sql, [sqlite.Value.integer(input.id)]);
+    if changes.changed == 0 {
+        return ok(web.problem_reply(404, "no item " + str(input.id)));
+    }
+    return ok(web.no_content());
+}
+
+fn memory() -> Items {
+    let db = sqlite.open_memory();
+    match prepare(db) {
+        case ok() {
+        }
+        case err(_) {
+        }
+    }
+    return new Items { db: db };
+}
+
+fn call(items: Items, method: str, path: str, body: str) -> http.Response {
+    return web.handle_request(items_app(), items, web.request(method, path, body));
+}
+
+@spec("FR-001")
+test "POST /items adds an item with the next id, and GET /items lists them" {
+    let items = memory();
+    expect_eq(call(items, "POST", "/items", `{"text": "first"}`).status, 201);
+    expect_eq(call(items, "POST", "/items", `{"text": "second"}`).body, `{"id":2,"text":"second"}`);
+    expect_eq(
+        call(items, "GET", "/items", "").body,
+        `[{"id":1,"text":"first"},{"id":2,"text":"second"}]`
+    );
+}
+
+@spec("FR-002")
+test "one item: read it, delete it" {
+    let items = memory();
+    let _ = call(items, "POST", "/items", `{"text": "first"}`);
+    expect_eq(call(items, "GET", "/items/1", "").body, `{"id":1,"text":"first"}`);
+    expect_eq(call(items, "DELETE", "/items/1", "").status, 204);
+    expect_eq(call(items, "GET", "/items/1", "").status, 404);
+}
+
+@spec("FR-003")
+test "a missing text is 400, an empty one 422, an unknown item or path 404" {
+    let items = memory();
+    expect_eq(call(items, "POST", "/items", "{}").status, 400);
+    expect_eq(call(items, "POST", "/items", `{"text": ""}`).status, 422);
+    expect_eq(call(items, "DELETE", "/items/7", "").status, 404);
+    expect_eq(call(items, "GET", "/nothing", "").status, 404);
+}
+
+@spec("FR-004")
+test "GET /health answers 200" {
+    expect_eq(call(memory(), "GET", "/health", "").status, 200);
+}

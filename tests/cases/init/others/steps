@@ -1,0 +1,6 @@
+# Files the template does not write are left alone (spec 096, US4).
+write README.md mine\n
+mkdir src
+write src/notes.txt mine\n
+vo init
+keep README.md src/notes.txt src/main.vo

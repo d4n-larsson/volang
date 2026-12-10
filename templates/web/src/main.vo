@@ -1,0 +1,12 @@
+# A JSON service on SQLite: the items in data/app.db, served on port 8080 with 4 workers until Ctrl-C.
+#   vo run src/main.vo
+#   vo test src/main.vo
+#   http://localhost:8080/items
+import app;
+import std.web;
+
+fn main() -> result[void] uses console, serve("8080"), app.Storage {
+    print("items on http://localhost:8080/items (Ctrl-C stops)");
+    try web.serve_app("8080", 4, app.open_items, app.items_app());
+    return ok();
+}

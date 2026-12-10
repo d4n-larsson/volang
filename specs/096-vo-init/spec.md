@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-10
 
-**Status**: Draft
+**Status**: Implemented (2026-12-10; not released)
 
 **Input**: a `vo init` that sets up a baseline project, with options later to start from templates for
 particular kinds of program.

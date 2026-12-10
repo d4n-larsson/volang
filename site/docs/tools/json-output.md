@@ -60,6 +60,8 @@ the fields and kinds it does not know. Fields marked "optional" below are left o
 | `explain` | `explain` | `code`, `name`, `fixable`, `text` |
 | `reference` | `reference` | `text` |
 | `version` | `version` | `version`, `schema` |
+| `init` | `init` | `template`, `files` |
+| `template` | `init --list` | `name`, `description` |
 
 ### diagnostic
 
@@ -266,6 +268,16 @@ From [vo explain](explain.md), [vo reference](reference.md) and [vo version](ver
 ```
 
 (`text` shortened here.)
+
+### init
+
+From [vo init](init.md): the template and the files written, in the order written. `--list` gives one
+`template` record per template instead.
+
+```json
+{"v":1,"kind":"init","template":"hello","files":["src/main.vo","src/vo.effects"]}
+{"v":1,"kind":"template","name":"web","description":"a JSON service on SQLite under data/, its routes tested without a network"}
+```
 
 ## Traces
 

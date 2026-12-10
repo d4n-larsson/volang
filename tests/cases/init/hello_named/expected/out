@@ -1,0 +1,7 @@
+$ vo init hello
+wrote src/main.vo
+wrote src/vo.effects
+next: vo run src/main.vo
+      vo test src/main.vo
+--- stderr
+--- exit 0

@@ -58,6 +58,7 @@ cases() {
     text) echo "text doc run" ;;
     time) echo "time sleep_steps doc" ;;
     spec) echo "spec hole query annotations fmt cli test" ;; # spec 064
+    init) echo "init cli" ;; # spec 096
     random) echo "random doc" ;;
     collections) echo "collections ordered doc" ;;
     http) echo "http https https_steps serve serve_concurrent replay security" ;;
@@ -120,6 +121,7 @@ scripts() { # one per line, with arguments
     json) printf '%s\n' json_corpus.py json_stream.py doc_conformance.py ;;
     time) printf '%s\n' time_check.py doc_conformance.py ;;
     spec) printf '%s\n' catalog.py message_style.py spec_identity.py ;; # spec 064
+    init) printf '%s\n' init_templates.py catalog.py message_style.py ;; # spec 096
     text|random|collections) echo doc_conformance.py ;;
     http) echo https_interop.py ;;
     front) printf '%s\n' apply_fixes.py catalog.py fmt_corpus.py "fuzz.py --iterations 50 --seed 1" ;;
@@ -183,6 +185,7 @@ area_of() {
     std/time.vo|src/tz.c|tests/zones.py|third_party/tzdata/*|tools/vendor_tzdata.sh) echo zones ;; # spec 048
     tests/sleep_check.py) echo time ;;
     src/spec.c|tests/spec_identity.py|tests/spec_speed.py) echo spec ;; # spec 064
+    src/init.c|templates/*|tests/init_templates.py) echo init ;; # spec 096
     std/random.vo) echo random ;;
     std/collections.vo|src/rt_coll.c) echo collections ;;
     third_party/shim/*) echo "math http" ;; # both vendored libraries
@@ -193,7 +196,8 @@ area_of() {
     src/testrun.c|src/rt_test.c|src/mutate.c|src/prop.c) echo testing ;;
     src/task.c) echo tasks ;;
     src/packages.c|src/sha256.c|src/fetch.c|src/untar.c|tests/package_fetch.py|src/gitfetch.c|src/sha1.c|src/pkgselect.c|tests/git_server.py|tests/package_git.py|tests/package_graphs.py) echo packages ;;
-    src/doc.c|docs/*|site/*|tools/site.py|tools/embed.py) echo docs ;;
+    src/doc.c|docs/*|site/*|tools/site.py) echo docs ;;
+    tools/embed.py) echo "docs init" ;; # spec 096: also the templates
     tests/cases/*) rel=${1#tests/cases/}; d=${rel%%/*}; echo "dir:$d" ;;
     specs/*|README.md|.specify/*|examples/*|bench*/*|.claude/*) echo "" ;;
     *) echo all ;;

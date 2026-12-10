@@ -1,0 +1,4 @@
+# A link where a file would go counts as existing, even a broken one (spec 096, US4).
+mkdir src
+symlink nowhere src/main.vo
+vo init
