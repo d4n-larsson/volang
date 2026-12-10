@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.19.0
 
 - **What may stop or change a program written for 0.18.0**: an absent key for an `option.Option[T]`
   field now reads as `none`, as `null` does; it was `missing`. A JSON input (`from_json`, a std.web
