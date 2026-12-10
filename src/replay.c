@@ -1488,32 +1488,62 @@ static Str *sv_request; /* the request being answered: its line for replay notes
 
 /* result[int]: listens on address, which must be in the running grant (R0010 otherwise). In replay,
  * the recorded result, and no socket. */
+/* Spec 097: the ID of a "listener:ID" address from tcp.serve_address; -1 for any other address, -2 when
+ * the ID is not a number. */
+static long listener_id(Str *a)
+{
+    if (a->len < 9 || !mem_eq(a->data, "listener:", 9)) return -1;
+    if (a->len == 9 || a->len > 9 + 18) return -2;
+    long id = 0;
+    for (long i = 9; i < a->len; i++) {
+        if (a->data[i] < '0' || a->data[i] > '9') return -2;
+        id = id * 10 + (a->data[i] - '0');
+    }
+    return id;
+}
+
 Variant *io_serve_listen(Str *address)
 {
     Variant *r;
     GC_ROOT(&address);
     long pn = -1; /* spec 083: "tls:N:ADDRESS" from tls(): served on ADDRESS, with pair N */
-    Str *plain = 0;
+    Str *plain = 0, *label = 0;
     int tls = tls_address(address, &pn, &plain);
     GC_ROOT(&plain);
+    GC_ROOT(&label);
     if (tls < 0) {
-        GC_UNROOT(2);
+        GC_UNROOT(3);
         return make_err("not a TLS address from tls()");
     }
-    rt_check_name(EF_SERVE, tls ? plain : address);
+    /* spec 097: a std.tcp listener's socket, its grant checked against the address it was opened with */
+    long lid = listener_id(tls ? plain : address);
+    if (lid != -1) {
+        int on_tls = 0;
+        if (lid >= 0) label = tcp_listener_label(lid, &on_tls);
+        char *refused = lid == -2   ? "not an address from tcp.serve_address"
+                        : !label    ? "the listener is closed, or a server took it"
+                        : tls || on_tls ? "a TLS listener cannot be served: give the tls(...) address to the serve function"
+                                    : 0;
+        if (refused) {
+            GC_UNROOT(3);
+            return make_err(refused);
+        }
+    }
+    rt_check_name(EF_SERVE, label ? label : tls ? plain : address);
     if (rcd_mode == 2) {
+        if (label) tcp_listener_take(lid); /* (nothing listens in a replay: the entry is closed) */
         Event *e = rp_take(EVK_SERVE_LISTEN, address);
         r = e->result == EVR_OK ? make_result(0, e->value.i) : make_result(1, e->value.i);
         if (e->result == EVR_OK) serve_deadline(0);
     } else {
-        r = rt_serve_listen(tls ? plain : address);
+        r = label ? rt_serve_on(tcp_listener_take(lid)) : rt_serve_listen(tls ? plain : address);
         if (tls && r->tag == 0) tls_front_note(r->pay.i, pn);
         if (rcd_mode) {
             long ok = r->tag == 0;
             rcd_event(EVK_SERVE_LISTEN, address, ok ? EVR_OK : EVR_ERR, ok ? 0 : r->pay.s, ok ? r->pay.i : 0);
         }
     }
-    GC_UNROOT(2);
+    GC_UNROOT(3);
     return r;
 }
 

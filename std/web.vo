@@ -970,7 +970,7 @@ fn title(status: int) -> str {
 # ---- serving, settings, health ----
 
 # Serves app on address with `workers` processes (as serve_workers: setup builds each worker's context once), after checking its route table; each request is answered by handle_request.
-#     let setup: fn() -> result[int] = fn() => ok(0); serve_app("0", 1, setup, new App[int] { routes: new list[Route[int]], steps: new list[Step[int]], errors: new list[ErrorStatus] }) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
+#     let setup: fn() -> result[int] = fn() => ok(0); serve_app("0", 1, setup, new App[int] { routes: new list[Route[int]], steps: new list[Step[int]], errors: new list[ErrorStatus] }) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\", or listen with tcp.listen(\"0\") and serve on tcp.serve_address(listener)") is true
 export fn serve_app[C, E: effects, F: effects](
     address: str,
     workers: int,
@@ -982,7 +982,7 @@ export fn serve_app[C, E: effects, F: effects](
 }
 
 # Serves app like serve_app, and runs `background` in a process of its own for as long as the server runs (as http.serve_workers_background: with its own context from setup, started again when it ends): the place for a loop that waits for events from outside and passes them on with sse.publish, or that hands work to std.workers workers it starts.
-#     let setup: fn() -> result[int] = fn() => ok(0); serve_app_background("0", 1, setup, new App[int] { routes: new list[Route[int]], steps: new list[Step[int]], errors: new list[ErrorStatus] }, fn(n) => ok()) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
+#     let setup: fn() -> result[int] = fn() => ok(0); serve_app_background("0", 1, setup, new App[int] { routes: new list[Route[int]], steps: new list[Step[int]], errors: new list[ErrorStatus] }, fn(n) => ok()) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\", or listen with tcp.listen(\"0\") and serve on tcp.serve_address(listener)") is true
 export fn serve_app_background[C, E: effects, F: effects, G: effects](
     address: str,
     workers: int,
@@ -995,7 +995,7 @@ export fn serve_app_background[C, E: effects, F: effects, G: effects](
 }
 
 # Serves app like serve_app, and hands each message of a WebSocket conversation a route held with websocket.ws_hold, and then its end, to on_message in a worker with that worker's context (as websocket.serve_held does).
-#     let setup: fn() -> result[int] = fn() => ok(0); serve_app_held("0", 1, setup, new App[int] { routes: new list[Route[int]], steps: new list[Step[int]], errors: new list[ErrorStatus] }, fn(n, c, m) => ok()) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
+#     let setup: fn() -> result[int] = fn() => ok(0); serve_app_held("0", 1, setup, new App[int] { routes: new list[Route[int]], steps: new list[Step[int]], errors: new list[ErrorStatus] }, fn(n, c, m) => ok()) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\", or listen with tcp.listen(\"0\") and serve on tcp.serve_address(listener)") is true
 export fn serve_app_held[C, E: effects, F: effects, H: effects](
     address: str,
     workers: int,
@@ -1008,7 +1008,7 @@ export fn serve_app_held[C, E: effects, F: effects, H: effects](
 }
 
 # Serves app like serve_app_held, and runs `background` beside the workers as serve_app_background does; it may use websocket.send_to, publish_held, join_topic, leave_topic and close_held.
-#     let setup: fn() -> result[int] = fn() => ok(0); serve_app_held_background("0", 1, setup, new App[int] { routes: new list[Route[int]], steps: new list[Step[int]], errors: new list[ErrorStatus] }, fn(n, c, m) => ok(), fn(n) => ok()) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
+#     let setup: fn() -> result[int] = fn() => ok(0); serve_app_held_background("0", 1, setup, new App[int] { routes: new list[Route[int]], steps: new list[Step[int]], errors: new list[ErrorStatus] }, fn(n, c, m) => ok(), fn(n) => ok()) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\", or listen with tcp.listen(\"0\") and serve on tcp.serve_address(listener)") is true
 export fn serve_app_held_background[C, E: effects, F: effects, G: effects, H: effects](
     address: str,
     workers: int,

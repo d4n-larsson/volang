@@ -444,3 +444,60 @@ and serves it.
 context `open_db` returns (a database connection per worker). Tests call `handle_request(app, ctx,
 request(method, path, body))` with an in-memory database: the same steps, routes and checks, no port.
 The [notes-api](../examples/notes-api.md) example is a complete API with SQLite. Operations read HTML form bodies (`application/x-www-form-urlencoded`) as they read query parameters (a form leaves out an unchecked box: a missing `bool` is `false`, and `on` is `true`); the pages themselves are the frontend's.
+
+### Serving on a free port
+
+A test can run the application's real server and talk to it over HTTP, with no port number written
+anywhere. `tcp.listen("0")` asks the system for a free port (its number is `l.port`). `tcp.serve_address(l)`
+is an address that every serve function accepts in place of `"PORT"`, and the server then owns the
+listener. A worker is a copy of the program, so the server runs in a worker while the test sends the
+requests. The port listens from the moment `listen` returns, so the first request waits for the
+server rather than failing, and needs no retry. The test needs `serve("0")` to listen and `net("localhost")`
+to send:
+
+```vo-test
+import std.http;
+import std.tcp;
+import std.web;
+import std.workers;
+
+fn app() -> web.App[int] {
+    return web.web_app([web.health_route(new list[web.HealthCheck[int]])]);
+}
+
+fn start() -> result[int] {
+    return ok(0);
+}
+
+# The app's real server in a worker, on a port the system picks: the status of GET /health.
+fn health_over_http() -> result[int] uses net("localhost"), serve("0") {
+    let l = try map_err(tcp.listen("0"), tcp.tcp_error_text);
+    let serving: fn(workers.Link[int, int]) uses serve = fn(link) {
+        match web.serve_app(tcp.serve_address(l), 2, start, app()) {
+            case ok() {
+            }
+            case err(_) {
+            }
+        }
+    };
+    let w = try map_err(workers.start_worker(serving), fn(e) => "no worker");
+    let answer = http.get("http://localhost:" + str(l.port) + "/health");
+    workers.stop_worker(w);
+    tcp.close_listener(l);
+    let r = try answer;
+    return ok(r.status);
+}
+
+test "the app answers over HTTP on a free port" uses net("localhost"), serve("0") {
+    expect_eq(health_over_http(), ok(200));
+}
+```
+
+```output
+PASS the app answers over HTTP on a free port (0ms)
+1 passed, 0 failed
+```
+
+Close the program's own copy of the listener with `close_listener` after stopping the worker: while it is
+open, the port stays bound, and a request to it waits instead of failing. A program run with `vo run` can do
+the same in `main`: print `l.port`, then serve on `tcp.serve_address(l)`.

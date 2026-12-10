@@ -1,0 +1,23 @@
+# Spec 097: serving a listener checks the serve grant against the address it was opened with: a
+# function granted serve("8080") cannot serve a listener opened on "0" (R0010).
+import std.http;
+import std.tcp;
+
+fn reply(r: http.Request) -> http.Response {
+    return new http.Response { status: 200, headers: new list[http.Header], body: "" };
+}
+
+fn free_address() -> result[str] uses serve("0") {
+    let l = try map_err(tcp.listen("0"), tcp.tcp_error_text);
+    return ok(tcp.serve_address(l));
+}
+
+fn serve_it(address: str) -> result[void] uses serve("8080") {
+    return http.serve(address, reply);
+}
+
+fn main() -> result[void] uses console, serve("0"), serve("8080") {
+    let address = try free_address();
+    try serve_it(address);
+    return ok();
+}

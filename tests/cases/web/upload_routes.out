@@ -1,6 +1,6 @@
 route `PUT /a`: the largest body must be 1 to 16777216 bytes
 route `PUT /a`: the largest body must be 1 to 16777216 bytes
 route `PUT /a`: the largest body must be 1 to 16777216 bytes
-`0` is not a serve address: write "PORT" or "0.0.0.0:PORT"
+`0` is not a serve address: write "PORT" or "0.0.0.0:PORT", or listen with tcp.listen("0") and serve on tcp.serve_address(listener)
 routes `PUT /a/{name}` and `PUT /a/{id}` match the same paths
 500

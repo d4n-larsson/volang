@@ -54,7 +54,7 @@ Variant *rt_serve_listen(Str *address)
 {
     long all = 0;
     long port = serve_address_port(address, &all);
-    if (!port) return sv_err("`$1` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"", address);
+    if (!port) return sv_err("`$1` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\", or listen with tcp.listen(\"0\") and serve on tcp.serve_address(listener)", address);
     long fd = vo_syscall3(SYS_socket, AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     if (fd < 0) return sv_err("cannot open a socket for `$1`", address);
     int one = 1;
@@ -69,6 +69,14 @@ Variant *rt_serve_listen(Str *address)
         if (r == -E_ACCES) return sv_err("no permission to serve on `$1`", address);
         return sv_err("cannot serve on `$1`", address);
     }
+    return rt_serve_on(fd);
+}
+
+/* ok(fd) once fd listens: SIGINT and SIGTERM blocked and read through a signalfd, no deadline. Spec 097:
+ * also for a socket taken from a std.tcp listener (-1 in a replay, where nothing listens). */
+Variant *rt_serve_on(long fd)
+{
+    out_flush(); /* what the program printed (its port) is seen before it serves */
     unsigned long mask = (1UL << (SIGINT - 1)) | (1UL << (SIGTERM - 1));
     vo_syscall4(SYS_rt_sigprocmask, SIG_BLOCK, (long)&mask, (long)&sv_old_mask, 8);
     sv_sig = vo_syscall4(SYS_signalfd4, -1, (long)&mask, 8, SOCK_NONBLOCK | SOCK_CLOEXEC);

@@ -259,3 +259,9 @@ export fn close_listener(l: Listener) {
         }
     }
 }
+
+# An address that serves on l: give it to std.http's serve, serve_workers and std.web's serve_app (and their forms) in place of "PORT", to serve HTTP on a port from listen("0"). The server takes l: from then on it is closed here. Pure: serving checks the serve grant against l's own address.
+#     serve_address(new Listener { id: 1, port: 0 }) != serve_address(new Listener { id: 2, port: 0 }) is true
+export fn serve_address(l: Listener) -> str {
+    return "listener:" + str(l.id);
+}

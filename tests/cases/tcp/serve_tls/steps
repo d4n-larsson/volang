@@ -1,0 +1,2 @@
+chmod 600 a.test.key
+vo run main.vo

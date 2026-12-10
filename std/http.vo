@@ -414,7 +414,7 @@ export fn request_header(r: Request, name: str) -> option.Option[str] {
 }
 
 # Answers HTTP requests on address ("8000": this machine, "0.0.0.0:8000": the network) with handle's responses until stopped; many requests are read at once, and handle is called for one at a time.
-#     serve("0", fn(r) => new Response { status: 200, headers: new list[Header], body: "" }) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
+#     serve("0", fn(r) => new Response { status: 200, headers: new list[Header], body: "" }) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\", or listen with tcp.listen(\"0\") and serve on tcp.serve_address(listener)") is true
 export fn serve[E: effects](address: str, handle: fn(Request) -> Response uses E) -> result[void]
     uses serve, E {
     let answer: fn(str) -> str uses E = fn(raw) {
@@ -460,7 +460,7 @@ export record BytesRequest {
 }
 
 # Answers HTTP requests like serve, with request and response bodies as bytes, whatever they are (needs serve); serve needs UTF-8 bodies.
-#     serve_bytes("0", fn(r) => new BytesResponse { status: 200, headers: new list[Header], body: r.body }) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
+#     serve_bytes("0", fn(r) => new BytesResponse { status: 200, headers: new list[Header], body: r.body }) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\", or listen with tcp.listen(\"0\") and serve on tcp.serve_address(listener)") is true
 export fn serve_bytes[E: effects](
     address: str,
     handle: fn(BytesRequest) -> BytesResponse uses E
@@ -657,7 +657,7 @@ fn response_text(method: str, r: Response) -> str {
 }
 
 # Serves requests like serve with `workers` processes (1 to 64; `vo run --workers N` overrides it), each running setup once and then handle (with setup's result) for one request at a time; nothing else is shared between requests. On Ctrl-C or SIGTERM the requests already read are answered, then it returns ok().
-#     let setup: fn() -> result[int] = fn() => ok(0); serve_workers("0", 2, setup, fn(n, r) => new Response { status: 200, headers: new list[Header], body: "" }) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
+#     let setup: fn() -> result[int] = fn() => ok(0); serve_workers("0", 2, setup, fn(n, r) => new Response { status: 200, headers: new list[Header], body: "" }) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\", or listen with tcp.listen(\"0\") and serve on tcp.serve_address(listener)") is true
 export fn serve_workers[S, E: effects, F: effects](
     address: str,
     workers: int,
@@ -697,7 +697,7 @@ fn answer_text[E: effects](raw: str, handle: fn(Request) -> Response uses E) -> 
 }
 
 # Serves requests like serve_workers, with request and response bodies as bytes, whatever they are (needs serve).
-#     let setup: fn() -> result[int] = fn() => ok(0); serve_workers_bytes("0", 2, setup, fn(n, r) => new BytesResponse { status: 200, headers: new list[Header], body: r.body }) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
+#     let setup: fn() -> result[int] = fn() => ok(0); serve_workers_bytes("0", 2, setup, fn(n, r) => new BytesResponse { status: 200, headers: new list[Header], body: r.body }) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\", or listen with tcp.listen(\"0\") and serve on tcp.serve_address(listener)") is true
 export fn serve_workers_bytes[S, E: effects, F: effects](
     address: str,
     workers: int,
@@ -711,7 +711,7 @@ export fn serve_workers_bytes[S, E: effects, F: effects](
 }
 
 # Serves requests like serve_workers_bytes, and runs `background` (with the result of its own run of setup) in a process of its own for as long as the server runs: for events that come from outside the server's requests, which it passes on with sse.publish. It answers no requests. When it returns or fails, the server writes a log record (background_ended: error, ran_s, again_s) and starts it again after a pause that grows from 1 to 30 seconds; when the server stops it is ended without being waited for. It may start std.workers workers (a pool for slow work beside the requests), which end with it. A replay does not run it: what it wrote is in the recording.
-#     let setup: fn() -> result[int] = fn() => ok(0); serve_workers_background("0", 2, setup, fn(n, r) => new BytesResponse { status: 200, headers: new list[Header], body: r.body }, fn(n) => ok()) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\"") is true
+#     let setup: fn() -> result[int] = fn() => ok(0); serve_workers_background("0", 2, setup, fn(n, r) => new BytesResponse { status: 200, headers: new list[Header], body: r.body }, fn(n) => ok()) == err("`0` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\", or listen with tcp.listen(\"0\") and serve on tcp.serve_address(listener)") is true
 export fn serve_workers_background[S, E: effects, F: effects, G: effects](
     address: str,
     workers: int,

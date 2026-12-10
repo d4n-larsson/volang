@@ -13,6 +13,12 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   `vo test` as written, and `vo init` prints the commands to run next. It never overwrites: if a file it
   would write exists, it names them all and writes nothing (new T0016). `vo init --list` lists the
   templates (spec 096).
+- Serving on a free port: `tcp.serve_address(l)`, with `l` from `tcp.listen("0")`, is an address every
+  serve function (`http.serve`, `serve_workers`, `web.serve_app` and their forms) accepts in place of
+  `"PORT"`. The port is known before serving starts, so a test can serve its app in a worker and send it
+  requests with no port number written anywhere (guide: "Serving on a free port"). The server owns the
+  listener from then on. A TLS listener is refused. Serving now flushes what the program printed before it
+  starts. The refusal of a bad serve address, `"0"` among them, now names this way (spec 097).
 
 ## 0.19.0
 

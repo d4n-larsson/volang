@@ -1835,6 +1835,7 @@ extern Variant *io_run(List *argv, Str *input, List *env, int raw);             
 extern long read_whole_fd(long fd, char **out);
 extern EffSet *rt_es_grant(EffSet *declared, EffSet *caller);
 extern Variant *rt_serve_listen(Str *address);
+extern Variant *rt_serve_on(long fd); /* spec 097: a socket taken from a std.tcp listener */
 /* spec 013 (R4): the state of framing one HTTP message (serve.c http_frame) */
 typedef struct HttpFrame {
     long scanned;  /* bytes searched for the end of the head */
@@ -3040,6 +3041,8 @@ extern void net_wake_set(long fd, int consume); /* net.c: the stop of a server h
 extern int net_stop_seen(void);
 extern int net_wake_check(void);
 extern long tcp_adopt(long fd, char *label);
+extern Str *tcp_listener_label(long id, int *tls); /* spec 097 */
+extern long tcp_listener_take(long id);
 extern void tcp_finish(long id, long kind, int failed);
 extern long sw_take(long kind, long max_open, char **why); /* serve_workers.c: a worker asks the server */
 extern int sw_in_worker(void);

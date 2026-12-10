@@ -1,0 +1,30 @@
+# Spec 097: a listener closed with close_listener, a made-up listener address, and port 0 itself are
+# refused before anything is served.
+import std.http;
+import std.tcp;
+
+fn reply(r: http.Request) -> http.Response {
+    return new http.Response { status: 200, headers: new list[http.Header], body: "" };
+}
+
+fn show(r: result[void]) uses console {
+    match r {
+        case ok() {
+            print("served");
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}
+
+fn main() -> result[void] uses console, serve {
+    let l = try map_err(tcp.listen("0"), tcp.tcp_error_text);
+    tcp.close_listener(l);
+    show(http.serve(tcp.serve_address(l), reply));
+    show(http.serve("listener:999", reply));
+    show(http.serve("listener:x", reply));
+    show(http.serve("listener:", reply));
+    show(http.serve("0", reply));
+    return ok();
+}

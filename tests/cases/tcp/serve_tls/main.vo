@@ -1,0 +1,29 @@
+# Spec 097: a listener opened on a tls() address, and a tls() address made from a listener's, are
+# refused: HTTPS is served by giving the tls(...) address itself to the serve function.
+import std.http;
+import std.tcp;
+
+fn reply(r: http.Request) -> http.Response {
+    return new http.Response { status: 200, headers: new list[http.Header], body: "" };
+}
+
+fn show(r: result[void]) uses console {
+    match r {
+        case ok() {
+            print("served");
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}
+
+fn main() -> result[void] uses console, serve("0"), file.read {
+    let on_tls = try http.tls("0", "a.test.pem", "a.test.key");
+    let l = try map_err(tcp.listen(on_tls), tcp.tcp_error_text);
+    show(http.serve(tcp.serve_address(l), reply));
+    let plain = try map_err(tcp.listen("0"), tcp.tcp_error_text);
+    let wrapped = try http.tls(tcp.serve_address(plain), "a.test.pem", "a.test.key");
+    show(http.serve(wrapped, reply));
+    return ok();
+}

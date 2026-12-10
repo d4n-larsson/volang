@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-10
 
-**Status**: Draft
+**Status**: Implemented (2026-12-10; not released)
 
 **Input**: serving on port 0, so that a test can run a web service's real server without a fixed
 port (the first need of an end-to-end test package for vo web services).

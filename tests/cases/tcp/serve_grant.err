@@ -1,0 +1,12 @@
+std/http.vo:499:24: runtime error[R0010]: serve("0") is not allowed: `serve_it` declares serve("8080").
+ 499 |     let listener = try __serve_listen(address);
+     |                        ^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at serve_loop (std/http.vo:499:24)
+      address: str = "listener:256", answer: fn(str) -> str = <fn(str) -> str>
+  at serve (std/http.vo:444:12)
+      address: str = "listener:256", handle: fn(Request) -> Response = <fn(Request) -> Response>, answer: fn(str) -> str = <fn(str) -> str>
+  at serve_it (serve_grant.vo:16:12)
+      address: str = "listener:256"
+  at main (serve_grant.vo:21:9)
+      address: str = "listener:256"

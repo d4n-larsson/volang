@@ -185,6 +185,28 @@ static Str *label_of(Entry *e)
     return str_from_cstr(e->label);
 }
 
+/* Spec 097: the address the listener id was opened with (what the serve grant is checked against), or
+ * 0 when id names no open listener; *tls: whether it listens on a tls() address. */
+Str *tcp_listener_label(long id, int *tls)
+{
+    Entry *e = entry_of(id, K_LISTEN);
+    if (!e) return 0;
+    *tls = e->tls_pair != 0;
+    return label_of(e);
+}
+
+/* Spec 097: the listener's socket for a server (-1 in a replay, or when id names none). The entry is
+ * freed without closing it: to std.tcp the listener is closed from now on, and the server owns it. */
+long tcp_listener_take(long id)
+{
+    Entry *e = entry_of(id, K_LISTEN);
+    if (!e) return -1;
+    long fd = e->fd;
+    e->fd = -1;
+    entry_free(e);
+    return fd;
+}
+
 static long tcp_ms; /* the call's time limit: what std/tcp.vo set with `__http_timeout` just before
                        (builtins take three arguments), taken when the primitive is entered */
 

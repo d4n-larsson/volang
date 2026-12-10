@@ -59,6 +59,7 @@ cases() {
     time) echo "time sleep_steps doc" ;;
     spec) echo "spec hole query annotations fmt cli test" ;; # spec 064
     init) echo "init cli" ;; # spec 096
+    serve_listener) echo "tcp serve web" ;; # spec 097
     random) echo "random doc" ;;
     collections) echo "collections ordered doc" ;;
     http) echo "http https https_steps serve serve_concurrent replay security" ;;
@@ -122,6 +123,7 @@ scripts() { # one per line, with arguments
     time) printf '%s\n' time_check.py doc_conformance.py ;;
     spec) printf '%s\n' catalog.py message_style.py spec_identity.py ;; # spec 064
     init) printf '%s\n' init_templates.py catalog.py message_style.py ;; # spec 096
+    serve_listener) printf '%s\n' "serve_listener.py --quick" doc_conformance.py ref_examples.py ;; # spec 097
     text|random|collections) echo doc_conformance.py ;;
     http) echo https_interop.py ;;
     front) printf '%s\n' apply_fixes.py catalog.py fmt_corpus.py "fuzz.py --iterations 50 --seed 1" ;;
@@ -146,7 +148,7 @@ area_of() {
     src/regex.c|src/check_regex.c|std/regex.vo|tests/regex_*.py) echo regex ;; # spec 025
     src/sqlite_*.c|src/check_sqlite.c|std/sqlite.vo|third_party/sqlite/*|tests/sqlite_*.py) echo sqlite ;; # spec 026
     src/check_structure.c|tests/structure_*.py|tests/structure_seeds/*) echo structure ;; # spec 027
-    src/serve.c|src/serve_workers.c|std/http.vo|tests/serve_workers*.py) echo serve_workers teardown ;; # spec 028
+    src/serve.c|src/serve_workers.c|std/http.vo|tests/serve_workers*.py) echo serve_workers teardown serve_listener ;; # spec 028 (097)
     std/security.vo|tests/web_security.py) echo web_security ;; # spec 045
     src/libchange.c|tests/std_names.py|tests/libchange_rows.py|tests/message_style.py|tests/migrate_056.py|tools/vo_fix.vo) echo consistency ;; # spec 056
     src/rt_log.c|src/rt_metrics.c|src/check_ops.c|std/log.vo|std/metrics.vo|tests/operations.py) echo ops ;; # spec 055
@@ -161,7 +163,7 @@ area_of() {
     src/image.c|src/image.h|src/image_wuffs.c|src/image_stbw.c|std/image.vo|third_party/wuffs/*|third_party/stb/*|tests/image_*.py|tools/make_test_images.py) echo image ;; # spec 068
     src/mcp.c|tests/mcp.py) echo mcp lsp ;; # spec 036 (the JSON reader is shared with vo lsp)
     src/lsp.c|src/jsonrpc.c|tests/lsp.py) echo lsp ;; # spec 038
-    src/tcp.c|src/tls.c|src/net.c|std/tcp.vo|tests/tcp.py|tests/tcp_server.py) echo tcp ;; # spec 039
+    src/tcp.c|src/tls.c|src/net.c|std/tcp.vo|tests/tcp.py|tests/tcp_server.py) echo tcp serve_listener ;; # spec 039 (097)
     std/bits.vo|tests/bits.py|tests/bits/*) echo bits ;; # spec 043
     src/workers.c|std/workers.vo|tests/workers.py) echo workers ;; # spec 047
     src/terminal.c|std/terminal.vo|tests/terminal.py) echo terminal ;; # spec 082
@@ -186,10 +188,11 @@ area_of() {
     tests/sleep_check.py) echo time ;;
     src/spec.c|tests/spec_identity.py|tests/spec_speed.py) echo spec ;; # spec 064
     src/init.c|templates/*|tests/init_templates.py) echo init ;; # spec 096
+    tests/serve_listener.py) echo serve_listener ;; # spec 097
     std/random.vo) echo random ;;
     std/collections.vo|src/rt_coll.c) echo collections ;;
     third_party/shim/*) echo "math http" ;; # both vendored libraries
-    std/http.vo|src/net.c|src/serve.c|src/tls.c|src/tls_libc.c|src/tls_*.h|src/replay.c|third_party/mbedtls/*|tests/tls/*|tests/http*.py|tests/https*.py|tests/tls*.py) echo http ;;
+    std/http.vo|src/net.c|src/serve.c|src/tls.c|src/tls_libc.c|src/tls_*.h|src/replay.c|third_party/mbedtls/*|tests/tls/*|tests/http*.py|tests/https*.py|tests/tls*.py) echo http serve_listener ;;
     std/fs.vo|std/process.vo|src/fs.c|src/process.c|tests/process_helpers/*|tests/detached.py) echo fs ;;
     src/lex.c|src/parse.c|src/ast.c|src/check*.c|src/types.c|src/diag.c|src/fmt.c|src/effects*.c|src/loader.c) echo front ;;
     src/query.c|src/edit.c) echo query ;;
