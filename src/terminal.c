@@ -167,7 +167,11 @@ void term_winch_take(void)
 /* Recording: the operation's answer as text ("ok", "ok R C", or "err TEXT"). */
 static void term_rec(char *name, Str *v)
 {
-    if (rcd_mode == 1) rcd_event(EVK_TERMINAL, str_from_cstr(name), -1, v, 0);
+    if (rcd_mode != 1) return;
+    GC_ROOT(&v); /* (callers pass fresh strings: str_from_cstr may collect v, and the name took its place) */
+    Str *n = str_from_cstr(name);
+    rcd_event(EVK_TERMINAL, n, -1, v, 0);
+    GC_UNROOT(1);
 }
 
 static Str *term_replayed(char *name)

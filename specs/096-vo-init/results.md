@@ -32,5 +32,26 @@ Deviations from the plan:
   line, the `lsp` bullet no longer lists the protocol's features, which the site's lsp page has.
   The reference's exit-status table is unchanged: T0009's row there already covers this case.
 
-Not run: the long tests (instrumented build, GC stress at interval 1, ARM64 and RISC-V under qemu).
+Long tests (run 2026-12-10):
+- The instrumented build (ASan, UBSan): 1,653 of 1,654 golden cases. The `vo init` step cases and
+  `init_templates.py` pass with no report.
+- GC stress at interval 1: the golden cases pass, and so do all 429 step cases.
+- ARM64 and RISC-V under qemu: 1,654 golden cases and every step case pass on each.
+- Timeouts under the parallel load, all of which pass alone:
+  - `image/fit_sizes` (instrumented, and RISC-V)
+  - `workers/exchange` and `run/oom_small` (stress)
+  - `image_check.py` (RISC-V)
+
+They found a bug that predates this spec: `term_rec` in `src/terminal.c` did not root the value while it
+allocated the event's name, so under stress a recorded `key_mode()` error became `"mode"`
+(`terminal/replay`). A stress build of 5b4d1f6f fails the same way. Fixed in the same change.
+
+They also found a hang in a test: `held_ws.Client.read` restarted its wait at every ping. Under qemu
+(SLOW=20) a 2 s wait is 40 s, longer than the server's 25 s ping interval, so `rooms.py`'s replay group
+never returned. `read` now keeps one deadline.
+
+Under qemu, `detached.py` `survive/kill` and `rooms.py`'s state case "a conversation pulled into a room
+while its message waits for a worker" fail on both architectures, alone too, and pass natively. An
+ARM64 build of 5b4d1f6f fails both the same way. Spec 095's long run passed them, so something in the
+setup or timing changed since then. Not investigated here.
 `src/init.c` uses only system calls that the three platform headers define.

@@ -371,9 +371,12 @@ class Client:
     def read(self, timeout=10):
         """The next text or binary message as (opcode, payload); pings are answered; None at a close or
         when the time passes (then .closed / .close_code tell which)."""
-        self.conn.sock.settimeout(timeout * SLOW)
+        end = time.time() + timeout * SLOW  # (one deadline: the server's 25 s pings must not restart it)
         parts, op = [], 0
         while True:
+            if end <= time.time():
+                return None
+            self.conn.sock.settimeout(end - time.time())
             try:
                 fin, opcode, payload, _ = self.conn.read()
             except (socket.timeout, TimeoutError):
