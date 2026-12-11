@@ -132,6 +132,13 @@ by hand in its workflow, and the api's image does the same in its Dockerfile.
 above the entry. When the pin differs from itself, it runs, or downloads, checks and caches, the
 pinned release. With an override for a local build (`VO_TOOLCHAIN=path`).
 
+**Looked into (2026-12-11).** kvitter's Makefile runs `$(VO)`, `vo` by default, and no `vo` was on
+`PATH` at all: `make accept` runs Playwright for about 10 minutes, and only its last test calls vo, which
+then failed to start. A mismatched vo would have been refused at once by the `vo` line of `vo.packages`
+(E0712). A launcher would not have helped here either: it is itself a `vo` that must be on `PATH`.
+What is left is installing the pinned release, which kvitter's CI and Dockerfile do by hand; a launcher
+that downloads, verifies and caches releases is a distribution feature of its own, deferred.
+
 ## 7. `vo spec status` from results already recorded
 
 **Problem.** `vo spec status ENTRY` runs the tests naming each requirement, which is all of them in
@@ -238,7 +245,7 @@ what it does.
 | 3 | Importable helper modules in `tests/` | Medium | open |
 | 4 | Structure limits for tests; W0702 independent of formatting | Small | done (spec 103: 100 statements, 800 lines; counting statements deferred) |
 | 5 | Each diagnostic once; `std.log` captured per test | Small | done (spec 104: one note per callee; a repeated E0504 not reproduced) |
-| 6 | A launcher that runs the pinned vo | Medium | open |
+| 6 | A launcher that runs the pinned vo | Medium | deferred (no vo on PATH, not a version mismatch: see under 6) |
 | 7 | `vo spec status` from recorded results | Small | open |
 | 8 | Locals that shadow builtins | Small | open |
 | 9 | File scopes relative to the entry | Small | open |
