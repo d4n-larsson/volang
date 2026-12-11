@@ -4,6 +4,16 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## 0.24.0
+
+- **What may stop or change a program written for 0.23.0**: nothing known.
+- std.fs `modified(path)`, when a file or directory last changed, in milliseconds since 1970, and
+  `executable(path)`, whether a file's owner may run it (file.read); `set_executable(path, on)` (file.write)
+  lets whoever may read a regular file run it, or no one. A build tool compares times instead of hashing
+  every file, and keeps an output's executable bit without a shell (spec 110).
+- `vo replay` of a run that R0010 stopped because a path inside the scope was a link out of it stops with
+  the same R0010; it was R0014, naming the path twice.
+
 ## 0.23.0
 
 - **What may stop or change a program written for 0.22.0**: `value_or` is a builtin, so a function by
