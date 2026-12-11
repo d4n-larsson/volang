@@ -1,0 +1,2 @@
+{"v":1,"kind":"diagnostic","code":"W0702","name":"file_too_long","severity":"warning","file":"tests/huge.vo","start":{"line":1,"col":1},"end":{"line":1,"col":1},"text":"","message":"This file has 802 code lines, more than 800: split it into modules, one concept each, and import what `main.vo` needs. A file that must stay whole (a route table): `@allow(\"W0702\", \"reason\")` on its first function.","fixes":[],"related":[]}
+{"v":1,"kind":"summary","command":"check","errors":0,"warnings":1,"truncated":0,"files":1}

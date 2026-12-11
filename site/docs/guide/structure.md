@@ -13,8 +13,10 @@ those effects, and usually is not tested at all.
 The other rules are the ones good code reviews give everywhere, made measurable:
 
 - **One concept per file.** A file is a module; a module holds one idea (the money arithmetic, the
-  parser, the report). A file past 400 code lines does several jobs.
-- **Small functions.** A function past 50 statements does several things in a row; each deserves a name.
+  parser, the report). A file past 400 code lines does several jobs
+  (800 in a program's `tests/` folder).
+- **Small functions.** A function past 50 statements does several things in a row; each deserves a name
+  (a test may have 100, as may any function in `tests/`: an end-to-end test is long and linear).
 - **Don't repeat yourself.** Copied code drifts: a fix in one copy misses the others. Make one function
   and pass what differs.
 - **Tests next to the code.** A test lives in the file whose code it tests, so moving or changing the code
@@ -27,8 +29,8 @@ The limits are loose on purpose: they catch the clearly unstructured program, no
 | Code | `vo check` warns when | What to do |
 |---|---|---|
 | [W0701](../errors/W0701.md) | a function with effects has 15 or more statements that use no effect | move that logic into pure functions |
-| [W0702](../errors/W0702.md) | a file has more than 400 code lines | split it into modules, one concept each |
-| [W0703](../errors/W0703.md) | a function, test or property has more than 50 statements | split it into functions that each do one thing |
+| [W0702](../errors/W0702.md) | a file has more than 400 code lines (800 in `tests/`) | split it into modules, one concept each |
+| [W0703](../errors/W0703.md) | a function has more than 50 statements (a test, a property or a function in `tests/`: 100) | split it into functions that each do one thing |
 | [W0704](../errors/W0704.md) | 6 or more statements repeat earlier ones, up to names and literals | make one function; an effect parameter when copies differ only in effects |
 | [W0705](../errors/W0705.md) | a test calls only functions of one other file | move it into that file |
 

@@ -1,0 +1,519 @@
+# 450 one-line functions and a 60-statement helper: no warning in tests/.
+
+fn a1(x: int) -> int { return x + 1; }
+fn a2(x: int) -> int { return x + 2; }
+fn a3(x: int) -> int { return x + 3; }
+fn a4(x: int) -> int { return x + 4; }
+fn a5(x: int) -> int { return x + 5; }
+fn a6(x: int) -> int { return x + 6; }
+fn a7(x: int) -> int { return x + 7; }
+fn a8(x: int) -> int { return x + 8; }
+fn a9(x: int) -> int { return x + 9; }
+fn a10(x: int) -> int { return x + 10; }
+fn a11(x: int) -> int { return x + 11; }
+fn a12(x: int) -> int { return x + 12; }
+fn a13(x: int) -> int { return x + 13; }
+fn a14(x: int) -> int { return x + 14; }
+fn a15(x: int) -> int { return x + 15; }
+fn a16(x: int) -> int { return x + 16; }
+fn a17(x: int) -> int { return x + 17; }
+fn a18(x: int) -> int { return x + 18; }
+fn a19(x: int) -> int { return x + 19; }
+fn a20(x: int) -> int { return x + 20; }
+fn a21(x: int) -> int { return x + 21; }
+fn a22(x: int) -> int { return x + 22; }
+fn a23(x: int) -> int { return x + 23; }
+fn a24(x: int) -> int { return x + 24; }
+fn a25(x: int) -> int { return x + 25; }
+fn a26(x: int) -> int { return x + 26; }
+fn a27(x: int) -> int { return x + 27; }
+fn a28(x: int) -> int { return x + 28; }
+fn a29(x: int) -> int { return x + 29; }
+fn a30(x: int) -> int { return x + 30; }
+fn a31(x: int) -> int { return x + 31; }
+fn a32(x: int) -> int { return x + 32; }
+fn a33(x: int) -> int { return x + 33; }
+fn a34(x: int) -> int { return x + 34; }
+fn a35(x: int) -> int { return x + 35; }
+fn a36(x: int) -> int { return x + 36; }
+fn a37(x: int) -> int { return x + 37; }
+fn a38(x: int) -> int { return x + 38; }
+fn a39(x: int) -> int { return x + 39; }
+fn a40(x: int) -> int { return x + 40; }
+fn a41(x: int) -> int { return x + 41; }
+fn a42(x: int) -> int { return x + 42; }
+fn a43(x: int) -> int { return x + 43; }
+fn a44(x: int) -> int { return x + 44; }
+fn a45(x: int) -> int { return x + 45; }
+fn a46(x: int) -> int { return x + 46; }
+fn a47(x: int) -> int { return x + 47; }
+fn a48(x: int) -> int { return x + 48; }
+fn a49(x: int) -> int { return x + 49; }
+fn a50(x: int) -> int { return x + 50; }
+fn a51(x: int) -> int { return x + 51; }
+fn a52(x: int) -> int { return x + 52; }
+fn a53(x: int) -> int { return x + 53; }
+fn a54(x: int) -> int { return x + 54; }
+fn a55(x: int) -> int { return x + 55; }
+fn a56(x: int) -> int { return x + 56; }
+fn a57(x: int) -> int { return x + 57; }
+fn a58(x: int) -> int { return x + 58; }
+fn a59(x: int) -> int { return x + 59; }
+fn a60(x: int) -> int { return x + 60; }
+fn a61(x: int) -> int { return x + 61; }
+fn a62(x: int) -> int { return x + 62; }
+fn a63(x: int) -> int { return x + 63; }
+fn a64(x: int) -> int { return x + 64; }
+fn a65(x: int) -> int { return x + 65; }
+fn a66(x: int) -> int { return x + 66; }
+fn a67(x: int) -> int { return x + 67; }
+fn a68(x: int) -> int { return x + 68; }
+fn a69(x: int) -> int { return x + 69; }
+fn a70(x: int) -> int { return x + 70; }
+fn a71(x: int) -> int { return x + 71; }
+fn a72(x: int) -> int { return x + 72; }
+fn a73(x: int) -> int { return x + 73; }
+fn a74(x: int) -> int { return x + 74; }
+fn a75(x: int) -> int { return x + 75; }
+fn a76(x: int) -> int { return x + 76; }
+fn a77(x: int) -> int { return x + 77; }
+fn a78(x: int) -> int { return x + 78; }
+fn a79(x: int) -> int { return x + 79; }
+fn a80(x: int) -> int { return x + 80; }
+fn a81(x: int) -> int { return x + 81; }
+fn a82(x: int) -> int { return x + 82; }
+fn a83(x: int) -> int { return x + 83; }
+fn a84(x: int) -> int { return x + 84; }
+fn a85(x: int) -> int { return x + 85; }
+fn a86(x: int) -> int { return x + 86; }
+fn a87(x: int) -> int { return x + 87; }
+fn a88(x: int) -> int { return x + 88; }
+fn a89(x: int) -> int { return x + 89; }
+fn a90(x: int) -> int { return x + 90; }
+fn a91(x: int) -> int { return x + 91; }
+fn a92(x: int) -> int { return x + 92; }
+fn a93(x: int) -> int { return x + 93; }
+fn a94(x: int) -> int { return x + 94; }
+fn a95(x: int) -> int { return x + 95; }
+fn a96(x: int) -> int { return x + 96; }
+fn a97(x: int) -> int { return x + 97; }
+fn a98(x: int) -> int { return x + 98; }
+fn a99(x: int) -> int { return x + 99; }
+fn a100(x: int) -> int { return x + 100; }
+fn a101(x: int) -> int { return x + 101; }
+fn a102(x: int) -> int { return x + 102; }
+fn a103(x: int) -> int { return x + 103; }
+fn a104(x: int) -> int { return x + 104; }
+fn a105(x: int) -> int { return x + 105; }
+fn a106(x: int) -> int { return x + 106; }
+fn a107(x: int) -> int { return x + 107; }
+fn a108(x: int) -> int { return x + 108; }
+fn a109(x: int) -> int { return x + 109; }
+fn a110(x: int) -> int { return x + 110; }
+fn a111(x: int) -> int { return x + 111; }
+fn a112(x: int) -> int { return x + 112; }
+fn a113(x: int) -> int { return x + 113; }
+fn a114(x: int) -> int { return x + 114; }
+fn a115(x: int) -> int { return x + 115; }
+fn a116(x: int) -> int { return x + 116; }
+fn a117(x: int) -> int { return x + 117; }
+fn a118(x: int) -> int { return x + 118; }
+fn a119(x: int) -> int { return x + 119; }
+fn a120(x: int) -> int { return x + 120; }
+fn a121(x: int) -> int { return x + 121; }
+fn a122(x: int) -> int { return x + 122; }
+fn a123(x: int) -> int { return x + 123; }
+fn a124(x: int) -> int { return x + 124; }
+fn a125(x: int) -> int { return x + 125; }
+fn a126(x: int) -> int { return x + 126; }
+fn a127(x: int) -> int { return x + 127; }
+fn a128(x: int) -> int { return x + 128; }
+fn a129(x: int) -> int { return x + 129; }
+fn a130(x: int) -> int { return x + 130; }
+fn a131(x: int) -> int { return x + 131; }
+fn a132(x: int) -> int { return x + 132; }
+fn a133(x: int) -> int { return x + 133; }
+fn a134(x: int) -> int { return x + 134; }
+fn a135(x: int) -> int { return x + 135; }
+fn a136(x: int) -> int { return x + 136; }
+fn a137(x: int) -> int { return x + 137; }
+fn a138(x: int) -> int { return x + 138; }
+fn a139(x: int) -> int { return x + 139; }
+fn a140(x: int) -> int { return x + 140; }
+fn a141(x: int) -> int { return x + 141; }
+fn a142(x: int) -> int { return x + 142; }
+fn a143(x: int) -> int { return x + 143; }
+fn a144(x: int) -> int { return x + 144; }
+fn a145(x: int) -> int { return x + 145; }
+fn a146(x: int) -> int { return x + 146; }
+fn a147(x: int) -> int { return x + 147; }
+fn a148(x: int) -> int { return x + 148; }
+fn a149(x: int) -> int { return x + 149; }
+fn a150(x: int) -> int { return x + 150; }
+fn a151(x: int) -> int { return x + 151; }
+fn a152(x: int) -> int { return x + 152; }
+fn a153(x: int) -> int { return x + 153; }
+fn a154(x: int) -> int { return x + 154; }
+fn a155(x: int) -> int { return x + 155; }
+fn a156(x: int) -> int { return x + 156; }
+fn a157(x: int) -> int { return x + 157; }
+fn a158(x: int) -> int { return x + 158; }
+fn a159(x: int) -> int { return x + 159; }
+fn a160(x: int) -> int { return x + 160; }
+fn a161(x: int) -> int { return x + 161; }
+fn a162(x: int) -> int { return x + 162; }
+fn a163(x: int) -> int { return x + 163; }
+fn a164(x: int) -> int { return x + 164; }
+fn a165(x: int) -> int { return x + 165; }
+fn a166(x: int) -> int { return x + 166; }
+fn a167(x: int) -> int { return x + 167; }
+fn a168(x: int) -> int { return x + 168; }
+fn a169(x: int) -> int { return x + 169; }
+fn a170(x: int) -> int { return x + 170; }
+fn a171(x: int) -> int { return x + 171; }
+fn a172(x: int) -> int { return x + 172; }
+fn a173(x: int) -> int { return x + 173; }
+fn a174(x: int) -> int { return x + 174; }
+fn a175(x: int) -> int { return x + 175; }
+fn a176(x: int) -> int { return x + 176; }
+fn a177(x: int) -> int { return x + 177; }
+fn a178(x: int) -> int { return x + 178; }
+fn a179(x: int) -> int { return x + 179; }
+fn a180(x: int) -> int { return x + 180; }
+fn a181(x: int) -> int { return x + 181; }
+fn a182(x: int) -> int { return x + 182; }
+fn a183(x: int) -> int { return x + 183; }
+fn a184(x: int) -> int { return x + 184; }
+fn a185(x: int) -> int { return x + 185; }
+fn a186(x: int) -> int { return x + 186; }
+fn a187(x: int) -> int { return x + 187; }
+fn a188(x: int) -> int { return x + 188; }
+fn a189(x: int) -> int { return x + 189; }
+fn a190(x: int) -> int { return x + 190; }
+fn a191(x: int) -> int { return x + 191; }
+fn a192(x: int) -> int { return x + 192; }
+fn a193(x: int) -> int { return x + 193; }
+fn a194(x: int) -> int { return x + 194; }
+fn a195(x: int) -> int { return x + 195; }
+fn a196(x: int) -> int { return x + 196; }
+fn a197(x: int) -> int { return x + 197; }
+fn a198(x: int) -> int { return x + 198; }
+fn a199(x: int) -> int { return x + 199; }
+fn a200(x: int) -> int { return x + 200; }
+fn a201(x: int) -> int { return x + 201; }
+fn a202(x: int) -> int { return x + 202; }
+fn a203(x: int) -> int { return x + 203; }
+fn a204(x: int) -> int { return x + 204; }
+fn a205(x: int) -> int { return x + 205; }
+fn a206(x: int) -> int { return x + 206; }
+fn a207(x: int) -> int { return x + 207; }
+fn a208(x: int) -> int { return x + 208; }
+fn a209(x: int) -> int { return x + 209; }
+fn a210(x: int) -> int { return x + 210; }
+fn a211(x: int) -> int { return x + 211; }
+fn a212(x: int) -> int { return x + 212; }
+fn a213(x: int) -> int { return x + 213; }
+fn a214(x: int) -> int { return x + 214; }
+fn a215(x: int) -> int { return x + 215; }
+fn a216(x: int) -> int { return x + 216; }
+fn a217(x: int) -> int { return x + 217; }
+fn a218(x: int) -> int { return x + 218; }
+fn a219(x: int) -> int { return x + 219; }
+fn a220(x: int) -> int { return x + 220; }
+fn a221(x: int) -> int { return x + 221; }
+fn a222(x: int) -> int { return x + 222; }
+fn a223(x: int) -> int { return x + 223; }
+fn a224(x: int) -> int { return x + 224; }
+fn a225(x: int) -> int { return x + 225; }
+fn a226(x: int) -> int { return x + 226; }
+fn a227(x: int) -> int { return x + 227; }
+fn a228(x: int) -> int { return x + 228; }
+fn a229(x: int) -> int { return x + 229; }
+fn a230(x: int) -> int { return x + 230; }
+fn a231(x: int) -> int { return x + 231; }
+fn a232(x: int) -> int { return x + 232; }
+fn a233(x: int) -> int { return x + 233; }
+fn a234(x: int) -> int { return x + 234; }
+fn a235(x: int) -> int { return x + 235; }
+fn a236(x: int) -> int { return x + 236; }
+fn a237(x: int) -> int { return x + 237; }
+fn a238(x: int) -> int { return x + 238; }
+fn a239(x: int) -> int { return x + 239; }
+fn a240(x: int) -> int { return x + 240; }
+fn a241(x: int) -> int { return x + 241; }
+fn a242(x: int) -> int { return x + 242; }
+fn a243(x: int) -> int { return x + 243; }
+fn a244(x: int) -> int { return x + 244; }
+fn a245(x: int) -> int { return x + 245; }
+fn a246(x: int) -> int { return x + 246; }
+fn a247(x: int) -> int { return x + 247; }
+fn a248(x: int) -> int { return x + 248; }
+fn a249(x: int) -> int { return x + 249; }
+fn a250(x: int) -> int { return x + 250; }
+fn a251(x: int) -> int { return x + 251; }
+fn a252(x: int) -> int { return x + 252; }
+fn a253(x: int) -> int { return x + 253; }
+fn a254(x: int) -> int { return x + 254; }
+fn a255(x: int) -> int { return x + 255; }
+fn a256(x: int) -> int { return x + 256; }
+fn a257(x: int) -> int { return x + 257; }
+fn a258(x: int) -> int { return x + 258; }
+fn a259(x: int) -> int { return x + 259; }
+fn a260(x: int) -> int { return x + 260; }
+fn a261(x: int) -> int { return x + 261; }
+fn a262(x: int) -> int { return x + 262; }
+fn a263(x: int) -> int { return x + 263; }
+fn a264(x: int) -> int { return x + 264; }
+fn a265(x: int) -> int { return x + 265; }
+fn a266(x: int) -> int { return x + 266; }
+fn a267(x: int) -> int { return x + 267; }
+fn a268(x: int) -> int { return x + 268; }
+fn a269(x: int) -> int { return x + 269; }
+fn a270(x: int) -> int { return x + 270; }
+fn a271(x: int) -> int { return x + 271; }
+fn a272(x: int) -> int { return x + 272; }
+fn a273(x: int) -> int { return x + 273; }
+fn a274(x: int) -> int { return x + 274; }
+fn a275(x: int) -> int { return x + 275; }
+fn a276(x: int) -> int { return x + 276; }
+fn a277(x: int) -> int { return x + 277; }
+fn a278(x: int) -> int { return x + 278; }
+fn a279(x: int) -> int { return x + 279; }
+fn a280(x: int) -> int { return x + 280; }
+fn a281(x: int) -> int { return x + 281; }
+fn a282(x: int) -> int { return x + 282; }
+fn a283(x: int) -> int { return x + 283; }
+fn a284(x: int) -> int { return x + 284; }
+fn a285(x: int) -> int { return x + 285; }
+fn a286(x: int) -> int { return x + 286; }
+fn a287(x: int) -> int { return x + 287; }
+fn a288(x: int) -> int { return x + 288; }
+fn a289(x: int) -> int { return x + 289; }
+fn a290(x: int) -> int { return x + 290; }
+fn a291(x: int) -> int { return x + 291; }
+fn a292(x: int) -> int { return x + 292; }
+fn a293(x: int) -> int { return x + 293; }
+fn a294(x: int) -> int { return x + 294; }
+fn a295(x: int) -> int { return x + 295; }
+fn a296(x: int) -> int { return x + 296; }
+fn a297(x: int) -> int { return x + 297; }
+fn a298(x: int) -> int { return x + 298; }
+fn a299(x: int) -> int { return x + 299; }
+fn a300(x: int) -> int { return x + 300; }
+fn a301(x: int) -> int { return x + 301; }
+fn a302(x: int) -> int { return x + 302; }
+fn a303(x: int) -> int { return x + 303; }
+fn a304(x: int) -> int { return x + 304; }
+fn a305(x: int) -> int { return x + 305; }
+fn a306(x: int) -> int { return x + 306; }
+fn a307(x: int) -> int { return x + 307; }
+fn a308(x: int) -> int { return x + 308; }
+fn a309(x: int) -> int { return x + 309; }
+fn a310(x: int) -> int { return x + 310; }
+fn a311(x: int) -> int { return x + 311; }
+fn a312(x: int) -> int { return x + 312; }
+fn a313(x: int) -> int { return x + 313; }
+fn a314(x: int) -> int { return x + 314; }
+fn a315(x: int) -> int { return x + 315; }
+fn a316(x: int) -> int { return x + 316; }
+fn a317(x: int) -> int { return x + 317; }
+fn a318(x: int) -> int { return x + 318; }
+fn a319(x: int) -> int { return x + 319; }
+fn a320(x: int) -> int { return x + 320; }
+fn a321(x: int) -> int { return x + 321; }
+fn a322(x: int) -> int { return x + 322; }
+fn a323(x: int) -> int { return x + 323; }
+fn a324(x: int) -> int { return x + 324; }
+fn a325(x: int) -> int { return x + 325; }
+fn a326(x: int) -> int { return x + 326; }
+fn a327(x: int) -> int { return x + 327; }
+fn a328(x: int) -> int { return x + 328; }
+fn a329(x: int) -> int { return x + 329; }
+fn a330(x: int) -> int { return x + 330; }
+fn a331(x: int) -> int { return x + 331; }
+fn a332(x: int) -> int { return x + 332; }
+fn a333(x: int) -> int { return x + 333; }
+fn a334(x: int) -> int { return x + 334; }
+fn a335(x: int) -> int { return x + 335; }
+fn a336(x: int) -> int { return x + 336; }
+fn a337(x: int) -> int { return x + 337; }
+fn a338(x: int) -> int { return x + 338; }
+fn a339(x: int) -> int { return x + 339; }
+fn a340(x: int) -> int { return x + 340; }
+fn a341(x: int) -> int { return x + 341; }
+fn a342(x: int) -> int { return x + 342; }
+fn a343(x: int) -> int { return x + 343; }
+fn a344(x: int) -> int { return x + 344; }
+fn a345(x: int) -> int { return x + 345; }
+fn a346(x: int) -> int { return x + 346; }
+fn a347(x: int) -> int { return x + 347; }
+fn a348(x: int) -> int { return x + 348; }
+fn a349(x: int) -> int { return x + 349; }
+fn a350(x: int) -> int { return x + 350; }
+fn a351(x: int) -> int { return x + 351; }
+fn a352(x: int) -> int { return x + 352; }
+fn a353(x: int) -> int { return x + 353; }
+fn a354(x: int) -> int { return x + 354; }
+fn a355(x: int) -> int { return x + 355; }
+fn a356(x: int) -> int { return x + 356; }
+fn a357(x: int) -> int { return x + 357; }
+fn a358(x: int) -> int { return x + 358; }
+fn a359(x: int) -> int { return x + 359; }
+fn a360(x: int) -> int { return x + 360; }
+fn a361(x: int) -> int { return x + 361; }
+fn a362(x: int) -> int { return x + 362; }
+fn a363(x: int) -> int { return x + 363; }
+fn a364(x: int) -> int { return x + 364; }
+fn a365(x: int) -> int { return x + 365; }
+fn a366(x: int) -> int { return x + 366; }
+fn a367(x: int) -> int { return x + 367; }
+fn a368(x: int) -> int { return x + 368; }
+fn a369(x: int) -> int { return x + 369; }
+fn a370(x: int) -> int { return x + 370; }
+fn a371(x: int) -> int { return x + 371; }
+fn a372(x: int) -> int { return x + 372; }
+fn a373(x: int) -> int { return x + 373; }
+fn a374(x: int) -> int { return x + 374; }
+fn a375(x: int) -> int { return x + 375; }
+fn a376(x: int) -> int { return x + 376; }
+fn a377(x: int) -> int { return x + 377; }
+fn a378(x: int) -> int { return x + 378; }
+fn a379(x: int) -> int { return x + 379; }
+fn a380(x: int) -> int { return x + 380; }
+fn a381(x: int) -> int { return x + 381; }
+fn a382(x: int) -> int { return x + 382; }
+fn a383(x: int) -> int { return x + 383; }
+fn a384(x: int) -> int { return x + 384; }
+fn a385(x: int) -> int { return x + 385; }
+fn a386(x: int) -> int { return x + 386; }
+fn a387(x: int) -> int { return x + 387; }
+fn a388(x: int) -> int { return x + 388; }
+fn a389(x: int) -> int { return x + 389; }
+fn a390(x: int) -> int { return x + 390; }
+fn a391(x: int) -> int { return x + 391; }
+fn a392(x: int) -> int { return x + 392; }
+fn a393(x: int) -> int { return x + 393; }
+fn a394(x: int) -> int { return x + 394; }
+fn a395(x: int) -> int { return x + 395; }
+fn a396(x: int) -> int { return x + 396; }
+fn a397(x: int) -> int { return x + 397; }
+fn a398(x: int) -> int { return x + 398; }
+fn a399(x: int) -> int { return x + 399; }
+fn a400(x: int) -> int { return x + 400; }
+fn a401(x: int) -> int { return x + 401; }
+fn a402(x: int) -> int { return x + 402; }
+fn a403(x: int) -> int { return x + 403; }
+fn a404(x: int) -> int { return x + 404; }
+fn a405(x: int) -> int { return x + 405; }
+fn a406(x: int) -> int { return x + 406; }
+fn a407(x: int) -> int { return x + 407; }
+fn a408(x: int) -> int { return x + 408; }
+fn a409(x: int) -> int { return x + 409; }
+fn a410(x: int) -> int { return x + 410; }
+fn a411(x: int) -> int { return x + 411; }
+fn a412(x: int) -> int { return x + 412; }
+fn a413(x: int) -> int { return x + 413; }
+fn a414(x: int) -> int { return x + 414; }
+fn a415(x: int) -> int { return x + 415; }
+fn a416(x: int) -> int { return x + 416; }
+fn a417(x: int) -> int { return x + 417; }
+fn a418(x: int) -> int { return x + 418; }
+fn a419(x: int) -> int { return x + 419; }
+fn a420(x: int) -> int { return x + 420; }
+fn a421(x: int) -> int { return x + 421; }
+fn a422(x: int) -> int { return x + 422; }
+fn a423(x: int) -> int { return x + 423; }
+fn a424(x: int) -> int { return x + 424; }
+fn a425(x: int) -> int { return x + 425; }
+fn a426(x: int) -> int { return x + 426; }
+fn a427(x: int) -> int { return x + 427; }
+fn a428(x: int) -> int { return x + 428; }
+fn a429(x: int) -> int { return x + 429; }
+fn a430(x: int) -> int { return x + 430; }
+fn a431(x: int) -> int { return x + 431; }
+fn a432(x: int) -> int { return x + 432; }
+fn a433(x: int) -> int { return x + 433; }
+fn a434(x: int) -> int { return x + 434; }
+fn a435(x: int) -> int { return x + 435; }
+fn a436(x: int) -> int { return x + 436; }
+fn a437(x: int) -> int { return x + 437; }
+fn a438(x: int) -> int { return x + 438; }
+fn a439(x: int) -> int { return x + 439; }
+fn a440(x: int) -> int { return x + 440; }
+fn a441(x: int) -> int { return x + 441; }
+fn a442(x: int) -> int { return x + 442; }
+fn a443(x: int) -> int { return x + 443; }
+fn a444(x: int) -> int { return x + 444; }
+fn a445(x: int) -> int { return x + 445; }
+fn a446(x: int) -> int { return x + 446; }
+fn a447(x: int) -> int { return x + 447; }
+fn a448(x: int) -> int { return x + 448; }
+fn a449(x: int) -> int { return x + 449; }
+fn a450(x: int) -> int { return x + 450; }
+
+fn steps() -> int {
+    var v = 0;
+    set v = a1(v);
+    set v = a2(v);
+    set v = a3(v);
+    set v = a4(v);
+    set v = a5(v);
+    set v = a6(v);
+    set v = a7(v);
+    set v = a8(v);
+    set v = a9(v);
+    set v = a10(v);
+    set v = a11(v);
+    set v = a12(v);
+    set v = a13(v);
+    set v = a14(v);
+    set v = a15(v);
+    set v = a16(v);
+    set v = a17(v);
+    set v = a18(v);
+    set v = a19(v);
+    set v = a20(v);
+    set v = a21(v);
+    set v = a22(v);
+    set v = a23(v);
+    set v = a24(v);
+    set v = a25(v);
+    set v = a26(v);
+    set v = a27(v);
+    set v = a28(v);
+    set v = a29(v);
+    set v = a30(v);
+    set v = a31(v);
+    set v = a32(v);
+    set v = a33(v);
+    set v = a34(v);
+    set v = a35(v);
+    set v = a36(v);
+    set v = a37(v);
+    set v = a38(v);
+    set v = a39(v);
+    set v = a40(v);
+    set v = a41(v);
+    set v = a42(v);
+    set v = a43(v);
+    set v = a44(v);
+    set v = a45(v);
+    set v = a46(v);
+    set v = a47(v);
+    set v = a48(v);
+    set v = a49(v);
+    set v = a50(v);
+    set v = a51(v);
+    set v = a52(v);
+    set v = a53(v);
+    set v = a54(v);
+    set v = a55(v);
+    set v = a56(v);
+    set v = a57(v);
+    set v = a58(v);
+    return v;
+}
+
+test "steps add up" {
+    expect(steps() > 0);
+}

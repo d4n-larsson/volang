@@ -1,0 +1,5 @@
+# Spec 103: in tests/ (spec 100) a file may have 800 code lines and a function 100 statements.
+# tests/long.vo stays under both; tests/huge.vo has 802 code lines (W0702 says 800).
+
+fn main() {
+}

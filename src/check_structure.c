@@ -2,8 +2,9 @@
  * (not std, not packages) after a check with no errors.
  *
  *   W0701 effectful_logic    a function with effects has R statements that use no effect (research R3)
- *   W0702 file_too_long      a file has more than F code lines (R1)
- *   W0703 function_too_long  a function, test or property has more than S statements (R2)
+ *   W0702 file_too_long      a file has more than F code lines (R1); 800 in tests/ (spec 103)
+ *   W0703 function_too_long  a function, test or property has more than S statements (R2); 100 for a test,
+ *                            a property or a function in tests/ (spec 103)
  *   W0704 duplicate_code     D consecutive statements repeat earlier ones (R5)
  *   W0705 test_elsewhere     a test calls only functions of one other file (R6)
  *   W0706 unused_allow       an `@allow` that silences nothing (R9)
@@ -15,6 +16,8 @@
 #define R_EFFECT_FREE 15 /* research R3: effect-free statements in a function with effects */
 #define F_CODE_LINES 400 /* research R1 */
 #define S_STATEMENTS 50  /* research R2 */
+#define F_TEST_LINES 800 /* spec 103: a file in tests/ (spec 100): end-to-end tests are long and linear */
+#define S_TEST_STATEMENTS 100 /* spec 103: a test or property, and any function of a file in tests/ */
 #define D_DUPLICATE 6    /* research R5: sibling statements */
 
 long diag_accepted; /* warnings an `@allow` accepted (the check summary) */
@@ -289,23 +292,25 @@ static void rule_file_size(int file)
             state = f->text[i] == '#' ? 2 : 1;
         }
     }
-    if (n <= F_CODE_LINES) return;
+    long limit = file_in_tests(file) ? F_TEST_LINES : F_CODE_LINES;
+    if (n <= limit) return;
     st_report("W0702", first_decl(file), file, 0, 0,
-              msg("This file has $1 code lines, more than 400: split it into modules, one concept each, and import "
+              msg("This file has $1 code lines, more than $2: split it into modules, one concept each, and import "
                   "what `main.vo` needs. A file that must stay whole (a route table): `@allow(\"W0702\", \"reason\")` on "
                   "its first function.",
-                  int_to_str(n), 0, 0));
+                  int_to_str(n), int_to_str(limit), 0));
 }
 
 /* W0703 (User Story 2): a function, test or property with more than S statements. */
 static void rule_function_size(Node *it, Count *c)
 {
-    if (c->stmts <= S_STATEMENTS) return;
+    long limit = it->kind != N_FN || file_in_tests((int)it->file) ? S_TEST_STATEMENTS : S_STATEMENTS;
+    if (c->stmts <= limit) return;
     Str *name = it->kind == N_FN ? it->a.n->a.s : fx_item_name(it);
     long start = it->kind == N_FN ? it->a.n->start : it->start, end = it->kind == N_FN ? it->a.n->end : it->start + 4;
     st_report("W0703", it, (int)it->file, start, end,
-              msg("`$1` has $2 statements, more than 50: split it into functions that each do one thing.", name,
-                  int_to_str(c->stmts), 0));
+              msg("`$1` has $2 statements, more than $3: split it into functions that each do one thing.", name,
+                  int_to_str(c->stmts), int_to_str(limit)));
 }
 
 /* ---- W0704 (User Story 3): duplicated statements (data-model.md "Duplicate run") ---- */

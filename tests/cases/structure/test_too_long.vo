@@ -1,245 +1,105 @@
-# Tests are held to the function size too: W0703 at the test.
+# Tests are held to a size too, 100 statements rather than a function's 50 (spec 103): W0703 at the test.
 
-fn s1(x: int) -> int {
-    return x + 1;
-}
-
-fn s2(x: int) -> int {
-    return x + 2;
-}
-
-fn s3(x: int) -> int {
-    return x + 3;
-}
-
-fn s4(x: int) -> int {
-    return x + 4;
-}
-
-fn s5(x: int) -> int {
-    return x + 5;
-}
-
-fn s6(x: int) -> int {
-    return x + 6;
-}
-
-fn s7(x: int) -> int {
-    return x + 7;
-}
-
-fn s8(x: int) -> int {
-    return x + 8;
-}
-
-fn s9(x: int) -> int {
-    return x + 9;
-}
-
-fn s10(x: int) -> int {
-    return x + 10;
-}
-
-fn s11(x: int) -> int {
-    return x + 11;
-}
-
-fn s12(x: int) -> int {
-    return x + 12;
-}
-
-fn s13(x: int) -> int {
-    return x + 13;
-}
-
-fn s14(x: int) -> int {
-    return x + 14;
-}
-
-fn s15(x: int) -> int {
-    return x + 15;
-}
-
-fn s16(x: int) -> int {
-    return x + 16;
-}
-
-fn s17(x: int) -> int {
-    return x + 17;
-}
-
-fn s18(x: int) -> int {
-    return x + 18;
-}
-
-fn s19(x: int) -> int {
-    return x + 19;
-}
-
-fn s20(x: int) -> int {
-    return x + 20;
-}
-
-fn s21(x: int) -> int {
-    return x + 21;
-}
-
-fn s22(x: int) -> int {
-    return x + 22;
-}
-
-fn s23(x: int) -> int {
-    return x + 23;
-}
-
-fn s24(x: int) -> int {
-    return x + 24;
-}
-
-fn s25(x: int) -> int {
-    return x + 25;
-}
-
-fn s26(x: int) -> int {
-    return x + 26;
-}
-
-fn s27(x: int) -> int {
-    return x + 27;
-}
-
-fn s28(x: int) -> int {
-    return x + 28;
-}
-
-fn s29(x: int) -> int {
-    return x + 29;
-}
-
-fn s30(x: int) -> int {
-    return x + 30;
-}
-
-fn s31(x: int) -> int {
-    return x + 31;
-}
-
-fn s32(x: int) -> int {
-    return x + 32;
-}
-
-fn s33(x: int) -> int {
-    return x + 33;
-}
-
-fn s34(x: int) -> int {
-    return x + 34;
-}
-
-fn s35(x: int) -> int {
-    return x + 35;
-}
-
-fn s36(x: int) -> int {
-    return x + 36;
-}
-
-fn s37(x: int) -> int {
-    return x + 37;
-}
-
-fn s38(x: int) -> int {
-    return x + 38;
-}
-
-fn s39(x: int) -> int {
-    return x + 39;
-}
-
-fn s40(x: int) -> int {
-    return x + 40;
-}
-
-fn s41(x: int) -> int {
-    return x + 41;
-}
-
-fn s42(x: int) -> int {
-    return x + 42;
-}
-
-fn s43(x: int) -> int {
-    return x + 43;
-}
-
-fn s44(x: int) -> int {
-    return x + 44;
-}
-
-fn s45(x: int) -> int {
-    return x + 45;
-}
-
-fn s46(x: int) -> int {
-    return x + 46;
-}
-
-fn s47(x: int) -> int {
-    return x + 47;
-}
-
-fn s48(x: int) -> int {
-    return x + 48;
-}
-
-fn s49(x: int) -> int {
-    return x + 49;
-}
-
-fn s50(x: int) -> int {
-    return x + 50;
-}
-
-fn s51(x: int) -> int {
-    return x + 51;
-}
-
-fn s52(x: int) -> int {
-    return x + 52;
-}
-
-fn s53(x: int) -> int {
-    return x + 53;
-}
-
-fn s54(x: int) -> int {
-    return x + 54;
-}
-
-fn s55(x: int) -> int {
-    return x + 55;
-}
-
-fn s56(x: int) -> int {
-    return x + 56;
-}
-
-fn s57(x: int) -> int {
-    return x + 57;
-}
-
-fn s58(x: int) -> int {
-    return x + 58;
-}
-
-fn s59(x: int) -> int {
-    return x + 59;
-}
-
-fn s60(x: int) -> int {
-    return x + 60;
-}
-
+fn s1(x: int) -> int { return x + 1; }
+fn s2(x: int) -> int { return x + 2; }
+fn s3(x: int) -> int { return x + 3; }
+fn s4(x: int) -> int { return x + 4; }
+fn s5(x: int) -> int { return x + 5; }
+fn s6(x: int) -> int { return x + 6; }
+fn s7(x: int) -> int { return x + 7; }
+fn s8(x: int) -> int { return x + 8; }
+fn s9(x: int) -> int { return x + 9; }
+fn s10(x: int) -> int { return x + 10; }
+fn s11(x: int) -> int { return x + 11; }
+fn s12(x: int) -> int { return x + 12; }
+fn s13(x: int) -> int { return x + 13; }
+fn s14(x: int) -> int { return x + 14; }
+fn s15(x: int) -> int { return x + 15; }
+fn s16(x: int) -> int { return x + 16; }
+fn s17(x: int) -> int { return x + 17; }
+fn s18(x: int) -> int { return x + 18; }
+fn s19(x: int) -> int { return x + 19; }
+fn s20(x: int) -> int { return x + 20; }
+fn s21(x: int) -> int { return x + 21; }
+fn s22(x: int) -> int { return x + 22; }
+fn s23(x: int) -> int { return x + 23; }
+fn s24(x: int) -> int { return x + 24; }
+fn s25(x: int) -> int { return x + 25; }
+fn s26(x: int) -> int { return x + 26; }
+fn s27(x: int) -> int { return x + 27; }
+fn s28(x: int) -> int { return x + 28; }
+fn s29(x: int) -> int { return x + 29; }
+fn s30(x: int) -> int { return x + 30; }
+fn s31(x: int) -> int { return x + 31; }
+fn s32(x: int) -> int { return x + 32; }
+fn s33(x: int) -> int { return x + 33; }
+fn s34(x: int) -> int { return x + 34; }
+fn s35(x: int) -> int { return x + 35; }
+fn s36(x: int) -> int { return x + 36; }
+fn s37(x: int) -> int { return x + 37; }
+fn s38(x: int) -> int { return x + 38; }
+fn s39(x: int) -> int { return x + 39; }
+fn s40(x: int) -> int { return x + 40; }
+fn s41(x: int) -> int { return x + 41; }
+fn s42(x: int) -> int { return x + 42; }
+fn s43(x: int) -> int { return x + 43; }
+fn s44(x: int) -> int { return x + 44; }
+fn s45(x: int) -> int { return x + 45; }
+fn s46(x: int) -> int { return x + 46; }
+fn s47(x: int) -> int { return x + 47; }
+fn s48(x: int) -> int { return x + 48; }
+fn s49(x: int) -> int { return x + 49; }
+fn s50(x: int) -> int { return x + 50; }
+fn s51(x: int) -> int { return x + 51; }
+fn s52(x: int) -> int { return x + 52; }
+fn s53(x: int) -> int { return x + 53; }
+fn s54(x: int) -> int { return x + 54; }
+fn s55(x: int) -> int { return x + 55; }
+fn s56(x: int) -> int { return x + 56; }
+fn s57(x: int) -> int { return x + 57; }
+fn s58(x: int) -> int { return x + 58; }
+fn s59(x: int) -> int { return x + 59; }
+fn s60(x: int) -> int { return x + 60; }
+fn s61(x: int) -> int { return x + 61; }
+fn s62(x: int) -> int { return x + 62; }
+fn s63(x: int) -> int { return x + 63; }
+fn s64(x: int) -> int { return x + 64; }
+fn s65(x: int) -> int { return x + 65; }
+fn s66(x: int) -> int { return x + 66; }
+fn s67(x: int) -> int { return x + 67; }
+fn s68(x: int) -> int { return x + 68; }
+fn s69(x: int) -> int { return x + 69; }
+fn s70(x: int) -> int { return x + 70; }
+fn s71(x: int) -> int { return x + 71; }
+fn s72(x: int) -> int { return x + 72; }
+fn s73(x: int) -> int { return x + 73; }
+fn s74(x: int) -> int { return x + 74; }
+fn s75(x: int) -> int { return x + 75; }
+fn s76(x: int) -> int { return x + 76; }
+fn s77(x: int) -> int { return x + 77; }
+fn s78(x: int) -> int { return x + 78; }
+fn s79(x: int) -> int { return x + 79; }
+fn s80(x: int) -> int { return x + 80; }
+fn s81(x: int) -> int { return x + 81; }
+fn s82(x: int) -> int { return x + 82; }
+fn s83(x: int) -> int { return x + 83; }
+fn s84(x: int) -> int { return x + 84; }
+fn s85(x: int) -> int { return x + 85; }
+fn s86(x: int) -> int { return x + 86; }
+fn s87(x: int) -> int { return x + 87; }
+fn s88(x: int) -> int { return x + 88; }
+fn s89(x: int) -> int { return x + 89; }
+fn s90(x: int) -> int { return x + 90; }
+fn s91(x: int) -> int { return x + 91; }
+fn s92(x: int) -> int { return x + 92; }
+fn s93(x: int) -> int { return x + 93; }
+fn s94(x: int) -> int { return x + 94; }
+fn s95(x: int) -> int { return x + 95; }
+fn s96(x: int) -> int { return x + 96; }
+fn s97(x: int) -> int { return x + 97; }
+fn s98(x: int) -> int { return x + 98; }
+fn s99(x: int) -> int { return x + 99; }
+fn s100(x: int) -> int { return x + 100; }
 test "a long test" {
     var v = 0;
     set v = s1(v);
@@ -291,5 +151,55 @@ test "a long test" {
     set v = s47(v);
     set v = s48(v);
     set v = s49(v);
+    set v = s50(v);
+    set v = s51(v);
+    set v = s52(v);
+    set v = s53(v);
+    set v = s54(v);
+    set v = s55(v);
+    set v = s56(v);
+    set v = s57(v);
+    set v = s58(v);
+    set v = s59(v);
+    set v = s60(v);
+    set v = s61(v);
+    set v = s62(v);
+    set v = s63(v);
+    set v = s64(v);
+    set v = s65(v);
+    set v = s66(v);
+    set v = s67(v);
+    set v = s68(v);
+    set v = s69(v);
+    set v = s70(v);
+    set v = s71(v);
+    set v = s72(v);
+    set v = s73(v);
+    set v = s74(v);
+    set v = s75(v);
+    set v = s76(v);
+    set v = s77(v);
+    set v = s78(v);
+    set v = s79(v);
+    set v = s80(v);
+    set v = s81(v);
+    set v = s82(v);
+    set v = s83(v);
+    set v = s84(v);
+    set v = s85(v);
+    set v = s86(v);
+    set v = s87(v);
+    set v = s88(v);
+    set v = s89(v);
+    set v = s90(v);
+    set v = s91(v);
+    set v = s92(v);
+    set v = s93(v);
+    set v = s94(v);
+    set v = s95(v);
+    set v = s96(v);
+    set v = s97(v);
+    set v = s98(v);
+    set v = s99(v);
     expect(v > 0);
 }

@@ -5136,7 +5136,7 @@ A file has more than 400 code lines: split it into modules, one concept each.
 
 Fixable: no
 
-A module (a file) holds one concept: the money arithmetic, the parser, the report. Code lines are lines that are neither blank nor only a comment. A file past 400 of them does several jobs; split it and import what each part needs (`import money;`, then `money.cents`). When a file must stay whole (one module per import path), `@allow("W0702", "reason")` on its first function, test or property accepts it.
+A module (a file) holds one concept: the money arithmetic, the parser, the report. Code lines are lines that are neither blank nor only a comment. A file past 400 of them does several jobs; split it and import what each part needs (`import money;`, then `money.cents`). When a file must stay whole (one module per import path), `@allow("W0702", "reason")` on its first function, test or property accepts it. A file in the program's `tests/` folder may have 800 code lines: end-to-end tests are long and linear.
 
 ### Example
 
@@ -5177,7 +5177,7 @@ A function, test or property has more than 50 statements: split it into function
 
 Fixable: no
 
-Statements are counted at every depth, those of anonymous functions included. A long function usually does several things in a row: give each its own function with a name that says what it does. `@allow("W0703", "reason")` accepts a function that reads best whole (a scanner, a table of cases).
+Statements are counted at every depth, those of anonymous functions included. A long function usually does several things in a row: give each its own function with a name that says what it does. `@allow("W0703", "reason")` accepts a function that reads best whole (a scanner, a table of cases). A test or property, and any function of a file in the program's `tests/` folder, may have 100 statements: an end-to-end test is long and linear (sign up, act, check, act, check).
 
 ### Example
 

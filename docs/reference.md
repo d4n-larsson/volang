@@ -1114,7 +1114,7 @@ PASS sorting twice changes nothing (100 cases, 0ms)
 
 ### Coverage and mutation testing
 
-`vo test --coverage` lists what the selected tests never ran in the program's own files: functions, branches (also an `if` whose condition was never false), `match` cases, loop bodies, then totals. `vo test --mutate` runs the tests (they must pass, T0012), then changes the functions they reach one step at a time (`<` to `<=`, `true` to `false`, ...) and reruns the tests that reach it. A change no test notices (`SURVIVED`) is probably a missing check; a failing, erroring or much slower test notices. `--max-mutants N` (default 500) caps the changes, `--diff` limits them to changed functions; neither changes the exit status. `--mutate` goes with `--replay DIR`, not `--record` (T0001): record first. W0602 is a test with no check, W0603 a check that cannot depend on the program.
+`vo test --coverage` lists what the selected tests never ran in the program's own files: functions, branches (also an `if` whose condition was never false), `match` cases, loop bodies, then totals. `vo test --mutate` runs the tests (they must pass, T0012), then changes the functions they reach one step at a time (`<` to `<=`, `true` to `false`, ...) and reruns the tests that reach it. A change no test notices (`SURVIVED`) is probably a missing check. `--max-mutants N` (default 500) caps the changes, `--diff` limits them to changed functions; neither changes the exit status. `--mutate` goes with `--replay DIR`, not `--record` (T0001): record first. W0602 is a test with no check, W0603 a check that cannot depend on the program.
 
 ## Programs in several files
 
@@ -1147,7 +1147,7 @@ fn main() uses console {
 
 ### Structure
 
-A program is a thin shell over a pure core: `main` and the other functions with effects gather input, call functions without `uses` and act on the result, so decisions are tested with no grant. Write one concept per file, tests next to their code, and one function instead of copies (with an effect parameter when copies differ only in effects). `vo check` warns about a function with effects and 15 or more statements using none (W0701), a file over 400 code lines (W0702), a function over 50 statements (W0703), repeated statements (W0704) and a test far from its code (W0705). `@allow("W0703", "reason")` above a `fn`, `test` or `prop` accepts one of these (or W0506) there; an unused one is W0706.
+A program is a thin shell over a pure core: `main` and the other functions with effects gather input, call functions without `uses` and act on the result, so decisions are tested with no grant. Write one concept per file, tests next to their code, and one function instead of copies (with an effect parameter when copies differ only in effects). `vo check` warns about a function with effects and 15 or more statements using none (W0701), a file over 400 code lines (W0702), a function over 50 statements (W0703; tests 800 and 100), repeated statements (W0704) and a test far from its code (W0705). `@allow("W0703", "reason")` above a `fn`, `test` or `prop` accepts one of these (or W0506) there; an unused one is W0706.
 
 ## Standard library and packages
 

@@ -13,6 +13,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - std.text `find_from(s, sub, from)`, std.lists `concat(xs, ys)`, std.json `covers(whole, part)` (the
   fields and elements of `part` are in `whole`: for checking a few fields of a reply). `==` on `Json`
   values already compares objects without regard to key order; std.json now says so (spec 102).
+- A test or property, and any function in the program's `tests/` folder, may have 100 statements before
+  W0703, and a file in `tests/` 800 code lines before W0702; the messages name the limit (spec 103).
 
 ## 0.22.0
 

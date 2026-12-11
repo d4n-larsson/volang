@@ -80,10 +80,11 @@ def seeds():
         {"main.vo": helpers(60) + "fn long() -> int {\n" + long_body(51) + "}\n\n" + main1.replace("s1(0)", "long()")},
         {"main.vo": helpers(60) + "fn long() -> int uses console {\n    print(\"x\");\n" + long_body(51) + "}\n\n"
          "fn main() uses console {\n    print(str(long()));\n}\n"},
-        {"main.vo": helpers(60) + "test \"long\" {\n    var v = 0;\n" + "".join(f"    set v = s{i}(v);\n" for i in range(1, 51))
+        # spec 103: a test or property may have 100 statements
+        {"main.vo": helpers(100) + "test \"long\" {\n    var v = 0;\n" + "".join(f"    set v = s{i}(v);\n" for i in range(1, 101))
          + "    expect(v > 0);\n}\n"},
-        {"main.vo": helpers(60) + "prop \"long\" (x: int) {\n    assume(x > 0 and x < 1000);\n    var v = x;\n"
-         + "".join(f"    set v = s{i}(v);\n" for i in range(1, 50)) + "    expect(v > x);\n}\n"},
+        {"main.vo": helpers(100) + "prop \"long\" (x: int) {\n    assume(x > 0 and x < 1000);\n    var v = x;\n"
+         + "".join(f"    set v = s{i}(v);\n" for i in range(1, 100)) + "    expect(v > x);\n}\n"},
         {"main.vo": helpers(60) + "fn long() -> int {\n    let f: fn(int) -> int = fn(x) {\n"
          + "".join(f"        let a{i} = s{i}(x);\n" for i in range(1, 50)) + "        return a49;\n    };\n    return f(1);\n}\n\n"
          + main1.replace("s1(0)", "long()")},
