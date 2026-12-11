@@ -1,0 +1,6 @@
+write outside.txt out
+mkdir work
+symlink ../outside.txt work/link
+vo run --seed 1 --record r.jsonl main.vo
+keep r.jsonl
+vo replay r.jsonl

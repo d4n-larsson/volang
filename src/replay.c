@@ -436,9 +436,7 @@ void *io_read_file(Str *path)
     if (rcd_mode == 2) {
         Event *e = rp_take(EVK_READ_FILE, path);
         rt_check_path(EF_FREAD, path); /* spec 013 (M1, L2): every file event, lexically, whatever its result */
-        if (e->result == EVR_DENIED) {         /* the same R0010 as the recorded run */
-            rp_mismatch_now(EVK_READ_FILE, path); /* (allowed now: the program or its grant changed) */
-        }
+        if (e->result == EVR_DENIED) rp_denied(EVK_READ_FILE, path); /* the same R0010 as the recorded run */
         r = rp_result(e);
     } else {
         if (rcd_mode == 1) { /* recording: `denied` if the check stops the run */
@@ -463,9 +461,7 @@ void *io_write_file(Str *path, Str *text)
     if (rcd_mode == 2) {
         Event *e = rp_take(EVK_WRITE_FILE, path);
         rt_check_path(EF_FWRITE, path); /* spec 013 (M1, L2): every file event, lexically, whatever its result */
-        if (e->result == EVR_DENIED) {
-            rp_mismatch_now(EVK_WRITE_FILE, path);
-        }
+        if (e->result == EVR_DENIED) rp_denied(EVK_WRITE_FILE, path);
         r = rp_result(e);
     } else {
         if (rcd_mode == 1) {
@@ -1001,8 +997,21 @@ void io_record(long kind, Str *name, Str *to, List *argv, Variant *r)
     rcd_args = 0;
 }
 
-/* While replaying: the next event, which must be this operation (R0014 otherwise; a recorded `denied`
- * that is allowed now too); its recorded result. The grant was checked before. */
+/* While replaying: a recorded `denied` that the lexical check let through repeats the recorded R0010.
+ * The recorded run's check looked at the disk (a link out of the scope); replay never does (spec 013,
+ * L2), so the recording is what knows. ponytail: a rename names `from` with file.delete, though its
+ * `to` may have been the path refused (the event records one path). */
+void rp_denied(long kind, Str *name)
+{
+    long bit = kind == EVK_RUN || kind == EVK_DETACH                                     ? EF_PROCESS
+               : kind == EVK_DELETE || kind == EVK_RENAME                                ? EF_FDELETE
+               : kind == EVK_READ_FILE || kind == EVK_INFO || kind == EVK_LIST_DIR || kind == EVK_FILE_BLOCK ? EF_FREAD
+                                                                                         : EF_FWRITE;
+    rt_denied(bit, name);
+}
+
+/* While replaying: the next event, which must be this operation (R0014 otherwise); its recorded
+ * result, or a recorded `denied` again (rp_denied). The grant was checked before. */
 Variant *io_replay(long kind, Str *name, Str *to, List *argv)
 {
     GC_ROOT(&name);
@@ -1018,7 +1027,7 @@ Variant *io_replay(long kind, Str *name, Str *to, List *argv)
         (e->result != EVR_DENIED && extra && (!e->request || !str_eq(e->request, extra))) ||
         (kind == EVK_RUN && (!e->dir != !to || (to && !str_eq(e->dir, to))))) /* spec 057: the directory */
         rp_mismatch(kind, asked, e);
-    if (e->result == EVR_DENIED) rp_mismatch(kind, asked, e); /* allowed now: the program or its grant changed */
+    if (e->result == EVR_DENIED) rp_denied(kind, name);
     GC_UNROOT(4);
     return rp_result(e);
 }

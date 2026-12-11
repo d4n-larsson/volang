@@ -500,7 +500,8 @@ static Str *fs_block(Str *path, long offset, long size, int grow, Variant **err)
     if (rcd_mode == 2) {
         rt_check_path(EF_FREAD, path);
         Event *e = rp_take(EVK_FILE_BLOCK, path);
-        if (e->result == EVR_DENIED || e->port != offset) rp_mismatch_now(EVK_FILE_BLOCK, path);
+        if (e->port != offset) rp_mismatch_now(EVK_FILE_BLOCK, path);
+        if (e->result == EVR_DENIED) rp_denied(EVK_FILE_BLOCK, path);
         if (e->result == EVR_OK)
             s = e->value.s;
         else

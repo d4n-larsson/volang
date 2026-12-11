@@ -1,0 +1,9 @@
+# A recorded R0010 that a link caused (the path itself is inside the scope) repeats in replay, which
+# checks paths without looking at the disk.
+import std.fs;
+
+fn main() -> result[void] uses console, file.read("work/") {
+    let link = "work/" + "link";
+    print(str(try fs.executable(link)));
+    return ok();
+}

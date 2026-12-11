@@ -13,5 +13,5 @@
 | Criterion | Result |
 |---|---|
 | Tests | `fs_steps/executable`. By hand: times agree with `stat -c %.3Y`; 644 → 755, 600 → 700; a computed path through a link out of the scope is R0010; a run recorded with `set_executable` replays without changing the modes. |
-| Not changed | A run denied because of a link does not replay (R0014 naming the same path twice): replay checks paths lexically. Older than this spec; `fs.info` does the same. |
+| Fixed after | A run denied because of a link did not replay (R0014 naming the same path twice), since replay checks paths lexically; older than this spec. A recorded `denied` that the lexical check lets through now repeats the R0010 (`rp_denied`, `src/replay.c`), without the file system, so a forged recording still learns nothing about it (L2): `security/m1_forged_ok`'s probe is R0010 instead of R0014. Test: `fs_steps/replay_link_denied`. |
 | Docs | The files guide (the two readers, a row for `set_executable`); the reference's std.fs row (15,200 of 15,200 tokens: `ceil` left out of the std.math row). |

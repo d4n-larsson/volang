@@ -16,7 +16,7 @@ trace:
 $ vo replay probe.jsonl
 --- stderr
 note: the program differs from the recorded one (recorded main.vo)
-main.vo:3:11: runtime error[R0014]: The program reads the file `data/link`, but the recording has a read of `data/link` next: replay the program that was recorded, or record this one.
+main.vo:3:11: runtime error[R0010]: file.read("data/link") is not allowed: `main` declares console, file.read("data/").
    3 |     match read_file(a[0]) {
      |           ^^^^^^^^^^^^^^^
 trace:

@@ -2561,6 +2561,7 @@ extern int path_under(Str *path, Str *dir);
 extern Str *rt_resolve(Str *path);
 extern Str *rt_start_cwd(void);
 extern void rt_denied(long bit, Str *target);
+extern void rp_denied(long kind, Str *name);
 
 /* src/rt_func.c */
 extern List *hof_map(List *list, void *fn, Node *call);
