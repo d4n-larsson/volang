@@ -29,7 +29,10 @@ reaches every module and package of the program. Its tests run after the program
 
 Helpers the test files share go in a module of the folder without tests, which the test files import as
 `import tests.server;` (one in a folder under it, `import tests.support.mail;`). It is test code too: its
-own imports resolve as the entry file's do, and it is held to the test limits of W0702 and W0703. The
+own imports resolve as the entry file's do, and it is held to the test limits of W0702 and W0703. A
+function in `tests/` may check its own steps with `expect` and `expect_eq`: a failure there names the check
+and then the test's call (`called from the test at tests/a.vo:11:13`; `called_at` in JSON), and a test that
+calls one counts as checking something (no W0602). The
 program's own files cannot import it ([E0217](../errors/E0217.md)): what both need belongs in a module of
 the program.
 

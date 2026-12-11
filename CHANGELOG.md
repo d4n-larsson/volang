@@ -21,6 +21,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - A test file imports a module of `tests/` as `import tests.x;` (`tests.support.x` in a folder under it):
   a place for helpers the tests share. Its imports resolve as the entry file's do, and it is held to the
   test limits; the program's own code cannot import it (new E0217) (spec 106).
+- A function of the program's `tests/` folder may use `expect` and `expect_eq`, so a test helper checks
+  its own steps; a failure there names the check and the test's call (`called from the test at ...`,
+  `called_at` in JSON), and a test calling such a function is not W0602 (spec 107).
 - `time.advance(ms)` moves a fixed clock (every `vo test`, `--clock-ms`) as `sleep` does, workers' and
   servers' clocks with it, and says so where a test needs a later time; with the real clock it is R0007
   (spec 105).

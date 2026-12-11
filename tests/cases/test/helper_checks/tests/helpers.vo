@@ -1,0 +1,12 @@
+import money;
+
+# Sums the cents of 1 to n, checking each step.
+export fn summed(n: int) -> int {
+    var total = 0;
+    for i in 1..n + 1 {
+        let c = money.cents(i);
+        expect_eq(c, i * 100);
+        set total = total + c;
+    }
+    return total;
+}

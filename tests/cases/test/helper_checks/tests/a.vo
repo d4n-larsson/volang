@@ -1,0 +1,20 @@
+# Spec 107: a function of tests/ checks its own steps with expect_eq; a failure names the check and the
+# test's call. A test that only calls it checks something (no W0602); a check in a lambda inside the test
+# is the test's own (no call line).
+import tests.helpers;
+
+test "two steps" {
+    let _ = helpers.summed(2);
+}
+
+test "three steps" {
+    let t = helpers.summed(3);
+    expect(t > 0);
+}
+
+test "a lambda in the test" {
+    let f: fn(int) = fn(x) {
+        expect_eq(x, 2);
+    };
+    f(1);
+}

@@ -3101,11 +3101,11 @@ fn main() uses console {
 
 ## E0410 expect_outside_test
 
-`expect` and `expect_eq` can only be used inside a `test` block.
+`expect` and `expect_eq` can only be used inside a `test` block or a function of `tests/`.
 
 Fixable: no
 
-`expect` and `expect_eq` report test failures, so they are only allowed inside a `test "name" { ... }` or `prop "name" (...) { ... }` block. Move the check into a test, which `vo test` runs. In normal code, check the condition with `if` and report an error.
+`expect` and `expect_eq` report test failures, so they are only allowed inside a `test "name" { ... }` or `prop "name" (...) { ... }` block, and in the functions of the program's `tests/` folder, which only tests reach: a helper there checks its own steps, and a failure names both the check and the test's call. Move the check into a test, which `vo test` runs. In normal code, check the condition with `if` and report an error.
 
 ### Example
 

@@ -241,7 +241,7 @@ what it does.
 | # | Finding | Size | Status |
 |---|---|---|---|
 | 1 | A default for a `result` | Small | done (spec 101: `value_or`; `try_or` not needed, see the spec) |
-| 2 | `expect` in test helpers | Medium | open |
+| 2 | `expect` in test helpers | Medium | done (spec 107: in the functions of `tests/`, no marker) |
 | 3 | Importable helper modules in `tests/` | Medium | done (spec 106: `import tests.x;`, E0217 from the program's code) |
 | 4 | Structure limits for tests; W0702 independent of formatting | Small | done (spec 103: 100 statements, 800 lines; counting statements deferred) |
 | 5 | Each diagnostic once; `std.log` captured per test | Small | done (spec 104: one note per callee; a repeated E0504 not reproduced) |

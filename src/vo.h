@@ -2647,6 +2647,7 @@ extern Str *rt_chr(long cp, Node *node);
 
 /* src/rt_test.c */
 extern long tf_node;
+extern long tf_call; /* spec 107 */
 extern long tf_msg;
 extern long tf_expected;
 extern long tf_actual;

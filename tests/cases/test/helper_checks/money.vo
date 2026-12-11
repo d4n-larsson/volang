@@ -1,0 +1,6 @@
+export fn cents(n: int) -> int {
+    if n == 3 {
+        return 301;
+    }
+    return n * 100;
+}

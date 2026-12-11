@@ -1,0 +1,11 @@
+PASS two steps (0ms)
+FAIL three steps (0ms)
+  tests/helpers.vo:8:9: `expect_eq` failed: the values differ.
+    expected: 300
+    actual:   301
+    called from the test at tests/a.vo:11:13
+FAIL a lambda in the test (0ms)
+  tests/a.vo:17:9: `expect_eq` failed: the values differ.
+    expected: 2
+    actual:   1
+1 passed, 2 failed

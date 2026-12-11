@@ -1438,7 +1438,7 @@ void check_fn(Node *fn)
     fx_begin(fn);
     ck_fn = fn;
     ck_ret = fn->type;
-    ck_in_test = 0;
+    ck_in_test = file_in_tests((int)fn->file) ? 3 : 0; /* spec 107: a function of tests/ may check (expect) */
     ck_loops = 0;
     ck_locals = 0;
     Sym *saved = ck_scope;

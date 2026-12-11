@@ -350,7 +350,7 @@ Type *check_builtin(Node *call, long id, Type *expected)
     if (id == B_MAP_ERR) return check_map_err(call, map_err_hint(call, expected)); /* spec 032; spec 078 */
     if ((id >= B_SORT_BY && id <= B_ALL) || id == B_CMAP) return check_hof(call, id, expected); /* sort_by, map, filter, fold, any, all, concurrent_map */
     if (id >= B_EXPECT && id <= B_EXPECT_EQ && !ck_in_test)          /* expect / expect_eq only in tests */
-        ck_err1("E0410", call, "`$1` can only be used inside a `test` block.", call->a.n->a.s);
+        ck_err1("E0410", call, "`$1` can only be used inside a `test` block or a function of `tests/`.", call->a.n->a.s);
     if (id >= B_EXPECT && id <= B_EXPECT_EQ && ck_in_test) { /* spec 018: W0602 counts checks; W0603 */
         ck_test_checks++;
         Vec *args = call->b.v;
@@ -665,9 +665,10 @@ static Type *check_call_inner(Node *call, Type *expected)
             call->c.n = s->decl;
             libchange_arg_call(call); /* spec 057: an argument added since (E0214, inserted) */
             fx_call(call, s->decl);
-            if (ck_in_test) { /* spec 018: a function with `ensures` checks its results (W0602) */
+            if (ck_in_test) { /* spec 018: a function with `ensures` checks its results (W0602); spec 107: so may
+                                * a function of tests/ */
                 Fx *cfx = item_fx(s->decl);
-                if (cfx && cfx->ensures) ck_test_checks++;
+                if ((cfx && cfx->ensures) || file_in_tests((int)s->decl->file)) ck_test_checks++;
             }
             if (ty_tparams_of(call->c.n)) { /* inference */
                 Type *gt = check_generic_call(call, call->c.n, expected);

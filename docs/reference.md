@@ -1006,7 +1006,7 @@ ERROR mean of three (0ms)
 
 ## Tests
 
-A `test "name" uses ... { ... }` item (the clause is optional, see Effects) holds statements that check behavior with `expect(cond)` and `expect_eq(actual, expected)` (only inside tests). A test fails at its first failing check. Test names are unique in a file. Tests cannot use `try` (they return no result): `match` instead, or compare whole results with `expect_eq(parse_int("3"), ok(3))`.
+A `test "name" uses ... { ... }` item (`uses` is optional, see Effects) holds statements that check behavior with `expect(cond)` and `expect_eq(actual, expected)` (only in tests and functions of `tests/`). A test fails at its first failing check. Test names are unique in a file. Tests cannot use `try`: `match` instead, or compare whole results with `expect_eq(parse_int("3"), ok(3))`.
 
 `vo test file.vo` runs every test and property of the program: the file, the files it imports, and those of `tests/` beside it, which import as it does and each other as `tests.x` (not the program's own code: E0217); a file with tests needs no `main`; `vo run` ignores tests. `--filter TEXT` runs only tests whose name contains `TEXT`. A test hitting a runtime error is `error`; the others still run. Exit status 1 if any test did not pass.
 

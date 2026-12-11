@@ -515,6 +515,13 @@ void report_test(Node *test, int status, long ms)
                     }
                     sb_byte(sb, '}');
                 }
+                if (tf_call) { /* spec 107: a check in a function the test called */
+                    sb_cstr(sb, ",\"called_at\":{\"file\":");
+                    json_str_into(sb, file_get((int)((Node *)tf_call)->file)->path);
+                    sb_cstr(sb, ",\"start\":");
+                    json_pos(sb, (int)((Node *)tf_call)->file, ((Node *)tf_call)->start);
+                    sb_byte(sb, '}');
+                }
             } else {
                 json_str_into(sb, (Str *)rt_err_msg);
                 sb_cstr(sb, ",\"code\":\"");
@@ -604,6 +611,11 @@ void report_test(Node *test, int status, long ms)
                     }
                     sb_byte(sb, '\n');
                 }
+                if (tf_call) { /* spec 107: a check in a function the test called */
+                    sb_cstr(sb, "    called from the test at ");
+                    human_loc(sb, (int)((Node *)tf_call)->file, ((Node *)tf_call)->start);
+                    sb_byte(sb, '\n');
+                }
             } else {
                 sb_cstr(sb, ": runtime error[");
                 sb_cstr(sb, (char *)rt_err_code);
@@ -690,7 +702,7 @@ long run_one_test(Node *test_in, long index_in)
         rt_test_home(++test_homes, sys_getpid()); /* spec 086: its own home, made only if used */
         cap_len = cap_dropped = 0; /* spec 018: its output is kept for its report */
         cap_on = 1;
-        tf_node = 0;
+        tf_node = tf_call = 0;
         rt_err_code = 0;
         rt_err_node = 0;
         rt_err_in_test = 0;

@@ -3,6 +3,7 @@
 #include "vo.h"
 
 long tf_node;     /* the failing expect call */
+long tf_call;     /* spec 107: the test's call that led to it, when it failed in a function the test called */
 long tf_msg;      /* Str * */
 long tf_expected; /* rendered values (Str *) or 0 */
 long tf_actual;
@@ -10,6 +11,23 @@ long tf_actual;
 long tf_nops;        /* spec 018: operands shown for a failing comparison (0-2) */
 long tf_op_text[2];  /* their source texts (Str *) */
 long tf_op_val[2];   /* their values in vo syntax, shortened (Str *) */
+
+/* The failing check is node; tf_call is the call in the test that led to it when the check is outside the
+ * test's own text (spec 107: in a function of tests/), else 0. */
+static void tf_at(long node)
+{
+    Node *at = (Node *)node, *call = 0;
+    tf_node = node;
+    tf_call = 0;
+    for (Frame *f = (Frame *)cur_frame; f; f = f->parent) {
+        if (f->fn && f->fn->kind == N_TEST) {
+            Node *t = f->fn;
+            if (call && !(at->file == t->file && at->start >= t->start && at->end <= t->end)) tf_call = (long)call;
+            return;
+        }
+        call = f->call;
+    }
+}
 
 /* spec 018: a literal, whose value is its text: a number, string or bool constant (negative numbers
  * too), or a list, record or variant case built only of literals (W0603, and the operands that
@@ -45,13 +63,13 @@ void rt_expect(long cond, Node *node)
         GC_ROOT(&b);
         tf_msg = (long)msg("`expect` failed: neither `$1` nor `$2` is true.", a, b, 0);
         GC_UNROOT(2);
-        tf_node = (long)node;
+        tf_at((long)node);
         tf_expected = 0;
         tf_actual = 0;
         rt_recover(1);
     }
     tf_msg = (long)str_from_cstr("`expect` failed: the condition is false.");
-    tf_node = (long)node;
+    tf_at((long)node);
     tf_expected = 0;
     tf_actual = 0;
     rt_recover(1);
@@ -84,7 +102,7 @@ void rt_expect_cmp(long cond, long left, long right, Node *call)
         GC_UNROOT(1);
     }
     GC_UNROOT(2);
-    tf_node = (long)call;
+    tf_at((long)call);
     tf_expected = 0;
     tf_actual = 0;
     rt_recover(1);
@@ -380,6 +398,6 @@ void rt_expect_eq(long actual, long expected, Node *node)
     expect_eq_diff(actual, expected, type); /* spec 018 */
     GC_UNROOT(3);
     tf_msg = (long)str_from_cstr("`expect_eq` failed: the values differ.");
-    tf_node = (long)node;
+    tf_at((long)node);
     rt_recover(1);
 }
