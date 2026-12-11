@@ -20,7 +20,7 @@ vo doc [--json] ENTRY.vo NAME
 
 With a program before the name, `NAME` is an item of the program itself (`vo doc main.vo total`), or,
 written with a dot, a module or item as above with the packages of the program's `vo.packages`, looked up
-from the entry file's directory: `vo doc src/main.vo money.format` works from the directory above `src/`.
+from the entry file's directory, so `vo doc src/main.vo money.format` works from the directory above `src/`.
 
 The same documentation is on this site under [Standard library](../std/index.md). How to import it is in
 the reference's [Standard library and packages](../reference/standard-library-and-packages.md).

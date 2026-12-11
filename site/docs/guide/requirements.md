@@ -1,6 +1,6 @@
 # Requirements
 
-A program can carry the list of what it must do, in a file `vo.spec` next to its code. The toolchain reads it: every requirement the code names must exist, each requirement has a state that comes from the code and its tests, and a requirement can bound what its code may reach.
+A program can carry the list of what it must do, in a file `vo.spec` next to its code. The toolchain reads it. Every requirement the code names must exist, each requirement has a state that comes from the code and its tests, and a requirement can bound what its code may reach.
 
 ## Why a checked list
 
@@ -34,11 +34,11 @@ US1/AC1 Saving a note and listing notes shows it first.
 ```
 
 An ID is letters, digits, `-` and `_`, in parts separated by `/`. The toolchain gives the letters no
-meaning: `FR`, `US` and `SC` are yours. A `/` makes a requirement the child of the ID before it, so
+meaning, so `FR`, `US` and `SC` are your own conventions. A `/` makes a requirement the child of the ID before it, so
 `US1/AC1` is a criterion of the story `US1`. The indented line under `FR-002` is its budget (below).
 
 A line the toolchain cannot read is [E0123](../errors/E0123.md), with a fix when only the spacing is
-wrong, and an ID defined twice is [E0124](../errors/E0124.md). Nothing rewrites the file: it is written
+wrong, and an ID defined twice is [E0124](../errors/E0124.md). Nothing rewrites the file. It is written
 by hand, and its diff is what a reviewer reads to see what was asked for.
 
 ## Naming a requirement
@@ -99,8 +99,8 @@ main.vo:20:7: error[E0125]: `vo.spec` defines no `FR_001`.
 
 [E0125](../errors/E0125.md) offers a fix only when exactly one defined ID is within two edits and has the
 same digits. `FR-003` where only `FR-001` exists is another requirement, not a typo, so there the message
-says to add it to `vo.spec` or correct the ID. A program without a `vo.spec` is checked as before: IDs
-only need the right shape.
+says to add it to `vo.spec` or correct the ID. In a program without a `vo.spec`, IDs only
+need the right shape.
 
 ## The state of the work
 

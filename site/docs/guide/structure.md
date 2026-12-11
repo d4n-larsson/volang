@@ -7,7 +7,7 @@ A vo program is a thin shell of effects over a pure core, split into files by co
 Effects are part of every function's signature, so vo can tell code that decides from code that acts.
 That makes the most useful structural advice in software checkable: keep the decisions in pure functions
 and the effects at the edges. A pure function is one a test can call with no `uses` clause, no files and
-no grant; a function that mixes logic with reading, writing or printing can only be tested by giving it
+no grant. A function that mixes logic with reading, writing or printing can only be tested by giving it
 those effects, and usually is not tested at all.
 
 The other rules are the ones good code reviews give everywhere, made measurable:
@@ -16,13 +16,14 @@ The other rules are the ones good code reviews give everywhere, made measurable:
   parser, the report). A file past 400 code lines does several jobs
   (800 in a program's `tests/` folder).
 - **Small functions.** A function past 50 statements does several things in a row; each deserves a name
-  (a test may have 100, as may any function in `tests/`: an end-to-end test is long and linear).
-- **Don't repeat yourself.** Copied code drifts: a fix in one copy misses the others. Make one function
+  (a test may have 100, as may any function in `tests/`, because an end-to-end test is long and linear).
+- **Don't repeat yourself.** Copied code drifts, because a fix in one copy misses the others. Make one function
   and pass what differs.
 - **Tests next to the code.** A test lives in the file whose code it tests, so moving or changing the code
   takes its tests along. `vo test main.vo` runs the tests of every file the program loads.
 
-The limits are loose on purpose: they catch the clearly unstructured program, not matters of taste.
+The limits are loose on purpose, so they catch the clearly unstructured program and leave matters of
+taste alone.
 
 ## The rules
 
@@ -34,13 +35,14 @@ The limits are loose on purpose: they catch the clearly unstructured program, no
 | [W0704](../errors/W0704.md) | 6 or more statements repeat earlier ones, up to names and literals | make one function; an effect parameter when copies differ only in effects |
 | [W0705](../errors/W0705.md) | a test calls only functions of one other file | move it into that file |
 
-They are warnings: the program still checks, runs and tests. They are reported only by `vo check`, only
+They are warnings, so the program still checks, runs and tests. They are reported only by `vo check`, only
 for the program's own files (never the standard library or packages), and only once the program has no
 errors.
 
 ## Before and after
 
-A small expense report, written the quick way: `main` reads, computes and prints, all in one place.
+Here is a small expense report written the quick way, with `main` reading, computing and printing in one
+place.
 
 ```vo
 fn main() uses console {
@@ -74,7 +76,7 @@ fn main() uses console {
 ```error W0701
 ```
 
-`main` has 16 statements that use no effect: everything but the two `print`s. None of it can be tested
+`main` has 16 statements that use no effect, which is everything but the two `print`s. None of it can be tested
 without printing. Moved into a pure module, with its tests beside it, the same program is:
 
 ```vo
@@ -139,8 +141,8 @@ average: 1799, largest: 4999, over the limit: 1
 
 ## Accepting a warning
 
-Sometimes the structure the rule questions is right: a scanner that reads best top to bottom, a module
-that must stay one file because its import path is its name. Say so on the line above the function, test
+Sometimes the structure the rule questions is right, for example a scanner that reads best top to
+bottom, or a module that must stay one file because its import path is its name. Say so on the line above the function, test
 or property, with the reason:
 
 ```vo
@@ -160,5 +162,5 @@ fn main() uses console {
 `@allow` accepts that one warning there (for W0702, put it above the file's first function), and
 `vo check` counts accepted warnings in its summary: `0 errors, 0 warnings (1 accepted)`. When the warning
 goes away, the `@allow` silences nothing and is itself a warning, [W0706](../errors/W0706.md), whose fix
-removes it, as above. The reason is required ([E0121](../errors/E0121.md)): it tells the next reader why
-the code stays as it is.
+removes it, as above. The reason is required ([E0121](../errors/E0121.md)), so the next reader learns
+why the code stays as it is.

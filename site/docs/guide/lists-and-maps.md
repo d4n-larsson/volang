@@ -6,8 +6,8 @@
 
 Most programs need two shapes of data: things in order, and things looked up by a key. vo has one
 built-in type for each, `list[T]` and `map[K, V]`, and a small set of builtins that work on them. There
-are no methods (`len(xs)`, never `xs.len()`), no iterators and no slices that share storage: a
-`slice` is a new list.
+are no methods (`len(xs)`, never `xs.len()`) and no iterators, and a `slice` is a new list that shares
+no storage with the original.
 
 When you need data kept sorted, a set, a priority queue or a double-ended queue, use the built-in
 [collections](collections.md), which are created and used the same way.
@@ -61,7 +61,7 @@ popped bo, 1 left
 | `sort(xs)` | sorts in place, ascending, stable |
 | `sort_by(xs, key)` | sorts in place by `key(x)`, stable |
 
-There is no negative indexing: `xs[-1]` is [R0003](../errors/R0003.md), and the last element is `xs[len(xs) - 1]`. There is
+There is no negative indexing. `xs[-1]` is [R0003](../errors/R0003.md), and the last element is `xs[len(xs) - 1]`. There is
 no insert-in-the-middle or remove-at-index builtin; build a new list with `slice` and `push`, or use a
 [`deque`](collections.md) when you need both ends.
 
@@ -80,8 +80,8 @@ fn main() uses console {
 `sort(xs)` sorts a list of an ordered type in place: `int`, `float`, `str` (by bytes, so `"B"` comes
 before `"a"`), or a record whose fields are all ordered, compared field by field (see
 [Generics](generics.md#ordered-type-parameters)). `sort_by(xs, key)` sorts by a value computed from
-each element; the key must be ordered too ([E0313](../errors/E0313.md) otherwise). Both are stable:
-elements that compare equal keep their order, so sorting by a second key and then by a first key sorts
+each element; the key must be ordered too ([E0313](../errors/E0313.md) otherwise). Both are stable.
+Elements that compare equal keep their order, so sorting by a second key and then by a first key sorts
 by both.
 
 ```vo
@@ -144,15 +144,15 @@ true false
 ```
 
 The function can be a named function (`map(xs, double)`) or an anonymous one. Builtins are not
-values, so `map(words, len)` does not work: wrap it, `fn(s: str) -> int { return len(s); }`. If the
-function has effects, the caller needs them: `map` with a function that prints needs `uses console`
-(see [Functions](functions.md)).
+values, so `map(words, len)` does not work. Wrap it in an anonymous function instead,
+`fn(s: str) -> int { return len(s); }`. If the function has effects, the caller needs them too, so
+`map` with a function that prints needs `uses console` (see [Functions](functions.md)).
 
 ## Lists are references
 
 A list value is a reference to the list. Assigning it, passing it to a function or storing it in
 another collection shares the same list; nothing is copied. `let` only stops the name from being bound
-to another list: the contents can still change.
+to another list. The contents can still change.
 
 ```vo
 fn add_default(xs: list[str]) {
@@ -178,8 +178,8 @@ z,default
 true
 ```
 
-To keep a list safe from later changes, copy it with `slice(xs, 0, len(xs))`. The copy is shallow: if
-the elements are lists, maps or records, the copy points at the same ones.
+To keep a list safe from later changes, copy it with `slice(xs, 0, len(xs))`. The copy is shallow, so
+if the elements are lists, maps or records, the copy points at the same ones.
 
 `==` compares lists by content, element by element, not by identity.
 
@@ -295,7 +295,7 @@ odd: 3
 even: 2
 ```
 
-Maps are references in the same way as lists: a map passed to a function is the caller's map. There is
+Maps are references in the same way as lists, so a map passed to a function is the caller's map. There is
 no builtin to copy a `map`; build a new one from `keys(m)`.
 
 ### Keys made of several values
@@ -325,8 +325,8 @@ fn main() uses console {
 
 Building the key as text instead, `user + "," + str(day)`, formats and allocates on every lookup,
 loses the key's type (`keys(m)` gives text to parse back) and merges two keys when a field contains the
-separator. Do not change a record while it is a key: the map keeps it under its old value, so remove it,
-change it and add it again.
+separator. Do not change a record while it is a key, because the map keeps it under its old value.
+Remove it, change it and add it again.
 
 A generic function that keys a map by its type parameter declares it `K: key`:
 `fn count[K: key](xs: list[K]) -> map[K, int]`.
@@ -334,14 +334,14 @@ A generic function that keys a map by its type parameter declares it `K: key`:
 ## Iteration
 
 `for x in xs` visits the elements of a list in order. With two variables a `for` gives the position
-too: `for i, x in xs` is each index with its element, and `for k, v in m` each key of a map with its
+too. `for i, x in xs` is each index with its element, and `for k, v in m` each key of a map with its
 value, in the map's order. Write `_` for the one you do not need (`for _, v in m`).
 
 A loop with two variables visits what was there when it began:
 
 - over a list, it runs once for each index the list had, with the element that is there at its turn.
   Elements pushed in the body are not visited, and a list that has become shorter ends the loop.
-  (`for x in xs`, with one variable, follows the list instead: it also visits what the body pushes.)
+  (`for x in xs`, with one variable, follows the list instead and also visits what the body pushes.)
 - over a map, it goes through the keys the map had and visits each one the map still has at its
   turn, with the value it has then. A key removed in the body is skipped; a key added in the body is
   not visited. Changing values while looping is fine.
@@ -379,8 +379,8 @@ bo
 Changing a collection while looping over it needs care:
 
 - `keys(m)` is a new list made when the loop starts. Removing a key during the loop does not stop the
-  loop from reaching it, so `m[k]` on a removed key is [R0004](../errors/R0004.md): check with `has(m, k)`.
-- A `for` loop over a list reads the list as it goes: an element pushed during the loop is visited
+  loop from reaching it, so `m[k]` on a removed key is [R0004](../errors/R0004.md). Check with `has(m, k)`.
+- A `for` loop over a list reads the list as it goes, so an element pushed during the loop is visited
   too, and `set xs[i] = v;` on a later element is seen. To loop over the list as it was, loop over a
   copy: `for x in slice(xs, 0, len(xs))`.
 

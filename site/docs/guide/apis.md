@@ -58,8 +58,8 @@ fn main() uses console {
 404 {"type":"about:blank","title":"Not Found","status":404,"detail":"no route for /users"}
 ```
 
-The pattern `/items/{id}` is a string literal that `vo check` checks: a variable the input lacks is
-[E0330](../errors/E0330.md), two routes matching the same paths [E0331](../errors/E0331.md). Where two
+The pattern `/items/{id}` is a string literal that `vo check` checks. A variable the input lacks is
+[E0330](../errors/E0330.md), and two routes matching the same paths are [E0331](../errors/E0331.md). Where two
 patterns differ, a literal segment wins over a variable (`/items/latest` before `/items/{id}`).
 
 ## Input
@@ -67,8 +67,8 @@ patterns differ, a literal segment wins over a variable (`/items/latest` before 
 The input record's fields say where each value comes from: a field named like a path variable takes it, a
 field named `body` takes the JSON body, a field with `@header("Name")` takes that header, and every other
 field the query parameter of its name. Annotations above a field limit it (`@size`, `@range`, `@pattern`)
-or make it optional (`@default`). Input that does not fit never reaches the operation: the client gets
-400 (or 422 when only limits failed) naming every field. The body is converted with `from_json`, so it can
+or make it optional (`@default`). Input that does not fit never reaches the operation. The client gets
+400 (or 422 when only limits failed), naming every field. The body is converted with `from_json`, so it can
 be any record, list or variant:
 
 ```vo
@@ -202,17 +202,17 @@ fn main() uses console {
 Steps run around requests in list order: `request_ids(random_id)`, `log_requests(fn() -> int { return now_ms(); }, to_stderr)`,
 `cors(origins)`, `bearer_auth(prefix, check)` and `api_key_auth(prefix, header, check)` (the checked
 identity reaches operations as the header `X-Identity`), or your own `Step`. The ready steps take their
-effects as functions, so the application's type names them all: an app with `log_requests` declares
+effects as functions, so the application's type names them all. For example, an app with `log_requests` declares
 `console, clock` in its route table's type. `load_settings("settings.json", "app")` reads a record of
 settings from a JSON file and `APP_FIELD` environment variables, with defaults and limits from its
 annotations. `health_route(checks)` and `info_route(name, version)` add `GET /health` and `GET /info`.
 
 ## Access control
 
-`std.security` puts one table in front of the application: who may call what. `secure(policy)` is a
-step; the first rule that matches a request's method and path decides, and a request no rule matches
-is refused. A rule's path is a prefix of whole segments: `/admin` covers `/admin/users/{id}`, not
-`/administrator`. A refused request is answered 401 when nobody is signed in and 403 when the user is
+`std.security` puts one table in front of the application, saying who may call what. `secure(policy)`
+is a step; the first rule that matches a request's method and path decides, and a request no rule
+matches is refused. A rule's path is a prefix of whole segments, so `/admin` covers `/admin/users/{id}`
+but not `/administrator`. A refused request is answered 401 when nobody is signed in and 403 when the user is
 known and may not, and its operation does not run.
 
 Programs sign in with tokens, keys or Basic credentials (below); people in a browser sign in with a
@@ -282,7 +282,7 @@ review: test_users is accepted
 `X-Identity`, which a client cannot set. An operation declares the field as `Caller` does above and
 calls `require_user(identity)` (401 when nobody is signed in), `require_role(identity, roles)` (403
 without one of them) or `current_user(identity)` (an `Option[User]`, for routes open to anyone).
-Rules by route cannot say "only the owner": that is an `if` in the operation, with `has_role(user,
+Rules by route cannot say "only the owner". That check is an `if` in the operation, with `has_role(user,
 "admin")` for the exception, answered with `err("forbidden: not your note")`.
 
 **Ways of signing in** are the second argument of `policy`:
@@ -313,12 +313,12 @@ password and a disabled account get the same answer after the same work.
   every refused credential, forbidden request and sign-in (an `Event`: kind, reason, name, method,
   path, time), never with a password, a key or a token in it.
 - A password hash made with a lower cost than `hash_password` uses now is reported as the event
-  `outdated_hash`. To replace such hashes, write the sign-in operation yourself: `password_user(ctx,
+  `outdated_hash`. To replace such hashes, write the sign-in operation yourself. `password_user(ctx,
   find_account, name, password)` gives the user, `std.crypto.password_outdated(hash)` says whether to
   store `hash_password(password)`, and `issue_token(key, user, now_ms, lifetime_s)` makes the token.
 
 **Reviewing and testing.** `decide(rules, method, path, caller)` is the step's decision as a pure
-function, for tests and properties. `describe(app, rules)` is the table above: keep its text in a
+function, for tests and properties. `describe(app, rules)` is the table above. Keep its text in a
 test, and a change of access shows up in a diff. `review(app, policy)` lists what deserves a look:
 routes no rule matches, rules that decide for no route (misspelt, or hidden behind an earlier rule),
 rules that decide for only some requests of a route, and `test_users` in the policy. Tests add
@@ -333,8 +333,8 @@ check and there are no roles.
 
 A service behind a frontend signs people in with the frontend's form and a session cookie. In
 `std.security` that is one more way of signing in beside tokens and Basic: `browser(b)`, listed in the
-policy, with the same rules and the same `require_user` in operations. The service serves no pages:
-the frontend shows its sign-in page at the sign-in path and posts `name`, `password` and `next` there.
+policy, with the same rules and the same `require_user` in operations. The service serves no pages.
+The frontend shows its sign-in page at the sign-in path and posts `name`, `password` and `next` there.
 The application says in one `Browser` record how it keeps accounts and sessions (functions over its
 context), the two paths and how long a session lasts; `browser_routes(b, p)` adds the two routes.
 
@@ -379,7 +379,7 @@ fn browsers[E: effects](random: fn(int) -> bytes uses E) -> Browser[Store, E] {
 `review` names the browser way with its settings, and reports a sign-in path the rules close to posts
 and an `origin` starting with `http://` (Safari keeps `Secure` cookies only over HTTPS, so developing
 there needs `origin: "http://localhost:8080"`). A recording of a signed-in service holds the passwords
-posted and the cookies: keep it as secret as the database. Cookies of the application's own go through
+posted and the cookies, so keep it as secret as the database. Cookies of the application's own go through
 `std.web`: `read_cookie(header, name)` on a field `@header("Cookie") @default("") cookies: str;`, and
 `with_cookie(answer, cookie(name, value))`, with the same safe flags. The
 [secure-notes](../examples/secure-notes.md) example signs in programs and browsers under one table.
@@ -423,7 +423,7 @@ fn main() uses console {
 
 - The limit is 1 to 16,777,216 bytes, the server's cap on any request. A longer body is answered 413
   and the operation does not run. Choose the limit for what the route stores; there is no default.
-- No content type is asked for or trusted. What the bytes are is for the operation to find out: for a
+- No content type is asked for or trusted. What the bytes are is for the operation to find out. For a
   picture, `image.fit` ([std.image](standard-library.md#stdimage-pictures-from-users)) reads them and
   returns a picture the service made itself, or an `err` that is answered 415 or 422.
 - Steps run around these routes as around the others, so access control and the request log apply.
@@ -442,8 +442,8 @@ and serves it.
 
 `serve_app("8080", 4, open_db, app)` serves the application with four worker processes, each with the
 context `open_db` returns (a database connection per worker). Tests call `handle_request(app, ctx,
-request(method, path, body))` with an in-memory database: the same steps, routes and checks, no port.
-The [notes-api](../examples/notes-api.md) example is a complete API with SQLite. Operations read HTML form bodies (`application/x-www-form-urlencoded`) as they read query parameters (a form leaves out an unchecked box: a missing `bool` is `false`, and `on` is `true`); the pages themselves are the frontend's.
+request(method, path, body))` with an in-memory database and get the same steps, routes and checks without a port.
+The [notes-api](../examples/notes-api.md) example is a complete API with SQLite. Operations read HTML form bodies (`application/x-www-form-urlencoded`) as they read query parameters (a form leaves out an unchecked box, so a missing `bool` is `false`, and `on` is `true`); the pages themselves are the frontend's.
 
 ### Serving on a free port
 
@@ -498,10 +498,10 @@ PASS the app answers over HTTP on a free port (0ms)
 1 passed, 0 failed
 ```
 
-The server shares the test's fixed clock: what the test sleeps (`time.sleep(1100)`, which returns at
-once), the server's `now_ms()` sees, so a test can let time pass for it, for a token from an earlier second
-or an expiry. What a worker sleeps itself moves only its own clock.
+The server shares the test's fixed clock. What the test sleeps (`time.sleep(1100)`, which returns at
+once), the server's `now_ms()` sees, so a test can let time pass for the server, for a token from an
+earlier second or an expiry. What a worker sleeps itself moves only its own clock.
 
-Close the program's own copy of the listener with `close_listener` after stopping the worker: while it is
+Close the program's own copy of the listener with `close_listener` after stopping the worker. While it is
 open, the port stays bound, and a request to it waits instead of failing. A program run with `vo run` can do
 the same in `main`: print `l.port`, then serve on `tcp.serve_address(l)`.

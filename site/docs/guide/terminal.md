@@ -2,20 +2,20 @@
 
 A console beside a service (a queue's depth and its workers' state, redrawn as they change, with keys
 to pause a worker or retry a job) needs keys as they are pressed, not lines after Enter. `std.terminal`
-gives them, and the window's size.
+gives it those keys and the window's size.
 
 ## Key mode
 
 `key_mode()` stops the terminal echoing what is typed and waiting for Enter. From then on
 `receive_key_or_first(workers, wait)` gives each key as it is pressed, together with what the workers
-bring, as `receive_first` does: a `KeyOrArrival` that is `key(k)`, `resized`, `input_ended` or
-`arrival(a)`. A key is a `Key`: `text("a")` for a printable key, `enter`, `escape`, the arrows `up`,
+bring, as `receive_first` does. The result is a `KeyOrArrival` that is `key(k)`, `resized`, `input_ended`
+or `arrival(a)`. A key is a `Key`: `text("a")` for a printable key, `enter`, `escape`, the arrows `up`,
 `down`, `left`, `right`, `home`, `end`, `page_up`, `page_down`, `insert`, `delete`, `f(n)`, `ctrl("a")`,
 and `unknown(bytes)` for anything else.
 
-Drawing is the program's own: print the terminal's control sequences, such as `"\u{1b}[2J"` to clear the
-screen and `"\u{1b}[H"` to move to its top left corner, and redraw after `resized`. `size()` gives the
-rows and columns.
+The program draws the screen itself by printing the terminal's control sequences, such as `"\u{1b}[2J"`
+to clear the screen and `"\u{1b}[H"` to move to its top left corner, and it redraws after `resized`.
+`size()` gives the rows and columns.
 
 ```vo
 import std.terminal;
@@ -115,9 +115,9 @@ tick 3
 ```
 
 Input that is not a terminal (a pipe, a file, a test's input) is read as keys too, so a console is
-tested by piping keys into it; `key_mode()` then says `not a terminal`, and under `vo test` it always
-does, so a test never changes the terminal it runs in. A key that is waiting comes before a worker's
-message, a resize before a key.
+tested by piping keys into it. `key_mode()` then says `not a terminal`. Under `vo test` it always does,
+so a test never changes the terminal it runs in. A key that is waiting comes before a worker's message,
+and a resize comes before a key.
 
 ## The terminal is given back
 
@@ -125,10 +125,10 @@ message, a resize before a key.
 ends: returning from `main`, `exit`, a runtime error, `--timeout`, Ctrl-C (which still ends it in key
 mode), SIGTERM or SIGHUP. Ctrl-Z gives it back while the program is stopped; after `fg` key mode is on
 again and the program gets `resized`, so it draws its screen again. Only SIGKILL, which no program can
-catch, leaves the terminal without echo: type `reset` and Enter to restore it.
+catch, leaves the terminal without echo. Typing `reset` and Enter restores it.
 
-Workers, tasks and request workers never switch the terminal: in a worker `key_mode()` and the keys are
-R0007, in a task E0511, as reading the input is.
+Workers, tasks and request workers never switch the terminal. In a worker, `key_mode()` and the keys are
+R0007, and in a task they are E0511, as reading the input is.
 
 ## Recording
 

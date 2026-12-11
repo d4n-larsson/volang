@@ -1,6 +1,6 @@
 # Property tests
 
-A property is a test with typed parameters: `vo test` runs it on 100 generated inputs and, when one fails, shrinks it to a smaller input that fails the same way.
+A property is a test with typed parameters. `vo test` runs it on 100 generated inputs and, when one fails, shrinks it to a smaller input that fails the same way.
 
 ## Why properties
 
@@ -23,7 +23,7 @@ The rules are in [Property tests](../reference/tests.md#property-tests), part of
 
 ## A first property
 
-A common property is a round trip: writing a value and reading it back gives the value again. Here
+A common property is a round trip, where writing a value and reading it back gives the value again. Here
 `money` writes cents as units and decimals, and `parse_money` reads them back:
 
 ```vo-test
@@ -62,12 +62,12 @@ FAIL money reads back (1 case, 0ms)
 0 passed, 1 failed
 ```
 
-The first case already fails: for `-1`, `-1 / 100` is `0` and `-1 % 100` is `-1` (integer division
+The first case already fails. For `-1`, `-1 / 100` is `0` and `-1 % 100` is `-1` (integer division
 truncates toward zero), so `money` writes `0.0-1`. The report names the failing check, the values it
 compared, and the input, one `counterexample` line per parameter.
 
-Negative amounts are not meant to reach `money`. `assume(cond)` says so: an input for which `cond` is
-false is discarded, and does not count as a case.
+Negative amounts are not meant to reach `money`, and `assume(cond)` says so. An input for which `cond`
+is false is discarded and does not count as a case.
 
 ```vo-test
 fn money(cents: int) -> str {
@@ -182,12 +182,12 @@ FAIL every word is counted once (27 cases, 0ms)
 0 passed, 1 failed
 ```
 
-One "word" that is a space joins to `" "`, which splits into two empty words. Whether that is a bug in
-`word_counts` or in the property is a decision for you; the property made it visible.
+One "word" that is a space joins to `" "`, which splits into two empty words. The property has found
+the case; whether it is a bug in `word_counts` or in the property is for you to decide.
 
 ## Shrinking
 
-The first failing input is often large and noisy. Before reporting it, `vo test` shrinks it: it tries
+The first failing input is often large and noisy. Before reporting it, `vo test` shrinks it. It tries
 smaller versions (shorter lists and strings, numbers closer to zero, simpler variant cases, smaller
 fields) and keeps any that still fails the same way, until no smaller version fails. The report shows the
 result and how many steps it took.
@@ -232,10 +232,10 @@ FAIL unique keeps every element once (25 cases, 0ms)
 0 passed, 1 failed
 ```
 
-`[1, 0, 1]` says exactly what is wrong: `unique` only compares each element with the one before it, so
-it removes neighbors that repeat but not repeats further apart.
+`[1, 0, 1]` shows what is wrong. `unique` only compares each element with the one before it, so it
+removes neighbors that repeat but not repeats further apart.
 
-"The same way" means the same kind of failure: a failing check stays a failing check, and a runtime
+"The same way" means the same kind of failure, so a failing check stays a failing check and a runtime
 error stays the same runtime error. A property that hits a runtime error is reported as `ERROR`, with the
 error, the stack and the shrunk input.
 
@@ -313,7 +313,7 @@ FAIL a price is never negative (58 cases, 0ms)
 A fixed discount larger than the line's total makes the price negative. The counterexample is written
 in vo syntax, so it can be pasted into an example test that keeps the bug fixed.
 
-The bounds in `plausible` matter for a second reason: without them, the extremes of `int` make
+The bounds in `plausible` are needed for another reason too. Without them, the extremes of `int` make
 `cents * quantity` overflow ([R0001](../errors/R0001.md)), and the property reports that instead.
 Decide which inputs are meaningful and say so with `assume`; a helper function such as `plausible`
 keeps the condition readable.
@@ -323,7 +323,7 @@ The rules for `assume`:
 - It works only in a `prop` ([E0604](../errors/E0604.md)), not in a test or a function.
 - A discarded input is not a case. The property needs 100 accepted inputs in at most 1,000 attempts;
   with fewer, it fails with `too many inputs were discarded by assume`. When that happens, the
-  condition rejects most of what is generated: compute the input from what is generated instead, for
+  condition rejects most of what is generated. Compute the input from what is generated instead, for
   example `let digit = x % 10;` (always between -9 and 9) rather than
   `assume(x > -10 and x < 10);`.
 
@@ -388,8 +388,8 @@ FAIL unique leaves no element twice (21 cases, 0ms)
 ```
 
 Both runs find the bug in `unique` from the section on shrinking, through different inputs. The
-inputs also depend on where the property stands among the file's tests and properties: adding a test
-above it gives it different inputs, as a different seed would.
+inputs also depend on where the property stands among the file's tests and properties, so adding a
+test above it gives it different inputs, as a different seed would.
 
 Each seed explores a different 100 inputs; a property that passes with several seeds has been tried on
 more of them. When a different seed finds a failure, keep the counterexample as an example test, since

@@ -1,7 +1,7 @@
 # Concurrency
 
 A program that fetches ten URLs one after another waits for each answer in turn. `concurrent_map`
-waits for all of them at once: it reads like `map`, and the whole call takes about as long as the
+waits for all of them at once. It reads like `map`, and the whole call takes about as long as the
 slowest answer. It is meant for waiting (HTTP requests), not for splitting up computation. For work
 the program does not wait for, a time limit for one call, or computing on several cores, see
 [Workers](workers.md).
@@ -44,10 +44,10 @@ main.vo:status uses net("localhost")
 0 errors, 0 warnings
 ```
 
-The sequential version is the same program with `map(urls, status)`. The limit is required: think of
-it as how many requests at once the servers you call should get.
+The sequential version is the same program with `map(urls, status)`. The limit is required. It is
+how many requests at once the servers you call should get.
 
-Effects work as with `map`: the caller declares what `f` does, with the same scopes, and every task
+Effects work as with `map`. The caller declares what `f` does, with the same scopes, and every task
 runs with the caller's grant (a host outside `net("localhost")` is still [R0010](../errors/R0010.md)).
 Starting tasks is not an effect of its own, so making a loop concurrent changes nothing in
 `vo.effects` (see [Effects](effects.md)).
@@ -80,10 +80,10 @@ sizes 2 3
 lists 1 2, tally 0
 ```
 
-So there are no data races to get wrong: the only way back is the result. What cannot come back is
-refused: a result that holds a function is [E0314](../errors/E0314.md), a collection created with its
-own comparison function is [R0015](../errors/R0015.md). Tasks cannot read stdin either
-([E0511](../errors/E0511.md)): read it first and pass the text in.
+The result is the only way back, so there are no data races to get wrong. A result that cannot come
+back is refused. One that holds a function is [E0314](../errors/E0314.md), and a collection created with
+its own comparison function is [R0015](../errors/R0015.md). Tasks cannot read stdin either
+([E0511](../errors/E0511.md)), so read it first and pass the text in.
 
 ## Output, failures and determinism
 
@@ -113,10 +113,9 @@ task 3 ends
 results 60
 ```
 
-If tasks stop with a runtime error or call `exit`, the first one in the order of `xs` decides: the
-other tasks are stopped and the program ends with that task's report, exactly as `map` would have
-reported it. A task that returns an `err` result is not a failure; the caller gets every result and
-decides. `--timeout` covers the whole program, tasks included, and no task outlives the call that
+If tasks stop with a runtime error or call `exit`, the other tasks are stopped and the program ends
+with the report of the first of them in the order of `xs`, exactly as `map` would have reported it. A
+task that returns an `err` result is not a failure; the caller gets every result and decides. `--timeout` covers the whole program, tasks included, and no task outlives the call that
 started it.
 
 The rest of [Determinism](determinism.md) holds too: each task has its own random sequence, fixed by
@@ -132,7 +131,7 @@ others. It still calls the handler for one request at a time, in the order the r
 complete, so a handler that keeps state between requests (a counter in a record it captures) works
 without locks. See [Standard library](standard-library.md).
 
-`std.http.serve_workers` answers several requests at once: each worker is a separate process, like a
+`std.http.serve_workers` answers several requests at once. Each worker is a separate process, like a
 task, that runs a setup once and then the handler for one request at a time. Workers share nothing, so a
-value a handler changes stays in its worker; state that every request must see belongs in a database,
+value a handler changes stays in its worker. State that every request must see belongs in a database,
 changed in a `transaction`.

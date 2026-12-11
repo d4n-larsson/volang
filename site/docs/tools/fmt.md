@@ -13,7 +13,7 @@ the files given are formatted, not the files they import.
 
 The canonical form (summed up in the reference's [Command line](../reference/command-line.md) section):
 4-space indent, `{` on the same line, one statement per line, no blank lines inside blocks, one blank line
-between items (none after a comment unless the source has one: a comment right above an item is its
+between items (none after a comment unless the source has one, because a comment right above an item is its
 documentation), single spaces around binary operators and after `,` and `:`, parentheses only where needed
 (an `and` written in parentheses inside an `or` keeps them), and effects in canonical order. Comments are
 kept. A line over 100 characters is broken inside the
@@ -43,8 +43,8 @@ export fn on_get[C, I: json, E: effects](
 ) -> Route[C, E] {
 ```
 
-`fmt` needs the files to parse, not to check: a file with a type error is formatted. A syntax error in
-any of the files stops the command before it writes anything.
+`fmt` needs the files to parse but not to check, so a file with a type error is still formatted. A syntax
+error in any of the files stops the command before it writes anything.
 
 ## Options
 
@@ -58,7 +58,7 @@ any of the files stops the command before it writes anything.
 Text, on stdout: one line per file that changed (`formatted main.vo`), or with `--check` per file that
 would change (`not formatted: main.vo`), then `1 of 2 files changed` (or `1 of 2 files need formatting`).
 
-With `--json`: one `fmt` record per file, changed or not, then a `summary` with `changed`:
+With `--json`, one `fmt` record per file, changed or not, then a `summary` with `changed`:
 
 ```json
 {"v":1,"kind":"fmt","file":"main.vo","changed":true}
@@ -67,7 +67,7 @@ With `--json`: one `fmt` record per file, changed or not, then a `summary` with 
 
 Syntax errors are reported as `diagnostic` records, as by [vo check](check.md).
 
-Files are replaced safely: the new text is written to a temporary file next to the source, which then
+Files are replaced safely. The new text is written to a temporary file next to the source, which then
 takes its place.
 
 ## Exit statuses

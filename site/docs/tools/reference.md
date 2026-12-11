@@ -68,7 +68,7 @@ $ vo check --json main.vo
 ```
 
 The diagnostic is [E0114](../errors/E0114.md) and its first fix inserts `set ` at line 5, column 9
-(`start == end`: an insertion). With it applied, the program checks clean and runs:
+(`start == end` marks an insertion). With it applied, the program checks clean and runs:
 
 ```vo
 fn main() uses console {

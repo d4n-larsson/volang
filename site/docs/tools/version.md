@@ -9,7 +9,7 @@ vo version [--json]
 ```
 
 The version is a semantic version (`0.24.0`). The schema version is the `"v"` of every JSON record the
-toolchain prints; it is 1, and within version 1 fields and record kinds are only ever added, never removed
+toolchain prints. It is 1, and within version 1, fields and record kinds are only ever added, never removed
 or renamed (see [JSON output](json-output.md#versions)).
 
 ## Options
@@ -20,7 +20,7 @@ or renamed (see [JSON output](json-output.md#versions)).
 
 ## Output
 
-Text: `vo VERSION schema N`, then `tzdata RELEASE`: the release of the time zone database built into
+Text: `vo VERSION schema N`, then `tzdata RELEASE`, the release of the time zone database built into
 this `vo` ([time zones](../guide/standard-library.md#time-zones)). JSON:
 `{"v":1,"kind":"version","version":"0.24.0","schema":1,"tzdata":"2026f"}`.
 

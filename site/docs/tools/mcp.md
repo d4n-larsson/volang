@@ -8,7 +8,7 @@
 vo mcp
 ```
 
-It takes no options. It reads one JSON-RPC message per line on standard input, writes one per line on standard output, and exits with status 0 when its input ends. Start it in the project's directory: paths in tool calls are relative to it, as on the command line.
+It takes no options. It reads one JSON-RPC message per line on standard input, writes one per line on standard output, and exits with status 0 when its input ends. Start it in the project's directory, because paths in tool calls are relative to it, as on the command line.
 
 ## Adding it to a host
 
@@ -59,11 +59,11 @@ A result is up to three text blocks: what the command wrote to standard output, 
 
 The first block is exactly what `vo check --json` prints ([JSON output](json-output.md)); the statuses are the command line's ([exit statuses](exit-statuses.md)). A failing test, a check error or a runtime error is a normal result. A result is marked as an error only for a usage error (status 64) or an internal error (125).
 
-Arguments are checked before anything runs: an unknown tool or argument, a missing one, a wrong type, or a path that begins with `--` is the protocol's error `-32602`, naming the argument.
+Arguments are checked before anything runs. An unknown tool or argument, a missing one, a wrong type, or a path that begins with `--` is the protocol's error `-32602`, naming the argument.
 
 ## The reference
 
-The server has one resource, `vo://reference`: the language reference that [vo reference](reference.md) prints. An agent should read it before writing vo.
+The server has one resource, `vo://reference`, which is the language reference that [vo reference](reference.md) prints. An agent should read it before writing vo.
 
 ## Limits and isolation
 
@@ -78,8 +78,8 @@ Every call runs as its own process, so a program that loops, runs out of memory,
 
 Output that is not UTF-8 has each bad byte replaced by U+FFFD, and the exit line has `replaced` with their number. A host can cancel a running call (`notifications/cancelled`). When the host goes away, whatever is running is stopped.
 
-The server gives a program nothing the command line would not: `run` and `test` execute the user's program with the effects `main` declares, in the server's directory. It is not a sandbox.
+The server gives a program nothing the command line would not. `run` and `test` execute the user's program with the effects `main` declares, in the server's directory. It is not a sandbox.
 
 ## Not offered
 
-`build`, `package`, `replay` and `version` are not tools, and `run` and `test` have no `--trace` or `--record`: use the command line for those. There is no HTTP transport, and no prompts.
+`build`, `package`, `replay` and `version` are not tools, and `run` and `test` have no `--trace` or `--record`. Use the command line for those. There is no HTTP transport, and no prompts.

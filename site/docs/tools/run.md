@@ -13,7 +13,7 @@ vo run [--json] [--timeout SEC] [--seed N] [--clock-ms N] [--max-memory MiB] [--
 arguments, returned by `args()`; options after `--` belong to the program, not to `vo`.
 
 `run` checks first. Errors stop it before anything runs (and are printed with any warnings); warnings
-alone are not printed and do not stop it (use [vo check](check.md) to see them). `main`'s `uses` clause is the root grant: any file, variable, host or
+alone are not printed and do not stop it (use [vo check](check.md) to see them). `main`'s `uses` clause is the root grant, so any file, variable, host or
 address outside it stops the program with [R0010](../errors/R0010.md) (see [Effects](../guide/effects.md)).
 
 ## Options
@@ -105,8 +105,8 @@ reference's [Traces and replay](../reference/traces-and-replay.md).
 
 `--record FILE` saves the arguments, standard input, environment variables read, file reads, the results
 of file writes, HTTP requests and responses, the clock, the seed and the bytes `random_bytes` returned,
-as JSON lines. The recording holds
-the contents of the files and variables the program read: treat it like them. See [vo replay](replay.md).
+as JSON lines. The recording holds the contents of the files and variables the program read, so treat it
+with the same care as them. See [vo replay](replay.md).
 
 ## Exit statuses
 

@@ -5,7 +5,7 @@ Tests are `test` blocks written next to the code they check, run by `vo test` an
 ## Why tests are part of the language
 
 In vo a test is an item of the file, like a function. There is no framework to install, no naming
-convention to follow and no runner to configure: `vo test main.vo` finds every `test` block in the file
+convention to follow and no runner to configure. `vo test main.vo` finds every `test` block in the file
 and runs it. `vo run` ignores tests, so a program and its tests can live in the same file.
 
 Tests are checked like the rest of the program. A test declares its effects, so a test without
@@ -45,7 +45,7 @@ PASS ten percent off (0ms)
 ```
 
 Each test is one line, `PASS`, `FAIL`, `ERROR` or `TIMEOUT`, with its name and how long it took. The
-last line counts them. A file with tests needs no `main`: the example above has none.
+last line counts them. A file with tests needs no `main`, and the example above has none.
 
 The rules:
 
@@ -104,8 +104,8 @@ ERROR the second line (0ms)
 0 passed, 2 failed, 1 errored
 ```
 
-Three different findings: `money` drops the leading zero of the cents, `parse_int` does not trim
-spaces (that is its documented behavior: call `trim` first), and the third test indexes past the end of
+The three reports have different causes. `money` drops the leading zero of the cents, `parse_int` does
+not trim spaces (that is its documented behavior, so call `trim` first), and the third test indexes past the end of
 a list ([R0003](../errors/R0003.md)). The first check of `money shows two decimals` passed; the report
 names the line of the one that failed.
 
@@ -144,7 +144,7 @@ FAIL clamps (0ms)
 
 ## Examples in comments are tests
 
-The comment lines directly above a function, record, variant, field or case document it: `vo doc` and an
+The comment lines directly above a function, record, variant, field or case document it, and `vo doc` and an
 editor's hover show them. A line that starts with `#` and five spaces is an example, written
 `EXPR is VALUE`, and `vo test` runs every example of the program as a test, so an example that stopped
 being true fails like any other check. An item can have several, for the usual case and for the edge:
@@ -222,12 +222,12 @@ test "greets" {
 ```error E0501
 ```
 
-A test's clause is that test's grant, as `main`'s clause is the grant of `vo run`: a test that declares
+A test's clause is that test's grant, as `main`'s clause is the grant of `vo run`. A test that declares
 `file.read("fixtures/")` can read under `fixtures/` and nowhere else
 ([R0010](../errors/R0010.md) at run time otherwise). The rules for scopes are in
 [Effects](effects.md).
 
-Randomness and time are fixed in tests: `vo test` runs every test with seed 1 and a clock that starts
+Randomness and time are fixed in tests. `vo test` runs every test with seed 1 and a clock that starts
 at 0, so a test that uses `random_int` or `now_ms` sees the same values on every run:
 
 ```vo-test
@@ -260,14 +260,14 @@ PASS the clock starts at zero (0ms)
 `--seed N` and `--clock-ms N` change the starting values for every test of a run; see
 [Determinism](determinism.md).
 
-Code that uses a database can be tested against a real one with no effect and no setup:
+Code that uses a database can be tested against a real one with no effect and no setup.
 `std.sqlite.open_memory()` gives each test its own empty database, closed when the test ends, so tests
 never see each other's rows (see [Standard library](standard-library.md#stdsqlite)).
 
 ## Running tests
 
 `vo test PATH...` takes files or directories. For a file, it runs every test and property of its
-program: the file's own, then those of the files it imports, so tests can live next to the code they
+program, the file's own first and then those of the files it imports, so tests can live next to the code they
 test. For a directory, it tests every `.vo` file under it, each test once. Tests run in the order they
 are written.
 
@@ -363,8 +363,8 @@ any test starts (exit status 65). The full list of options is on the [vo test](.
 ### JSON output
 
 With `--json`, each test is one `test` record and the run ends with a `summary`. A failing record has a
-`cause` (`check_failed`, `error_in_code`, `error_in_test`, `hole`, `timeout`, ...: who is likely at
-fault) and a `failure` with the location and, for `expect_eq`, both values as text. What the test printed
+`cause` that says who is likely at fault (`check_failed`, `error_in_code`, `error_in_test`, `hole`,
+`timeout`, ...) and a `failure` with the location and, for `expect_eq`, both values as text. What the test printed
 is in `output`, so every line of the stream is JSON. Here is
 `vo test --json --filter money main.vo` on the failing example above:
 
@@ -388,8 +388,8 @@ vo test --replay recordings/tests main.vo     # runs every test on its recording
 ```
 
 Each test that received anything from outside gets one file, `recordings/tests/FILE/NAME.jsonl` (FILE
-without `.vo`, spaces in the name as `_`): readable JSON lines with each request the test sent (its line, headers and
-body) and the answer it got, so a reviewer sees what the code depends on. A test that needs nothing
+without `.vo`, spaces in the name as `_`). It holds readable JSON lines with each request the test sent
+(its line, headers and body) and the answer it got, so a reviewer sees what the code depends on. A test that needs nothing
 outside gets no file and runs as always. Plain `vo test` runs live and reads no recording.
 
 When the code changes what it asks for (another URL, method, body, file or variable, or more requests),
@@ -404,15 +404,15 @@ Under `--replay`, a test that reaches outside and has no recording fails the sam
 to the network. Recorded inputs a test no longer uses, and a program changed since recording, are notes
 on the test's line. Files under the directory that name no test are listed after the summary.
 
-Recordings are meant to be committed, so credentials are left out: the values of `Authorization`,
+Recordings are meant to be committed, so credentials are left out. The values of `Authorization`,
 `Proxy-Authorization`, `Cookie` and `Set-Cookie` are written as `[redacted]`, and so are the headers,
 query parameters and environment variables named with `--redact NAME`. Replay matches everything else.
-A secret in a request body or a URL path is not found: use test credentials for recording.
+A secret in a request body or a URL path is not found, so use test credentials for recording.
 
 ### Answers that are hard to get: a recording written by hand
 
 A real service is rarely busy, slow or broken at the moment a test is recorded. For those cases, write
-the test's file yourself. Replay does not ask where a recording came from: it needs a `recording` line
+the test's file yourself. Replay does not ask where a recording came from. It needs a `recording` line
 that names the program, the inputs in the order the test asks for them, and an `end` line.
 
 ```text
@@ -433,7 +433,7 @@ are one line each:
 
 The host, port, method and path must be the ones the test asks for, or the test fails with R0014 as
 for any recording; for a file without a `fingerprint` the message says to correct the file, not to
-record again. Keys that replay does not know, such as `note` above, are ignored: use one to say why the file
+record again. Keys that replay does not know, such as `note` above, are ignored, so use one to say why the file
 exists. A file without a `fingerprint` also gets no "program changed" note. A line that cannot be read is
 [T0008](../errors/T0008.md), with the file and the line. The easiest start is a copy of a file that
 `--record` wrote, with the answer changed.
@@ -448,7 +448,7 @@ offline. The [rates](../examples/rates.md) example records its call to a public 
 ## Tracing tests to requirements
 
 `@spec("ID", ...)` on the line right above a test names the requirements that test proves. An ID is
-letters, digits, `-` and `_`, with parts separated by `/`: `"FR-003"`, `"US1/AC2"`. The annotation
+letters, digits, `-` and `_`, with parts separated by `/`, such as `"FR-003"` or `"US1/AC2"`. The annotation
 changes nothing about how the test runs. It changes the report:
 
 - a failing test's line ends with its IDs, so a failure says which requirement is broken;
@@ -580,10 +580,10 @@ survivors are candidates: a change can behave exactly like the original
 2 passed, 0 failed
 ```
 
-Nobody tested the age of 18: add `expect(is_adult(18))` and `expect(not is_adult(17))`, and both changes
-are caught. A change that makes a test fail, stop with an error or run far longer counts as caught.
-Some changes cannot be told apart from the original by any test, so a survivor is a question to look
-at, not a failure: the exit status stays 0. `--max-mutants N` (default 500) caps the changes and
+No test checks the age of 18. Add `expect(is_adult(18))` and `expect(not is_adult(17))`, and both
+changes are caught. A change that makes a test fail, stop with an error or run far longer counts as
+caught. Some changes cannot be told apart from the original by any test, so a survivor does not count
+as a failure and the exit status stays 0; each one is a question to look at. `--max-mutants N` (default 500) caps the changes and
 `--diff FILE` limits them to the functions a change touches.
 
 Two warnings point at tests that cannot fail: [W0602](../errors/W0602.md) for a test without
@@ -592,7 +592,7 @@ literals.
 
 ## Where tests go
 
-Put tests in the file whose code they test. Tests of pure functions are the cheapest kind: they need no
+Put tests in the file whose code they test. Tests of pure functions are the cheapest kind, since they need no
 effects, no files and no setup. This is one reason to keep logic in pure functions and the effects at
 the edges, in `main` and a few functions it calls; see [Effects](effects.md) and
 [Structuring a program](structure.md). `vo check` reports a test whose calls all go to one other file

@@ -47,13 +47,13 @@ fn main() -> result[void] uses console, net("db.internal:5432"), entropy {
   and the server's certificate must verify for `host`, from the machine's trust store or `--ca-file`.
   A server without TLS is an error, not a fallback. `plain_text: true` is for a server on the same
   machine or in a test, and it is visible in the program's source.
-- **Signing in** uses SCRAM-SHA-256: the password is never sent, only a proof made from it, and the
+- **Signing in** uses SCRAM-SHA-256, so the password is never sent, only a proof made from it, and the
   server must prove that it knows the password too. A server that asks for an MD5 or a clear-text
   password is refused.
 - **Time limits.** Every wait while connecting has `connect_ms`, every wait of a statement
   `statement_ms`.
 
-A database's type names `net`, and using it needs `net`: write code for any database generically, as
+A database's type names `net`, and using it needs `net`. Write code for any database generically, as
 with `std.sqlite`: `fn save[D: effects](db: Database[D], ...) uses D`.
 
 ## Statements and values
@@ -62,7 +62,7 @@ with `std.sqlite`: `fn save[D: effects](db: Database[D], ...) uses D`.
 `float_column`, `text_column`, `bytes_column`, `is_null` are those of [`std.sqlite`](standard-library.md), with
 the same parameters, results and error texts. Parameters are `?` in order, as in SQLite; the package
 numbers them for the server. `??` is a literal `?` (PostgreSQL's `jsonb` operators), and `$1` is
-refused. Values travel only as parameters: no function puts a value into the SQL text.
+refused. Values travel only as parameters, and no function puts a value into the SQL text.
 
 | PostgreSQL column | Value | Read with |
 |---|---|---|
@@ -135,7 +135,7 @@ let applied = try client.migrate(db, migrations.named("store"));
 ```
 
 Each file is sent as one simple query inside a transaction of its own, so it may hold many statements,
-`$$` bodies and triggers; the transaction first takes an advisory lock of the database
+`$$` bodies and triggers. The transaction first takes an advisory lock of the database
 (`pg_advisory_xact_lock(7623198501)`, waited for up to 60 s), so instances that start together apply
 each file once. The table `vo_migrations` also notes when each file was applied (the server's time). A
 Postgres set gets `vo check`'s rules for names, numbering and content; its SQL is checked by the server
@@ -147,8 +147,8 @@ with `N` the last file the script applied; from then on `migrate` applies only t
 
 ## Testing
 
-PostgreSQL has no in-memory database, so tests of database code need a server: a container on the
-test machine is the usual one. A test's clause is its grant:
+PostgreSQL has no in-memory database, so tests of database code need a server, usually a container on
+the test machine. A test's clause is its grant:
 
 ```text
 test "notes are kept" uses net("127.0.0.1:5432"), entropy {

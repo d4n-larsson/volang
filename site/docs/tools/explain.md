@@ -23,9 +23,9 @@ Read `vo explain` when a diagnostic has no fix, before changing code.
 
 ## Output
 
-Text, on stdout: the entry in Markdown, `## CODE name`, a one-line summary, `Fixable: yes`, `no` or
-`sometimes`, an explanation, then `### Example` and `### Fixed`. For a toolchain error the examples are
-command lines:
+The text goes to stdout. It is the entry in Markdown: `## CODE name`, a one-line summary, `Fixable: yes`,
+`no` or `sometimes`, an explanation, then `### Example` and `### Fixed`. For a toolchain error the
+examples are command lines:
 
 ~~~text
 ## T0006 edit_refused
@@ -49,8 +49,8 @@ vo edit rename main.vo count item_count
 ```
 ~~~
 
-With `--json`, one record: `code`, `name`, `fixable` (`true` when the entry says `yes` or `sometimes`) and
-`text`, the same Markdown as a string.
+With `--json`, it prints one record with `code`, `name`, `fixable` (`true` when the entry says `yes` or
+`sometimes`) and `text`, the same Markdown as a string.
 
 ## Exit statuses
 

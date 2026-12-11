@@ -28,7 +28,7 @@ PASS a record (0ms)
 
 - The levels are `log_debug`, `log_info`, `log_warn` and `log_error`. `vo run --log-level warn` writes
   only the last two (default `info`; a built service takes `--vo-log-level`).
-- Under `vo test` every record is kept: `logged()` gives the current test's records, and their time is
+- Under `vo test` every record is kept. `logged()` gives the current test's records, and their time is
   the test clock. A failing test shows them with its output.
 - A string longer than 4,096 bytes is cut and ends with `…[cut]`. A field named `time`, `level`,
   `message` or `request_id` is written `field_NAME`.
@@ -37,8 +37,8 @@ PASS a record (0ms)
 
 `request_logs()` writes one record per request: `method`, `route` (the pattern, `/notes/{id}`, never the
 raw path; `unmatched` when no route answered), `status`, `ms`, and `error` for an unmapped error. Put
-`request_ids(random_id)` before it: every record written while the request is answered, also by the
-operation, carries its `request_id`, so one request's records can be found together. Probes of
+`request_ids(random_id)` before it, and every record written while the request is answered, including
+those the operation writes, carries its `request_id`, so one request's records can be found together. Probes of
 `/health/...` and `/metrics` answered 200 are written at `debug`, 5xx at `error`.
 
 ## Secrets
@@ -46,12 +46,12 @@ operation, carries its `request_id`, so one request's records can be found toget
 A field, a member of an object at any depth, or the value of a `{name, value}` pair (a header) whose name
 is secret-like is written `"[redacted]"`. A name is secret-like when one of its words (split at `_`,
 `-`, `.` and case changes) is `password`, `passwd`, `secret`, `token`, `key`, `authorization`, `cookie`
-or `session`: `api_key`, `reset_token`, `Set-Cookie` and `Proxy-Authorization` are; `author` and
-`keyboard` are not. `redact_logs(["ssn"])` adds words for the process.
+or `session`. So `api_key`, `reset_token`, `Set-Cookie` and `Proxy-Authorization` are secret-like, and
+`author` and `keyboard` are not. `redact_logs(["ssn"])` adds words for the process.
 
 The checker adds W0506 when a field's value is a variable or field access with a secret-like name
-(`field("pw", form.password)`); its fix removes the field. Secrets under other names are not detected:
-keep them out of fields. `redact_logs` hides values in log records written by the program; `vo test
+(`field("pw", form.password)`); its fix removes the field. Secrets under other names are not detected,
+so keep them out of fields. `redact_logs` hides values in log records written by the program; `vo test
 --redact NAME` hides values in test recordings, which are files.
 
 ## Metrics
@@ -60,7 +60,7 @@ keep them out of fields. `redact_logs` hides values in log records written by th
 and `observe` change its series, one per tuple of label values. A name has one kind, help and label list
 for the whole program (R0016 otherwise), and literal names are checked against the format's rules
 (E0341). The registry is shared by `serve_workers`' worker processes, so any worker's answer shows the
-totals; it holds 2,048 series.
+totals. It holds 2,048 series.
 
 `request_metrics()` counts `http_requests_total{method,route,status}` (status `2xx` to `5xx`, methods
 outside the usual seven as `other`), times `http_request_duration_seconds{method,route}` and counts
@@ -73,7 +73,7 @@ their first update.
 
 `health_routes(checks)` answers `GET /health/live` (200 while the process answers; no check runs) and
 `GET /health/ready` (503 naming each check that fails). An orchestrator restarts a service whose
-liveness fails and sends no traffic while readiness fails: a database that is down makes the service
+liveness fails and sends no traffic while readiness fails. A database that is down makes the service
 unready, not dead. `health_route`'s `/health` stays as it was.
 
 ## Stopping
@@ -85,7 +85,7 @@ record:
 {"time":"2026-11-24T06:14:19.181Z","level":"info","message":"stopped","drain_s":30,"drained":12,"cut_off":0}
 ```
 
-`vo run --drain SECONDS` (default 30, `--vo-drain` for a built service) bounds that: with
+`vo run --drain SECONDS` (default 30, `--vo-drain` for a built service) bounds that. With
 `serve_workers` or `serve_app`, requests still running at the limit are answered 503 and counted in
 `cut_off` (the record is then `warn`). Keep the limit under the platform's grace period (Kubernetes
 waits 30 s by default before it kills); `drain_s` shows the limit in force. Plain `serve` answers one
@@ -95,7 +95,7 @@ off. A second signal stops at once.
 ### Cleaning up
 
 Code after the serve call runs once, in the main process. What each worker opened in `setup` is closed
-by a teardown: wrap the setup with `http.with_teardown(setup, teardown)`, and every worker runs
+by a teardown. Wrap the setup with `http.with_teardown(setup, teardown)`, and every worker runs
 `teardown(state)` once with its own setup's result, after its last request.
 
 ```vo
@@ -144,7 +144,7 @@ It is `warn` when a teardown failed or something was cut off. Without a teardown
 ## Serving HTTPS
 
 A server answers HTTPS itself when its address comes from `http.tls(address, certificate_file,
-key_file)`: the files are a PEM certificate chain (the leaf first, then intermediates) and its private
+key_file)`. The files are a PEM certificate chain (the leaf first, then intermediates) and its private
 key, read under the program's `file.read` grant. Every server takes such an address: `serve`,
 `serve_workers`, `web.serve_app` and their forms, event streams and WebSockets, and `tcp.listen`.
 
@@ -176,22 +176,22 @@ fn main() uses console, file.read("certs/"), serve("0.0.0.0:8443") {
 }
 ```
 
-What is wrong with the files is `tls()`'s `err`, before anything is served: a file that cannot be read,
+Problems with the files come back as `tls()`'s `err`, before anything is served: a file that cannot be read,
 one that is not a certificate or a key, an encrypted key (passphrases are not supported), a key that
-does not belong to the certificate, a certificate that has expired or is not valid yet. TLS 1.3 and 1.2
-are served, with the algorithms the HTTPS client accepts; RSA and ECDSA (P-256, P-384) keys. For the
-server's own key, prefer ECDSA P-256: its handshakes cost about a quarter of an RSA-2048 key's. (What
-browsers judge besides is the authority that issued it: Chrome plans to stop trusting chains with a P-256
-CA key from March 2027, whatever the server's own key is.)
+does not belong to the certificate, a certificate that has expired or is not valid yet. The server
+speaks TLS 1.3 and 1.2, with the algorithms the HTTPS client accepts, and takes RSA and ECDSA (P-256,
+P-384) keys. For the server's own key, prefer ECDSA P-256, because its handshakes cost about a quarter
+of an RSA-2048 key's. (Browsers also judge the authority that issued the certificate. Chrome plans to
+stop trusting chains with a P-256 CA key from March 2027, whatever the server's own key is.)
 
-Renewing needs no restart: replace the two files (write the new ones beside them and rename them over,
+Renewing needs no restart. Replace the two files (write the new ones beside them and rename them over,
 as certificate tools do), and within a minute new connections get the new certificate while open ones
 go on. A replacement that does not load is refused with a `tls_reload_refused` log record, and the
 server keeps the certificate it has. `tls_expiring` warns when the certificate ends within 7 days, and
 `tls_key_readable` when the key file can be read by other users (give it mode 600).
 
-The handshakes run in processes of their own beside the server, which hold the key; the program's
-handlers never see it, and a slow or broken handshake never takes a worker. A recording holds which
+The handshakes run in processes of their own beside the server. Those processes hold the key, so the
+program's handlers never see it, and a slow or broken handshake never takes a worker. A recording holds which
 files `tls()` loaded, never their contents, and a replay needs neither them nor the network.
 
 For a local test, make an authority and a certificate with `openssl`, and give clients the authority:
@@ -201,7 +201,7 @@ terminates TLS.
 
 ## Replay
 
-A record's time is an output, not a value the program reads: it is not recorded, and a replay's stderr
-can differ from the original run's in `time` only. The request steps read the clock (`now_ms`) for their
-durations, as any code that reads the clock does, so adding them to an app changes its recordings:
-re-record its recorded tests once.
+A record's time is an output, not a value the program reads, so it is not recorded, and a replay's
+stderr can differ from the original run's in `time` only. The request steps read the clock (`now_ms`) for their
+durations, as any code that reads the clock does, so adding them to an app changes its recordings.
+Re-record the app's recorded tests once after adding them.

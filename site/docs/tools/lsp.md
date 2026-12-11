@@ -1,6 +1,6 @@
 # vo lsp
 
-`vo lsp` makes the toolchain a language server: an editor that speaks the Language Server Protocol shows vo's diagnostics while you type and answers "what is this", "where is it used" and "rename it" with the toolchain's own results. How to start it from each editor is on the [Editors](editors.md) page.
+`vo lsp` runs the toolchain as a language server, so an editor that speaks the Language Server Protocol shows vo's diagnostics while you type and answers "what is this", "where is it used" and "rename it" with the toolchain's own results. The [Editors](editors.md) page shows how to start it from each editor.
 
 ## Synopsis
 
@@ -29,7 +29,7 @@ It does not offer completion, signature help or semantic colouring in this versi
 
 ## Unsaved text
 
-The server works on what the editor holds, not on what is saved: a file you are editing is checked as it is, together with the saved files it imports, and a rename fits the unsaved text. Files that are not open are read from disk at each request, so a change made by another tool (an agent, `git checkout`) is seen at once.
+The server works on the text the editor holds rather than the saved file. A file you are editing is checked as it is, together with the saved files it imports, and a rename fits the unsaved text. Files that are not open are read from disk at each request, so a change made by another tool (an agent, `git checkout`) is seen at once.
 
 ## Which program a file belongs to
 
@@ -49,4 +49,4 @@ The server never runs your program and never writes a file. Rename and format re
 | A message | 64 MiB |
 | Open documents followed | 512 |
 
-Checks start 150 ms after the last keystroke, and only the newest text's diagnostics are published. Each check or request runs as its own process: a text that makes the checker fail cannot end the session.
+Checks start 150 ms after the last keystroke, and only the newest text's diagnostics are published. Each check or request runs as its own process, so a text that makes the checker fail cannot end the session.

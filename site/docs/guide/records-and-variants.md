@@ -40,7 +40,7 @@ lamp (20, home/light/sale)
 
 - `new` must give every field exactly once, in any order. A missing field is
   [E0305](../errors/E0305.md); an unknown one is [E0304](../errors/E0304.md). There are no default values
-  and no constructors: to build records with defaults, write a function that returns a `new` value.
+  and no constructors. To build records with defaults, write a function that returns a `new` value.
 - `set lamp.price = 20;` works even though `lamp` is a `let`: `let` only stops the name `lamp` from
   pointing to another record, not the record's fields from changing.
 - Fields can have any type, including lists, maps, other records, variants and functions. Fields follow
@@ -65,7 +65,7 @@ fn main() uses console {
 ### Records are references
 
 A record value is a reference to one shared record. Assigning it to another name, passing it to a
-function, or storing it in a list does not copy it: every copy of the reference sees the same fields.
+function, or storing it in a list does not copy it, so every copy of the reference sees the same fields.
 
 ```vo
 record Counter {
@@ -200,7 +200,7 @@ unions, "nullable" values (a `found(Item)` case and a `missing` case) and class 
 subclass per kind of thing. Values of different cases all have the variant's type, so they fit in one
 list, as `shapes` above.
 
-A case's fields are read with `r.w` once `match` binds them, and they cannot be changed: build a new
+A case's fields are read with `r.w` once `match` binds them, and they cannot be changed. Build a new
 value instead ([E0344](../errors/E0344.md)). A case with one field is written with one value,
 `missing(str);` ([E0216](../errors/E0216.md), whose fix rewrites it). Equality, ordering, map keys, JSON
 (`{"rect": {"w": 3.0, "h": 1.5}}`) and test failures treat the fields as they treat a record's, and a
@@ -220,7 +220,7 @@ case:
   later is still reported; an arm with several cases binds nothing ([E0416](../errors/E0416.md)).
 
 `match` also takes an `int` or a `str` (see [Matching values](#matching-values) below); any other
-type is [E0345](../errors/E0345.md). `match` is a statement, not an expression: to compute a value, `return` it from each arm
+type is [E0345](../errors/E0345.md). `match` is a statement, not an expression. To compute a value, `return` it from each arm
 (as `area` does) or `set` a `var`.
 
 ### Every case, exactly once
@@ -255,16 +255,16 @@ fn main() uses console {
 ```error E0401
 ```
 
-This is the point of having no default arm: when you add a case to a variant, every `match` on it stops
-checking until it handles the new case, and the checker lists each one. In a function that returns a
-value, the missing arm also means a path can reach the end without `return`, so the same mistake reports
-[E0403](../errors/E0403.md) too. Fix the `match`, and both go away.
+Because there is no default arm, adding a case to a variant makes every `match` on it stop checking
+until it handles the new case, and the checker lists each one. In a function that returns a value, the
+missing arm also means a path can reach the end without `return`, so the same mistake reports
+[E0403](../errors/E0403.md) too, and fixing the `match` removes both.
 
 ### Matching values
 
 On an `int` or a `str`, each arm is a literal or a constant, and a final `else` takes every other value.
 The `else` is required ([E0414](../errors/E0414.md), whose fix adds it), and a value listed twice is
-E0402. On a variant, `else` is [E0415](../errors/E0415.md): its cases are all listed instead.
+E0402. On a variant, `else` is [E0415](../errors/E0415.md); list its cases instead.
 
 ```vo
 const not_found = 404;
@@ -440,9 +440,9 @@ For everyday collections, prefer the built-in [lists and maps](lists-and-maps.md
 
 ## Going further
 
-- Records and variants can take type parameters, as in `record Pair[A, B]` or `variant Tree[T]`: see
-  [Generics](generics.md).
-- To use a record or variant from another file, declare it with `export`: see
-  [Modules and packages](modules-and-packages.md).
+- Records and variants can take type parameters, as in `record Pair[A, B]` or `variant Tree[T]` (see
+  [Generics](generics.md)).
+- To use a record or variant from another file, declare it with `export` (see
+  [Modules and packages](modules-and-packages.md)).
 - To add a field to a record and to every `new` of it at once, use `vo edit add-field` (see
   [Querying and editing programs](../reference/querying-and-editing-programs.md)).

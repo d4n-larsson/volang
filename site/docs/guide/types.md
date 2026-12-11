@@ -40,7 +40,7 @@ fn main() uses console {
 items: 3 at 0.75
 ```
 
-An annotation never converts: it is a check that the initializer has that type. `let x: float = 1;` is
+An annotation never converts. It checks that the initializer has that type. `let x: float = 1;` is
 [E0301](../errors/E0301.md), because `1` is an `int` (the fix rewrites it to `float(1)`; writing `1.0`
 is simpler).
 
@@ -50,7 +50,7 @@ Annotations are needed where the initializer alone does not say enough: an empty
 
 ## int
 
-`int` is a 64-bit signed integer. Arithmetic that leaves the range does not wrap around: it stops the
+`int` is a 64-bit signed integer. Arithmetic that leaves the range does not wrap around. It stops the
 program with runtime error [R0001](../errors/R0001.md) (exit status 70), and the report shows the values
 involved.
 
@@ -71,11 +71,11 @@ expression, `-9223372036854775807 - 1`, or as its bits, `0x8000000000000000`. In
 
 ## float
 
-`float` is an IEEE 754 double. Arithmetic follows IEEE: `1.0 / 0.0` is `inf`, `0.0 / 0.0` is `nan`, and
+`float` is an IEEE 754 double. Arithmetic follows IEEE, so `1.0 / 0.0` is `inf`, `0.0 / 0.0` is `nan`, and
 `nan` is not equal to anything, itself included.
 
 `str` of a float is the shortest text that reads back as the same value (`parse_float(str(x))` is
-`ok(x)`), at most 17 significant digits. It always shows a `.`, so a float never prints like an integer. There is no exponent notation: large and small values are written out in full.
+`ok(x)`), at most 17 significant digits. It always shows a `.`, so a float never prints like an integer. There is no exponent notation, so large and small values are written out in full.
 
 ```vo
 fn main() uses console {
@@ -95,7 +95,7 @@ inf -inf nan
 false
 ```
 
-The first and last lines show the same thing: `0.1 + 0.2` is not exactly `0.3`, and its text says so.
+The first and last lines both show that `0.1 + 0.2` is not exactly `0.3`, and its text says so.
 For a fixed number of decimals use `format("{:.2f}", x)`. Compare floats against a tolerance,
 `abs(a - b) < 0.000001`, when exact equality is not what you mean.
 
@@ -119,8 +119,8 @@ A `str` is immutable UTF-8 text. Strings are compared and measured as bytes:
 
 To work with characters (Unicode code points), loop over the string with `for c in s`, or split it with
 `chars(s)`, which returns a `list[str]` of one-character strings. `ord(c)` gives the code point of a one-character string and
-`chr(i)` the reverse. To scan a long text, read it in place: `byte_at(s, i)` is byte `i` as an `int`
-(0 to 255), and makes no list.
+`chr(i)` the reverse. To scan a long text, read it in place with `byte_at(s, i)`, which gives byte
+`i` as an `int` (0 to 255) and makes no list.
 
 ```vo
 fn main() uses console {
@@ -147,7 +147,7 @@ safe when `find` succeeds. The string builtins (`split`, `join`, `trim`, `find`,
 [`pad_left`](../std/text.md#pad_left).
 
 Strings are built with `+` and `str(...)`, or with `format`, which puts values into a template. There is
-no interpolation: the template is a string literal, each `{}` takes the next argument, and options after
+no interpolation. The template is a string literal, each `{}` takes the next argument, and options after
 a colon set the width, the alignment, the number of decimals and more:
 
 ```vo
@@ -166,13 +166,13 @@ tea       3.14
 00042 ff {}
 ```
 
-`vo check` checks the template against the arguments: a missing argument, `{:.2f}` on an `int` or a
+`vo check` checks the template against the arguments, so a missing argument, `{:.2f}` on an `int` or a
 `%d` from C each get a diagnostic, most with a fix. The options are listed in the
 [reference](../reference/types.md).
 
 ## Conversions
 
-vo converts nothing implicitly: not `int` to `float`, and not anything to `str`. Each conversion is a
+vo converts nothing implicitly, not even `int` to `float` or anything to `str`. Each conversion is a
 function call you can see:
 
 | Call | From | To | Notes |
@@ -183,7 +183,7 @@ function call you can see:
 | `parse_int(s)` | `str` | `result[int]` | the whole string must be the number |
 | `parse_float(s)` | `str` | `result[float]` | the whole string must be the number |
 
-`str` takes only `int`, `float` and `bool`: `str("x")` is an error, since the value is already a string.
+`str` takes only `int`, `float` and `bool`. `str("x")` is an error, since the value is already a string.
 To show a list or a record, build the text yourself, for example with `join(map(xs, ...), ", ")` (see
 [Functions](functions.md)).
 

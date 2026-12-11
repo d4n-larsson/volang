@@ -4,7 +4,7 @@ Every function and test declares in a `uses` clause what it may touch outside th
 
 ## Why effects
 
-When you review code, the first question is often not "is this correct?" but "what can this touch?".
+When you review code, the question that often comes before "is this correct?" is "what can this touch?".
 Can this parsing function write files? Can this report generator reach the network? Does this helper
 read environment variables, where the secrets are? In most languages the only way to answer is to read
 the function and everything it calls.
@@ -15,14 +15,14 @@ In vo the answer is in the function's signature. A function lists its effects af
 fn save(r: Report) -> result[void] uses console, file.write("out/") { ... }
 ```
 
-and the checker makes the list true: a function must declare everything it does, directly or through
-the functions it calls. A function with no `uses` clause is **pure**: it computes its result from its
+and the checker reports any function that does not declare everything it does, directly or through the
+functions it calls. A function with no `uses` clause is **pure**. It computes its result from its
 arguments and nothing else, so it cannot print, read a file or look at the clock, and it returns the
 same result every time it is called with the same arguments.
 
-The declarations are also checked while the program runs: a file path computed at run time must lie
-inside the directories the function declared. And `vo.effects` records every function's effects in one
-file, so a code review can see a capability being added as a one-line diff.
+The declarations are also checked while the program runs. A file path computed at run time, for
+example, must lie inside the directories the function declared. And `vo.effects` records every
+function's effects in one file, so a code review can see a capability being added as a one-line diff.
 
 The rules are in the [Effects](../reference/effects.md) section of the reference.
 
@@ -47,8 +47,8 @@ area 12
 ```
 
 `area` is pure. `report` prints, so it declares `console`. `main` calls `report`, so it declares
-`console` too, even though it does not print itself: a declaration covers everything reachable from
-the function. Reading `main`'s clause tells you everything the whole program can do.
+`console` too, even though it does not print itself, because a declaration covers everything
+reachable from the function. Reading `main`'s clause tells you everything the whole program can do.
 
 The clause comes after the return type (or after the parameters when there is none) and before any
 contract (`requires`, `ensures`). Effects are separated by commas; `vo fmt` puts them in a canonical
@@ -77,7 +77,7 @@ Everything else is pure: arithmetic, strings, lists and maps, the collections, `
 
 ## Scopes
 
-An effect without a scope is not narrowed: `file.read` may read any file the process can read, and
+An effect without a scope is not narrowed, so `file.read` may read any file the process can read, and
 `env` any variable. A scope, in parentheses after the effect, narrows it:
 
 | Effect | Scope | Example |
@@ -88,10 +88,10 @@ An effect without a scope is not narrowed: `file.read` may read any file the pro
 | `serve` | addresses | `serve("8000")` (this machine only), `serve("0.0.0.0:8000")` (the network) |
 | `process` | programs, required | `process("git")` (through `PATH`), `process("tools/gen")` (that file) |
 
-A directory scope covers the directories under it: `file.read("data/")` covers a callee that declares
+A directory scope covers the directories under it, so `file.read("data/")` covers a callee that declares
 `file.read("data/2026/")`. A caller's scopes must cover its callees' scopes, so the scope in `main`'s
 clause is the widest the program can use. A callee that declares the effect without scopes needs
-none: see [Functions that are given their target](#functions-that-are-given-their-target).
+none (see [Functions that are given their target](#functions-that-are-given-their-target)).
 
 ```vo
 fn load_notes(name: str) -> result[str] uses file.read("data/notes/") {
@@ -111,7 +111,7 @@ fn main() -> result[void] uses console, file.read("data/") {
 ```
 
 A scope must be a non-empty relative directory or name. An absolute path, a path with `..`, or an
-empty scope is [E0506](../errors/E0506.md): a program cannot declare its way out of the directory it
+empty scope is [E0506](../errors/E0506.md). A program cannot declare its way out of the directory it
 runs in, except into the user's own directories, by name (next section).
 
 ```vo
@@ -138,8 +138,8 @@ and the program never reads `HOME` itself. Everything outside the anchored direc
 time, as outside any scope, and the effects record shows `"config:app/"`, the same on every machine.
 
 Under `vo test` both anchors are the test's own directory, empty at its start and removed at its end,
-so a test never touches the real home. That directory's name holds the run's process id: compare
-contents, not absolute paths.
+so a test never touches the real home. That directory's name holds the run's process id, so
+compare contents, not absolute paths.
 
 ```vo-test
 import std.fs;
@@ -178,14 +178,14 @@ from `src/` alike:
   `.git`); one that leaves it, or any `..` after a name, is E0506.
 
 `std.fs.entry_path(p)` gives the absolute path of `p` from the entry file's directory (`p` may start with
-`..` too). A built program has no entry file: there `entry_path` is `err("unavailable: ...")`.
+`..` too). A built program has no entry file, so there `entry_path` is `err("unavailable: ...")`.
 
 ## Naming effects a program repeats
 
-When three or more functions declare the same scoped effects, name them once with an effect set: an
+When three or more functions declare the same scoped effects, name them once with an effect set, an
 item `effects Name = ...;` written like a `uses` clause. A clause (or a function type) that names the set
-means the effects it stands for, and can add others: `uses console, Storage`. A set can include other
-sets, and is exported and imported like any item (`export effects Storage = ...;`, `import
+means the effects it stands for, and can add others, as in `uses console, Storage`. A set can include
+other sets, and is exported and imported like any item (`export effects Storage = ...;`, `import
 store.Storage;`).
 
 ```vo
@@ -206,8 +206,8 @@ fn main() -> result[void] uses console, Storage {
 }
 ```
 
-Reviews stay exact: `vo.effects`, the checker's messages and `vo doc` show the effects a set stands for,
-so changing its definition is reported for every function that uses it. A function that needs only part
+`vo.effects`, the checker's messages and `vo doc` show the effects a set stands for, so changing its
+definition is reported for every function that uses it. A function that needs only part
 of a set gets no warning (`load` above only reads), but one that needs none of it does
 ([W0501](../errors/W0501.md)), and a private set nothing uses is [W0505](../errors/W0505.md). In a type's
 effect argument (`Database[uses Storage]`) the set's scopes are dropped, as for any effects in a type.
@@ -276,7 +276,7 @@ fn main() uses console, env("HOME") {
 ```error E0503
 ```
 
-A literal target is checked the same way: `read_file("secrets/key.txt")` in a function that declares
+A literal target is checked the same way, so `read_file("secrets/key.txt")` in a function that declares
 `file.read("data/")` is [E0503](../errors/E0503.md) at check time, before anything runs.
 
 Declaring an effect nothing needs is warning [W0501](../errors/W0501.md), with a fix that removes it.
@@ -297,7 +297,7 @@ Effects are part of function types. `fn(int) -> int` is a pure function; `fn(int
 may print. A function value fits a function type whose effects cover its own, so a printing function
 cannot be passed where a pure one is expected ([E0502](../errors/E0502.md)).
 
-Anonymous functions never write `uses` ([E0507](../errors/E0507.md)): their effects come from their
+Anonymous functions never write `uses` ([E0507](../errors/E0507.md)). Their effects come from their
 body, and the function that calls them needs those effects.
 
 ```vo
@@ -313,7 +313,7 @@ fn main() uses console {
 ```
 
 Builtins that take a function, such as `map`, `filter` and `sort_by`, pass the function's effects on to
-the caller: `map` with a function that prints needs `uses console`. Your own higher-order functions do
+the caller, so `map` with a function that prints needs `uses console`. Your own higher-order functions do
 the same with an effect parameter, `E: effects`:
 
 ```vo
@@ -376,16 +376,16 @@ Every declaration on the call path that has scopes for the effect applies to an 
 - the declarations of the **functions that called it**, each of them;
 - the **root grant**: `main`'s clause in `vo run`, or the running test's clause in `vo test`.
 
-The target must be inside all of them. The root grant is the outer limit of the whole program: no
+The target must be inside all of them. The root grant is the outer limit of the whole program, so no
 function deep in the call chain can reach further than `main` declared, and no function reaches
 further than a caller of its own declared.
 
 ### Functions that are given their target
 
-A function that opens the file, host or variable it is given cannot name its scope when it is
-written: a helper, or a package's `connect(host, ...)`. It declares the effect without scopes, and
-then has no limit of its own: the scopes of its callers apply. The program keeps its scopes in `main`
-and in any function that wants a narrower limit.
+A function that opens the file, host or variable it is given, such as a helper or a package's
+`connect(host, ...)`, cannot name its scope when it is written. It declares the effect without scopes.
+It then has no limit of its own, and the scopes of its callers apply. The program keeps its scopes in
+`main` and in any function that wants a narrower limit.
 
 ```vo
 fn load(path: str) -> result[str] uses file.read {
@@ -406,16 +406,16 @@ fn main() -> result[void] uses console, file.read("data/") {
 main.vo:2:12: runtime error[R0010]: file.read("../secret.txt") is not allowed: `main` declares console, file.read("data/").
 ```
 
-In `main` and in a test, an effect without scopes still means every target: nothing calls them.
+In `main` and in a test, an effect without scopes still means every target, because nothing calls them.
 
-[R0010](../errors/R0010.md) is a runtime error, not a `result`: it means the program tried something its declarations do
-not allow, which is a bug or an attack, not a condition to handle. A file that is inside the scope but
-does not exist is an ordinary `err` from `read_file`.
+[R0010](../errors/R0010.md) is a runtime error, not a `result`, because it means the program tried
+something its declarations do not allow. That is a bug or an attack, not a condition to handle. A file
+that is inside the scope but does not exist is an ordinary `err` from `read_file`.
 
 ### Library functions take the caller's grant
 
 Functions of the standard library are not listed in `vo.effects` and have no scope of their own. Their
-effects work like a builtin's: the caller declares them, with any scope, and the call runs with the
+effects work like a builtin's. The caller declares them, with any scope, and the call runs with the
 caller's grant. So `uses net("localhost")` limits `std.http.get` to that host:
 
 ```vo
@@ -436,7 +436,7 @@ The request is refused before any connection is made.
 
 ## Effects in tests
 
-A test has a `uses` clause like a function, and that clause is the grant of the test: a test without
+A test has a `uses` clause like a function, and that clause is the grant of the test, so a test without
 `uses file.read(...)` cannot read a file, even through the functions it calls. `vo test` runs every
 test with seed 1 and a clock that starts at 0, so tests that use `random` or `clock` give the same
 result every time:
@@ -532,8 +532,8 @@ report.vo:save uses file.write("out/")
 Commit `vo.effects` with the code. From then on, `vo check` compares the program with it:
 
 - A function or test that **gained** an effect or a wider scope is error [E0504](../errors/E0504.md),
-  with notes on the calls that brought it in. There is no automatic fix: approving a new capability is
-  a review decision.
+  with notes on the calls that brought it in. There is no automatic fix, because approving a new
+  capability is a review decision.
 - A function with **fewer** effects, or one that was removed, is warning [W0502](../errors/W0502.md).
 - A function that was **renamed** without changing its effects is warning
   [W0503](../errors/W0503.md).

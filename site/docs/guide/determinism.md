@@ -9,7 +9,7 @@ of variation, so that a run can be repeated:
 
 - **There is no hidden input.** Everything a program receives from outside goes through an effect:
   arguments, standard input, files, environment variables, the network, the clock and random numbers.
-  Pure code cannot reach any of them (see [Effects](effects.md)). SQL is held to the same rule:
+  Pure code cannot reach any of them (see [Effects](effects.md)). SQL is held to the same rule, so
   `CURRENT_TIMESTAMP`, `'now'` and `random()` are refused in `std.sqlite` statements, so a query gives
   the same rows on every run and platform.
 - **The language has no unspecified order.** Maps keep insertion order, `sort` and `sort_by` are
@@ -31,7 +31,7 @@ run of `vo run` uses a new seed and the real clock. Two options fix them:
 
 - `--seed N` fixes every random choice: `random_int`, and `std.random`'s `unit`, `pick` and `shuffled`.
   The same program with the same seed makes the same choices.
-- `--clock-ms N` makes the clock start at `N` and advance by exactly 1 on each reading: `now_ms`
+- `--clock-ms N` makes the clock start at `N` and advance by exactly 1 on each reading, so `now_ms`
   returns `N`, then `N+1`, then `N+2`, and every `std.time` function reads the same clock.
 
 ```vo
@@ -70,15 +70,15 @@ started 2026-01-01T00:00:00Z, next reading 1 ms later
 
 `random_int` with `lo > hi` is runtime error [R0007](../errors/R0007.md).
 
-`vo test` fixes both for you: every test, and every case of a property, starts with seed 1 and a clock
+`vo test` fixes both for you. Every test, and every case of a property, starts with seed 1 and a clock
 at 0, so tests that use time or randomness are repeatable without any setup. `vo test --seed N` and
 `--clock-ms N` change the starting values; for a property, `--seed` also picks the generated inputs
 (see [Properties](properties.md)).
 
 ## Recording and replaying a run
 
-The seed and the clock cover two effects. The rest, what a user typed, which files and variables were
-there, what a server answered, cannot be fixed by an option. `vo run --record FILE` saves all of it while
+The seed and the clock cover two effects. The rest (what a user typed, which files and variables were
+there, what a server answered) cannot be fixed by an option. `vo run --record FILE` saves all of it while
 the program runs, and `vo replay FILE` runs the program again on exactly what was saved:
 
 ```vo
@@ -106,7 +106,7 @@ first prize: di
 ticket: 5805
 ```
 
-The replay needs no arguments, seed or clock: they come from the recording, and `vo replay` refuses
+The replay needs no arguments, seed or clock, because they come from the recording, and `vo replay` refuses
 `--seed`, `--clock-ms` and program arguments ([T0001](../errors/T0001.md)). Without `--seed` the
 recording stores the seed the run chose, so an ordinary run can be replayed too.
 
@@ -130,10 +130,10 @@ environment variable, a line of input and a file, and reads the clock twice:
 Recorded inputs are arguments, standard input, environment variables, file reads, the results of file
 writes, HTTP responses (and, for a server, the requests it received), what each `std.sqlite` call on a
 database returned (never the database file itself), the clock and the seed. The
-program's output is not recorded: replaying produces it again.
+program's output is not recorded, because replaying produces it again.
 
 A recording holds the contents of every file and the value of every variable the program read. Treat it
-as you would treat those files and variables: a recording of a program that reads a secret contains
+as you would treat those files and variables. A recording of a program that reads a secret contains
 the secret.
 
 ### What replay guarantees
@@ -143,11 +143,11 @@ file, no variable and no input of its own, writes nothing outside, and opens no 
 The same program gives the same output and the same exit status as the recorded run, unless the
 recorded run timed out, since that depends on the machine's speed.
 
-The program may have changed since the recording. That is the point: record a failure in production,
-then replay it while you fix the code. A changed program is run with a note on stderr,
+The program may have changed since the recording, so you can record a failure in production and replay
+it while you fix the code. A changed program is run with a note on stderr,
 `note: the program differs from the recorded one`. As long as it asks for the same inputs in the same
-order, it runs on the recorded ones. When it asks for something else, another file, another variable,
-an HTTP request to another host, port, method or path, or another SQL statement or parameters, it stops
+order, it runs on the recorded ones. When it asks for something else (another file, another variable,
+an HTTP request to another host, port, method or path, or another SQL statement or parameters), it stops
 with [R0014](../errors/R0014.md):
 
 ```text
@@ -163,7 +163,7 @@ replayed with a full trace of every call.
 
 ## Traces
 
-`vo run --trace FILE` writes a trace of the run: one JSON line per event.
+`vo run --trace FILE` writes a trace of the run, one JSON line per event:
 
 - `call` for every call of a vo function: the function, the call site, the depth, and the arguments by
   name;
@@ -209,7 +209,7 @@ $ vo run --trace trace.jsonl main.vo
 ```
 
 Values in a trace are written in vo syntax and shortened to 200 bytes. A long run can produce many
-records: after `--trace-limit N` records (100000 by default), the rest are only counted, in `omitted`.
+records, so after `--trace-limit N` records (100000 by default), the rest are only counted, in `omitted`.
 A trace that cannot be written stops the command with [T0009](../errors/T0009.md) (exit status 74).
 
 Traces complement the report of a runtime error, which already lists every frame with its parameters
@@ -235,8 +235,8 @@ trace:
   at main (main.vo:3:5)
 ```
 
-A timeout's report shows no values: where a run is when it times out depends on the speed of the
-machine, and that is the one thing a replay cannot reproduce.
+A timeout's report shows no values, because where a run is when it times out depends on the speed of the
+machine, which is the one thing a replay cannot reproduce.
 
 **Memory.** Values that can no longer be reached are reclaimed automatically. `--max-memory MiB` limits
 the live data, what the program still holds, to between 1 and 65536 MiB, 512 by default. Holding more is
@@ -268,7 +268,7 @@ the number of collections, on stderr (a `memory` record with `--json`):
 memory: peak live 2 GiB, allocated 2 GiB, 9 collections (limit 4 GiB)
 ```
 
-Both limits make a run's failure predictable: a runaway program ends with a known code and exit status,
+With both limits, a runaway program ends with a known code and exit status,
 and a test that loops forever is reported as `TIMEOUT` while the other tests still run. All the options
 are on the [vo run](../tools/run.md), [vo test](../tools/test.md) and [vo replay](../tools/replay.md)
 pages.

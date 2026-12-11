@@ -15,8 +15,8 @@ vo package [--json] [--ca-file FILE] --restore ENTRY
 vo package [--json] [--dry-run] --remove ENTRY NAME
 ```
 
-A package is a directory of `.vo` files used by more than one program. `vo.packages` (found like
-`vo.effects`: next to the entry file or in an ancestor directory) has one line per package,
+A package is a directory of `.vo` files used by more than one program. `vo.packages` (found the same
+way as `vo.effects`, next to the entry file or in an ancestor directory) has one line per package,
 `NAME DIRECTORY sha256:HASH`, with the URL after it when the package was fetched (see
 [The manifest](#the-manifest)); `import NAME.a.b;` then loads `DIRECTORY/a/b.vo`. The hash covers every `.vo` file under the directory. When it no longer
 matches, the program is not checked or run ([E0701](../errors/E0701.md)) until someone reviews the change
@@ -31,7 +31,7 @@ and runs `vo package` again. See the reference's
   files are written to `packages/NAME` next to the manifest (or `--dir`), pinned, and the URL is
   recorded. Then the effects the package's exported functions declare are printed.
 - `vo package ENTRY NAME SOURCE[@VERSION]` adds a version of a git repository and every package it
-  requires: see [Versioned packages](#versioned-packages). Any other `https://` URL is a `SOURCE`.
+  requires (see [Versioned packages](#versioned-packages)). Any other `https://` URL is a `SOURCE`.
 - `vo package --update ENTRY [NAME]` moves `NAME`, or every package the program asked for itself, to its
   highest compatible version. `--outdated ENTRY` only lists what is newer.
 - `vo package --repair ENTRY` completes a manifest after a merge or a hand edit.
@@ -40,16 +40,16 @@ and runs `vo package` again. See the reference's
 - `vo package --remove ENTRY NAME` removes the entry, and for a versioned package the packages only it
   required.
 
-`ENTRY` only places the manifest: it is not read. `NAME` is an identifier other than `std` ([T0001](../errors/T0001.md) otherwise). A directory that is
+`ENTRY` only places the manifest and is not read. `NAME` is an identifier other than `std` ([T0001](../errors/T0001.md) otherwise). A directory that is
 missing or has no `.vo` files is [E0702](../errors/E0702.md). A package name that is also a directory next to
-the importing file is [E0705](../errors/E0705.md): rename one of them.
+the importing file is [E0705](../errors/E0705.md). Rename one of them.
 
 ## Versioned packages
 
 A versioned package is a git repository served over HTTPS; its versions are its tags `v1.2.0` or `1.2.0`
 (three numbers; `v1.2`, `v2.0.0-rc1` and `release-3` are not versions). `SOURCE` is
-`https://HOST/PATH`, with `#FOLDER` when the package is a folder inside the repository. Nothing is
-installed for this: vo speaks git's HTTP protocol itself and asks for the one tagged commit.
+`https://HOST/PATH`, with `#FOLDER` when the package is a folder inside the repository. Nothing has to
+be installed for this, because vo speaks git's HTTP protocol itself and asks for the one tagged commit.
 
 ```text
 $ vo package main.vo report https://codeberg.org/acme/report
@@ -71,8 +71,8 @@ total gains: random
   manifest of any selected package asks for. Versions are compatible within one major version, and
   below 1.0.0 within one minor version. Two requirements that are not compatible are
   [E0707](../errors/E0707.md); a newer major is taken only when you name it (`@2.0.0`).
-- **Nothing depends on the day you run it.** The result is a function of the manifest and the command:
-  a newer release changes nothing until `--update` or an explicit `@VERSION`. A command never lowers a
+- **Nothing depends on the day you run it.** The result is a function of the manifest and the command,
+  so a newer release changes nothing until `--update` or an explicit `@VERSION`. A command never lowers a
   version it was not asked to lower. (A version that was selected and then replaced has already raised
   what it required, so two orders of the same adds can differ where a newer version requires less than
   an older one.)
@@ -117,13 +117,13 @@ vo 0.9.0                                                    the toolchain the pr
 The `vo` line is optional and written by hand; `vo package` keeps it. An older toolchain refuses the
 program ([E0712](../errors/E0712.md)). One that may have made a breaking change since (another major
 version; before 1.0, another minor) warns in `vo check` and `vo test`
-([W0707](../errors/W0707.md)): read what the changelog says may stop or change a program, test, then
+([W0707](../errors/W0707.md)). Read what the changelog says may stop or change a program, test, then
 write the new version on the line. A manifest may hold only this line. In a versioned package's own
 manifest the line says what the package needs.
 
 The hash covers the package's `.vo` files and is what decides which code is loaded. A package's own
-`vo.packages` is not covered by it: it can only steer what `vo package` proposes, and every package a
-command writes is shown with its hash and effects and then pinned in the program's manifest.
+`vo.packages` is not covered by it. That file can only steer what `vo package` proposes, and every
+package a command writes is shown with its hash and effects and then pinned in the program's manifest.
 
 ## Fetching
 
@@ -269,4 +269,4 @@ main.vo:2:1: error[E0205]: Cannot find `money/format.vo` for this import.
 
 `vo.packages` held `money vendor/money sha256:1e5b...` until the removal; without the entry, `money` is
 looked up as a directory next to `main.vo` ([E0205](../errors/E0205.md)). Only exported items are visible
-outside the package: `two_digits` is private to its file.
+outside the package, so `two_digits`, which has no `export`, is private to its file.

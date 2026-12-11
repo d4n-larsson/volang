@@ -15,12 +15,12 @@ vo query [--json] specs ENTRY
 imports, directly or not, are searched. Because answers come from the checker, a string, a comment or an
 unrelated local with the same name never matches, which a text search cannot promise.
 
-One kind of comment line is code: an example in a doc comment, `#     EXPR is VALUE`, which
-[`vo test` runs](../guide/tests.md#examples-in-comments-are-tests). The queries read the examples of the
+An example in a doc comment, `#     EXPR is VALUE`, is a comment line that is also code, and
+[`vo test` runs](../guide/tests.md#examples-in-comments-are-tests) it. The queries read the examples of the
 program's own files. A use inside one is listed by `refs` and `callers` like any other, and says which
 example it is in where a use in code names its function (`call in example "dist2#1"`, `"in"` in JSON);
-`type-at` answers at a name or an expression inside one. An example that does not check is left out,
-without a message: `vo test` is where it is reported.
+`type-at` answers at a name or an expression inside one. An example that does not check is left out
+without a message, because `vo test` reports it.
 
 | Query | Answers |
 |---|---|
@@ -40,8 +40,8 @@ A `TARGET` is:
 
 `LINE` and `COL` are 1-based, and `COL` counts characters, as in diagnostics. A missing name is
 [T0004](../errors/T0004.md), with the closest name when there is one. A name declared in two files of the
-program is [T0005](../errors/T0005.md), which lists the declarations: give the one you mean as
-`FILE:LINE:COL`. The rules are in the reference's
+program is [T0005](../errors/T0005.md), which lists the declarations, so you can give the one you mean
+as `FILE:LINE:COL`. The rules are in the reference's
 [Querying and editing programs](../reference/querying-and-editing-programs.md).
 
 A program with check errors is still answered, for the parts that check; a syntax error that stops the
@@ -66,7 +66,7 @@ lists only `call` and `value`. Then a count: `6 references`.
 case, library item or builtin, two indented lines follow: its declared signature and its description.
 
 The description comes from the comment lines directly above the declaration, the same convention the
-standard library uses: a `#` line alone separates paragraphs, and each line `#     EXPR is VALUE` is an
+standard library uses. A `#` line alone separates paragraphs, and each line `#     EXPR is VALUE` is an
 example ([`vo test` runs them](../guide/tests.md#examples-in-comments-are-tests)). This is what an editor
 shows on hover:
 

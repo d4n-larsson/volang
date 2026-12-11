@@ -2,7 +2,7 @@
 
 Values, variables and assignment, the statements that make up a function body, control flow, operators and their precedence, and comments.
 
-vo is deliberately small and regular: every statement starts with a keyword or is a call, every simple
+vo is deliberately small and regular. Every statement starts with a keyword or is a call, every simple
 statement ends with `;`, every block has braces, and there is one way to write each thing. If you know a
 C-family language, most of this page will look familiar; the differences are listed as they come up.
 The rules stated here are in the reference sections [Lexical rules](../reference/lexical-rules.md),
@@ -40,19 +40,20 @@ strings (`"hello"`). Their types are `int`, `float`, `bool` and `str`, described
 
 Literals are strict, so that every value has one spelling:
 
-- Integers are decimal digits, or `0x` and hex digits (`0xFF`), or `0b` and binary digits (`0b1010`): no
-  `_` separators, octal or suffixes. A hex or binary literal is a 64-bit pattern, so `0xFFFFFFFFFFFFFFFF`
-  is `-1`; `vo fmt` writes hex digits in upper case. A negative number is unary `-` applied to a literal.
+- Integers are decimal digits, or `0x` and hex digits (`0xFF`), or `0b` and binary digits (`0b1010`).
+  There is no octal, and there are no `_` separators or suffixes. A hex or binary literal is a 64-bit
+  pattern, so `0xFFFFFFFFFFFFFFFF` is `-1`; `vo fmt` writes hex digits in upper case. A negative number
+  is unary `-` applied to a literal.
 - Floats need digits on both sides of the `.`: `1.0` and `0.5`, never `1.` or `.5`. An exponent is
   allowed: `1e9`, `1.5e-3`.
 - Strings use double quotes and stay on one line. The escapes are `\n`, `\t`, `\r`, `\\`, `\"` and
-  `\u{HEX}` for any Unicode character (`"\u{e5}"` is `"å"`). There is no interpolation: build strings
+  `\u{HEX}` for any Unicode character (`"\u{e5}"` is `"å"`). There is no interpolation. Build strings
   with `format("{} of {}", 3, 10)` or with `+` and `str(...)`.
-- A raw string, between backticks, is its text exactly as written: no escapes, and it may span lines.
+- A raw string, between backticks, is its text exactly as written. It has no escapes and may span lines.
   Use it for text with its own syntax, such as a regular expression (`` `\d+` ``), JSON or SQL. Text
   without a backslash, a `"` or a line break is written in quotes (`vo fmt` rewrites it, W0102).
 
-Lists (`[1, 2, 3]`), maps, records and variants come in later chapters. There is no `null`: a value that
+Lists (`[1, 2, 3]`), maps, records and variants come in later chapters. There is no `null`. A value that
 may be missing is a variant or a `result`.
 
 ## Variables: let, var and set
@@ -114,7 +115,7 @@ Write `set hits = hits + 1;` instead.
 ### Scope and shadowing
 
 A name is visible from its declaration to the end of the block it is declared in. Inside that region it
-cannot be declared again, not even in a nested block ([E0203](../errors/E0203.md)): in vo a name means
+cannot be declared again, not even in a nested block ([E0203](../errors/E0203.md)), so in vo a name means
 one thing wherever you read it. Sibling blocks, such as the two branches of an `if` or two loops in a
 row, may reuse a name.
 
@@ -137,8 +138,9 @@ command fail, but they usually point at a mistake.
 ## Constants
 
 A value with one meaning that several functions use, such as a limit, a rate, a directory or a message,
-is a constant: `const name = value;` at the top level of a file, next to the functions. Its type is
-`int`, `float`, `bool` or `str`, and its value is made of literals, other constants and operators.
+is a constant, declared with `const name = value;` at the top level of a file, next to the functions.
+Its type is `int`, `float`, `bool` or `str`, and its value is made of literals, other constants and
+operators.
 
 ```vo
 const max_items = 100;
@@ -162,15 +164,15 @@ The checker works the value out once, before the program runs, so it cannot call
 and your own functions included: [E0212](../errors/E0212.md)), and an overflow or a division by zero in
 it is a check error ([E0333](../errors/E0333.md)). A value that depends on input or on a computation
 belongs in a function. Constants are exported and imported like functions, cannot be changed with `set`,
-and are not declared inside functions: there, `let` names a value ([E0122](../errors/E0122.md)).
+and are not declared inside functions, where `let` names a value ([E0122](../errors/E0122.md)).
 
 ## Statements
 
-The **first-token rule**: every statement starts with one of `let`, `var`, `set`, `if`, `while`, `for`,
-`match`, `return`, `break`, `continue`, `try`, or is a call such as `print("hi");`. Nothing else is a
-statement, so a bare expression like `x + 1;` is an error, and so is a typo that turns a statement into
-an expression. This is what makes vo programs easy to read and to generate: the first word says what a
-line does.
+Under the **first-token rule**, every statement starts with one of `let`, `var`, `set`, `if`, `while`,
+`for`, `match`, `return`, `break`, `continue`, `try`, or is a call such as `print("hi");`. Nothing else
+is a statement, so a bare expression like `x + 1;` is an error, and so is a typo that turns a statement
+into an expression. Because of this rule, the first word of a line says what the line does, which makes
+vo programs easy to read and to generate.
 
 | Statement | Form |
 |---|---|
@@ -201,14 +203,14 @@ fn main() {
 ```error E0405
 ```
 
-A `result` can never be ignored, not even with `let _` ([E0404](../errors/E0404.md)): an error must be
-handled or passed on.
+A `result` can never be ignored, not even with `let _` ([E0404](../errors/E0404.md)), because an error
+must be handled or passed on.
 
 ## Control flow
 
 ### if
 
-Conditions must be `bool`. There is no truthiness: `if count { }` with an `int` is
+Conditions must be `bool`. There is no truthiness, so `if count { }` with an `int` is
 [E0301](../errors/E0301.md); write `if count != 0 { }`. Parentheses around a condition are allowed but
 not needed, and `vo fmt` removes them.
 
@@ -237,7 +239,7 @@ and `set` it in each branch, or move the choice into a function that `return`s i
 
 ### while
 
-`while cond { }` repeats while the condition is true. It is the only general loop: there is no
+`while cond { }` repeats while the condition is true. It is the only general loop. There is no
 `do`/`while`, `loop` or C-style `for (;;)`. Write an endless loop as `while true { }` and leave it with
 `break` or `return`.
 
@@ -342,7 +344,7 @@ fn main() uses console {
 first odd number over 10 is at 3
 ```
 
-There are no labels: to leave two nested loops at once, move them into a function and `return`.
+There are no labels, so to leave two nested loops at once, move them into a function and `return`.
 
 ## Expressions and operators
 
@@ -356,18 +358,18 @@ There are no labels: to leave two nested loops at once, move them into a functio
 | `<` `<=` `>` `>=` | two `int`, two `float` or two `str` | `bool` |
 | `and` `or` `not` | `bool` | `bool` |
 
-- Both sides of an arithmetic operator must have the same type: `int + float` is
+- Both sides of an arithmetic operator must have the same type, so `int + float` is
   [E0301](../errors/E0301.md). Convert one side with `float(i)` or `int(f)` (see [Types](types.md)).
 - `int` division truncates toward zero: `7 / 2` is `3` and `-7 / 2` is `-3`; `%` keeps the sign of the
   left side, so `-7 % 3` is `-1`. Dividing an `int` by zero stops the program with
   [R0002](../errors/R0002.md); overflow stops it with [R0001](../errors/R0001.md).
-- Logic uses words: `and`, `or`, `not`. `&&`, `||` and `!` do not exist. `and` and `or` short-circuit:
-  the right side is evaluated only when it can change the result.
-- `==` compares by value, including lists, maps, records and variants: two lists are equal when their
-  elements are. Functions cannot be compared.
+- Logic uses words: `and`, `or`, `not`. `&&`, `||` and `!` do not exist. `and` and `or` short-circuit,
+  which means the right side is evaluated only when it can change the result.
+- `==` compares by value, including lists, maps, records and variants, so two lists are equal when
+  their elements are. Functions cannot be compared.
 - Strings compare by bytes with `<`, so `"Zebra" < "apple"` (uppercase letters come first in UTF-8).
-- There is no ternary operator, no `+=` or `++`, no `**`, and no bitwise operators: `&`, `|`, `^`, `~`,
-  `<<` and `>>` are the functions of [`std.bits`](standard-library.md#stdbits-the-bits-of-an-int).
+- There is no ternary operator, no `+=` or `++`, no `**`, and no bitwise operators. Instead of `&`, `|`,
+  `^`, `~`, `<<` and `>>`, use the functions of [`std.bits`](standard-library.md#stdbits-the-bits-of-an-int).
 
 ```vo
 fn main() uses console {
@@ -404,7 +406,7 @@ From tightest to loosest. Operators on the same level group left to right.
 Two consequences differ from many languages:
 
 - `not` binds more loosely than comparisons, so `not a == b` means `not (a == b)`.
-- A comparison cannot be chained: `0 < x < 10` is an error ([E0110](../errors/E0110.md)). Write
+- A comparison cannot be chained, so `0 < x < 10` is an error ([E0110](../errors/E0110.md)). Write
   `0 < x and x < 10`.
 
 ```vo
@@ -470,7 +472,7 @@ fn main() uses console {
 
 ### Documentation comments
 
-The comment lines directly above a function, record, variant, field or case are its documentation: an
+The comment lines directly above a function, record, variant, field or case are its documentation. An
 editor shows them on hover, and [`vo doc`](../tools/doc.md) prints them. There are no tags and no markup.
 Three kinds of line make up a documentation comment:
 
@@ -504,11 +506,11 @@ fn main() uses console {
 
 `vo doc main.vo money` prints the signature, both paragraphs and both examples.
 
-An example is checked, not only shown: [`vo test` runs every example](tests.md#examples-in-comments-are-tests)
-of the program as a test, so one that stopped being true fails. Because examples are code,
+[`vo test` runs every example](tests.md#examples-in-comments-are-tests) of the program as a test, so an
+example that stopped being true fails. Because examples are code,
 [`vo query refs`](../tools/query.md) lists the names used in them and [`vo edit rename`](../tools/edit.md)
 renames them with the rest of the program. A blank line between a comment and the item below it ends the
-documentation: that comment describes nothing.
+documentation, so that comment describes nothing.
 
 ## Names
 

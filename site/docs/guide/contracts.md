@@ -4,7 +4,7 @@ Contracts are `requires` and `ensures` conditions on a function, checked on ever
 
 ## Why contracts
 
-Some rules about a function are not about one input but about every call: the divisor is never zero, the
+Some rules about a function apply to every call: the divisor is never zero, the
 list is never empty, the result is never negative, the shares add up to the total. Comments state such
 rules but nothing checks them. Tests check them only for the inputs a test happens to use.
 
@@ -62,8 +62,8 @@ fn main() uses console {
 100 -> 10
 ```
 
-The `ensures` line is a complete specification of the result: whatever loop or formula computes it, a
-wrong answer stops the program at the `return` that produced it.
+The `ensures` line specifies the result completely, so whatever loop or formula computes it, a wrong
+answer stops the program at the `return` that produced it.
 
 ## When a contract fails
 
@@ -133,7 +133,7 @@ trace:
       n: int = 7
 ```
 
-Both are runtime errors like any other: they are not `result` values, nothing can catch them, and with
+Both are ordinary runtime errors. They are not `result` values, nothing can catch them, and with
 `--json` they are `runtime_error` records with the code and the trace. In `vo test`, a test that breaks a
 contract is reported as `ERROR`.
 
@@ -165,8 +165,8 @@ fn main() uses console {
 ```error E0603
 ```
 
-A condition can call any pure function, including your own. That keeps a long condition readable:
-`requires is_sorted(xs)`.
+A condition can call any pure function, including your own, which keeps a long condition readable, as
+in `requires is_sorted(xs)`.
 
 **`ret` exists only in `ensures` of a function with a return type.** In a function that returns
 nothing there is no `ret` ([E0201](../errors/E0201.md)), and a parameter named `ret` conflicts with it
@@ -210,13 +210,13 @@ error: a quantity cannot be zero
 
 **Conditions see the current values.** An `ensures` reads the parameters as they are at the exit. A list,
 map or record passed in is shared, so if the body changed it, the condition sees the change. There is
-no way to refer to the value a parameter had on entry: when that matters, compute it in the body and
+no way to refer to the value a parameter had on entry. When that matters, compute it in the body and
 return it.
 
 ## Contracts through function values
 
-A contract belongs to the function, not to the call: it is checked however the function is called,
-directly, through a variable of function type, or by a builtin such as `map`, `filter` or `sort_by`:
+A contract belongs to the function, so it is checked however the function is called, whether directly,
+through a variable of function type, or by a builtin such as `map`, `filter` or `sort_by`:
 
 ```vo
 fn score(n: int) -> int
@@ -236,7 +236,7 @@ fn main() uses console {
 ```
 
 The second `map` calls `score(12)` and stops with [R0012](../errors/R0012.md) at the `map` call. A function
-without contracts runs exactly as fast as before: there is no cost for the feature when it is not used.
+without contracts runs exactly as fast as before, so the feature costs nothing when it is not used.
 
 ## Contracts, tests and properties
 
@@ -247,7 +247,7 @@ Contracts and tests check different things and work best together.
 - A **[property](properties.md)** generates inputs. Calling a function with a contract from a property
   turns the contract into a test over 100 inputs, with a shrunk counterexample when it fails.
 
-Here the property contains no `expect` at all: the `ensures` is the check.
+Here the property contains no `expect` at all, because the `ensures` is the check.
 
 ```vo-test
 # Split an amount in cents into `ways` shares that differ by at most one cent.
@@ -294,7 +294,7 @@ ERROR shares add up (1 case, 0ms)
 ```
 
 The example test passed, because 900 divides by 3. The property found that one cent split two ways
-loses the cent: the remainder must go somewhere.
+loses the cent. The remainder has to go to one of the shares, as in this version:
 
 ```vo-test
 fn shares(cents: int, ways: int) -> list[int]
@@ -337,15 +337,15 @@ PASS shares add up (100 cases, 0ms)
 
 ## When to use a contract
 
-Use a `requires` for a condition the caller must meet and can check: a range, a non-empty list, a
-positive divisor. It replaces the comment "n must be positive" with a check that cannot go stale.
+Use a `requires` for a condition the caller must meet and can check, such as a range, a non-empty list or
+a positive divisor. It replaces the comment "n must be positive" with a check that cannot go stale.
 
-Use an `ensures` for what the function promises in every case: the result is in range, sorted, adds up,
-has the right length. It is often the shortest exact description of a function.
+Use an `ensures` for what the function promises in every case, for example that the result is in range,
+sorted, adds up or has the right length. It is often the shortest exact description of a function.
 
 Prefer a `result` when the failure comes from outside the program, such as user input, a file or the
-network: the caller then handles it as data (see [Results and errors](results-and-errors.md)). A
+network, because the caller then handles it as data (see [Results and errors](results-and-errors.md)). A
 contract failure is a bug in the program, and it stops the program.
 
-Keep conditions cheap. They run on every call: a condition that walks a long list doubles the cost of a
+Keep conditions cheap. They run on every call, so a condition that walks a long list doubles the cost of a
 function that would otherwise be quick.

@@ -27,11 +27,11 @@ Every `vo` command ends with an exit status that says what happened, so scripts 
 | 125 | Internal error in `vo` ([T0003](../errors/T0003.md)): always a bug in the toolchain, never in the program. | all |
 
 A run stopped by a signal (Ctrl-C, `kill`) ends with the shell's usual status for that signal, 128 plus
-the signal number, and leaves an incomplete recording. A server (`std.http.serve`) is the exception: it
+the signal number, and leaves an incomplete recording. A server (`std.http.serve`) is the exception. It
 stops on Ctrl-C or SIGTERM and `serve` returns `ok()`, so `main` can end normally.
 
-In `vo test`, a runtime error or a timeout belongs to the test (`ERROR`, `TIMEOUT`) and the command's
-status is 1, not 70 or 124: the other tests still run.
+In `vo test`, a runtime error or a timeout belongs to the test (`ERROR`, `TIMEOUT`), so the other tests
+still run and the command's status is 1, not 70 or 124.
 
 The statuses are listed in the reference's [Command line](../reference/command-line.md) section, and the
 codes in [Error codes](../reference/error-codes.md).
@@ -76,5 +76,5 @@ fn main() uses console {
 ```
 
 `vo run main.vo` prints that line and exits with status 3; in a shell, `echo $?` shows it. `exit(64)`
-would not be passed on: it is [R0008](../errors/R0008.md), status 70, so a program's own codes never
+would not be passed on. It is [R0008](../errors/R0008.md), status 70, so a program's own codes never
 collide with the statuses `vo` uses from 64 up.

@@ -2,7 +2,7 @@
 
 Download the vo toolchain as one binary, or build it from source with GCC and GNU make, check it with `vo version`, and put it on your `PATH`.
 
-The whole toolchain is one static binary, `vo`, written in freestanding C with no dependencies: the
+The whole toolchain is one static binary, `vo`, written in freestanding C with no dependencies. The
 checker, formatter, test runner, compiler, virtual machine, the language reference and the standard
 library are all inside it. There are no packages to install and no runtime to set up.
 
@@ -66,8 +66,8 @@ export PATH="$PWD/bin:$PATH"
 ```
 
 or copy `build/vo` to a directory that is already on your `PATH`, such as `~/.local/bin`. The binary is
-self-contained, so the copy works on its own. (Do not symlink `bin/vo`: the script finds the binary
-relative to its own location.) Then `vo version` works from any directory.
+self-contained, so the copy works on its own. (Do not symlink `bin/vo`, because the script finds the
+binary relative to its own location.) Then `vo version` works from any directory.
 
 ## Building for another architecture
 
@@ -90,8 +90,8 @@ grammar also loads in JetBrains editors and Sublime Text. VS Code, Neovim and He
 toolchain as a language server for diagnostics, quick fixes, hover, go to definition, references, rename
 and formatting. [Editors](../tools/editors.md) has the steps for each.
 
-For IntelliJ there is also a plugin, [volang-intellij-plugin](https://github.com/d4n-larsson/volang-intellij-plugin):
-it highlights `.vo` files, `vo.effects` and `vo.packages`, toggles `#` comments, matches brackets and jumps
+For IntelliJ there is also a plugin, [volang-intellij-plugin](https://github.com/d4n-larsson/volang-intellij-plugin).
+It highlights `.vo` files, `vo.effects` and `vo.packages`, toggles `#` comments, matches brackets and jumps
 to declarations across imports. It is built from source with Gradle; its README explains how to install
 it.
 

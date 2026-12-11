@@ -2,7 +2,7 @@
 
 Declaring functions, passing them around as values, writing anonymous functions and closures, and how a function's effects travel with it.
 
-Functions are the only unit of code in vo: there are no methods, classes or nested named functions. A
+Functions are the only unit of code in vo. There are no methods, classes or nested named functions. A
 function can be called, but it is also a value that can be stored, passed and returned, which is how vo
 does callbacks, sorting by a key and other higher-order code. The rules for declarations are in
 [Declarations](../reference/declarations.md#functions), and those for function values in
@@ -50,14 +50,14 @@ offset: invalid
   ([E0403](../errors/E0403.md)).
 - `uses ...` lists the function's effects, what it may touch. Without it the function is pure. See
   [Effects](effects.md).
-- Parameters are read-only: `set` on a parameter is [E0208](../errors/E0208.md). Copy one into a `var`
+- Parameters are read-only, and `set` on a parameter is [E0208](../errors/E0208.md). Copy one into a `var`
   to change it. Lists, maps and records are passed as references, so a function can still change their
   contents (see [Records are references](records-and-variants.md#records-are-references)).
 - There is no overloading (a second function with the same name is [E0202](../errors/E0202.md)), no
   default arguments and no variadic functions. Give functions that do different things different names.
 - Functions can be declared in any order and can call themselves or each other recursively.
 
-A call whose value is not used must be explicit about it: `clamp(1, 0, 2);` alone is
+A call whose value is not used must discard it explicitly, so `clamp(1, 0, 2);` alone is
 [E0405](../errors/E0405.md). Use the value, or write `let _ = clamp(1, 0, 2);`.
 
 Functions with `requires` and `ensures` clauses are covered in [Contracts](contracts.md), and functions
@@ -160,7 +160,7 @@ In a call, vo first uses the arguments that are not anonymous functions to fix t
 of `map` from the list), then gives each anonymous function, left to right, its parameter types. Where
 the call leaves the return type open (`U` of `map`, the key of `sort_by`), it is the type of the body.
 
-Where nothing gives the types, vo says so ([E0343](../errors/E0343.md)): give the binding a type, or pass
+Where nothing gives the types, vo reports [E0343](../errors/E0343.md). Give the binding a type, or pass
 a named function, whose parameters are written.
 
 ```vo
@@ -176,15 +176,15 @@ fn main() uses console {
 hi!
 ```
 
-A `std.web` route handler is such a place: its input type appears only in its own parameters, so a
+A `std.web` route handler is such a place. Its input type appears only in its own parameters, so a
 handler is a named function.
 
 Code written before 0.5 writes the types. [E0342](../errors/E0342.md) reports them, and its fix removes
 them (or moves them onto the `let`); [E0413](../errors/E0413.md) turns a block that only returns a value
 into `=> expr`. `tools/vo_fix.vo` applies both.
 
-An anonymous function never writes `uses`: its effects are whatever its body does
-([E0507](../errors/E0507.md) if you write a clause). The section on effects below explains where they go.
+An anonymous function never writes `uses`. Its effects are whatever its body does, and writing a clause
+is [E0507](../errors/E0507.md). The section on effects below explains where they go.
 
 ## Closures
 
@@ -264,8 +264,7 @@ fn main() uses console {
 2
 ```
 
-This is how a closure keeps state between calls: hold the state in a list, map or record and capture
-that.
+To keep state between calls, a closure captures a list, map or record that holds the state.
 
 ## Functions with effects
 
@@ -313,7 +312,7 @@ called with 1
 2
 ```
 
-The same holds for the higher-order builtins: their caller takes on the effects of the function passed
+The same holds for the higher-order builtins. Their caller takes on the effects of the function passed
 in, so `map` with a function that prints needs `uses console` in the function that calls `map`.
 
 Creating a function does nothing by itself, so a function that only builds and returns another one is
@@ -352,7 +351,7 @@ log: save
 QUIT
 ```
 
-A pure function also fits a type with effects, since doing less than allowed is always fine.
+A pure function also fits a type with effects, since it does less than the type allows.
 
 A `uses` right after a function type belongs to that type. When the function itself has effects and
 returns a pure function, put the returned type in parentheses, so that the `uses` is the function's own:

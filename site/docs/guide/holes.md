@@ -1,25 +1,24 @@
 # Holes
 
-A hole, `todo("description")`, stands for code not written yet: it takes whatever type its place needs, so the rest of the program checks, runs and tests while the gap is open.
+A hole, `todo("description")`, stands for code not written yet. It takes whatever type its place needs, so the rest of the program checks, runs and tests while the gap is open.
 
 ## Why holes
 
-Programs are rarely written top to bottom in one pass. You know the shape first, the records, the
-functions and how they call each other, and fill in the bodies one at a time. In most languages the
-unfinished parts must be faked: a dummy return value that type checks but is wrong, or a comment that
-the compiler ignores and everyone forgets.
+Programs are rarely written top to bottom in one pass. You know the shape first (the records, the
+functions and how they call each other) and fill in the bodies one at a time. In most languages the
+unfinished parts must be faked with a dummy return value that type checks but is wrong, or with a comment
+that the compiler ignores and everyone forgets.
 
 A hole is an explicit placeholder that the toolchain understands. The checker treats it as a value of
 the type its place expects, reports it as a warning with that type and the names you can use to fill
-it, and the runtime stops with a clear error if the program ever reaches it. Nothing about a hole is
-silently wrong.
+it, and the runtime stops with a clear error if the program ever reaches it.
 
 The rules are in the [Holes](../reference/holes.md) section of the reference.
 
 ## What a hole reports
 
 Each hole is warning [W0601](../errors/W0601.md). The report says which type the hole must produce and
-lists every name in scope there with its type: exactly what you, or an agent, need to write the
+lists every name in scope there with its type, which is what you, or an agent, need to write the
 missing expression.
 
 ```vo
@@ -65,12 +64,12 @@ main.vo:15:35: warning[W0601]: Hole: `"the cents as units and two decimals"` nee
 0 errors, 2 warnings (2 holes)
 ```
 
-The program has no errors: warnings never change the exit status, so `vo check` exits 0 and `vo run`
+The program has no errors. Warnings never change the exit status, so `vo check` exits 0 and `vo run`
 runs it. The summary line counts the holes, so you can see at a glance how much is left.
 
 The first hole is a whole function body, written as a statement. The second sits inside an expression,
-where it stands for one `str`. Both forms are common: a body you have not started, and one piece of an
-expression whose shape you already know.
+where it stands for one `str`. Both forms are common, the first for a body you have not started and the
+second for one piece of an expression whose shape you already know.
 
 With `--json`, a hole is a `diagnostic` with `expected` (the type) and `scope` (a list of
 `{name, type}`), and the `check` summary adds `"holes":N`:
@@ -120,9 +119,8 @@ trace:
       xs: list[Expense] = [new Expense { category: "food", cents: 1250 }]
 ```
 
-The same in `vo test`: a test that reaches a hole is reported as `ERROR`, and the other tests still run.
-This is what makes holes useful while you work: the parts that are done can be tested before the rest
-exists.
+`vo test` does the same. A test that reaches a hole is reported as `ERROR`, and the other tests still
+run, so the parts that are done can be tested before the rest exists.
 
 ## Writing a program step by step
 
@@ -182,7 +180,7 @@ ERROR the report has a line per category (0ms)
 1 passed, 0 failed, 1 errored
 ```
 
-The hole's `in scope` line says what is available: `sums` and `k`, so the missing value is the amount
+The hole's `in scope` line shows that `sums` and `k` are available, so the missing value is the amount
 `sums[k]` written as money. Filling it closes the last hole:
 
 ```vo
@@ -253,12 +251,12 @@ fn main() uses console {
 ```error E0601
 ```
 
-**A statement hole ends its path.** `todo("...");` on its own line works like a `return`: the checker
+**A statement hole ends its path.** `todo("...");` on its own line works like a `return`. The checker
 does not ask for a `return` after it ([E0403](../errors/E0403.md) does not apply), and its type is the
 function's return type. In a function that returns nothing, it simply marks the body as unwritten.
 
 **Warnings about unfinished code are held back.** While a function has a hole, its unused locals
-([W0201](../errors/W0201.md)) and unused effects ([W0501](../errors/W0501.md)) are not reported: a
+([W0201](../errors/W0201.md)) and unused effects ([W0501](../errors/W0501.md)) are not reported, because a
 half-written function often declares what its finished body will need. They come back once the last
 hole in that function is filled.
 
@@ -283,9 +281,9 @@ main.vo:4:5: warning[W0601]: Hole: `"write the text to out/report.txt"` needs a 
 0 errors, 1 warning (1 hole)
 ```
 
-`file.write("out/")` is not used yet, but it is not reported as [W0501](../errors/W0501.md): the hole
-says the body is not finished.
+`file.write("out/")` is not used yet, but it is not reported as [W0501](../errors/W0501.md), because the
+hole marks the body as unfinished.
 
 **Holes are only warnings, but they are counted.** A program with holes checks, runs and tests, so it is
-never blocked. Before you ship, make sure the count is zero: `vo check` ends with `(N holes)` and the
-JSON summary has `"holes":N` while any remain.
+never blocked. Before you ship, make sure the count is zero. While any holes remain, `vo check` ends with
+`(N holes)` and the JSON summary has `"holes":N`.

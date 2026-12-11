@@ -7,10 +7,11 @@
 
 ///// html | div.vo-hero__text
 
-# A language where you can see what every function can reach
+# The vo programming language
 
-A small, statically typed language designed for AI coding agents and the people who review what they
-write.
+vo is a small, statically typed language. Each function declares what it uses outside itself, such as
+files, the network or the clock, and the toolchain checks that it uses nothing else. It is meant to be
+written by coding agents and reviewed by people.
 
 [Get started](start/install.md){ .md-button .md-button--primary }
 [Language guide](guide/basics.md){ .md-button }

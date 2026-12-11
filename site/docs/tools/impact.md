@@ -9,14 +9,14 @@ vo impact [--json] ENTRY --diff FILE
 ```
 
 `ENTRY` is the program's entry file; only the files it imports are considered. `FILE` is a unified diff,
-as written by `git diff` or `diff -u`, of the program's **current** files: every context line and added
+as written by `git diff` or `diff -u`, of the program's **current** files, so every context line and added
 line must match the files as they are now. `--diff -` reads the diff from stdin
 (`git diff | vo impact main.vo --diff -`). Paths in the diff may carry git's `a/` and `b/` prefixes.
 
 For a program with a `vo.spec`, the list ends with the requirements the diff touches (role `requirement`): each one named by a listed function or test, `via` the first of them, and each one whose line of `vo.spec` the diff adds or changes, whose functions and tests are then listed `via` its ID. See the guide's [Requirements](../guide/requirements.md) chapter.
 
-The answer follows calls, not text: a function is affected when it calls a changed function, or calls a
-function that does, and a test when its body does. See the reference's
+The answer follows calls, not text. A function is affected when it calls a changed function, or calls a
+function that does, and a test is affected when its body does. See the reference's
 [Querying and editing programs](../reference/querying-and-editing-programs.md).
 
 ## Options
@@ -54,7 +54,7 @@ program is `ignored`. With `--json`, each line is an `impact` record (`name`, `r
 
 A removed function has no `file` or `start`; an ignored file has only its path as `name`.
 
-The examples in doc comments that `vo test` runs count as tests: one that uses a changed function is
+The examples in doc comments that `vo test` runs count as tests. One that uses a changed function is
 listed as `example "tax#1" via tax`, and a diff that edits an example line lists it as changed. They
 are the examples `vo test --diff` runs for the same diff.
 
@@ -137,6 +137,6 @@ $ vo impact --json main.vo --diff change.diff
 {"v":1,"kind":"summary","command":"impact","errors":0,"warnings":0,"truncated":0,"files":2,"changed":1,"added":0,"removed":0,"affected":2,"tests":1}
 ```
 
-The test to run again is `total adds tax`: `vo test --filter "total adds tax" main.vo` (see [vo test](test.md)).
-That test now fails, which is the point of running it. To list the references of a name rather than the
+The test to run again is `total adds tax`, with `vo test --filter "total adds tax" main.vo` (see
+[vo test](test.md)), and it now fails. To list the references of a name rather than the
 reach of a change, use [vo query](query.md).

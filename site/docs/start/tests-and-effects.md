@@ -41,9 +41,9 @@ their output are covered in full in the [Tests](../guide/tests.md) chapter.
 
 ## A property
 
-Examples only test the inputs you thought of. A `prop` is a test with parameters: `vo test` runs it on 100
+Examples only test the inputs you thought of. A `prop` is a test with parameters. `vo test` runs it on 100
 generated inputs, and when one fails, it shrinks the input to a small one that still fails. Write what
-must hold for every input. Here: `initials` never returns more letters than the name has words.
+must hold for every input; here, `initials` never returns more letters than the name has words.
 
 ```vo-test
 fn initials(name: str) -> str {
@@ -74,7 +74,7 @@ ERROR at most one letter per word (5 cases, 0ms)
 ```
 
 The property found a bug the examples missed. Strings are UTF-8, `slice` counts bytes, and `é` takes two
-bytes, so `slice(word, 0, 1)` cuts it in half: runtime error [R0007](../errors/R0007.md). A runtime error
+bytes, so `slice(word, 0, 1)` cuts it in half, which is runtime error [R0007](../errors/R0007.md). A runtime error
 in a test is reported as `ERROR`, with the values of the parameters and locals in each frame, and the
 remaining tests still run. `chars` splits a string into characters, so `chars(word)[0]` is the first
 character whatever its size:
@@ -110,9 +110,9 @@ same report. See [Properties](../guide/properties.md) for the generators, `assum
 
 ## Effects
 
-`initials` has no `uses` clause, so it is pure: it cannot print, read files, use the network, read the
+`initials` has no `uses` clause, so it is pure, which means it cannot print, read files, use the network, read the
 clock or environment, or draw random numbers. `main` above was written `fn main() uses console`, because
-`print` writes to the console. These declarations are effects, and the checker makes them true: a
+`print` writes to the console. These declarations are effects, and the checker enforces them. A
 function must declare everything it does and everything the functions it calls declare.
 
 This program reads a to-do list from a file, but its functions do not say so:
@@ -162,8 +162,8 @@ main.vo:15:4: error[E0501]: `main` does not declare file.read, which it needs.
 2 errors, 0 warnings
 ```
 
-The fixes declare `file.read` without a scope, which allows reading any file. You can do better: give the
-effect a scope, the directory the program actually needs, `file.read("data/")`. Scopes are relative to
+The fixes declare `file.read` without a scope, which allows reading any file. Give the effect a scope
+instead, the directory the program actually needs, `file.read("data/")`. Scopes are relative to
 the directory the program starts in, and cover everything under them.
 
 ```vo
@@ -209,9 +209,9 @@ Here `data/todo.txt` does not exist, so `read_file` returns an error value inste
 program; `match` handles both outcomes (see [Results and errors](../guide/results-and-errors.md)).
 With a `data/todo.txt` of three non-blank lines, the program prints `3 items`.
 
-`main`'s clause is also the grant of the whole run: `vo run` lets the program read files under `data/`
+`main`'s clause is also the grant of the whole run, so `vo run` lets the program read files under `data/`
 and nothing else. A path outside the scope is rejected at check time when it is written literally
-([E0503](../errors/E0503.md)), and at run time otherwise ([R0010](../errors/R0010.md)): calling
+([E0503](../errors/E0503.md)), and at run time otherwise ([R0010](../errors/R0010.md)). For example, calling
 `load("secrets.txt")` stops the program with exit status 70 before the file is opened. A test's `uses`
 clause is the grant of that test in the same way.
 
@@ -220,9 +220,8 @@ The full list of effects (`console`, `input`, `file.read`, `file.write`, `net`, 
 
 ## Reviewing effects: vo.effects
 
-Effects make a function's reach visible in its signature. `vo.effects` makes changes to that reach
-visible in review. It is a plain text file next to the program that lists the effects of every function
-and test. `vo effects --update` writes it and prints exactly the changes:
+Effects show a function's reach in its signature, and `vo.effects` shows changes to that reach in
+review. It is a plain text file next to the program that lists the effects of every function and test. `vo effects --update` writes it and prints exactly the changes:
 
 ```vo
 fn count_items(text: str) -> int {

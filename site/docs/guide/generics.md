@@ -6,8 +6,8 @@ Type parameters let one function, record or variant work for many element types,
 
 Without generics, a function that returns the last element of a list would have to be written once
 for `list[int]`, once for `list[str]` and once for every record type. vo has no `any` type and no
-casts, so there is no way to write it once and check the type later. A type parameter is the way to
-write it once: the function says "for any type `T`", and every call fills in `T` with a real type.
+casts, so there is no way to write it once and check the type later. A type parameter lets you
+write it once. The function says "for any type `T`", and every call fills in `T` with a real type.
 
 vo's generics are deliberately small. There are type parameters, one constraint (`ordered`) and effect
 parameters for higher-order functions. There are no interfaces, no traits, no methods and no
@@ -19,7 +19,7 @@ The rules are in the [Generics](../reference/generics.md) section of the referen
 ## Type parameters on functions
 
 Type parameters are written in square brackets after the function's name. Inside the function, `T` is
-a type like any other: it can be used in parameters, the return type, locals and nested types such as
+a type like any other and can be used in parameters, the return type, locals and nested types such as
 `list[T]` or `result[T]`.
 
 ```vo
@@ -273,7 +273,7 @@ fn main() uses console {
 ```
 
 The fix is to annotate the variable, `let o: Option[int] = Option.none;`. Later uses of the variable
-do not count: inference looks only at the expression and the type it is expected to have.
+do not count, because inference looks only at the expression and the type it is expected to have.
 
 ## Ordered type parameters
 
@@ -282,7 +282,7 @@ is one of:
 
 - `int`, `float` or `str` (strings compare by bytes);
 - a record whose fields are all ordered. Records compare field by field, in the order the fields are
-  declared: the first field that differs decides.
+  declared, and the first field that differs decides.
 
 `bool`, lists, maps, variants, results, functions and records with any such field have no order.
 
@@ -372,9 +372,10 @@ fn main() uses console {
 ```error E0313
 ```
 
-Map keys are not generic: `map[K, V]` needs `K` to be exactly `int` or `str`, so `map[K, int]` with a
-type parameter `K` is [E0309](../errors/E0309.md). For a generic keyed collection use an
-`ordered_map[K, V]` with `K: ordered` (see [Collections](collections.md)).
+Map keys are `int`, `bool`, `str`, `bytes`, and records and variants made of those. A type parameter used
+as a key must be declared `K: key`, so `map[K, int]` with a plain `K` is [E0309](../errors/E0309.md),
+and its fix adds `: key`. For a keyed collection in key order, use an `ordered_map[K, V]` with
+`K: ordered` (see [Collections](collections.md)).
 
 ## Effect parameters
 
@@ -442,7 +443,7 @@ example `std.http.serve`, whose handler's effects become the caller's.
 
 A record or variant can take an effect parameter too, for a value that stands for access to something
 outside, so that the access stays visible wherever the value goes. In a type the effects come last,
-after `uses`; without them the type has none. `std.sqlite` works this way: `open` returns a
+after `uses`; without them the type has none. `std.sqlite` works this way. `open` returns a
 `Database[uses file.read, file.write]`, `open_memory` a plain `Database`, and `query` is declared
 `query[E: effects](db: Database[E], ...) uses E`, so querying a file database needs the file effects
 and querying an in-memory one needs nothing:
@@ -481,9 +482,9 @@ fix.
 
 - Type arguments are never written at calls, only in types and optionally in `new` and variant cases.
 - The only constraints are `ordered` and `effects`. There is no way to require `+`, a field or a
-  function on `T`: pass a function value instead (`fold`, `sort_by` and `ordered_set_by` work this way).
-- A generic function cannot be used as a function value, not even where the expected type is known:
-  `map(xs, ident)` with a generic `ident` is a type mismatch. Wrap the call in an anonymous function,
+  function on `T`. Pass a function value instead (`fold`, `sort_by` and `ordered_set_by` work this way).
+- A generic function cannot be used as a function value, not even where the expected type is known,
+  so `map(xs, ident)` with a generic `ident` is a type mismatch. Wrap the call in an anonymous function,
   `map(xs, fn(x: int) -> int { return ident(x); })`.
 - Map keys cannot be a type parameter ([E0309](../errors/E0309.md) above).
 
@@ -491,7 +492,7 @@ fix.
 
 | Code | Meaning |
 |---|---|
-| [E0309](../errors/E0309.md) | a map key type is not `int` or `str`, including a type parameter |
+| [E0309](../errors/E0309.md) | a map key type has a part that cannot be a key, or a type parameter used as a key lacks `: key` |
 | [E0310](../errors/E0310.md) | a type argument cannot be inferred: annotate the variable |
 | [E0311](../errors/E0311.md) | a plain type parameter is compared or sorted: add `: ordered` |
 | [E0312](../errors/E0312.md) | a generic type is written with the wrong number of arguments |

@@ -12,29 +12,30 @@ vo test [--json] [--filter TEXT] [--test ID] [--spec ID] [--diff FILE] [--timeou
 
 `PATH` is a `.vo` file or a directory (every `*.vo` file under it, recursively, in sorted order). For a
 file, the tests and properties of every file its program loads run (the file's own first, then its
-imports'; never the standard library's or packages'), each once. A file with tests needs no `main`. Each test runs with the grant of its own `uses` clause (see
-[Tests](../reference/tests.md) and [Effects](../guide/effects.md)); `vo run` ignores tests.
+imports'; never the standard library's or packages'), each once. A file with tests needs no `main`.
+Each test runs with the grant of its own `uses` clause (see [Tests](../reference/tests.md) and
+[Effects](../guide/effects.md)); `vo run` ignores tests.
 
 ### A tests/ folder
 
 A program's tests stand next to the code they test, but tests that reach across the program (a service's
 real server over HTTP, a database of the test's own) belong to no one module. They go in `tests/` beside
-the entry file: `src/tests/accounts.vo` for `src/main.vo`. Every `.vo` file there is part of the program
-for `vo test`, `vo check`, `vo effects` and the other commands that check it, in name order after the
-entry's imports. Such a file imports as the entry file does (`import store;`, `import e2e.server;`), so it
+the entry file, for example `src/tests/accounts.vo` for `src/main.vo`. Every `.vo` file there is part
+of the program for `vo test`, `vo check`, `vo effects` and the other commands that check it, in name
+order after the entry's imports. Such a file imports as the entry file does (`import store;`, `import e2e.server;`), so it
 reaches every module and package of the program. Its tests run after the program's own and are named
 `tests/accounts.vo::NAME`; its functions and tests are checked and recorded in `vo.effects`
 (`tests/accounts.vo:...`). W0705, which asks for a test to move next to its code, does not report them.
 `vo run` and `vo build` leave the folder out. Folders under `tests/` are not read.
 
 Helpers the test files share go in a module of the folder without tests, which the test files import as
-`import tests.server;` (one in a folder under it, `import tests.support.mail;`). It is test code too: its
+`import tests.server;` (one in a folder under it, `import tests.support.mail;`). It is test code too, so its
 own imports resolve as the entry file's do, and it is held to the test limits of W0702 and W0703. A
-function in `tests/` may check its own steps with `expect` and `expect_eq`: a failure there names the check
+function in `tests/` may check its own steps with `expect` and `expect_eq`. A failure there names the check
 and then the test's call (`called from the test at tests/a.vo:11:13`; `called_at` in JSON), and a test that
 calls one counts as checking something (no W0602). The
-program's own files cannot import it ([E0217](../errors/E0217.md)): what both need belongs in a module of
-the program.
+program's own files cannot import it ([E0217](../errors/E0217.md)), so what both need belongs in a module
+of the program.
 
 The files are checked first, in test mode. If any has an error, the diagnostics and a summary are
 printed, no test runs, and the status is 65. Otherwise the warnings are printed, then the tests run in
@@ -64,18 +65,19 @@ file order.
 | `--results FILE` | After the tests, `FILE` holds each one's result (a line with the program's fingerprint, then one per test: identifier and status), for [vo spec status](spec.md) `--results FILE` to read instead of running the tests again. An unwritable `FILE` is [T0009](../errors/T0009.md). |
 
 Without `--seed` and `--clock-ms`, every test starts from seed 1 and clock 0, so a test run is
-reproducible. `--record` is not available: only `vo run` records.
+reproducible. `--record` is not available, because only `vo run` records.
 
 ## Output
 
-Results go to stdout. What a test prints is kept with its report: shown under a test that did not pass,
-dropped for a passing one, and in the `output` field with `--json`. In text, one line per test:
+Results go to stdout. What a test prints is kept with its report. It is shown under a test that did
+not pass, dropped for a passing one, and put in the `output` field with `--json`. In text, one line per
+test:
 
 - `PASS name (Nms)`; for a property, `PASS name (100 cases, Nms)`.
 - `FAIL name (Nms)`, then the failed check's place and message: for a comparison in `expect`, each
   operand and its value; for `expect_eq`, `expected:`, `actual:` and, for larger values, the first
-  difference (`first difference at [412].name: ...`). A property adds `counterexample: x = ...` lines (the input shrunk to a small one that
-  fails the same way) and `shrunk in N steps`.
+  difference (`first difference at [412].name: ...`). A property adds `counterexample: x = ...` lines
+  (the input shrunk to a small one that fails the same way) and `shrunk in N steps`.
 - `ERROR name (Nms)` for a runtime error, with the error and the call stack with values.
 - `TIMEOUT name (Nms)` when the test ran past `--timeout` ([R0009](../errors/R0009.md)).
 - A test with `@spec` IDs shows them after a failing line: `[FR-001]`. Before the summary, each ID gets
@@ -108,8 +110,8 @@ syntax (`"abc"`, `[1, 2]`, `ok(1)`).
 | 66 | A path cannot be read ([T0002](../errors/T0002.md)). |
 | 74 | The trace cannot be written ([T0009](../errors/T0009.md)). |
 
-A runtime error or a timeout in a test is that test's result, not the command's status: the other tests
-still run.
+A runtime error or a timeout in a test is that test's result, not the command's status, and the other
+tests still run.
 
 ## Example
 

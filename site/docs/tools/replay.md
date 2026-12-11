@@ -10,17 +10,17 @@ vo replay [--json] [--timeout SEC] [--max-memory MiB] [--mem-stats] [--trace FIL
 
 `RECORDING` is a file written by `vo run --record FILE` (see [vo run](run.md)). It names the program's
 entry file, relative to the directory `vo run` ran in, so replay from that same directory. The program is
-loaded from its **current** source: that is the point, a fixed program can be replayed on the input that
-made the old one fail.
+loaded from its **current** source, so a fixed program can be replayed on the input that made the old one
+fail.
 
 - An unchanged program gives the same stdout, stderr and exit status as the recorded run (unless that run
-  timed out: then the replay times out too, but how far it got depends on the machine's speed).
+  timed out, in which case the replay times out too, but how far it got depends on the machine's speed).
 - A changed program runs with a note on stderr: `note: the program differs from the recorded one (recorded main.vo)`.
 - Each input is taken from the recording in order. A program that asks for a different input (another
   file, variable or HTTP request: host, port, method or path) stops with [R0014](../errors/R0014.md).
   Reading less than was recorded is fine.
-- Writes are not performed: `write_file` returns the recorded result. A server opens no port: it gets the
-  recorded requests again, and each response that changed is a note. Databases are not opened: each
+- Writes are not performed, and `write_file` returns the recorded result. A server opens no port. It gets
+  the recorded requests again, and each response that changed is a note. Databases are not opened, so each
   `std.sqlite` call must be the recorded one (statement, parameters and connection) and returns the
   recorded rows or error, so the database file need not exist.
 - Effects are still checked against the grant; a read the recorded run was denied is denied again
@@ -46,7 +46,7 @@ The rules are in the reference's [Traces and replay](../reference/traces-and-rep
 ## Output
 
 The program's own stdout and stderr, as in the recorded run. `vo`'s reports go to stderr, as with
-`vo run`. A changed program adds, with `--json`, a `replay` record; a changed server response a
+`vo run`. With `--json`, a changed program adds a `replay` record, and a changed server response adds a
 `response_changed` record:
 
 ```json
@@ -90,7 +90,7 @@ fn main() uses console, clock, random {
 }
 ```
 
-Record a run, then replay it: no arguments, seed or clock are given to `replay`, and the output is the same:
+Record a run, then replay it. No arguments, seed or clock are given to `replay`, and the output is the same:
 
 ```console
 $ vo run --seed 3 --clock-ms 1000 --record session.jsonl main.vo -- Ada Grace Edsger
@@ -115,4 +115,4 @@ gives them back. A run with no `--seed` recorded:
 ```
 
 A recording contains the files and environment variables the program read, and any secret bytes it drew
-with `std.crypto.random_bytes`: keep it as private as they are.
+with `std.crypto.random_bytes`, so keep it as private as they are.

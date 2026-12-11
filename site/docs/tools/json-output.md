@@ -1,13 +1,13 @@
 # JSON output
 
-With `--json`, every command reports in JSON lines, one object per line, and traces and recordings use the same format; this page lists every record kind with a real example.
+With `--json`, every command reports in JSON lines, one object per line, and traces and recordings use the same format. Every record kind is listed below with a real example.
 
 ## Rules
 
 - `--json` works with every command but `vo mcp` and `vo lsp` (which speak JSON already), anywhere after the command name (`vo check main.vo --json` too). It
   switches `vo`'s own reports to JSON; the program's output is never wrapped.
-- Every record is one line and starts with `{"v":1,"kind":...}`: `v` is the schema version, `kind` says
-  which record it is.
+- Every record is one line and starts with `{"v":1,"kind":...}`, where `v` is the schema version and
+  `kind` says which record it is.
 - A position is `{"line": L, "col": C}`, both 1-based, with `col` counted in characters (Unicode code
   points). A span runs from `start` (inclusive) to `end` (exclusive). `file` is the path as given on the
   command line or as resolved through imports.
@@ -77,8 +77,8 @@ fix resolves the diagnostic, and the fixes of one diagnostic never overlap. A re
 ### summary
 
 The last record of `check`, `test`, `fmt`, `effects`, `query`, `impact`, `edit` and `doc`, and of `run`
-when it stops before the program starts. `errors` and `warnings` count the program's diagnostics; at most
-50 diagnostics are listed and `truncated` counts the rest; `files` counts the files checked or loaded.
+when it stops before the program starts. `errors` and `warnings` count the program's diagnostics. At most
+50 diagnostics are listed, and `truncated` counts the rest. `files` counts the files checked or loaded.
 
 ```json
 {"v":1,"kind":"summary","command":"check","errors":1,"warnings":1,"truncated":0,"files":1}
@@ -94,7 +94,7 @@ adds `changes`, `changed`, `written`; `doc` adds `items`.
 
 ### runtime_error
 
-A run stopped by an error, on stderr. `trace` lists the frames innermost first:
+A run stopped by an error, on stderr. `trace` lists the frames innermost first, each as
 `{function, file, start, locals}`, where `locals` are `{name, type, value}` of the parameters and of the
 locals declared before the failing statement. A timeout ([R0009](../errors/R0009.md)) has no `locals`.
 
@@ -119,7 +119,7 @@ The value of `s` shows the 200-byte limit on values.
 
 ### toolchain_error
 
-A T code: a problem with the command line or the toolchain's inputs, which have no source span. `path`
+A T code, for a problem with the command line or the toolchain's inputs, which have no source span. `path`
 names an input that could not be read; `related` lists the declarations of an ambiguous target.
 
 ```json
@@ -143,7 +143,8 @@ actual?}`, plus `code` for an error or timeout and `trace` for an error.
 
 ### spec_result
 
-One per `@spec` ID after the tests, before the summary: how many tests name it and how many passed.
+One per `@spec` ID after the tests and before the summary, with how many tests name it and how many
+passed.
 
 ```json
 {"v":1,"kind":"spec_result","id":"FR-001","tests":2,"passed":1}
@@ -169,7 +170,7 @@ One per file [vo fmt](fmt.md) processed, changed or not.
 
 ### capabilities
 
-From [vo effects](effects.md): the grant of `main` and of each test.
+From [vo effects](effects.md), the grant of `main` and of each test.
 
 ```json
 {"v":1,"kind":"capabilities","entry":"test \"nothing to save\"","file":"main.vo","uses":""}
@@ -205,7 +206,7 @@ From `vo query type-at`. `name` and `declaration` (a span) only when the positio
 
 ### spec
 
-From `vo query specs`, one per ID: the tests and properties that name it, `{name, kind, file, start}`. A program with a `vo.spec` adds the requirement's `sentence`; `functions` (`{name, file, start}`) and `holes` (`{file, start, description}`) are present when something of that kind names the ID. The `requirement` record of [vo spec status](spec.md) is described on its page.
+From `vo query specs`, one per ID, with the tests and properties that name it as `{name, kind, file, start}`. A program with a `vo.spec` adds the requirement's `sentence`; `functions` (`{name, file, start}`) and `holes` (`{file, start, description}`) are present when something of that kind names the ID. The `requirement` record of [vo spec status](spec.md) is described on its page.
 
 ```json
 {"v":1,"kind":"spec","id":"FR-001","tests":[{"name":"total adds tax","kind":"test","file":"main.vo","start":{"line":11,"col":1}}]}
@@ -223,7 +224,8 @@ whose call brought it in.
 
 ### edit
 
-From [vo edit](edit.md), one per change: a fix plus `text`, the source replaced (empty for an insertion).
+From [vo edit](edit.md), one per change. Each is a fix plus `text`, the source replaced (empty for an
+insertion).
 
 ```json
 {"v":1,"kind":"edit","file":"main.vo","start":{"line":11,"col":33},"end":{"line":11,"col":33},"text":"","replacement":", depth: 1"}
@@ -250,7 +252,7 @@ From [vo doc](doc.md), one per item. `item` is `fn`, `record`, `variant`, `built
 
 ### package
 
-From [vo package](package.md). `change` is `added`, `updated` (with `old_hash`), `unchanged` or `removed`, and from `--restore` `restored` or `present` (two values added with package download: a consumer that switches on `change` should expect them).
+From [vo package](package.md). `change` is `added`, `updated` (with `old_hash`), `unchanged` or `removed`, and from `--restore` `restored` or `present` (two values added with package download, so a consumer that switches on `change` should expect them).
 
 ```json
 {"v":1,"kind":"package","name":"money","change":"unchanged","directory":"vendor/money","hash":"sha256:1e5b240df8daf715941d8af2629ab6404c7f9d1d369e493f0e9eb2d01fc162c3"}
@@ -271,7 +273,7 @@ From [vo explain](explain.md), [vo reference](reference.md) and [vo version](ver
 
 ### init
 
-From [vo init](init.md): the template and the files written, in the order written. `--list` gives one
+From [vo init](init.md), with the template and the files written, in the order written. `--list` gives one
 `template` record per template instead.
 
 ```json
@@ -283,8 +285,8 @@ From [vo init](init.md): the template and the files written, in the order writte
 
 `vo run --trace FILE`, `vo test --trace FILE` and `vo replay --trace FILE` write these records, in the
 order things happen. Only vo functions are traced (named functions, lambdas, `main`, tests and
-properties), not builtins. The same program, input and options give the same bytes: there are no times.
-The rules are in the reference's [Traces and replay](../reference/traces-and-replay.md).
+properties), not builtins. The same program, input and options give the same bytes, because the
+records hold no times. The rules are in the reference's [Traces and replay](../reference/traces-and-replay.md).
 
 | Kind | Fields | When |
 |---|---|---|
@@ -314,7 +316,7 @@ From `vo test`, with the `test` records and `return` values:
 {"v":1,"kind":"end","records":5,"omitted":0}
 ```
 
-A failing `expect` ends a test without a `return` or `error` record: it is not a runtime error.
+A failing `expect` ends a test without a `return` or `error` record, because it is not a runtime error.
 
 ## Recordings
 
@@ -340,7 +342,7 @@ its record.
 | `worker_ended` | in a request's records: its worker ended without answering (the `response` after it is 500); replay passes the request over |
 | `end` | `status`: the exit status of the run |
 
-`random_int` needs no records: it is fixed by `seed`. A run that read stdin, a variable and the clock,
+`random_int` needs no records, because `seed` fixes it. A run that read stdin, a variable and the clock,
 and wrote a file:
 
 ```json

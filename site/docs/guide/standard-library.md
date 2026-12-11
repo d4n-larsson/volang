@@ -1,6 +1,6 @@
 # The standard library
 
-The standard library is six modules written in vo and built into the toolchain, for JSON, time, text, randomness, HTTP and HTTPS, and the ordered collections, imported a module at a time with `import std.MODULE;`, each item then written `MODULE.NAME`.
+The standard library is a set of modules written in vo and built into the toolchain, among them JSON, time, text, randomness, HTTP and HTTPS, and the ordered collections. You import one module at a time with `import std.MODULE;` and then write each item as `MODULE.NAME`.
 
 ## How the library works
 
@@ -18,7 +18,7 @@ import std.json;
 import std.text;
 ```
 
-Nothing has to be installed: the modules are compiled into `vo`. They are ordinary vo code, so their
+Nothing has to be installed, because the modules are compiled into `vo`. They are ordinary vo code, so their
 functions have signatures, generics and effects like yours.
 
 The rules are in [Standard library and packages](../reference/standard-library-and-packages.md).
@@ -56,7 +56,7 @@ fn pick[T](xs: list[T]) -> result[T] uses random
 With `--json`, each item is a `doc` record with `signature`, `params`, `returns`, `effects`,
 `description` and `example`. The same pages are on this site: [std.json](../std/json.md),
 [std.time](../std/time.md), [std.text](../std/text.md), [std.random](../std/random.md),
-[std.http](../std/http.md), [std.tcp](../std/tcp.md), [std.bits](../std/bits.md), [std.decimal](../std/decimal.md), [std.lists](../std/lists.md), [std.workers](../std/workers.md), [std.terminal](../std/terminal.md), [std.sse](../std/sse.md), [std.websocket](../std/websocket.md), [std.log](../std/log.md), [std.metrics](../std/metrics.md) and [std.collections](../std/collections.md). Event streams and WebSockets have a chapter of their own: [Events and WebSockets](events.md).
+[std.http](../std/http.md), [std.tcp](../std/tcp.md), [std.bits](../std/bits.md), [std.decimal](../std/decimal.md), [std.lists](../std/lists.md), [std.workers](../std/workers.md), [std.terminal](../std/terminal.md), [std.sse](../std/sse.md), [std.websocket](../std/websocket.md), [std.log](../std/log.md), [std.metrics](../std/metrics.md) and [std.collections](../std/collections.md). Event streams and WebSockets have their own chapter, [Events and WebSockets](events.md).
 
 ## Effects of library functions
 
@@ -67,7 +67,7 @@ Most library functions are pure. The ones that are not say so in their signature
   ([E0501](../errors/E0501.md) otherwise, with a fix that adds it);
 - the call runs with the caller's grant, so `uses net("localhost")` limits `std.http.get` to that
   host at run time ([R0010](../errors/R0010.md) for any other);
-- library functions do not appear in `vo.effects`: the functions that call them do, with the effects
+- library functions do not appear in `vo.effects`, but the functions that call them do, with the effects
   they declare.
 
 A generic library function that takes a function, such as `serve`, has the effects of the function you
@@ -137,7 +137,7 @@ To read another service's answer into records, declare the fields the program us
 `from_json_lenient`, which skips every key the records do not declare. `@json("key")` gives a field
 the key the service uses, and an `option.Option` field is `none` when its key is absent or `null`. A field
 with `@default(v)` is `v` when its key is absent and, in the lenient read, when it is `null`.
-`from_json` is the strict form, for input a server checks: there an undeclared key is a problem.
+`from_json` is the strict form, for input a server checks, and it treats an undeclared key as a problem.
 
 ```vo
 import std.json;
@@ -183,10 +183,10 @@ error: messages[0].type: unknown field; _metadata: unknown field
 
 ## std.time
 
-Times are `int` milliseconds since 1970-01-01 UTC, which makes arithmetic plain addition: `days`,
+Times are `int` milliseconds since 1970-01-01 UTC, so arithmetic is plain addition, and `days`,
 `hours`, `minutes` and `seconds` turn a count into milliseconds. `parse_time` reads ISO 8601 text
 (a date, or a date and time with `Z` or an offset) and `format_time` writes it in UTC. `from_ms` gives a
-`DateTime` record with the calendar fields and the weekday, `to_ms` and `date` go back. The builtin `now_ms()` reads
+`DateTime` record with the calendar fields and the weekday; `to_ms` and `date` go back. The builtin `now_ms()` reads
 the clock.
 
 ```vo
@@ -215,8 +215,8 @@ now     2026-02-28T00:00:00Z
 everything else in the module is pure.
 Details: [std.time](../std/time.md).
 
-`sleep(ms)` waits (needs `clock`): for retries, polling and rate limits. With the real clock it really
-waits, without using the processor, and never past `--timeout` ([R0009](../errors/R0009.md)). With a fixed clock, as in every
+`sleep(ms)` waits (needs `clock`), for example between retries, in a polling loop or for a rate limit. With the
+real clock it really waits, without using the processor, and never past `--timeout` ([R0009](../errors/R0009.md)). With a fixed clock, as in every
 `vo test` and with `--clock-ms`, it returns at once and moves the clock on, so code that sleeps is tested
 instantly and exactly; `vo replay` does not wait either.
 
@@ -242,7 +242,7 @@ waited 351 ms
 ### Time zones
 
 A date for a person needs a zone. `load_zone("Europe/Stockholm")` gives a `Zone` from the tz database
-that is built into `vo`: it needs no effect and no file on the machine, so the same program prints the
+that is built into `vo`. It needs no effect and no file on the machine, so the same program prints the
 same local time everywhere, in a test and in a container that holds nothing but the program. Names are
 exact; an unknown one is an error value, and `zone_names()` lists them all. `offset_zone(ms)` is a
 zone that is always that far east of UTC.
@@ -251,11 +251,11 @@ zone that is always that far east of UTC.
 the offset and its name (`CEST`), and `format_in` writes ISO 8601 text with the offset, which
 `parse_time` reads back to the same instant.
 
-The other direction is input: a person typed a local date and time. `from_local(z, d)` returns the
-instant only when there is exactly one. Twice a year there is not: when the clocks go forward an hour
+The other direction is input, where a person has typed a local date and time. `from_local(z, d)` returns the
+instant only when there is exactly one. Twice a year there is not. When the clocks go forward an hour
 of local time does not exist (`skipped`, with the instant of the change), and when they go back an hour
-happens twice (`repeated`, with both instants). The error type makes the program say what it does
-then; nothing is picked silently.
+happens twice (`repeated`, with both instants). The error type makes the program handle
+both cases, so `from_local` never picks an instant silently.
 
 ```vo
 import std.time;
@@ -314,7 +314,7 @@ twice that night: 2026-10-25T02:30:00+02:00 or 2026-10-25T02:30:00+01:00
 ```
 
 `local_zone()` is the zone of the machine the program runs on, for tools that print times for whoever
-runs them. It needs `clock`: it reads the `TZ` variable (when that is a name `load_zone` accepts) and
+runs them. It needs `clock`, and reads the `TZ` variable (when that is a name `load_zone` accepts) and
 otherwise the machine's `/etc/localtime`, and gives UTC when neither says anything. With a fixed clock,
 as here and in every `vo test`, it is UTC, and `vo replay` gives the zone that was recorded.
 
@@ -344,13 +344,13 @@ with `std.fs.read_bytes` and passes it to `zone_from_bytes(name, data)`.
 A service holds things that are only good for a while: a token another system issued for 30 minutes, a
 cached response, a lease. `time.Expiring[T]` keeps such a value together with the moment it stops being
 valid, and gives the value only to `held.value_at(now)`, which returns a result: the value before that
-moment, `err("expired at 1800000, read at 2400002")` from it on. A function that receives a
+moment, and `err("expired at 1800000, read at 2400002")` from then on. A function that receives a
 `time.Expiring[str]` cannot use the token without stating a time and handling the expired case; the
 checker refuses everything else. Make one with `expiring(value, expires_at)` or, when the other system
 says how long, `expiring_for(value, now, ms)`. `left_ms(held, now)` is the time left, and
 `held.expires_at` the moment.
 
-The read takes the time as an argument and reads no clock, so it needs no effect: read `now_ms()` once
+The read takes the time as an argument and reads no clock, so it needs no effect. Read `now_ms()` once
 and pass it down. To ask for a value that is still good a minute from now, read it at that time.
 
 ```vo
@@ -429,8 +429,8 @@ Text helpers beyond the builtins: `starts_with`, `ends_with`, `contains`, `repla
 `pad_left` and `pad_right`, `align_left` and `align_right` for columns, `lines` and `words` for
 splitting input. Widths count characters, not bytes, so a column of names with accents still lines up.
 The `format` builtin pads the same way in one call: `format("{:<18}{:>6}", page, visits)`. For a
-terminal, `display_width` counts columns instead: 2 for CJK characters and emoji, 0 for combining
-marks. `trim_start` and `trim_end` trim one end, `rfind` finds the last match.
+terminal, `display_width` counts columns instead, 2 for CJK characters and emoji and 0 for combining
+marks. `trim_start` and `trim_end` trim one end; `rfind` finds the last match.
 
 ```vo
 import std.text;
@@ -470,7 +470,7 @@ any run of spaces, tabs and newlines, so it ignores the double space after `/hom
 ## std.random
 
 `unit` (a float in [0, 1)), `pick` (a random element) and `shuffled` (a shuffled copy). With the builtin
-`random_int`, they all need `random`, and they all follow the run's seed: the same `--seed N` gives the
+`random_int`, they all need `random`, and they all follow the run's seed, so the same `--seed N` gives the
 same choices.
 
 ```vo
@@ -529,7 +529,7 @@ A failed connection is an `err`, like any other failure. A request to a host out
 stops the program with [R0010](../errors/R0010.md) before anything is sent.
 
 `send(method, url, headers, body, timeout_ms)` is the general form: any method, request headers such
-as `Authorization`, and a timeout of the request's own (`0` for none: the run's `--timeout` still
+as `Authorization`, and a timeout of the request's own (`0` for none, though the run's `--timeout` still
 applies). When the timeout passes, the result is `err("the request to HOST:PORT timed out")` and the
 program goes on.
 
@@ -567,7 +567,7 @@ without an answer the request is sent again only if it did not reach the server'
 every request with `Connection: close`, kept connection or not.
 
 An `https://` URL works the same way, on port 443 unless the URL names another. The request is sent
-only after the server proves it is the host in the URL: its certificate must lead to an authority in
+only after the server proves it is the host in the URL. Its certificate must lead to an authority in
 the machine's trust store, be valid now, and name the host. TLS 1.3 and 1.2 are accepted, with modern
 ciphers only. Anything else is an `err` that says what is wrong, and nothing turns verification off:
 
@@ -583,7 +583,7 @@ ciphers only. Anything else is an `err` that says what is wrong, and nothing tur
 | `no trusted certificate authorities found (looked in ...)` | the machine has no trust store: install one, or use `--ca-file` |
 
 `vo run --ca-file FILE` (and `vo test`) trusts the authorities in a PEM file for that run, in addition
-to the machine's store: a company's internal authority, or the test authority of a local HTTPS server.
+to the machine's store, such as a company's internal authority or the test authority of a local HTTPS server.
 The person running the program decides; the program cannot. A recording made with `--record` keeps the
 requests and responses, marked as HTTPS, and never any keys; `vo replay` needs neither the network nor
 the authorities.
@@ -619,7 +619,7 @@ main.vo:main uses serve("8000")
 0 errors, 0 warnings
 ```
 
-The handler here is pure: it can only compute a response from the request. A handler that stops with a
+The handler here is pure, so it can only compute a response from the request. A handler that stops with a
 runtime error answers 500 and the server goes on; `--timeout` limits each handler call, not the server.
 
 A client that speaks HTTP/1.1 and does not send `Connection: close` keeps its connection for the next
@@ -629,7 +629,7 @@ recording shows every response with `Connection: close`, kept connection or not.
 
 `serve_workers(address, workers, setup, handle)` answers up to `workers` requests at once, so a slow
 request (a large query, a call to another service) no longer delays the others. Each worker is a
-separate process: it runs `setup` once, keeps its result (a database connection, say), and calls
+separate process that runs `setup` once, keeps its result (a database connection, say), and calls
 `handle` with it for one request at a time. Nothing in memory is shared between requests, so keep state
 in a database and change it inside a `transaction`; reading a file, changing it and writing it back
 loses updates when two requests do it at once.
@@ -672,20 +672,20 @@ fn main() -> result[void] uses file.read("data/"), file.write("data/"), serve("8
 on; a worker that dies is replaced; Ctrl-C or SIGTERM answers the requests already read, then
 `serve_workers` returns `ok()`. A recording keeps each request's inputs together, and `vo replay` runs
 the requests one at a time in one process, with the same responses. For an API, `std.web` adds routes,
-typed input, JSON answers and error bodies on top: see [Building APIs](apis.md).
+typed input, JSON answers and error bodies on top. See [Building APIs](apis.md).
 
 A server can be recorded and replayed like any program (see [Determinism](determinism.md)). Details:
 [std.http](../std/http.md); the [notes-api](../examples/notes-api.md) and
 [status-board](../examples/status-board.md) examples are complete servers.
 
-A body larger than 16 MiB, or one you want while it arrives, is read with `send_stream`: see
-[Large inputs](files-and-processes.md#large-inputs).
+A body larger than 16 MiB, or one you want while it arrives, is read with `send_stream` (see
+[Large inputs](files-and-processes.md#large-inputs)).
 
 ## std.fs and std.process
 
 `std.fs` lists directories and looks at paths (`file.read`), appends and creates directories
 (`file.write`), and deletes and renames (`file.delete`); `std.process` runs other programs to their end
-with no shell (`process`). Both have their own page: [Files and processes](files-and-processes.md).
+with no shell (`process`). Both are described in [Files and processes](files-and-processes.md).
 
 ## std.bytes: binary data
 
@@ -716,15 +716,15 @@ fn main() uses console {
 not UTF-8 at byte 4
 ```
 
-- **Text is always text.** Every `str` is valid UTF-8: text read from files, standard input,
+- **Text is always text.** Every `str` is valid UTF-8, because text read from files, standard input,
   arguments, the environment, other programs and HTTP is checked when it is read. `read_file` of a file
   that is not UTF-8 returns `err("not UTF-8 at byte N (std.fs.read_bytes reads any bytes)")`;
   `read_all` and `args`, which return no `result`, stop with [R0007](../errors/R0007.md). Read such data as `bytes`.
 - **Hex and base64**: `to_hex`/`from_hex` and `to_base64`/`from_base64` (RFC 4648, padded); decoding
   returns an `err` naming the first invalid position.
 - **gzip**: `from_gzip(b, max_bytes)` reads gzip data (one or more members) back into the bytes it
-  holds, at most `max_bytes` of them. The maximum is required: data from another system can be a
-  compression bomb, a few kilobytes that expand to gigabytes, and the read stops at the maximum with
+  holds, at most `max_bytes` of them. The maximum is required because data from another system can be a
+  compression bomb, a few kilobytes that expand to gigabytes; the read stops at the maximum with
   `err("invalid gzip: more than N bytes")`. Damaged or cut-short data is `err("invalid gzip: ...")`
   too. A base64 field holding gzip-compressed JSON is
   `json.parse_json(try bytes.to_text(try bytes.from_gzip(try bytes.from_base64(field), 1048576)))`.
@@ -788,7 +788,7 @@ true false
 
 - No option makes `random_bytes` predictable under `vo run` or in a built executable. In `vo test` the
   bytes are the same on every run, so tests stay reproducible. A recording holds the bytes that were
-  drawn: keep recordings as private as the secrets.
+  drawn, so keep recordings as private as the secrets.
 - `hash_password` returns one line to store: the method (PBKDF2-HMAC-SHA256), its cost, a fresh salt and
   the key, so two hashes of one password differ and old hashes still verify if the cost is raised
   later. It takes about a third of a second on purpose. `verify_password` answers `false` for anything
@@ -874,7 +874,7 @@ fn main() uses console, net(redis) {
 - **Limits.** One read returns at most 16 MiB (`too_large` when that much arrived without the
   delimiter; the bytes stay readable), and 256 connections and listeners can be open at once.
 - **Recording.** `vo run --record` saves how each connection opened and everything it received;
-  `vo replay` opens no connection and never waits. A TLS recording holds the decrypted bytes: keep it as
+  `vo replay` opens no connection and never waits. A TLS recording holds the decrypted bytes, so keep it as
   private as the conversation.
 - **Tasks.** A listener or connection opened before `concurrent_map` is open in every task, so a test
   can listen on port `0` and run both ends as two tasks. Use each connection from one task at a time.
@@ -883,7 +883,7 @@ fn main() uses console, net(redis) {
 ## std.bits: the bits of an int
 
 Checksums, hashes, binary formats and flag sets work on the bits of an integer. vo has no operators
-for that: the functions of `std.bits` do it, on the 64-bit two's complement form of an `int`.
+for that. The functions of `std.bits` do it, on the 64-bit two's complement form of an `int`.
 
 | Functions | Result |
 |---|---|
@@ -949,7 +949,7 @@ For a 32-bit algorithm, keep values in 0 to 4294967295 by masking after each ste
 
 ## std.decimal: exact amounts
 
-A `float` cannot hold 0.10, so money and other quantities with decimal places are `Decimal` values: a
+A `float` cannot hold 0.10, so money and other quantities with decimal places are `Decimal` values, each a
 whole number of units and a number of places (0 to 18). 12.50 is 1250 units at 2 places. Nothing is
 rounded unless you say how, and a result that does not fit stops the program with
 [R0001](../errors/R0001.md), as `int` arithmetic does.
@@ -968,7 +968,7 @@ rounded unless you say how, and a result that does not fit stops the program wit
 | `split_evenly(d, n)`, `allocate(d, ratios)` | parts that sum to `d` exactly |
 | `negate(d)`, `absolute(d)` | the sign |
 
-There is no default rounding: `div` and `round_to` take a `Rounding` (`half_even`, `half_up`, `down`,
+There is no default rounding. `div` and `round_to` take a `Rounding` (`half_even`, `half_up`, `down`,
 `up`, `floor`, `ceiling`), so the rule is in the source where a reviewer reads it. An invoice line with
 25% VAT, and the total split three ways without losing a cent:
 
@@ -994,7 +994,7 @@ fn main() -> result[void] uses console {
 833.29
 ```
 
-The places are part of a decimal: 1.50 prints as `1.50`. So `==`, which compares records field by
+The places are part of a decimal, so 1.50 prints as `1.50`, and `==`, which compares records field by
 field, tells 1.5 from 1.50. Compare values with `equal` or `compare`, and `normalize` a decimal before
 using it as a map key:
 
@@ -1013,9 +1013,9 @@ false true true
 ```
 
 In JSON, a database or a file, store a decimal as its text (`decimal_text(d)`, read back with
-`parse_decimal`), not as a JSON number or a float: the text keeps every digit and the places. When all
-amounts have the same places, an integer column of units works too (`decimal(cents, 2)`). Details:
-[std.decimal](../std/decimal.md).
+`parse_decimal`), not as a JSON number or a float, because the text keeps every digit and the places.
+When all amounts have the same places, an integer column of units works too (`decimal(cents, 2)`).
+Details: [std.decimal](../std/decimal.md).
 
 ## std.lists: small operations on lists
 
@@ -1113,7 +1113,7 @@ fn main() uses console {
 ## std.collections
 
 The builtin collections `ordered_map`, `ordered_set`, `priority_queue` and `deque` support `len`, `has`,
-`push`, `pop`, indexing and `for` directly. This module has the rest, a lookup that may find nothing giving an `Option`: the first and last keys, the
+`push`, `pop`, indexing and `for` directly. This module has the rest (a lookup that may find nothing gives an `Option`): the first and last keys, the
 neighbors of a key (`key_at_or_below`, `key_after`, ...), ranges (`keys_between`, `between`), set algebra
 (`union`, `intersection`, `difference`), the front of a deque (`push_front`, `pop_front`, `front`),
 `peek` for a queue, copies, and constructors with your own order (`ordered_map_by(cmp)` and the like).
@@ -1158,7 +1158,7 @@ either week: ana bo cy di
 first week only: bo cy
 ```
 
-The neighbor functions return a `result` because there may be no such key. Details:
+The neighbor functions return an `Option` because there may be no such key. Details:
 [std.collections](../std/collections.md) and the [collections](collections.md) chapter; the
 [help-desk example](../examples/helpdesk.md) uses all four collections.
 
@@ -1195,19 +1195,19 @@ true false
 due 2026-11-19
 ```
 
-`regex("...")` takes a string literal, and `vo check` checks the pattern: a group that is not closed, a
+`regex("...")` takes a string literal, and `vo check` checks the pattern. A group that is not closed, a
 lookahead or Python's `(?P<name>...)` is reported at its place in the pattern, with a fix where there is
 one. For a pattern built at run time, `parse_regex(s)` returns `err` instead. Every operation searches
-anywhere in the text: anchor with `^` and `$`. Details: [std.regex](../std/regex.md).
+anywhere in the text unless the pattern is anchored with `^` and `$`. Details: [std.regex](../std/regex.md).
 
 ## std.sqlite
 
 SQLite databases, built into vo: a database file with `open` (`file.read` and `file.write`) or
 `open_readonly` (`file.read`), or one in memory with `open_memory` (no effect, so `vo test` can use real
-SQL with no setup). A statement is a literal, `sql("...")`, which `vo check` parses: a syntax error, a
-second statement or a missing `?` is reported at its place. Values are always `?` parameters, given as a
-list of `Value`, so a value can never become SQL. For SQL built at run time, `parse_sql(s)` returns `err`
-instead.
+SQL with no setup). A statement is a literal, `sql("...")`, which `vo check` parses, reporting a
+syntax error, a second statement or a missing `?` at its place. Values are always `?` parameters, given
+as a list of `Value`, so a value can never become SQL. For SQL built at run time, `parse_sql(s)` returns
+`err` instead.
 
 ```vo
 import std.sqlite;
@@ -1255,7 +1255,7 @@ Alan 41
 constraint: NOT NULL constraint failed: people.name
 ```
 
-A database's type carries its effects: `open` gives a `Database[uses file.read, file.write]`, and a
+A database's type carries its effects. `open` gives a `Database[uses file.read, file.write]`, and a
 function that queries one declares those effects, wherever the database came from (a parameter, a record
 field, a list). `transaction(db, f)` commits when `f` returns `ok` and rolls back when it returns `err`; `atomically(db, f)` does
 the same for an `f` that gives nothing back (`result[void]`).
@@ -1267,7 +1267,7 @@ call's results, and `vo replay` answers from them without the file. Details: [st
 
 A program keeps its schema as numbered SQL files in `migrations/SET/`, beside its entry file, and brings
 a database up to date itself, so a deploy is starting the new program. A file is never edited once a
-database has applied it: a change is a new file.
+database has applied it; a change goes in a new file.
 
 ```vo
 # file: main.vo
@@ -1304,9 +1304,9 @@ create index notes_tag on notes (tag);
   its own together with its row in the table `vo_migrations` (the set, number, name, SHA-256, and `run`
   or `taken_over`), and returns the names it applied. It holds the database's write lock while it works
   (waiting up to 60 s), so several processes starting at once apply each file once. A file that fails
-  leaves nothing of itself: `failed: 0002_tags.sql line 2: ...`. A file edited after it was applied
-  (`changed: ...`) or a row the program has no file for (`newer: ...`, a newer program migrated the
-  database) applies nothing.
+  leaves nothing of itself and is reported as `failed: 0002_tags.sql line 2: ...`. A file edited
+  after it was applied (`changed: ...`) or a row the program has no file for (`newer: ...`, a newer
+  program migrated the database) applies nothing.
 - **`vo check`** reports a repeated or missing number, a misnamed or empty file and a statement that
   begins or ends a transaction (E0126 to E0128), and applies a set that a `std.sqlite` call names to an
   empty database, so a typo or a column added twice is E0323 in the file. `migrations.named` takes a
@@ -1314,7 +1314,7 @@ create index notes_tag on notes (tag);
 - **Tests** call the same `migrate` on `open_memory()`, so they run on the schema production has;
   `migrate_to(db, set, n)` stops after file `n`, to test a migration with data from before it.
 - **`migration_status(db, set)`** names the files a database lacks, or gives the error `migrate` would,
-  and changes nothing: for readiness checks and deploy scripts.
+  and changes nothing, for use in readiness checks and deploy scripts.
 - **`take_over(db, set, n)`** notes files 1 to `n` as applied without running them, for a database whose
   tables exist already (made by `create table if not exists` or another tool); refused once the set has
   rows. Call it once, then `migrate` as usual.
@@ -1323,7 +1323,7 @@ create index notes_tag on notes (tag);
 
 ## std.image: pictures from users
 
-A service that lets its users send pictures must not store what they send: the file may be far larger
+A service that lets its users send pictures must not store what they send, because the file may be far larger
 than it looks, may not be a picture, and a phone's photo carries the place it was taken. `fit` reads
 a JPEG or a PNG and writes the picture again as a new JPEG or PNG that fits a box, so what the service
 stores holds nothing of the upload but its pixels:
@@ -1358,11 +1358,11 @@ unsupported_media: the bytes are a GIF image; send JPEG or PNG
 ```
 
 - **`fit(b, max_w, max_h, output)`** scales the picture down, proportions kept, until it fits `max_w`
-  by `max_h` (4000 by 3000 into 512 by 512 is 512 by 384), and never up. The result stands upright: the
-  orientation a camera stores beside the pixels is applied and then dropped, with the position, the
-  comment, the thumbnail and the color profile. `output` is `"jpeg"` (quality 85, transparent areas
+  by `max_h` (4000 by 3000 into 512 by 512 is 512 by 384), and never up. The result stands upright, because
+  the orientation a camera stores beside the pixels is applied and then dropped, as are the position,
+  the comment, the thumbnail and the color profile. `output` is `"jpeg"` (quality 85, transparent areas
   white) or `"png"` (transparency kept). A picture that already fits is encoded again all the same.
-- **`image_info(b)`** reads only the header: the format and the size as the picture is shown. Use it
+- **`image_info(b)`** reads only the header, for the format and the size as the picture is shown. Use it
   to refuse a picture by its size before doing any work, and to keep the size beside the stored bytes.
 - **Errors** are `KIND: detail`: `unsupported_media` for anything but a JPEG or a PNG (the detail names
   a GIF, WebP, HEIC, AVIF, BMP, TIFF, PDF or SVG), `bad_image` for a cut-off or damaged file,

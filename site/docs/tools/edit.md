@@ -19,9 +19,9 @@ position, including parameters, locals and type parameters), as for [vo query](q
   `new RECORD { ... }`. The words after `RECORD` are joined with spaces, so `depth: int = 1` needs no quotes.
 
 Before writing, the edited program is checked again. The edit is refused, and no file changes, when it
-would add a check error or make a name mean something else (a new local hiding a function, for example):
-that is [T0006](../errors/T0006.md), printed after the diagnostics the edit would cause, with their places
-in the current text. A new name must be an identifier that is not a keyword or a builtin. All changed
+would add a check error or make a name mean something else (a new local hiding a function, for example).
+The error is [T0006](../errors/T0006.md), printed after the diagnostics the edit would cause, with their
+places in the current text. A new name must be an identifier that is not a keyword or a builtin. All changed
 files are written, or none. The rules are in the reference's
 [Querying and editing programs](../reference/querying-and-editing-programs.md).
 
@@ -41,8 +41,8 @@ Text, on stdout: one line per change, `FILE:LINE:COL OLD -> NEW` for a replaceme
 `renamed area to box_area: 2 changes in 1 file` (or `added field depth to Box: ...`), with
 `(dry run, nothing written)` after `--dry-run`. The changes are listed after the files are written.
 
-With `--json`, each change is an `edit` record: a fix (`file`, `start`, `end`, `replacement`) plus `text`,
-the source it replaces (empty for an insertion). The `summary` adds `changes`, `changed` (files) and
+With `--json`, each change is an `edit` record, which is a fix (`file`, `start`, `end`, `replacement`) plus
+`text`, the source it replaces (empty for an insertion). The `summary` adds `changes`, `changed` (files) and
 `written`:
 
 ```json
@@ -55,9 +55,9 @@ fixes), then a `toolchain_error` with code T0006 and the reason.
 
 Both edits also change the example lines of the program's doc comments (`#     EXPR is VALUE`): a rename
 reaches the names used in them, and `add-field` the records built in them, so the examples still pass
-under `vo test` afterwards. An example that does not check cannot be read. The edit is then made
-everywhere else, the line is left as it was, and a warning, [W0604](../errors/W0604.md), is printed for
-it before the changes; the exit status stays 0.
+under `vo test` afterwards. An example that does not check cannot be read, so the edit is made everywhere
+else and that line is left as it was. A warning, [W0604](../errors/W0604.md), is printed for it before the
+changes, and the exit status stays 0.
 
 ## Exit statuses
 

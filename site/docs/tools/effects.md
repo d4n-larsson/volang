@@ -19,7 +19,7 @@ main.vo:test "nothing to save" pure
 ```
 
 It lives next to the entry file, or in an ancestor directory. [vo check](check.md) compares the program
-with it: a function or test that gained an effect or a wider scope is [E0504](../errors/E0504.md), fewer
+with it. A function or test that gained an effect or a wider scope is [E0504](../errors/E0504.md), fewer
 effects are [W0502](../errors/W0502.md), a rename with unchanged effects is [W0503](../errors/W0503.md), and a
 program of several files without a record is [W0504](../errors/W0504.md). Only `vo effects --update` changes
 the record. Package functions appear as `@NAME/path.vo:fn`. The rules are in the reference's
@@ -34,8 +34,8 @@ the record. Package functions appear as `@NAME/path.vo:fn`. The rules are in the
 
 ## Output
 
-On stdout. Without `--update`, text: the grant of `main` and of each test (`main uses console, clock`,
-`test "name" pure`), a blank line, the record as `--update` would write it, then the summary line. With
+Output goes to stdout. Without `--update`, it is text: the grant of `main` and of each test
+(`main uses console, clock`, `test "name" pure`), a blank line, the record as `--update` would write it, then the summary line. With
 `--json`, one `capabilities` record per entry point:
 
 ```json
@@ -44,7 +44,7 @@ On stdout. Without `--update`, text: the grant of `main` and of each test (`main
 {"v":1,"kind":"summary","command":"effects","errors":0,"warnings":0,"truncated":0,"files":1}
 ```
 
-With `--update`, text: one line per function that changed, `+ FILE:FUNCTION: EFFECTS` for effects it
+With `--update`, the text is one line per function that changed, `+ FILE:FUNCTION: EFFECTS` for effects it
 gained and `- FILE:FUNCTION: EFFECTS` for effects it dropped or narrowed, then the summary line; nothing else when the record was already up to date. With `--json`, one `effect_change`
 record per change (`change` is `added`, `removed`, `widened`, `narrowed` or `renamed`; `via` lists the
 calls that brought an effect in):

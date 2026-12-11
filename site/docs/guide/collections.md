@@ -1,6 +1,6 @@
 # Collections
 
-`ordered_map`, `ordered_set`, `priority_queue` and `deque` are built-in collections for data kept in order, created with `new` like a map, with the operations no builtin covers in `std.collections`.
+`ordered_map`, `ordered_set`, `priority_queue` and `deque` are built-in collections for data kept in order. You create them with `new`, like a map, and the operations that no builtin covers are in `std.collections`.
 
 ## When a list or a map is not enough
 
@@ -27,7 +27,7 @@ worse per operation. The four built-in collections do these in `O(log n)` or `O(
 
 They are types of the language, written in lowercase like `list` and `map`, and need no import. They
 are created empty with `new`, like a map: `new ordered_map[str, int]`, `new deque[int]`. Like lists and
-maps, they are references: passing one to a function shares it.
+maps, they are references, so passing one to a function shares it.
 
 The rules are in the [Types](../reference/types.md) and [Builtins](../reference/builtins.md) sections
 of the reference. The library functions are listed in [std.collections](../std/collections.md).
@@ -47,8 +47,8 @@ The builtins you know from lists and maps work on the collections where they mak
 | `for x in c` | (loop over `keys(m)`) | ascending | in `pop` order | front to back |
 | `==`, `!=` | same contents in the same order | same | same | same |
 
-Emptiness is `len(c) == 0`. Everything else is a function in `std.collections`: `import std.collections;`,
-then `collections.key_at_or_below(...)`. All of them are pure.
+Emptiness is `len(c) == 0`. Everything else is a function in `std.collections`, which you import with
+`import std.collections;` and call as `collections.key_at_or_below(...)`. All of them are pure.
 
 ## `ordered_map[K, V]`: keys in sorted order
 
@@ -93,9 +93,9 @@ first shift starts at 0
 | [`keys_between(m, lo, hi)`](../std/collections.md#keys_between) | the keys from `lo` to `hi`, both included, ascending |
 | [`copy_map(m)`](../std/collections.md#copy_map) | an independent map with the same entries and order |
 
-`k` does not have to be a key of the map: `key_at_or_below(on_call, 1415)` asks for the last shift
-that started at or before 14:15. A map is not iterable itself: `for k in m` is
-[E0301](../errors/E0301.md), so loop over `keys(m)` as with a `map`. Reading a missing key is
+`k` does not have to be a key of the map. `key_at_or_below(on_call, 1415)` asks for the last shift
+that started at or before 14:15. A map is not iterable itself (`for k in m` is
+[E0301](../errors/E0301.md)), so loop over `keys(m)` as with a `map`. Reading a missing key is
 [R0004](../errors/R0004.md), as for a `map`.
 
 ## `ordered_set[T]`: distinct values in order
@@ -207,8 +207,9 @@ give the queue a comparison function (see [Other orders](#other-orders-the-_by-f
 ## `deque[T]`: both ends
 
 A `deque` (double-ended queue) is a sequence that is cheap to change at both ends. `push` adds at the
-back and `pop` removes from the back, like a list; the library adds the front. `d[i]` reads by
-position from the front ([R0003](../errors/R0003.md) outside the deque), and `for` goes front to back.
+back and `pop` removes from the back, like a list. The functions for the front are in the library.
+`d[i]` reads by position from the front ([R0003](../errors/R0003.md) outside the deque), and `for` goes
+front to back.
 
 | Function | Result |
 |---|---|
@@ -246,7 +247,8 @@ fn main() -> result[void] uses console {
 guide > errors > std (oldest guide, newest std)
 ```
 
-A breadth-first search uses a deque as its queue: `push` new work at the back, `pop_front` the next.
+A breadth-first search uses a deque as its queue, with `push` for new work at the back and `pop_front`
+for the next item.
 
 ## Other orders: the `_by` functions
 
@@ -331,16 +333,16 @@ no annotation. An `ordered_map_by(cmp)` cannot tell the value type from `cmp`, s
 variable, `let m: ordered_map[str, int] = ordered_map_by(by_length);`, or the checker reports
 [E0310](../errors/E0310.md).
 
-The comparison function is part of the collection: `union`, `intersection` and `difference` order
+The comparison function belongs to the collection, so `union`, `intersection` and `difference` order
 their result like their first argument, and the `copy_` functions keep it. `==` compares contents in
-order, not comparison functions. A comparison function must be pure, since its type is
+order and ignores the comparison functions. A comparison function must be pure, since its type is
 `fn(T, T) -> int` without `uses`.
 
 ## Records as keys and elements
 
 A record of ordered fields can be a key of an `ordered_map`, an element of an `ordered_set` or an item
 of a `priority_queue` without a comparison function. It is ordered field by field, in declaration
-order: the first field that differs decides (`false` comes before `true`, and a variant's cases come in
+order, and the first field that differs decides (`false` comes before `true`, and a variant's cases come in
 declaration order). A record with a field that has no order (a list, a map, a function) is
 [E0313](../errors/E0313.md), and the message names that field:
 
@@ -363,7 +365,7 @@ Use `ordered_set_by` with a comparison on the fields that matter, or leave the u
 the record you use as a key.
 
 Records are references, so the collection holds the same record you pushed. **Changing a record while
-it is a key or an element breaks the order**: the collection does not know the record changed, so
+it is a key or an element breaks the order.** The collection does not know the record changed, so
 lookups and loops can go wrong. Remove it, change it, and add it again.
 
 ```vo
@@ -401,8 +403,8 @@ fn main() uses console {
 1,2 2,0 9,5
 ```
 
-The second line is out of order: `a` moved without the set knowing. Here `remove` still found it; in a
-larger set it may not. Change keys only while they are out of the collection.
+The second line is out of order because `a` moved without the set knowing. Here `remove` still found
+it, but in a larger set it may not. Change keys only while they are out of the collection.
 
 ## Loops copy the collection
 

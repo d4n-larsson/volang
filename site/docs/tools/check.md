@@ -12,7 +12,7 @@ vo check [--json] PATH...
 sorted order. Each file is checked as the entry of its own program: the files it imports are loaded and
 checked with it (see [Programs in several files](../reference/programs-in-several-files.md)).
 
-`check` also compares the program with its effects record, `vo.effects`, when there is one: a function
+`check` also compares the program with its effects record, `vo.effects`, when there is one. A function
 that gained an effect is an error, [E0504](../errors/E0504.md), until `vo effects --update` approves it
 (see [vo effects](effects.md)). A program whose packages changed since `vo package` pinned them is
 [E0701](../errors/E0701.md) (see [vo package](package.md)).

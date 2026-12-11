@@ -1,13 +1,13 @@
 # Events and WebSockets
 
-Some conversations stay open: a service reads a stream of events from another system (a model's
+Some conversations stay open. A service reads a stream of events from another system (a model's
 answer as it is written, a build's progress, a feed of changes), holds a WebSocket with a system that
 offers nothing else, or sends a frontend its own progress as it happens. `std.sse` reads and answers
-server-sent event streams; `std.websocket` connects to and accepts WebSockets. Neither needs parsing
-or framing code of its own: a program handles events and whole messages.
+server-sent event streams; `std.websocket` connects to and accepts WebSockets. With either one, a
+program handles events and whole messages and needs no parsing or framing code of its own.
 
-Both work under the effects you already know: reading a stream or opening a WebSocket needs `net`
-with the host (and port) in its scope, answering one needs `serve`. Everything received is recorded by
+Both work under the effects you already know. Reading a stream or opening a WebSocket needs `net`
+with the host (and port) in its scope, and answering one needs `serve`. Everything received is recorded by
 `vo run --record`, and `vo replay` opens no connection.
 
 ## Reading an event stream
@@ -37,7 +37,7 @@ one call.
 
 `StreamEnd.why` is one of `ended` (the server ended it), `broken` (the connection was lost, or a
 chunked body ended early), `timed_out`, `stopped` (`f` said so), `not_a_stream(status)`, `too_large`
-(an event over 1 MiB) and `failed(text)`. `read_events` never reconnects by itself: when the program
+(an event over 1 MiB) and `failed(text)`. `read_events` never reconnects by itself. When the program
 wants to go on, it calls again with `end.last_id`, which is sent as `Last-Event-ID`, and the server
 can continue after it.
 
@@ -46,7 +46,7 @@ can continue after it.
 ### Reading in a worker
 
 To wait on a stream and something else at once, read it in a [worker](workers.md) and pass each event
-on as a message: the program then uses `receive_first` over the stream and its other sources, and
+on as a message. The program then uses `receive_first` over the stream and its other sources, and
 `stop_worker` closes the connection.
 
 ```vo
@@ -153,15 +153,15 @@ fn routes() -> list[web.Route[int, uses serve]] {
 
 The application's steps run before the stream opens, so a sign-in step refuses a request before any
 event is sent. A step that adds headers *after* the handler (CORS) comes too late for a stream, whose
-head is already sent: give such headers in `StreamOptions.headers`.
+head is already sent, so give such headers in `StreamOptions.headers`.
 
 ## Streams the server holds
 
 A stream answered with `serve_events` keeps its handler, and so one of the server's processes, for as
-long as it is open. That fits a stream the handler computes itself. A notification stream is
-different: it is quiet nearly always, and what it carries is decided elsewhere, by the request that
-changed something. For those, `subscribe` hands the stream to the server and returns: the handler's
-process answers the next request, and the server holds the stream under the topics the handler named.
+long as it is open. That fits a stream the handler computes itself. A notification stream is different. It is quiet
+nearly always, and what it carries is decided elsewhere, by the request that changed something. For
+those, `subscribe` hands the stream to the server and returns. The handler's process then answers the
+next request, and the server holds the stream under the topics the handler named.
 `publish`, from any handler, sends an event to every stream on a topic.
 
 ```vo
@@ -192,15 +192,15 @@ fn routes() -> list[web.Route[int, uses serve]] {
 }
 ```
 
-The handler chooses the topics, and that is the whole authorization: a client cannot name a topic
-except through what the handler does with its request. A stream holds 1 to 16 topics, so one
+The handler chooses the topics, and that choice is the only authorization. A client cannot name a
+topic except through what the handler does with its request. A stream holds 1 to 16 topics, so one
 connection can carry everything a page shows (a browser allows only six connections to a host).
 `publish` returns the number of streams the event went to, 0 when nobody holds the topic; it returns
 when the server has taken the event and waits for no client. Events one process publishes to a topic
 arrive in the order published.
 
-Nothing is kept for a topic. A client that connects again gets the events in `first`, so load the
-state at connect (the count above) and pass it there; it does not get what it missed.
+Nothing is kept for a topic, so a client that connects again does not get what it missed, only the
+events in `first`. Load the state at connect (the count above) and pass it there.
 
 The server looks after the streams it holds: a quiet stream gets a comment line every 25 seconds, a
 client that has gone or takes nothing for 30 seconds is dropped, and every stream ends at once when
@@ -211,7 +211,7 @@ which answers one request at a time, held streams are written to between request
 ### Events from outside the server
 
 `publish` reaches the streams of the server it is called in. When events come from elsewhere (another
-instance of the service, a queue, a timer), give the server a background function: it runs in a
+instance of the service, a queue, a timer), give the server a background function. It runs in a
 process of its own beside the workers for as long as the server runs, with its own context from
 `setup`, and passes each event on.
 
@@ -240,13 +240,13 @@ fn main() -> result[void] uses clock, serve("8090") {
 ```
 
 A service on Postgres that runs several instances has each one's background function `listen` on a
-channel and loop on `wait_notification` (see [Postgres](postgres.md)): one database connection per
+channel and loop on `wait_notification` (see [Postgres](postgres.md)). Then one database connection per
 instance tells every stream, where a stream per handler needs a connection and a process each. When the
 function returns or fails, the server writes a log record (`background_ended`, with the error) and
 starts it again after a pause that grows from 1 to 30 seconds; requests are answered throughout.
 
 When the server stops, the background function is ended where it is, unless the server was given a
-teardown ([Stopping](operating.md#stopping)). Then it is told instead: `http.stopping()` turns true and
+teardown ([Stopping](operating.md#stopping)). Then it is told instead. `http.stopping()` turns true and
 the sleep it is in ends at once, so a loop written `while not http.stopping() { ... }` finishes its step
 and returns, and the server waits for it until the end of the stop's time.
 
@@ -286,7 +286,7 @@ fn handle(r: http.Request) -> http.Response uses serve {
 }
 ```
 
-`origins` names the browser pages that may connect, exactly as browsers send them: a request from any
+`origins` names the browser pages that may connect, exactly as browsers send them, and a request from any
 other origin gets 403 before `f` runs. `[]` admits only clients that send no `Origin` (other
 programs), and `["*"]` admits every site, in words a reviewer can find. A request that is not a
 WebSocket gets 400 or 426. When the client offers sub-protocols, the first one that `protocols` also
@@ -294,8 +294,8 @@ names is chosen, and `s.protocol` says which.
 
 ## Conversations the server holds
 
-A conversation kept by `ws_accept` holds a worker for as long as it is open. Most conversations are idle
-between messages: a chat, a game's lobby, a shared board. For those, `ws_hold` hands the conversation to
+A conversation kept by `ws_accept` holds a worker for as long as it is open. Most conversations, such as
+a chat, a game's lobby or a shared board, are idle between messages. For those, `ws_hold` hands the conversation to
 the server and returns, and the server gives each message the client sends to one message function, in
 a worker, like a request. The handler chooses the conversation's topics (its rooms) and a text the
 message function will see with every message (who it is).
@@ -360,9 +360,9 @@ streams what it computes); use `ws_hold` when the work happens per message.
 
 ## Rooms: state kept by the server, and a tick
 
-A match, a lobby or a shared board has state of its own that every message changes. Kept in the
-database, each message reads it and writes it back in a transaction. A room keeps it in the server
-instead: `with_rooms(on_message, on_room)` wraps the message function, and `on_room` gets each event of
+A match, a lobby or a shared board has state of its own that every message changes. When that state
+is kept in the database, each message reads it and writes it back in a transaction. A room keeps it in
+the server instead. `with_rooms(on_message, on_room)` wraps the message function, and `on_room` gets each event of
 a room with the room's state and returns the next one. Calls for one room are made one at a time, in the
 order their events came; different rooms run side by side in the workers. A room is also a topic, so
 `publish_held(room.name, m)` reaches its members.
@@ -443,7 +443,7 @@ background function. A member's messages, its end (`gone`), its joining and leav
 room's last call (`closing`) all go to `on_room`; conversations in no room go to `on_message` as before.
 
 A tick comes about every period. One that comes due while a call of the room runs or another tick waits
-is skipped, not queued: the next tick says how many were skipped, so a game steps by elapsed time. A call
+is skipped, not queued, and the next tick says how many were skipped, so a game steps by elapsed time. A call
 that fails, or returns a state larger than the limit, leaves the state as it was and is logged
 (`room_failed`); each room is logged once when it ends (`room_closed`), and the gauge `http_rooms_open`
 counts them. In a server given a teardown ([Stopping](operating.md#cleaning-up)) each room gets its
@@ -452,7 +452,7 @@ counts them. In a server given a teardown ([Stopping](operating.md#cleaning-up))
 The state's type is one the program chooses, made of data (`S: json`: no functions), and one per
 server; kinds of room are cases of a variant. It is kept as bytes between calls, at most 64 KiB per room
 and 1,024 rooms (`with_rooms_limited` sets other limits), so the server stays small and its pauses
-short: keep large or lasting data (accounts, history, results) in the database, and save what must
+short. Keep large or lasting data (accounts, history, results) in the database, and save what must
 survive the process in the `closing` call. Tests call `on_room` with a state and an event, with rooms from
 `scripted_room`; `room_state` and `room_opened` read what the program did.
 
@@ -460,7 +460,7 @@ survive the process in the `closing` call. Tests call `on_room` with a state and
 
 A conversation holds one of `serve_workers`' processes for as long as it lasts, where a request holds
 one for milliseconds. Each route therefore says how many of its conversations the server holds at once
-(`max_open`; 0 means half the workers), and the server never gives away its last free worker: a
+(`max_open`; 0 means half the workers), and the server never gives away its last free worker. A
 request beyond the bound is answered 503 with `Retry-After`, and ordinary requests go on being answered.
 A server needs at least two workers to hold a conversation. Under `serve`, which answers one request at
 a time, a conversation is possible but the server answers nothing else while it lasts.
@@ -474,7 +474,7 @@ With `request_logs` a conversation is logged once, when it ends, with its durati
 (`end`: `done`, `client_gone`, `closed 1000`, ...). The gauge `http_conversations_open` counts the
 conversations being held.
 
-A conversation held with `ws_hold` holds no worker either: a server holds up to `max_held` of them
+A conversation held with `ws_hold` holds no worker either. A server holds up to `max_held` of them
 (1,000 unless set; held streams and held conversations together are at most 4,096). Each is logged once
 when it ends, in a record `held_ended` with its accepting request's `request_id`, its `id`, duration,
 messages received and sent, and why it ended; a failing message function adds `held_failed`.
@@ -488,7 +488,7 @@ ends, with that request's `request_id`, its duration, the events it was sent and
 
 Write the function that talks over any effect, `[E: effects](s: Socket[uses E])` or
 `(s: EventStream[uses E])`, and a test runs it on a scripted socket or stream, with no port and no
-effect: `scripted_socket(incoming)` gives the messages of `incoming` and then a close, and
+effect. `scripted_socket(incoming)` gives the messages of `incoming` and then a close, and
 `scripted_stream()` keeps what is sent.
 
 ```vo-test
@@ -552,8 +552,8 @@ PASS a mention reaches the user's bell (0ms)
 1 passed, 0 failed
 ```
 
-A message function is tested by calling it with a conversation from `scripted_held(text, topics)`:
-outside a server, `held_sent(id)` gives what a conversation was sent, `held_published(topic)` what went
+A message function is tested by calling it with a conversation from `scripted_held(text, topics)`.
+Outside a server, `held_sent(id)` gives what a conversation was sent, `held_published(topic)` what went
 to a topic and `held_state(id)` its topics now, and `held_accepted()` what the test's `ws_hold` calls held.
 
 ```vo-test
@@ -583,7 +583,7 @@ PASS a player asks to join a room (0ms)
 1 passed, 0 failed
 ```
 
-The client side is tested on a recording: `vo test --record` keeps what a test received from a stream
+The client side is tested on a recording. `vo test --record` keeps what a test received from a stream
 or a WebSocket (and what it sent, with `Authorization` and `Cookie` values as `[redacted]`), and
 `vo test --replay` runs it offline, reporting the first send that differs.
 
@@ -593,14 +593,14 @@ A recording of a program holds every event and message it received, every time l
 how each conversation ended; `vo replay` gives them back in the same order without a network. For a
 server, the recording holds each conversation with its request, and the handler runs again on it.
 A conversation's part of a recording grows until it ends, so record conversations of bounded length.
-A subscribe and a publish are recorded with their answers, and a replay holds no stream; so are a
-hold and every operation on held conversations, and each message a conversation delivered runs the
+A subscribe and a publish are recorded with their answers, and so are a hold and every operation on
+held conversations. A replay holds no stream, and each message a conversation delivered runs the
 message function again in its turn, the stop's ends included. A replay runs the teardown once, at its
 end. A replay does not run a server's background function; what it wrote is in the recording and is
 written again.
 
 ## What is left out
 
-No state kept per room (topics carry messages; the program keeps the rest), no stored events for a client that connects again, no automatic reconnection (the program
+No state kept per topic (topics carry messages; the program keeps the rest), no stored events for a client that connects again, no automatic reconnection (the program
 reads again from `last_id`), no compression, no fragments in the program's hands (messages are whole,
 at most 16 MiB), and no HTTP/2.

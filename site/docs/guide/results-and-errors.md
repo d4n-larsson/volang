@@ -7,16 +7,16 @@ A function that can fail returns a `result[T]`, which the caller must handle wit
 vo has no exceptions and no `null`. To decide how a failure is handled, ask: **is it the program's
 fault, or the world's?**
 
-- **The world did not cooperate.** The program is correct, but something outside it is not: a user
-  typed `forty` where a number was expected, a file does not exist, a server did not answer. This will
-  happen however good the code is, and the program has to decide what to do: ask again, use a default,
-  report it, skip the line. Such a function returns a `result[T]`, and the checker makes every caller
-  deal with it.
+- **The world did not cooperate.** The program is correct, but something outside it is not, such as a
+  user typing `forty` where a number was expected, a missing file or a server that did not answer.
+  This will happen however good the code is, and the program has to decide what to do: ask again, use a
+  default, report it, skip the line. Such a function returns a `result[T]`, and the checker makes every
+  caller deal with it.
 - **The program is wrong.** Reading past the end of a list, dividing an `int` by zero, reading a map key
-  that is not there, overflowing an `int`. Nothing outside caused it: the code has a bug. No caller can
-  sensibly recover, because the right response is to fix the code. These are runtime errors with an `R`
-  code: the program stops with a report that points at the failing expression, and exit status 70. They
-  are not results and cannot be caught.
+  that is not there, overflowing an `int`. The code has a bug, and nothing outside caused it. No caller
+  can sensibly recover, because the right response is to fix the code. These are runtime errors with an
+  `R` code. The program stops with exit status 70 and a report that points at the failing expression.
+  They are not results and cannot be caught.
 
 ### Why not one mechanism for both?
 
@@ -36,7 +36,7 @@ If every failure stopped the program, as an uncaught exception does in many lang
 `let n = parse_int(s);` would work in every test with good input and fail in production on the first
 bad one.
 
-So vo separates them: **failures you must plan for are in the type, and the checker makes you handle
+So vo separates them. **Failures you must plan for are in the type, and the checker makes you handle
 them; bugs stay out of the types and stop the program loudly and precisely.**
 
 ### What `try` does
@@ -63,7 +63,7 @@ match parse_int(text) {
 
 That is why `try` works only inside a function that itself returns a `result`
 ([E0406](../errors/E0406.md) otherwise). A function that does not return one has to `match` and decide
-what to do. An error travels up the call chain, visible at every step, until some function handles it:
+what to do. An error travels up the call chain, visible at every step, until some function handles it,
 often `main`, which prints a message.
 
 ### The two kinds side by side
@@ -107,19 +107,19 @@ error: invalid int: forty
 error: no numbers
 ```
 
-Without the check for an empty list, `average(new list[str])` would divide by zero: a runtime error, a
-bug. The fix is not to make division return a `result`. It is to see that empty input is something the
-world can hand you, and to turn it into an `err` before the division.
+Without the check for an empty list, `average(new list[str])` would divide by zero, which is a runtime
+error and a bug. The fix is to treat empty input as something the world can hand you and turn it into an
+`err` before the division, not to make division return a `result`.
 
-The rule of thumb: **if the caller can reasonably do something about it, return a `result`; if it means
+As a rule of thumb, **if the caller can reasonably do something about it, return a `result`; if it means
 the code is wrong, check for it first with `if`, `len` and `has`, so it never happens.**
 
 ### Why this matters when an agent writes the code
 
 A reviewer who reads `fn load(path: str) -> result[Config]` knows from that one line that `load` can
 fail and that every caller had to deal with it. Nothing can be thrown past a caller that did not expect
-it, and no error can be silently dropped. This is the same idea as [effects](effects.md): what a function
-can do, including failing, is in its signature, not hidden in its body.
+it, and no error can be silently dropped. As with [effects](effects.md), what a function can do,
+including failing, is in its signature instead of hidden in its body.
 
 The rules are in the [Results and errors](../reference/results-and-errors.md) section of the
 reference.
@@ -127,7 +127,7 @@ reference.
 ## `result[T]`, `ok` and `err`
 
 A `result[T]` is either `ok(value)`, holding a `T`, or `err(message)`, holding a `str`. The error is
-always a string: there are no error types to declare or convert between.
+always a string, so there are no error types to declare or convert between.
 
 ```vo
 fn parse_percent(text: str) -> result[int] {
@@ -189,7 +189,7 @@ Several builtins return results. Their error messages are fixed strings you can 
 
 ## Passing errors on with `try`
 
-Most code does not handle an error where it happens: it passes it to its caller. `try e` does that in
+Most code does not handle an error where it happens but passes it to its caller. `try e` does that in
 one word. If `e` is `ok(v)`, `try e` is `v`; if `e` is `err(m)`, the current function returns `err(m)`
 at once.
 
@@ -239,9 +239,9 @@ The rules:
 - `try` is only allowed in a function whose return type is a `result` ([E0406](../errors/E0406.md)).
   That includes `main` when it returns `result[void]` (below) and anonymous functions that return a
   `result`. Tests do not return a result, so they cannot use `try`.
-- The error passes through any `result` type: a `result[int]` error can leave a function that returns
+- The error passes through any `result` type, so a `result[int]` error can leave a function that returns
   `result[Size]`, because both carry a `str`.
-- `try` binds tighter than arithmetic: `try e + 1` means `(try e) + 1`.
+- `try` binds tighter than arithmetic, so `try e + 1` means `(try e) + 1`.
 - `try f();` as a statement is only for `result[void]`. With a value, use it or discard it explicitly:
   `let _ = try f();`. A bare `try parse_int(s);` is [E0405](../errors/E0405.md), a dropped value.
 
@@ -301,7 +301,7 @@ line 3: invalid int: 3O
 
 A message is enough when the caller only reports the failure. When callers must act on the kind of
 failure (retry on a timeout, answer 404 for a missing record, skip a bad line), declare the ways to fail
-as a variant and return `result[T, E]`: the caller matches the error, and the checker makes sure every
+as a variant and return `result[T, E]`. The caller matches the error, and the checker makes sure every
 case is handled. `result[T]` is `result[T, str]`.
 
 ```vo
@@ -346,7 +346,7 @@ skipped x
 
 `try` passes an error up unchanged, so it works only between functions with the same error type
 ([E0412](../errors/E0412.md) otherwise). Where a low-level error becomes a higher-level one, convert it
-with `map_err(r, f)`: an `ok` passes through, `err(e)` becomes `err(f(e))`, and `f`'s effects are the
+with `map_err(r, f)`. An `ok` passes through, `err(e)` becomes `err(f(e))`, and `f`'s effects are the
 caller's. There is no other conversion, and none happens by itself. `main` and tests fail with a message
 (`result[void]`), so a program converts a typed error to text where it reaches them, usually with a
 `describe` function that matches every case. For a value that may simply be absent, `std.option` has
@@ -372,8 +372,8 @@ When the function returns a result, the fix adds `try`. Otherwise, write a `matc
 error means at that point.
 
 Some failures really do not matter: closing a connection that is going away, a rollback after an error
-that is already being reported, a best-effort notice. There is no `ignore(r)`: dropping an error stays a
-`match` with an empty `err` arm, so a reviewer sees it, and the name of the call says why it is safe.
+that is already being reported, a best-effort notice. There is no `ignore(r)`. Dropping an error is still
+a `match` with an empty `err` arm, so a reviewer sees it, and the name of the call says why it is safe.
 When the same drop recurs, a helper that logs the error says it once:
 
 ```vo
@@ -478,7 +478,7 @@ error: invalid int: 4O
 ```
 
 To exit with another status, call `exit(code)` with a code from 0 to 63. A code outside that range is
-runtime error [R0008](../errors/R0008.md): 64 and above belong to the toolchain.
+runtime error [R0008](../errors/R0008.md). Codes 64 and above belong to the toolchain.
 
 | Exit status of `vo run` | Meaning |
 |---|---|
@@ -494,7 +494,7 @@ page.
 
 ## Runtime errors
 
-A runtime error stops the whole program: it is not a `result`, and no caller can recover from it. vo
+A runtime error stops the whole program. It is not a `result`, and no caller can recover from it. vo
 prints a report to standard error and exits with status 70 (124 for a timeout). The report names the
 code, points at the expression, and lists every active call with its parameters and the locals
 declared before the failing statement:
@@ -539,7 +539,7 @@ With `vo run --json`, the same report is a `runtime_error` record (see
 | [R0007](../errors/R0007.md) | a builtin got an argument it cannot use | check the value first |
 | [R0009](../errors/R0009.md) | the program ran past `--timeout` (default 10 s) | make sure loops end |
 
-A few of them in action. Overflow never wraps around:
+Overflow never wraps around:
 
 ```vo
 fn main() uses console {

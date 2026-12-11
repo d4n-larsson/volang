@@ -1,6 +1,6 @@
 # Modules and packages
 
-A vo program can span several files: each file is a module that marks what it shares with `export`, other files import the module and write its items with its name (`geometry.dist2`), and outside code comes in as packages pinned by a content hash.
+A vo program can span several files. Each file is a module that marks what it shares with `export`. Other files import the module and write its items with its name (`geometry.dist2`). Outside code comes in as packages pinned by a content hash.
 
 ## Why files and imports work this way
 
@@ -10,7 +10,7 @@ it uses, and every use says which module it comes from (`sqlite.exec`, `web.requ
 toolchain find the declaration of a name without searching.
 
 Packages, code you did not write, are pinned by a hash of their files. A package cannot change under
-you: if one byte of it changes, the program stops checking until someone reviews the change and pins it
+you. If one byte of it changes, the program stops checking until someone reviews the change and pins it
 again. Its functions also appear in the program's effects record, so what a package may do is reviewed
 like your own code.
 
@@ -19,8 +19,9 @@ The rules are in [Programs in several files](../reference/programs-in-several-fi
 
 ## Importing from another file
 
-`import path;` makes the items of the file `path.vo` visible as `path.NAME` (the last part of the path
-before the name: `import shop.cart;` gives `cart.total`). Only items declared with `export` can be used:
+`import path;` makes the items of the file `path.vo` visible as `path.NAME` (only the last part of the
+path goes before the name, so `import shop.cart;` gives `cart.total`). Only items declared with
+`export` can be used:
 
 ```vo
 # file: geometry.vo
@@ -59,7 +60,7 @@ The rules:
 - One `import` per module. There is no renaming, so two imports that end in the same name, or a module
   and a declaration with the same name, are [E0202](../errors/E0202.md); no local may have a module's name
   ([E0203](../errors/E0203.md), whose fix renames it `NAME_value`).
-- `export` goes before `fn`, `record` or `variant`. Everything else is private to its file: `square` above
+- `export` goes before `fn`, `record` or `variant`. Everything else is private to its file, so `square` above
   can be used only inside `geometry.vo`.
 - Using a private item (`geometry.square`) is [E0209](../errors/E0209.md); its fix adds `export` to the
   declaration.
@@ -67,8 +68,8 @@ The rules:
   of an imported module written without the module's name is [E0201](../errors/E0201.md), whose fix adds it.
 - An import of a file that does not exist is [E0205](../errors/E0205.md); a name the module does not declare
   is [E0201](../errors/E0201.md). A module imported and not used is [W0203](../errors/W0203.md).
-- The 0.3 form, `import geometry.dist2;`, is [E0215](../errors/E0215.md): its fix rewrites the imports and
-  every use in one edit.
+- The 0.3 form, `import geometry.dist2;`, is [E0215](../errors/E0215.md), and its fix rewrites the imports
+  and every use in one edit.
 
 Run and test the program through the file that contains `main`: `vo run main.vo`. Only the files it
 imports, directly or through other files, are part of the program.
@@ -106,7 +107,7 @@ The same applies to the fields of an exported record and the cases of an exporte
 
 ## Directories
 
-A path with more parts names a file in a directory, relative to the directory of the file that imports:
+A path with more parts names a file in a directory, relative to the directory of the file that imports.
 `import shop.cart;` in `main.vo` loads `shop/cart.vo` next to `main.vo`. A file in `shop/`
 importing `tax` loads `shop/tax.vo`, next to itself.
 
@@ -144,7 +145,7 @@ fn main() uses console {
 subtotal 1205 cents
 ```
 
-Paths cannot contain `..`: a file imports only from its own directory and the directories below it. Put
+Paths cannot contain `..`, so a file imports only from its own directory and the directories below it. Put
 the entry file at the top of the program and shared code below it.
 
 ## Project layout
@@ -165,7 +166,7 @@ src/
 Run every command from the project folder and name the entry file: `vo run src/main.vo`,
 `vo test src/main.vo`. Imports, `vo.effects` and `packages/` are found from the entry file, so they sit
 in `src/`; the paths the program reads and writes (`data/`, `out/`) are from the folder the command runs
-in. The toolchain does not require this layout; the [examples](../examples/index.md) all follow it.
+in. The toolchain does not require this layout, but the [examples](../examples/index.md) all follow it.
 
 ## Import cycles
 
@@ -223,12 +224,12 @@ gained which effect. See [Effects](effects.md).
 
 The standard library is imported the same way, with `std` as the first part of the path:
 `import std.text;`, then `text.pad_left(...)`. It is built into `vo`, needs no installation, and its effects work like
-those of builtins: the caller declares them. See [The standard library](standard-library.md).
+those of builtins, so the caller declares them. See [The standard library](standard-library.md).
 
 ## Packages
 
-A package is a directory of vo files that your program uses but does not own: a library copied from
-another project, a vendored dependency. `vo.packages` (next to the entry file, or in a directory above
+A package is a directory of vo files that your program uses but does not own, such as a library copied
+from another project or a vendored dependency. `vo.packages` (next to the entry file, or in a directory above
 it) lists each package with one line:
 
 ```text
@@ -236,7 +237,7 @@ NAME DIRECTORY sha256:HASH
 ```
 
 `import NAME.a.b.item;` then loads `DIRECTORY/a/b.vo`. The directory is relative to `vo.packages`, and
-can be anywhere: inside the project, or next to it.
+can be anywhere, inside the project or next to it.
 
 `vo package ENTRY NAME DIRECTORY` adds a package, or updates its hash, and prints what it changed. Here a
 small money-formatting package lives in `vendor/money`:
@@ -304,20 +305,21 @@ URL is kept as a fourth word of the manifest line.
 
 - **The hash is what is trusted, not the URL.** After the fetch, the package is a directory with a
   pinned hash like any other. `vo check`, `vo run`, `vo test` and `vo build` never download anything.
-- **The output shows what the package can do**: the effects its exported functions declare, with
-  scopes. A package for formatting money that lists `net("...")` is worth a second look before you
+- **The output shows what the package can do.** It lists the effects its exported functions declare,
+  with scopes. A package for formatting money that lists `net("...")` is worth a second look before you
   import it. An update shows what the new version `gains` and `loses`.
 - **An archive is refused as a whole** if it holds a link, a device, or a path that would leave the
   package ([E0706](../errors/E0706.md)); a failed fetch changes nothing.
 - **`vo package --restore main.vo`** fetches every listed package whose directory is missing, and
   accepts each only if it hashes to its pin. Keep `vo.packages` in version control; whether you also
   commit `packages/` is your choice.
-- A package directory you edited is never replaced by a fetch: pin your change with the local form,
+- A package directory you edited is never replaced by a fetch. Pin your change with the local form,
   or remove the directory.
 - Use the archive link of a tag or commit. A branch's archive changes, and `--restore` then refuses it
   ([E0701](../errors/E0701.md)).
-- An archive has no version and brings nothing with it: a package in it that imports another shows as
-  an unresolved import, and you add that one too. Versioned packages, next, do both.
+- An archive has no version and brings nothing with it, so a package in it that imports another shows
+  as an unresolved import, and you add that one too. Versioned packages, described next, have a version
+  and bring what they require.
 
 ### Versions and dependencies
 
@@ -334,10 +336,10 @@ total gains: random
 ```
 
 `report` is now a line of `vo.packages` with `@2.1.0` after its URL, and `money`, which `report`
-requires, a line marked `indirect`. There is no registry and no account: the repository is the
+requires, a line marked `indirect`. There is no registry and no account. The repository is the
 package, on any host that serves git over HTTPS.
 
-- **One version of each package**: the highest that your manifest or any package's manifest asks for.
+- **Each package has one version**, the highest that your manifest or any package's manifest asks for.
   `1.2.0` and `1.4.0` can stand in for each other; `1.4.0` and `2.0.0` cannot, and two packages that
   need both are an error that names them ([E0707](../errors/E0707.md)).
 - **Nothing moves by itself.** A release of `money` 1.6.0 changes nothing in your program.
@@ -346,8 +348,8 @@ package, on any host that serves git over HTTPS.
   A new major version is taken only when you name it: `...money@2.0.0`.
 - **A clone restores exactly.** `vo package --restore main.vo` fetches each version again and accepts
   it only at its pinned hash.
-- **A merge can leave the manifest incomplete**: a package requires something the manifest no longer
-  lists, or lists lower. `vo check` says so ([E0709](../errors/E0709.md)) and
+- **A merge can leave the manifest incomplete** when a package requires something the manifest no
+  longer lists, or lists lower. `vo check` says so ([E0709](../errors/E0709.md)) and
   `vo package --repair main.vo` fixes it.
 - **Removing** a package removes the indirect packages only it required.
 
@@ -363,8 +365,8 @@ $ vo test lib.vo
 $ git add . && git commit -m "kit 1.0.0" && git tag v1.0.0 && git push --tags
 ```
 
-Every requirement must be a versioned one: a line for a local directory serves only your own checkout,
-and a package with such a line cannot be added by others. A released version must never change; a fix
+Every requirement must be a versioned one, because a line for a local directory serves only your own
+checkout, and a package with such a line cannot be added by others. A released version must never change; a fix
 is a new version.
 
 ### The hash
@@ -399,10 +401,10 @@ or use the network, `vo check` reports that function's new effects ([E0504](../e
 package's code.
 
 Inside a package, the usual rules hold: items are private unless exported (an unexported item has no fix
-to offer: use one that `vo doc` lists), and a package function's effects are declared by every caller.
+to offer, so use one that `vo doc` lists), and a package function's effects are declared by every caller.
 
 A package function that is given its target (a client's `connect(host, ...)`, a function that reads
 the file it is handed) declares the effect without scopes: `uses net`. Your program still declares
-`net("db.internal:5432")`, and that scope applies to everything the package does on your behalf: a
+`net("db.internal:5432")`, and that scope applies to everything the package does on your behalf. A
 host outside it stops the program with [R0010](../errors/R0010.md). See
 [Functions that are given their target](effects.md#functions-that-are-given-their-target). The [PostgreSQL](postgres.md) package is such a package.

@@ -1,6 +1,6 @@
 # vo spec
 
-`vo spec status` says where each requirement of a program stands: open, failing, unproven or proven, worked out from the program's holes and from the tests that name each requirement.
+`vo spec status` says whether each requirement of a program is open, failing, unproven or proven. It works this out from the program's holes and from the tests that name each requirement.
 
 ## Synopsis
 
@@ -12,16 +12,16 @@ vo spec status [--json] [--timeout SEC] [--seed N] [--clock-ms N] [--max-memory 
 `ENTRY` is the program's entry file. Its requirements are the lines of `vo.spec`, beside the entry file
 or in a directory above (see the guide's [Requirements](../guide/requirements.md) chapter). The command
 checks the program, budgets included, then runs the tests and properties that name a shown requirement,
-each once and under the rules of [vo test](test.md): the same fixed clock and seed, grants and
+each once and under the rules of [vo test](test.md), with the same fixed clock and seed, grants and
 recordings. With `ID`, only that requirement and the ones under it (`ID/...`) are shown and only their
 tests run.
 
-With `--results FILE`, it runs no test: it takes each test's result from `FILE`, which
+With `--results FILE`, it runs no tests and takes each test's result from `FILE`, which
 `vo test --results FILE ENTRY` wrote (a first line with the program's fingerprint, then a line per test
-that ran: its identifier and its status). A build that runs `vo test` and then wants the requirements'
-states needs to run the tests only once. The file must be for the program as it is
-([T0017](../errors/T0017.md) when a file of the program changed since, when a shown requirement's test has no
-line, or when the file cannot be read); `vo.spec` may change. Run both from the same directory with the same
+that ran with its identifier and its status). A build that runs `vo test` and then wants the requirements'
+states then needs to run the tests only once. The file must be for the program as it is, though `vo.spec`
+may change. The error is [T0017](../errors/T0017.md) when a file of the program changed since, when a shown
+requirement's test has no line, or when the file cannot be read. Run both from the same directory with the same
 entry path, which the fingerprint and the identifiers include.
 
 A requirement's state is the first of these that holds:
@@ -50,7 +50,7 @@ The options of `vo test` that select or report tests (`--filter`, `--test`, `--s
 
 ## Output
 
-On stdout, in the order of `vo.spec`: the state, the ID and the sentence. Under an open requirement,
+On stdout, in the order of `vo.spec`, each requirement's state, ID and sentence. Under an open requirement,
 each of its holes with its place, the function around it, its description and the type it needs. Under
 any requirement, each test that did not pass, as `FAIL`, `ERROR` or `TIMEOUT` and its identifier.
 The last line counts the requirements in each state and the holes that name no requirement. What the
