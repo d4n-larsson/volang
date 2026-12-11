@@ -1,0 +1,10 @@
+# Spec 104: a function that gains an effect through several calls of one function gets one note, at the
+# first call, with the number of the others; each other callee its own note.
+import shout;
+
+fn main() uses console {
+    shout.loud("a");
+    shout.loud("b");
+    shout.soft("c");
+    shout.loud("d");
+}

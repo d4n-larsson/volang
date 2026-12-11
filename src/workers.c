@@ -878,6 +878,7 @@ static void worker_child(int *a, int *b, Closure *fn, Node *call, long parent, l
     self_tin = in;
     self_tout = out;
     worker_self = 1;
+    cap_child |= cap_on; /* spec 104: a test's worker: its log records go up with its output */
     cap_on = 0;         /* its output goes up the pipe; the program captures it */
     recover_point = 0;  /* a runtime error here is the worker's own (interp.c hands it to worker_fail) */
     task_recover_base = 0;

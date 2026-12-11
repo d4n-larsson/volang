@@ -237,7 +237,7 @@ what it does.
 | 2 | `expect` in test helpers | Medium | open |
 | 3 | Importable helper modules in `tests/` | Medium | open |
 | 4 | Structure limits for tests; W0702 independent of formatting | Small | done (spec 103: 100 statements, 800 lines; counting statements deferred) |
-| 5 | Each diagnostic once; `std.log` captured per test | Small | open |
+| 5 | Each diagnostic once; `std.log` captured per test | Small | done (spec 104: one note per callee; a repeated E0504 not reproduced) |
 | 6 | A launcher that runs the pinned vo | Medium | open |
 | 7 | `vo spec status` from recorded results | Small | open |
 | 8 | Locals that shadow builtins | Small | open |

@@ -1,0 +1,7 @@
+export fn loud(s: str) uses console {
+    print(s + "!");
+}
+
+export fn soft(s: str) uses console {
+    print(s);
+}

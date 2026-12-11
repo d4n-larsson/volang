@@ -2845,6 +2845,7 @@ extern char cap_buf[CAP_MAX];
 extern long cap_len;
 extern long cap_dropped;
 extern long cap_on;
+extern long cap_child; /* spec 104 */
 extern void cap_bytes(char *p, long n);
 extern void tls_init(void); /* spec 019 */
 extern int net_wait(long fd, int events, long cap_ms);

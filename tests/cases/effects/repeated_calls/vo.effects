@@ -1,0 +1,4 @@
+# vo effects record: update with `vo effects --update`
+main.vo:main pure
+shout.vo:loud uses console
+shout.vo:soft uses console

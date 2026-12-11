@@ -396,6 +396,28 @@ Vec *rec_compare(Vec *old, Vec *new_entries)
 
 /* For each call in the entry's function that brings in effects beyond old_set: a related note on
  * diag (when diag != 0) and a JSON `via` element in sb (when sb != 0). */
+/* Spec 104: whether an edge before i has edge i's caller and callee; how many after it do. */
+static int rec_called_before(Vec *edges, long i)
+{
+    W *e = vec_get(edges, i);
+    for (long j = 0; j < i; j++) {
+        W *o = vec_get(edges, j);
+        if (o[0].fx == e[0].fx && o[1].n == e[1].n) return 1;
+    }
+    return 0;
+}
+
+static long rec_calls_after(Vec *edges, long i)
+{
+    W *e = vec_get(edges, i);
+    long n = 0;
+    for (long j = i + 1; j < edges->n; j++) {
+        W *o = vec_get(edges, j);
+        n += o[0].fx == e[0].fx && o[1].n == e[1].n;
+    }
+    return n;
+}
+
 void rec_via(Diag *d, SB *sb, void *entry, EffSet *old_set)
 {
     Rec *e = entry;
@@ -413,9 +435,17 @@ void rec_via(Diag *d, SB *sb, void *entry, EffSet *old_set)
         if (es_is_empty(es_missing(old_set, cf->declared))) continue;
         Str *effects = fx_render(cf->declared); /* the callee's effects */
         Node *call = edge[2].n;
-        if (d) {
-            Str *m = msg("`$1` calls `$2`, which uses $3.", e->name, fx_item_name(edge[1].n), effects);
-            diag_add_related(d, (int)call->file, call->start, call->end, m);
+        if (d && !rec_called_before(edges, i)) { /* spec 104: one note per callee, at its first call */
+            long more = rec_calls_after(edges, i);
+            SB *nb = sb_new();
+            sb_str(nb, msg("`$1` calls `$2`, which uses $3", e->name, fx_item_name(edge[1].n), effects));
+            if (more) {
+                sb_cstr(nb, " (and ");
+                sb_str(nb, int_to_str(more));
+                sb_cstr(nb, more == 1 ? " more call)" : " more calls)");
+            }
+            sb_byte(nb, '.');
+            diag_add_related(d, (int)call->file, call->start, call->end, sb_finish(nb));
         }
         if (!sb) continue;
         if (written) sb_byte(sb, ',');

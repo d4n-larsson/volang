@@ -414,6 +414,7 @@ static void worker_run(Worker *w, int *p, long listener, long parent)
         if (k != 0 && k != 3) sys_close(p[k]);
     int req = p[0];
     task_ctl = p[3];
+    cap_child |= cap_on; /* spec 104: a test's server: its log records go up with its output */
     cap_on = 0;
     task_depth++;
     task_top_depth = task_depth; /* a handler's tasks run as in a program (R10) */

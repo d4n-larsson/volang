@@ -1,0 +1,36 @@
+# Spec 104: what a worker a test started logs is the test's output, as its prints are: kept with the
+# test and shown only under one that did not pass, never on stderr between the results.
+import std.log;
+import std.workers;
+
+fn work(link: workers.Link[int, int]) uses log {
+    log.log_info("in the worker", [log.field("n", 1)]);
+    match workers.emit(link, 1) {
+        case ok() {
+        }
+        case err(_) {
+        }
+    }
+}
+
+fn answer(want: int) -> bool uses log {
+    match workers.start_worker(work) {
+        case ok(w) {
+            let got = workers.receive(w, workers.Wait.forever);
+            workers.stop_worker(w);
+            return got == ok(want);
+        }
+        case err(_) {
+            return false;
+        }
+    }
+}
+
+test "passes" uses log {
+    log.log_info("in the test", []);
+    expect(answer(1));
+}
+
+test "fails" uses log {
+    expect(answer(2));
+}

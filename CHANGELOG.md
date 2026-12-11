@@ -7,7 +7,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 ## Unreleased
 
 - **What may stop or change a program written for 0.22.0**: `value_or` is a builtin, so a function by
-  that name is E0202 and a local E0203.
+  that name is E0202 and a local E0203. Under `vo test`, what a worker, a server or a task the test started
+  logs is the test's output (shown under a test that did not pass), no longer on stderr.
 - `value_or(r, default)`: a result's `ok` value, or the default on `err`, for any error type; the result's
   type may come from the default (`value_or(json.from_json(j), new Page {...})`) (spec 101).
 - std.text `find_from(s, sub, from)`, std.lists `concat(xs, ys)`, std.json `covers(whole, part)` (the
@@ -15,6 +16,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   values already compares objects without regard to key order; std.json now says so (spec 102).
 - A test or property, and any function in the program's `tests/` folder, may have 100 statements before
   W0703, and a file in `tests/` 800 code lines before W0702; the messages name the limit (spec 103).
+- E0504 and E0514 note each function that brings in an effect once, at its first call, with the number of
+  other calls; they had a note per call (spec 104).
 
 ## 0.22.0
 

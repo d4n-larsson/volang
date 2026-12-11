@@ -95,12 +95,13 @@ static void stamp_into(SB *sb, long ms)
 }
 
 /* Writes one record: level 0-3, message and fields as JSON text (fields: `"a":1,"b":2` or empty). Below the
- * --log-level it is skipped, except in a test, where it goes to the test's output and its kept records. */
+ * --log-level it is skipped, except in a test, where it goes to the test's output and its kept records, and in
+ * a worker, server or task a test started (spec 104), where it goes up with the child's output to the test's. */
 long rt_log_no_request;
 
 void rt_log_write(long level, Str *message, Str *fields)
 {
-    if (!cap_on && level < opt_log_level) return;
+    if (!cap_on && !cap_child && level < opt_log_level) return;
     GC_ROOT(&message); /* C callers pass new strings (sv_stopped): they were collected under sb_new */
     GC_ROOT(&fields);
     SB *sb = sb_new();
@@ -131,7 +132,7 @@ void rt_log_write(long level, Str *message, Str *fields)
         }
         return;
     }
-    out_bytes(2, line->data, line->len);
+    out_bytes(cap_child ? 1 : 2, line->data, line->len); /* spec 104: a test's child: up to the test's output */
     out_flush(); /* one write per record, in order with the program's other output */
 }
 

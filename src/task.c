@@ -485,6 +485,7 @@ static void child_run(Group *g, int *pipes, long pos, List *xs, Closure *fn, Nod
     sys_close(pipes[3]);
     sys_close(pipes[4]);
     task_ctl = pipes[5];
+    cap_child |= cap_on; /* spec 104: and its log records */
     cap_on = 0; /* its output goes up the pipe; the parent captures it (spec 018) */
     task_depth++;
     task_path = task_path * (TASK_MAX + 1) + pos + 1;

@@ -1,0 +1,6 @@
+PASS passes (0ms)
+FAIL fails (0ms)
+  worker_records.vo:35:5: `expect` failed: the condition is false.
+  output:
+    {"time":"1970-01-01T00:00:00.000Z","level":"info","message":"in the worker","n":1}
+1 passed, 1 failed

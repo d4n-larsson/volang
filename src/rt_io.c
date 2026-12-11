@@ -14,6 +14,7 @@ char cap_buf[CAP_MAX];
 long cap_len;
 long cap_dropped;
 long cap_on;
+long cap_child; /* spec 104: this process is a worker, server or task that a test started */
 
 void cap_bytes(char *p, long n)
 {
