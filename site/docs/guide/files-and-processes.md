@@ -1,7 +1,8 @@
 # Files and processes
 
 `read_file` and `write_file` read and replace whole files. For everything else on the file system,
-`std.fs` lists directories, looks at paths, appends, creates directories, deletes and renames;
+`std.fs` lists directories, looks at paths, appends, creates directories, deletes, renames and sets
+the executable bit;
 `std.process` runs other programs. Each needs an effect with a scope, so a reviewer reads in `main`'s
 `uses` clause where a program may change files and which programs it may start.
 
@@ -55,6 +56,11 @@ does not follow links into directories. An entry that is a symbolic link has `li
 of its target when the target is inside your `file.read` scopes (`other` otherwise), so a listing
 never tells you about files outside the grant. Names that are not UTF-8 are left out.
 
+`modified(path)` is when a file or directory last changed, in milliseconds since 1970 (as `std.time`
+counts), and `executable(path)` whether it is a file its owner may run; both are `err("not found")` for
+a missing path. A build tool compares a file's time and size with the last build's before it hashes
+the content.
+
 ## Changing files
 
 | Function | Effect | Fails with |
@@ -63,6 +69,7 @@ never tells you about files outside the grant. Names that are not UTF-8 are left
 | `make_dir(path)` | `file.write` | `"not a directory"` (a file in the way), `"already exists"` (a file there) |
 | `delete(path)` | `file.delete` | `"not found"`, `"not empty"` (only empty directories) |
 | `rename(from, to)` | `file.delete` for `from`, `file.write` for `to` | `"already exists"` (nothing is overwritten), `"not found"` |
+| `set_executable(path, on)` | `file.write` | `"not found"`, `"not a regular file"`; `true` lets whoever may read the file run it, `false` no one |
 
 Deleting is its own effect: `file.write("out/")` lets a function create and replace files, not delete
 them, so "gains file.delete" stands out when you review a change (see [Effects](effects.md)). `delete`

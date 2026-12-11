@@ -1,0 +1,8 @@
+# Spec 110: set_executable needs file.write; a literal path outside the scope is found by vo check.
+import std.fs;
+
+fn main() -> result[void] uses console, file.read("data/"), file.write("data/") {
+    print(str(try fs.executable("data/hi.sh")));
+    try fs.set_executable("other/x", true);
+    return ok();
+}

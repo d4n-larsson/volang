@@ -848,7 +848,8 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_TLS (47) /* spec 083: what tls() gave (name: "CERT KEY"; value: "ok tls:N:ADDRESS" or "err TEXT") */
 #define EVK_ANCHOR (48) /* spec 086: an anchor's base (name: home or config; value: "ok BASE" or "err TEXT") */
 #define EVK_DETACH (49) /* spec 087: a detached start (as run: the program, its arguments, the result) */
-#define EVK_LAST (49)
+#define EVK_SET_EXECUTABLE (50) /* spec 110: std.fs.set_executable (path, result) */
+#define EVK_LAST (50)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)

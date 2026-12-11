@@ -1,0 +1,26 @@
+$ vo run main.vo
+data/hi.sh changed after 2020: true
+data/sub changed after 2020: true
+data/none: err not found
+hi.sh: false
+set data/hi.sh true
+hi.sh: true
+ran: hi from the script
+
+set data/own.txt true
+own.txt: true
+set data/hi.sh false
+hi.sh: false
+sub: false
+none: err not found
+set data/sub: err not a regular file
+set data/none: err not found
+--- stderr
+--- exit 0
+$ vo run outside.vo
+--- stderr
+outside.vo:6:27: error[E0503]: `main` declares too narrow a scope: it needs file.write("other/x").
+   6 |     try fs.set_executable("other/x", true);
+     |                           ^^^^^^^^^
+1 error, 0 warnings
+--- exit 65

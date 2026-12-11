@@ -5,13 +5,18 @@
  * links, so a link swapped in after the check cannot redirect the operation (A4). The operation is
  * then the *at system call on that parent. Failures that depend on the file system are err values
  * with the fixed texts of contracts/codes.md. The ok texts (data-model.md) are decoded by std/fs.vo:
- *   1 info       "m" missing, "f<size>", "d", "o"
+ *   1 info       "m" missing, "f<size>", "d", "o"; with b non-empty (spec 110) the others add
+ *                " <modified ms> <1 if the owner may execute, else 0>"
  *   2 list_dir   entries joined by "/": "<kind>[l] <name>", sorted by name bytes, non-UTF-8 names left out
- *   3 append_file (a, text), 4 make_dir, 5 delete, 6 rename (a to b): "" */
+ *   3 append_file (a, text), 4 make_dir, 5 delete, 6 rename (a to b): ""
+ *   7 set_executable (a, "1" or "0"; spec 110): "" */
 #include "vo.h"
 
 #define STATX_SIZE 0x200
 #define STATX_TYPE 0x1
+#define STATX_MODE 0x2
+#define STATX_MTIME 0x40
+#define STATX_MTIME_OFF 112 /* struct statx: stx_mtime (tv_sec i64, tv_nsec u32) */
 #define STATX_SIZE_OFF 40 /* struct statx: stx_size */
 #define STATX_MODE_OFF 28 /* struct statx: stx_mode (u16) */
 #define AT_SYMLINK_NOFOLLOW 0x100
@@ -44,17 +49,22 @@ static Variant *fs_err(long r)
     return make_result(1, (long)msg("error $1", int_to_str(-r), 0, 0));
 }
 
-/* stx_mode of name in dir (0 and *err on failure); follow: through a final link. */
-static long fs_stat(long dir, char *name, int follow, long *size, long *err)
+/* The file type of name in dir (0 and *err on failure); follow: through a final link. detail (spec
+ * 110): when not 0, gets the modification time in ms and the permission bits. */
+static long fs_stat(long dir, char *name, int follow, long *size, long *err, long *detail)
 {
     long stx[32]; /* struct statx, 256 bytes */
-    long r = vo_syscall5(SYS_statx, dir, (long)name, follow ? 0 : AT_SYMLINK_NOFOLLOW, STATX_TYPE | STATX_SIZE,
-                         (long)stx);
+    long r = vo_syscall5(SYS_statx, dir, (long)name, follow ? 0 : AT_SYMLINK_NOFOLLOW,
+                         STATX_TYPE | STATX_SIZE | (detail ? STATX_MODE | STATX_MTIME : 0), (long)stx);
     if (r < 0) {
         *err = r;
         return 0;
     }
     if (size) *size = *(long *)((char *)stx + STATX_SIZE_OFF);
+    if (detail) {
+        detail[0] = *(long *)((char *)stx + STATX_MTIME_OFF) * 1000 + *(uint32_t *)((char *)stx + STATX_MTIME_OFF + 8) / 1000000;
+        detail[1] = *(uint16_t *)((char *)stx + STATX_MODE_OFF) & 07777;
+    }
     return *(uint16_t *)((char *)stx + STATX_MODE_OFF) & S_IFMT;
 }
 
@@ -66,18 +76,19 @@ static void fs_check_text(Str *path)
     if (bad) rt_raise("R0007", str_from_cstr("A path must be non-empty and without NUL bytes."), (void *)cur_node);
 }
 
-/* The info text of a path that passed the check ("m", "f<size>", "d", "o"), or err. */
-static Variant *fs_info(long bit, Str *path)
+/* The info text of a path that passed the check ("m", "f<size>", "d", "o"), or err; with detail, the
+ * time and the executable bit after it (spec 110). */
+static Variant *fs_info(long bit, Str *path, int detail)
 {
     Str *name = 0;
     GC_ROOT(&name);
     long parent = rt_open_parent(bit, path, &name, 0);
-    long err = 0, size = 0, mode = 0;
+    long err = 0, size = 0, mode = 0, more[2] = {0, 0};
     if (parent >= 0) {
-        mode = fs_stat(parent, name->data, 0, &size, &err);
+        mode = fs_stat(parent, name->data, 0, &size, &err, more);
         /* unscoped: the target. Scoped, the name is the resolved path's and no link (rt_open_parent):
            one here was swapped in after the check, and is reported as the link it is, not followed */
-        if (mode == S_IFLNK && !rt_bit_scoped(bit)) mode = fs_stat(parent, name->data, 1, &size, &err);
+        if (mode == S_IFLNK && !rt_bit_scoped(bit)) mode = fs_stat(parent, name->data, 1, &size, &err, more);
         sys_close((int)parent);
     } else {
         err = parent;
@@ -85,8 +96,38 @@ static Variant *fs_info(long bit, Str *path)
     GC_UNROOT(1);
     if (err == -E_NOENT || err == -E_NOTDIR) return make_result(0, (long)str_from_cstr("m"));
     if (err) return fs_err(err);
-    if (mode == S_IFREG) return make_result(0, (long)msg("f$1", int_to_str(size), 0, 0));
-    return make_result(0, (long)str_from_cstr(mode == S_IFDIR ? "d" : "o"));
+    Str *t = mode == S_IFREG ? msg("f$1", int_to_str(size), 0, 0) : str_from_cstr(mode == S_IFDIR ? "d" : "o");
+    if (detail) {
+        Str *ms = 0, *x = 0;
+        GC_ROOT(&t);
+        GC_ROOT(&ms);
+        GC_ROOT(&x);
+        ms = int_to_str(more[0]);
+        x = str_from_cstr(more[1] & 0100 ? "1" : "0");
+        t = msg("$1 $2 $3", t, ms, x);
+        GC_UNROOT(3);
+    }
+    return make_result(0, (long)t);
+}
+
+/* Sets or clears the executable bits of a regular file that passed the check (spec 110): on sets
+ * them where the file is readable (as chmod +x under umask 022 would for a 644 file), off clears all
+ * three. ponytail: opened for reading to stay beneath the scope (rt_open_file's link rules), so a file
+ * nobody may read cannot be changed; O_PATH with fchmodat2 when that matters. */
+static Variant *fs_set_executable(Str *path, int on)
+{
+    long fd = rt_open_file(EF_FWRITE, path, O_RDONLY | O_NONBLOCK);
+    if (fd < 0) return fs_err(fd);
+    long stx[32];
+    long r = vo_syscall5(SYS_statx, fd, (long)"", 0x1000 /* AT_EMPTY_PATH */, STATX_TYPE | STATX_MODE, (long)stx);
+    long mode = *(uint16_t *)((char *)stx + STATX_MODE_OFF);
+    if (r >= 0 && (mode & S_IFMT) != S_IFREG) {
+        sys_close((int)fd);
+        return make_err("not a regular file");
+    }
+    if (r >= 0) r = sys_fchmod((int)fd, on ? (mode & 07777) | ((mode & 0444) >> 2) : mode & 07666);
+    sys_close((int)fd);
+    return r < 0 ? fs_err(r) : make_result(0, 0);
 }
 
 #define O_WRAPPEND 0x441 /* O_WRONLY | O_CREAT | O_APPEND (the same on all three platforms) */
@@ -165,7 +206,7 @@ static long fs_mkdir_one(Str *path, long *kind)
         r = vo_syscall3(SYS_mkdirat, parent, (long)name->data, 0755);
         if (r == -E_EXIST) {
             long err = 0;
-            *kind = fs_stat(parent, name->data, 1, 0, &err);
+            *kind = fs_stat(parent, name->data, 1, 0, &err, 0);
         }
         sys_close((int)parent);
     }
@@ -205,7 +246,7 @@ static Variant *fs_delete(Str *path)
     long r = parent;
     if (parent >= 0) {
         long err = 0;
-        long mode = fs_stat(parent, name->data, 0, 0, &err);
+        long mode = fs_stat(parent, name->data, 0, 0, &err, 0);
         r = err ? err : vo_syscall3(SYS_unlinkat, parent, (long)name->data, mode == S_IFDIR ? AT_REMOVEDIR : 0);
         if (mode == S_IFDIR && r == -E_EXIST) r = -E_NOTEMPTY;
         sys_close((int)parent);
@@ -282,7 +323,7 @@ static Variant *fs_list(Str *path)
             char kind = 'o';
             int link = 0;
             if (type == DT_UNKNOWN || type == DT_REG) {
-                mode = fs_stat(dir, nm, 0, &size, &err);
+                mode = fs_stat(dir, nm, 0, &size, &err, 0);
                 type = mode == S_IFREG ? DT_REG : mode == S_IFDIR ? DT_DIR : mode == S_IFLNK ? DT_LNK : -1;
             }
             if (type == DT_REG) kind = 'f';
@@ -298,7 +339,7 @@ static Variant *fs_list(Str *path)
                 Str *full = sb_finish(sb);
                 GC_ROOT(&full);
                 if (rt_path_allowed(EF_FREAD, full)) {
-                    Variant *v = fs_info(EF_FREAD, full);
+                    Variant *v = fs_info(EF_FREAD, full, 0);
                     Str *t = v->tag ? 0 : v->pay.s;
                     if (t && t->data[0] == 'f') {
                         kind = 'f';
@@ -348,9 +389,9 @@ static Variant *fs_list(Str *path)
  * checked, lexically). */
 Variant *io_fs(long op, Str *a, Str *b)
 {
-    static const long kinds[] = {0, EVK_INFO, EVK_LIST_DIR, EVK_APPEND_FILE, EVK_MAKE_DIR, EVK_DELETE, EVK_RENAME};
-    static const long bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FDELETE};
-    if (op < 1 || op > 6) return make_result(1, (long)str_from_cstr("not supported"));
+    static const long kinds[] = {0, EVK_INFO, EVK_LIST_DIR, EVK_APPEND_FILE, EVK_MAKE_DIR, EVK_DELETE, EVK_RENAME, EVK_SET_EXECUTABLE};
+    static const long bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FDELETE, EF_FWRITE};
+    if (op < 1 || op > 7) return make_result(1, (long)str_from_cstr("not supported"));
     GC_ROOT(&a);
     GC_ROOT(&b);
     fs_check_text(a);
@@ -368,11 +409,12 @@ Variant *io_fs(long op, Str *a, Str *b)
         rt_check_path(bit, a);
         if (op == 6) rt_check_path(EF_FWRITE, b);
         switch (op) {
-        case 1: r = fs_info(EF_FREAD, a); break;
+        case 1: r = fs_info(EF_FREAD, a, b->len > 0); break;
         case 2: r = fs_list(a); break;
         case 3: r = fs_append(a, b); break;
         case 4: r = fs_make_dir(a); break;
         case 5: r = fs_delete(a); break;
+        case 7: r = fs_set_executable(a, b->len == 1 && b->data[0] == '1'); break;
         default: r = fs_rename(a, b); break;
         }
         io_record(kind, a, op == 6 ? b : 0, 0, r);

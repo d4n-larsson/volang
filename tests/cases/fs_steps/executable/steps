@@ -1,0 +1,7 @@
+write data/hi.sh #!/bin/sh\x0aecho hi from the script
+chmod 644 data/hi.sh
+write data/own.txt x
+chmod 600 data/own.txt
+mkdir data/sub
+vo run main.vo
+vo run outside.vo

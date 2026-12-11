@@ -1161,12 +1161,12 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.random | `unit`, `pick`, `shuffled` (random) |
 | std.http | clients `get`, `post`, `send`, `send_stream` (net); servers `serve`, `serve_workers`, `with_teardown`, `stopping` (serve); `*_bytes` forms; `tls(address, cert, key)` (file.read) for HTTPS |
 | std.collections | neighbors and ranges of the ordered collections, set algebra, deque fronts, `_by(cmp)` orders |
-| std.fs | `info`, `list_dir`, `walk`, `read_bytes`, `each_line` (file.read); `append_file`, `write_bytes`, `make_dir` (file.write); `delete`, `rename` (file.delete) |
+| std.fs | `info`, `modified`, `executable`, `list_dir`, `walk`, `read_bytes`, `each_line` (file.read); `append_file`, `write_bytes`, `make_dir`, `set_executable` (file.write); `delete`, `rename` (file.delete) |
 | std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms), `start_detached` (outlives vo) (process); `inherited(names)` (env) |
 | std.bytes | text, ints, hex and base64 to and from `bytes`; `from_gzip(b, max_bytes)`; `read_stdin`, `write_stdout` |
 | std.decimal | exact amounts: `parse_decimal`, arithmetic, `round_to`, `split_evenly` |
 | std.bits | `bit_and`, `shift_left`, `parse_hex`, ... on an `int`'s 64 bits |
-| std.math | `sqrt`, `pow`, `exp`, `log`, trigonometry; `floor`, `ceil`, `round` to `int` |
+| std.math | `sqrt`, `pow`, `exp`, `log`, trigonometry; `floor`, `round` to `int` |
 | std.regex | `regex("...")` (checked), `parse_regex`, matching, `replace_matches` (`$1`), `split_on`: linear time |
 | std.sqlite | `open`, `open_readonly`, `open_memory` give a `Database[E]` (`E`: its file effects); `exec`, `query` with `sql("...")` (checked) and `?` parameters; `transaction`; `query_as`, `row_as`: rows as records (`bool` from 0 or 1); `migrate(db, migrations.named("SET"))` applies `migrations/SET/*.sql` once each |
 | std.crypto | `sha256`, `hmac_sha256`, `same_bytes` (constant time); `random_bytes(n)`, `hash_password` (entropy); `verify_password` |

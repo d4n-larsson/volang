@@ -369,11 +369,11 @@ void fx_builtin(long id)
     if (id != 6 && id != 7) own_other(builtin_effects[id]); /* spec 057: read_file, write_file: by path */
 }
 
-/* Spec 017: the effect bits of __fs operation op (1-6), or 0. */
+/* Spec 017: the effect bits of __fs operation op (1-7; 7 is spec 110's set_executable), or 0. */
 long fs_op_effects(long op)
 {
-    static const unsigned short bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FWRITE | EF_FDELETE};
-    return op >= 1 && op <= 6 ? bits[op] : 0;
+    static const unsigned short bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FWRITE | EF_FDELETE, EF_FWRITE};
+    return op >= 1 && op <= 7 ? bits[op] : 0;
 }
 
 /* Spec 017: __fs(OP, ...) in std/fs.vo needs the effect of its literal operation, in some scope. */
@@ -482,6 +482,9 @@ static const struct {
     {"std/fs.vo", "delete", 0, EF_FDELETE, TG_FILE},
     {"std/fs.vo", "rename", 0, EF_FDELETE, TG_FILE},
     {"std/fs.vo", "rename", 1, EF_FWRITE, TG_FILE},
+    {"std/fs.vo", "modified", 0, EF_FREAD, TG_FILE},       /* spec 110 */
+    {"std/fs.vo", "executable", 0, EF_FREAD, TG_FILE},     /* spec 110 */
+    {"std/fs.vo", "set_executable", 0, EF_FWRITE, TG_FILE}, /* spec 110 */
     {"std/process.vo", "run", 0, EF_PROCESS, TG_FILE},
     {"std/process.vo", "run_with", 0, EF_PROCESS, TG_FILE},
     {"std/process.vo", "run_bytes", 0, EF_PROCESS, TG_FILE},      /* spec 057 */

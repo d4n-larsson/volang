@@ -1,0 +1,56 @@
+# Spec 110: a file's modification time, and its executable bit read and set.
+import std.fs;
+import std.process;
+
+fn show(label: str, r: result[bool]) uses console {
+    match r {
+        case ok(b) {
+            print(label + ": " + str(b));
+        }
+        case err(e) {
+            print(label + ": err " + e);
+        }
+    }
+}
+
+fn changed(path: str) uses console, file.read("data/") {
+    match fs.modified(path) {
+        case ok(ms) {
+            print(path + " changed after 2020: " + str(ms > 1577836800000));
+        }
+        case err(e) {
+            print(path + ": err " + e);
+        }
+    }
+}
+
+fn mark(path: str, on: bool) uses console, file.write("data/") {
+    match fs.set_executable(path, on) {
+        case ok() {
+            print("set " + path + " " + str(on));
+        }
+        case err(e) {
+            print("set " + path + ": err " + e);
+        }
+    }
+}
+
+fn main() -> result[void] uses console, file.read("data/"), file.write("data/"), process("data/hi.sh") {
+    changed("data/hi.sh");
+    changed("data/sub");
+    changed("data/none");
+    show("hi.sh", fs.executable("data/hi.sh"));
+    mark("data/hi.sh", true);
+    show("hi.sh", fs.executable("data/hi.sh"));
+    let o = try process.run("data/hi.sh", []);
+    print("ran: " + o.stdout);
+    mark("data/own.txt", true);
+    show("own.txt", fs.executable("data/own.txt"));
+    mark("data/hi.sh", false);
+    show("hi.sh", fs.executable("data/hi.sh"));
+    show("sub", fs.executable("data/sub"));
+    show("none", fs.executable("data/none"));
+    mark("data/sub", true);
+    mark("data/none", true);
+    return ok();
+}

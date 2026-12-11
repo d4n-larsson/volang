@@ -245,3 +245,34 @@ export fn config_path(p: str) -> result[str] {
 export fn entry_path(p: str) -> result[str] {
     return __anchor(3, p);
 }
+
+# When the file or directory at path was last changed, in milliseconds since 1970 as std.time counts (needs file.read).
+#     modified("no-such-file.vo-doc") == err("not found") is true
+export fn modified(path: str) -> result[int] uses file.read {
+    let parts = split(try __fs(1, path, "d"), " ");
+    if len(parts) < 3 {
+        return err("not found");
+    }
+    return parse_int(parts[1]);
+}
+
+# Whether path is a file its owner may run (needs file.read); a directory or anything else is false.
+#     executable("no-such-file.vo-doc") == err("not found") is true
+export fn executable(path: str) -> result[bool] uses file.read {
+    let parts = split(try __fs(1, path, "d"), " ");
+    if len(parts) < 3 {
+        return err("not found");
+    }
+    return ok(slice(parts[0], 0, 1) == "f" and parts[2] == "1");
+}
+
+# Makes a file runnable by whoever may read it, or (on false) by no one (needs file.write); only a regular file.
+#     set_executable("no-such-file.vo-doc", true) == err("not found") is true
+export fn set_executable(path: str, on: bool) -> result[void] uses file.write {
+    var flag = "0";
+    if on {
+        set flag = "1";
+    }
+    let _ = try __fs(7, path, flag);
+    return ok();
+}

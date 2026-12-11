@@ -1,4 +1,4 @@
-{"v":1,"kind":"recording","program":"main.vo","fingerprint":"614aa5934484d13e","seed":1,"clock_ms":null,"args":[]}
+{"v":1,"kind":"recording","program":"main.vo","fingerprint":"df50c9fdda8c4ee2","seed":1,"clock_ms":null,"args":[]}
 {"v":1,"kind":"info","path":"work/a.txt","result":"ok","value":"f5"}
 {"v":1,"kind":"append_file","path":"work/log.txt","result":"ok"}
 {"v":1,"kind":"make_dir","path":"work/sub","result":"ok"}
