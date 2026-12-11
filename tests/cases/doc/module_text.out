@@ -32,3 +32,5 @@ fn trim_end(s: str) -> str
     s without the whitespace trim removes at its end only.
 fn rfind(s: str, sub: str) -> int
     The byte offset of the last occurrence of sub in s, or -1 (find gives the first); an empty sub is found at len(s).
+fn find_from(s: str, sub: str, from: int) -> int
+    The byte offset of the first occurrence of sub in s at or after byte from, or -1 (find starts at 0); a from below 0 is 0.

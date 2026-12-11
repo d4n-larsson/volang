@@ -192,3 +192,17 @@ export fn rfind(s: str, sub: str) -> int {
     }
     return -1;
 }
+
+# The byte offset of the first occurrence of sub in s at or after byte from, or -1 (find starts at 0); a from below 0 is 0.
+#     find_from("a-b-c", "-", 2) is 3
+#     find_from("a-b", "-", 2) is -1
+export fn find_from(s: str, sub: str, from: int) -> int {
+    var i = max(from, 0);
+    while i + len(sub) <= len(s) {
+        if bytes_equal(s, i, sub) {
+            return i;
+        }
+        set i = i + 1;
+    }
+    return -1;
+}

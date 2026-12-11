@@ -10,6 +10,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   that name is E0202 and a local E0203.
 - `value_or(r, default)`: a result's `ok` value, or the default on `err`, for any error type; the result's
   type may come from the default (`value_or(json.from_json(j), new Page {...})`) (spec 101).
+- std.text `find_from(s, sub, from)`, std.lists `concat(xs, ys)`, std.json `covers(whole, part)` (the
+  fields and elements of `part` are in `whole`: for checking a few fields of a reply). `==` on `Json`
+  values already compares objects without regard to key order; std.json now says so (spec 102).
 
 ## 0.22.0
 

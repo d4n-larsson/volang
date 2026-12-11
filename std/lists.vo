@@ -115,3 +115,16 @@ export fn group_by[T, K: key, E: effects](xs: list[T], key: fn(T) -> K uses E) -
     }
     return groups;
 }
+
+# A new list with the elements of xs, then those of ys.
+#     concat([1, 2], [3]) == [1, 2, 3] is true
+export fn concat[T](xs: list[T], ys: list[T]) -> list[T] {
+    let out = new list[T];
+    for x in xs {
+        push(out, x);
+    }
+    for y in ys {
+        push(out, y);
+    }
+    return out;
+}

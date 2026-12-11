@@ -1,0 +1,19 @@
+# Spec 102: kvitter's gaps from std calls: find from an offset, list concatenation, a JSON subset check, and == on JSON objects regardless of key order.
+import std.json;
+import std.lists;
+import std.text;
+
+fn j(s: str) -> json.Json {
+    return value_or(json.parse_json(s), json.Json.null);
+}
+
+fn main() uses console {
+    print(str(text.find_from("<!-- a --> b <!-- c -->", "-->", 5)) + " " + str(text.find_from("ab", "", 2)) + " " + str(text.find_from("ab", "b", -3)));
+    print(str(len(lists.concat(["a"], ["b", "c"]))));
+    let body = j(`{"id": 7, "user": {"name": "ada", "roles": ["a"]}, "at": 3}`);
+    print(str(json.covers(body, j(`{"user": {"name": "ada"}}`))));
+    print(str(json.covers(body, j(`{"user": {"name": "bo"}}`))));
+    print(str(json.covers(body, j(`{"user": {"roles": []}}`))));
+    print(str(json.covers(body, j(`{"missing": null}`))));
+    print(str(j(`{"a": 1, "b": 2}`) == j(`{"b": 2, "a": 1}`)));
+}

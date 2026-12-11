@@ -242,6 +242,6 @@ what it does.
 | 7 | `vo spec status` from recorded results | Small | open |
 | 8 | Locals that shadow builtins | Small | open |
 | 9 | File scopes relative to the entry | Small | open |
-| 10 | `find` from an offset, list concatenation, JSON comparison, decode type arguments | Small | open |
+| 10 | `find` from an offset, list concatenation, JSON comparison, decode type arguments | Small | done (spec 102: `find_from`, `concat`, `covers`; `==` already ignores key order; type arguments deferred) |
 | 11 | `debug(v)` in tests | Small | open |
 | 12 | `time.advance(ms)` | Small | open |

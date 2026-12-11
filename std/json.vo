@@ -2,7 +2,8 @@
 # Part of the vo standard library (spec 007). Import the module, `import std.json;`, and write its items as `json.NAME`.
 # Parsing and writing are done by the toolchain (src/json_text.c), on the bytes of the text.
 
-# A JSON value: object keys keep their order, integers that fit an int are integer.
+# A JSON value: object keys keep their order, integers that fit an int are integer. `==` compares objects
+# without regard to the order of their keys.
 #     Json.integer(3) == Json.integer(3) is true
 export variant Json {
     # JSON null.
@@ -335,4 +336,57 @@ export fn from_json_lenient[T: json](j: Json) -> result[T] {
 #     from_row(Json.integer(3)) == ok(3) is true
 export fn from_row[T: json](j: Json) -> result[T] {
     return __from_json(j, 8);
+}
+
+# Whether whole covers part, having everything part has: an object every key of part, each value covering part's; an array
+# as many elements, each covering part's; any other value an equal one. For checking a few fields of a reply.
+#     covers(Json.object(new map[str, Json]), Json.object(new map[str, Json])) is true
+#     covers(Json.integer(1), Json.number(1.0)) is false
+export fn covers(whole: Json, part: Json) -> bool {
+    match part {
+        case object(want) {
+            return object_covers(whole, want);
+        }
+        case array(want) {
+            return array_covers(whole, want);
+        }
+        case null, boolean(_), integer(_), number(_), text(_) {
+            return whole == part;
+        }
+    }
+}
+
+fn object_covers(whole: Json, want: map[str, Json]) -> bool {
+    match whole {
+        case object(have) {
+            for k, v in want {
+                if not has(have, k) or not covers(have[k], v) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        case null, boolean(_), integer(_), number(_), text(_), array(_) {
+            return false;
+        }
+    }
+}
+
+fn array_covers(whole: Json, want: list[Json]) -> bool {
+    match whole {
+        case array(have) {
+            if len(have) != len(want) {
+                return false;
+            }
+            for i, v in want {
+                if not covers(have[i], v) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        case null, boolean(_), integer(_), number(_), text(_), object(_) {
+            return false;
+        }
+    }
 }
