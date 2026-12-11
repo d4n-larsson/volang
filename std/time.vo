@@ -345,6 +345,12 @@ export fn sleep(ms: int) uses clock {
     __sleep(ms);
 }
 
+# Moves a fixed clock (every vo test, --clock-ms) on by ms, as sleep does there, and with it the clock of the workers and servers the test started: for a test that needs a later time (an expiry, the next second), not a wait. With the real clock it is R0007 (wait with sleep); at once in vo replay. A negative ms is R0007.
+#     let a = now_ms(); advance(1000); now_ms() - a is 1001
+export fn advance(ms: int) uses clock {
+    __advance(ms);
+}
+
 # ---- time zones (spec 048) ----
 # Inside a zone everything is in seconds, as in the tz database; the exported functions take and give
 # milliseconds.

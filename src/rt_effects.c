@@ -203,6 +203,19 @@ void rt_sleep(long ms, Node *node)
     }
 }
 
+/* Spec 105: time.advance(ms): a fixed clock (every vo test, --clock-ms) moved on as sleep moves it; with the
+ * real clock R0007, so a wait is never written as an advance. At once in vo replay, as sleep. */
+void rt_advance(long ms, Node *node)
+{
+    if (ms < 0) rt_raise("R0007", msg("`advance` needs a duration of at least 0 ms, found $1.", int_to_str(ms), 0, 0),
+                         std_user_call(node));
+    if (!clock_fixed && rcd_mode != 2)
+        rt_raise("R0007", str_from_cstr("`advance` moves a fixed clock (vo test, --clock-ms), and this one is real: "
+                                        "wait with `sleep`."),
+                 std_user_call(node));
+    rt_sleep(ms, node);
+}
+
 long rt_now_ms(void)
 {
     if (clock_fixed) return clock_stamp = clock_next++ + __atomic_load_n(clock_slept, __ATOMIC_RELAXED);

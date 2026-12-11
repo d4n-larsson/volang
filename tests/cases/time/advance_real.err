@@ -1,0 +1,7 @@
+advance_real.vo:5:5: runtime error[R0007]: `advance` moves a fixed clock (vo test, --clock-ms), and this one is real: wait with `sleep`.
+   5 |     time.advance(5);
+     |     ^^^^^^^^^^^^^^^
+trace:
+  at advance (advance_real.vo:5:5)
+      ms: int = 5
+  at main (advance_real.vo:5:5)

@@ -1,0 +1,6 @@
+# Spec 105: with the real clock, advance is R0007 (a wait is written with sleep).
+import std.time;
+
+fn main() uses clock {
+    time.advance(5);
+}

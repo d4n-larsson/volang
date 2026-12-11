@@ -18,6 +18,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   W0703, and a file in `tests/` 800 code lines before W0702; the messages name the limit (spec 103).
 - E0504 and E0514 note each function that brings in an effect once, at its first call, with the number of
   other calls; they had a note per call (spec 104).
+- `time.advance(ms)` moves a fixed clock (every `vo test`, `--clock-ms`) as `sleep` does, workers' and
+  servers' clocks with it, and says so where a test needs a later time; with the real clock it is R0007
+  (spec 105).
 
 ## 0.22.0
 

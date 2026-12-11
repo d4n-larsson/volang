@@ -1,0 +1,9 @@
+# Spec 105: time.advance moves a fixed clock as sleep does (and so the clock of the workers a test
+# started: spec 099's path).
+import std.time;
+
+test "the next second" uses clock {
+    let a = now_ms();
+    time.advance(1100);
+    expect_eq(now_ms() - a, 1101);
+}

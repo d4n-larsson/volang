@@ -470,7 +470,8 @@
 #define B_TEXT_WIDTH (137) /* spec 088: __text_width(s) -> int: terminal columns (src/text_width.c) */
 #define B_CLONE (138) /* spec 089: clone(v: T) -> T, an independent copy (src/interp.c) */
 #define B_VALUE_OR (139) /* spec 101: value_or(r: result[T, E], default: T) -> T */
-#define B_LAST (139) /* the last builtin id with a btab entry */
+#define B_ADVANCE (140) /* spec 105: __advance(ms): time.advance, a fixed clock moved on (src/rt_effects.c) */
+#define B_LAST (140) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -2756,6 +2757,7 @@ extern long sys_getcwd(char *buf, long size);
 extern long sys_clock_ns(void);
 extern long sys_clock_ms(void);
 extern void rt_sleep(long ms, Node *node); /* spec 022: rt_effects.c */
+extern void rt_advance(long ms, Node *node); /* spec 105: rt_effects.c */
 extern long sys_clock_real_ms(void);
 extern long sys_wait_fd(long fd, long events, long ms);
 extern long sys_wait_stdin(long ms);
