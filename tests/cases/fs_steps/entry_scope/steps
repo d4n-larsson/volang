@@ -1,0 +1,9 @@
+mkdir .git
+vo effects --update src/main.vo
+keep src/vo.effects
+vo test src/main.vo
+vo run src/main.vo
+write src/esc.vo fn main() uses file.read("entry:../../x/") {\n}\n
+vo check src/esc.vo
+rm .git
+vo check src/main.vo

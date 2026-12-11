@@ -2022,6 +2022,8 @@ extern int es_scoped(EffSet *set, long bit);
 extern void es_put_pair(EffSet *set, long bit, Str *str);
 extern int es_add_scope(EffSet *set, long bit, Str *str);
 extern int scope_anchor(Str *s, long *pre); /* spec 086 */
+extern Str *entry_tree(void); /* spec 109 */
+extern int entry_scope_inside(Str *scope); /* spec 109 */
 extern Variant *anchor_base(int kind);        /* spec 086 (src/rt_effects.c) */
 extern void rt_test_home(long n, long pid);
 extern Str *rt_test_home_now(void);

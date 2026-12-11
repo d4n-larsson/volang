@@ -158,11 +158,12 @@ Str *process_name(Str *s)
     return i ? str_new(p, n) : s;
 }
 
-/* Spec 086: the anchor a file scope starts with: 1 "home:", 2 "config:", else 0; *pre its length. */
+/* Spec 086: the anchor a file scope starts with: 1 "home:", 2 "config:", 3 "entry:" (spec 109), else 0;
+ * *pre its length. */
 int scope_anchor(Str *s, long *pre)
 {
-    static char *const names[] = {"home:", "config:"};
-    for (int k = 0; k < 2; k++) {
+    static char *const names[] = {"home:", "config:", "entry:"};
+    for (int k = 0; k < 3; k++) {
         long n = 0;
         while (names[k][n]) n++;
         if (s->len >= n && mem_eq(s->data, names[k], n)) {
@@ -203,6 +204,7 @@ int es_add_scope(EffSet *set, long bit, Str *str)
         SB *sb = sb_new();
         GC_ROOT(&sb);
         sb_bytes(sb, str->data, pre);
+        int named = 0; /* spec 109: an "entry:" scope may start with `..` components, and only start with them */
         for (long i = pre; i < n;) {
             long j = i; /* the end of the component */
             while (j < n && str->data[j] != '/') j++;
@@ -211,11 +213,15 @@ int es_add_scope(EffSet *set, long bit, Str *str)
             if (len == 0 || (len == 1 && c[0] == '.')) {
                 /* skipped */
             } else if (len == 2 && c[0] == '.' && c[1] == '.') {
-                GC_UNROOT(3);
-                return 0;
+                if (anchor != 3 || named) {
+                    GC_UNROOT(3);
+                    return 0;
+                }
+                sb_cstr(sb, "../");
             } else {
                 sb_bytes(sb, c, len);
                 sb_byte(sb, '/');
+                named = 1;
             }
             i = j + 1;
         }

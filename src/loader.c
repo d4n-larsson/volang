@@ -287,6 +287,12 @@ void load_imports(int file)
     vec_push(ld_order, (void *)(long)file);
 }
 
+/* Spec 109: the entry file's directory, resolved (0 before a program is loaded). */
+Str *entry_tree(void)
+{
+    return ld_tree;
+}
+
 /* Spec 100: 1 for a file of the tests/ folder beside the entry file (W0705 does not report its tests). */
 int file_in_tests(int file)
 {

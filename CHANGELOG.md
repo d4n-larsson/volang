@@ -27,6 +27,10 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - `vo test --results FILE` writes each test's result after the program's fingerprint, and
   `vo spec status --results FILE` reads them instead of running the tests again; T0017 (new) when the
   program changed since or a test it needs has no result (spec 108).
+- A file scope may start at the entry file's directory, `"entry:../web/"`, and `std.fs.entry_path(p)`
+  builds paths there: the same files wherever the program is started. Its `..` components come first and
+  stay inside the git repository that holds the entry file (E0506); a built program has no entry file
+  (spec 109).
 - `time.advance(ms)` moves a fixed clock (every `vo test`, `--clock-ms`) as `sleep` does, workers' and
   servers' clocks with it, and says so where a test needs a later time; with the real clock it is R0007
   (spec 105).

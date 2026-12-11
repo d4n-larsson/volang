@@ -248,7 +248,7 @@ what it does.
 | 6 | A launcher that runs the pinned vo | Medium | deferred (no vo on PATH, not a version mismatch: see under 6) |
 | 7 | `vo spec status` from recorded results | Small | done (spec 108: `--results FILE` on both commands) |
 | 8 | Locals that shadow builtins | Small | open |
-| 9 | File scopes relative to the entry | Small | open |
+| 9 | File scopes relative to the entry | Small | done (spec 109: `entry:`, bounded by the git repository) |
 | 10 | `find` from an offset, list concatenation, JSON comparison, decode type arguments | Small | done (spec 102: `find_from`, `concat`, `covers`; `==` already ignores key order; type arguments deferred) |
 | 11 | `debug(v)` in tests | Small | open |
 | 12 | `time.advance(ms)` | Small | done (spec 105) |

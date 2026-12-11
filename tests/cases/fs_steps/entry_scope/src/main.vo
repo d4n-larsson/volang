@@ -1,0 +1,16 @@
+# Spec 109: a file scope from the entry file's directory, "entry:../web/", and fs.entry_path: the same files
+# wherever the program starts; `..` only inside the git repository that holds the entry file.
+import std.fs;
+
+fn page(name: str) -> result[str] uses file.read("entry:../web/") {
+    let path = try fs.entry_path("../web/" + name);
+    return read_file(path);
+}
+
+test "reads a page beside src" uses file.read("entry:../web/") {
+    expect_eq(page("a.html"), ok("<p>hej</p>\n"));
+}
+
+fn main() uses console, file.read("entry:../web/") {
+    print(value_or(page("a.html"), "missing"));
+}

@@ -1,0 +1,37 @@
+$ vo effects --update src/main.vo
++ main.vo:main: console, file.read("entry:../web/")
++ main.vo:page: file.read("entry:../web/")
++ main.vo:test "reads a page beside src": file.read("entry:../web/")
+0 errors, 0 warnings
+--- stderr
+--- exit 0
+$ vo test src/main.vo
+PASS reads a page beside src (0ms)
+1 passed, 0 failed
+--- stderr
+--- exit 0
+$ vo run src/main.vo
+<p>hej</p>
+
+--- stderr
+--- exit 0
+$ vo check src/esc.vo
+src/esc.vo:1:26: error[E0506]: "entry:../../x/" leaves the git repository that holds the entry file: an "entry:" scope may go up with `..` only inside it.
+   1 | fn main() uses file.read("entry:../../x/") {
+     |                          ^^^^^^^^^^^^^^^^
+1 error, 0 warnings
+--- stderr
+--- exit 65
+$ vo check src/main.vo
+src/main.vo:5:50: error[E0506]: "entry:../web/" leaves the git repository that holds the entry file: an "entry:" scope may go up with `..` only inside it.
+   5 | fn page(name: str) -> result[str] uses file.read("entry:../web/") {
+     |                                                  ^^^^^^^^^^^^^^^
+src/main.vo:10:47: error[E0506]: "entry:../web/" leaves the git repository that holds the entry file: an "entry:" scope may go up with `..` only inside it.
+  10 | test "reads a page beside src" uses file.read("entry:../web/") {
+     |                                               ^^^^^^^^^^^^^^^
+src/main.vo:14:35: error[E0506]: "entry:../web/" leaves the git repository that holds the entry file: an "entry:" scope may go up with `..` only inside it.
+  14 | fn main() uses console, file.read("entry:../web/") {
+     |                                   ^^^^^^^^^^^^^^^
+3 errors, 0 warnings
+--- stderr
+--- exit 65

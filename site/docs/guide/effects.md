@@ -167,6 +167,19 @@ PASS keeps the session (0ms)
 1 passed, 0 failed
 ```
 
+### Files beside the program
+
+A program that reads files kept with its source (pages, fixtures, templates) names them from the entry
+file's directory, so it finds them wherever it is started from, `vo test` from the repository's root or
+from `src/` alike:
+
+- `"entry:../web/"`: `web/` beside the folder of the entry file. An `entry:` scope may start with `..`,
+  but only inside the git repository that holds the entry file (the nearest directory above it with a
+  `.git`); one that leaves it, or any `..` after a name, is E0506.
+
+`std.fs.entry_path(p)` gives the absolute path of `p` from the entry file's directory (`p` may start with
+`..` too). A built program has no entry file: there `entry_path` is `err("unavailable: ...")`.
+
 ## Naming effects a program repeats
 
 When three or more functions declare the same scoped effects, name them once with an effect set: an

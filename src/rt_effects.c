@@ -406,7 +406,7 @@ static Frame *path_next(PathIt *it)
 /* 1 when the resolved path lies under one of e's scopes for bit (or bit is unscoped in e). */
 /* ---- spec 086: scopes anchored at the home or configuration directory ---- */
 
-static Variant *anchor_cache[3]; /* per kind (1 home, 2 config): the base, found once per run or test */
+static Variant *anchor_cache[4]; /* per kind (1 home, 2 config, 3 entry): the base, found once per run or test */
 static long test_home_n;         /* under vo test: the running test's number (0: not in a test) */
 static long test_home_pid;       /* and the test runner's process id (a worker builds the same path) */
 static Str *test_home;           /* its home's path, built on first use (no allocation otherwise) */
@@ -431,6 +431,10 @@ static Str *no_trailing(char *s)
 
 static Variant *anchor_find(int kind)
 {
+    if (kind == 3) { /* spec 109: the entry file's directory; a built program has none */
+        Str *t = app_options ? 0 : entry_tree();
+        return t ? make_result(0, (long)t) : make_result(1, (long)str_from_cstr("unavailable: a built program has no entry file"));
+    }
     if (test_home_n && !test_home) { /* $TMPDIR (when absolute) or /tmp, then vo-test-PID-N */
         char *tmp = env_raw("TMPDIR");
         SB *sb = sb_new();
@@ -473,7 +477,7 @@ static Variant *anchor_find(int kind)
 Variant *anchor_base(int kind)
 {
     if (anchor_cache[kind]) return anchor_cache[kind];
-    Str *name = str_from_cstr(kind == 1 ? "home" : "config");
+    Str *name = str_from_cstr(kind == 1 ? "home" : kind == 2 ? "config" : "entry");
     GC_ROOT(&name);
     Variant *r = 0;
     GC_ROOT(&r);
@@ -514,19 +518,39 @@ void rt_test_home(long n, long pid)
     anchor_cache[1] = anchor_cache[2] = 0;
 }
 
-/* `__anchor(kind, p)`: ok(the base joined with p) or err; p relative, not empty, without `..`. */
+/* `__anchor(kind, p)`: ok(the base joined with p) or err; p relative, not empty, without `..` (spec 109:
+ * the entry's may start with `..` components, which leave the base's last directories off). */
 Variant *rt_anchor_path(long kind, Str *p)
 {
+    long ups = 0, skip = 0;
+    while (kind == 3 && p->len - skip >= 2 && p->data[skip] == '.' && p->data[skip + 1] == '.' &&
+           (p->len - skip == 2 || p->data[skip + 2] == '/')) {
+        ups++;
+        skip += p->len - skip == 2 ? 2 : 3;
+    }
     int bad = !p->len || p->data[0] == '/';
-    for (long i = 0; i < p->len && !bad; i++) {
+    for (long i = skip; i < p->len && !bad; i++) {
         int start = i == 0 || p->data[i - 1] == '/';
         bad = start && p->data[i] == '.' && i + 1 < p->len && p->data[i + 1] == '.' && (i + 2 == p->len || p->data[i + 2] == '/');
         bad |= !p->data[i];
     }
     if (bad) return make_result(1, (long)msg("invalid path: $1", p, 0, 0));
     GC_ROOT(&p);
-    Variant *b = anchor_base(kind == 2 ? 2 : 1);
-    Variant *r = b->tag ? b : make_result(0, (long)msg("$1/$2", b->pay.s, p, 0));
+    Variant *b = anchor_base(kind == 2 || kind == 3 ? (int)kind : 1);
+    Variant *r = b;
+    if (!b->tag) {
+        Str *base = b->pay.s;
+        long end = base->len;
+        for (long u = 0; u < ups && end > 0; u++) { /* spec 109: "../" leaves a directory off */
+            while (end > 0 && base->data[end - 1] != '/') end--;
+            if (end > 0) end--;
+        }
+        Str *rest = str_new(p->data + skip, p->len - skip);
+        GC_ROOT(&rest);
+        Str *cut = str_new(base->data, end);
+        r = make_result(0, (long)(rest->len ? msg("$1/$2", cut, rest, 0) : cut->len ? cut : str_from_cstr("/")));
+        GC_UNROOT(1);
+    }
     GC_UNROOT(1);
     return r;
 }
@@ -672,6 +696,35 @@ int rt_path_allowed(long bit, Str *path)
 }
 
 /* 1 when the resolved path is dir or lies inside it ("" is the root). */
+/* Spec 109: whether an "entry:" scope stays in the git repository that holds the entry file (the nearest
+ * directory above it with a `.git`); one that does not climb with `..` always does. */
+int entry_scope_inside(Str *scope)
+{
+    long pre = 0;
+    if (scope_anchor(scope, &pre) != 3 || scope->len < pre + 3 || !mem_eq(scope->data + pre, "../", 3)) return 1;
+    if (app_options) return 1; /* a built program was checked when it was built, and has no entry file */
+    Str *tree = entry_tree();
+    if (!tree) return 1;
+    GC_ROOT(&scope);
+    Str *root = 0;
+    GC_ROOT(&root);
+    for (long end = tree->len; end >= 0 && !root;) { /* the directories from the entry's up */
+        Str *git = msg("$1/.git", str_new(tree->data, end), 0, 0);
+        long fd = sys_open(git->data, O_PATH | O_CLOEXEC);
+        if (fd >= 0) {
+            sys_close((int)fd);
+            root = str_new(tree->data, end);
+        }
+        if (end == 0) break;
+        while (end > 0 && tree->data[end - 1] != '/') end--;
+        if (end > 0) end--;
+    }
+    Variant *r = rt_anchor_path(3, str_new(scope->data + pre, scope->len - pre));
+    int in = root && !r->tag && path_under(r->pay.s, root);
+    GC_UNROOT(2);
+    return in;
+}
+
 int path_under(Str *path, Str *dir)
 {
     long dl = dir->len;

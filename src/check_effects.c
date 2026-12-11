@@ -185,7 +185,15 @@ EffSet *fx_build_set(Node *uses, Fx *fx)
                 if (fx) fx->bad = 1;
                 continue;
             }
-            if (es_add_scope(set, bit, sc->a.s)) continue;
+            if (es_add_scope(set, bit, sc->a.s)) {
+                if (!(bit & (EF_FREAD | EF_FWRITE | EF_FDELETE)) || entry_scope_inside(sc->a.s)) continue;
+                if (fx) fx->bad = 1; /* spec 109 */
+                ck_err1("E0506", sc,
+                        "\"$1\" leaves the git repository that holds the entry file: an \"entry:\" scope may go up "
+                        "with `..` only inside it.",
+                        sc->a.s);
+                continue;
+            }
             if (fx) fx->bad = 1;
             int control = 0; /* spec 042: a scope is one line of vo.effects */
             for (long k = 0; k < sc->a.s->len; k++) control |= (unsigned char)sc->a.s->data[k] < 0x20 || sc->a.s->data[k] == 0x7f;
@@ -203,7 +211,7 @@ EffSet *fx_build_set(Node *uses, Fx *fx)
                 ck_err("E0506", sc, str_from_cstr("\"home:\" grants the whole home directory: name a directory under it, such as \"home:notes/\"."));
             else {
                 Diag *d = ck_err1("E0506", sc,
-                                  "\"$1\" is not a valid scope: write a relative directory without `..`, a directory under the home or configuration directory (\"home:notes/\", \"config:app/\"), or a non-empty name.",
+                                  "\"$1\" is not a valid scope: write a relative directory without `..`, a directory under the home or configuration directory (\"home:notes/\", \"config:app/\") or beside the entry file (\"entry:../web/\"), or a non-empty name.",
                                   sc->a.s);
                 Str *t = sc->a.s; /* spec 086: "~/x" is "home:x" */
                 if (d && bit & (EF_FREAD | EF_FWRITE | EF_FDELETE) && t->len > 2 && t->data[0] == '~' && t->data[1] == '/' &&

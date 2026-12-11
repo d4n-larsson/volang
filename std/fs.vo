@@ -239,3 +239,9 @@ export fn home_path(p: str) -> result[str] {
 export fn config_path(p: str) -> result[str] {
     return __anchor(2, p);
 }
+
+# The absolute path of p from the entry file's directory, for files an "entry:DIR/" file scope grants, wherever the program was started from: p may start with `..` components ("../web/a.html"), and is otherwise as for home_path; err("unavailable: a built program has no entry file") in a built program. Needs no effect.
+#     entry_path("a/../b") == err("invalid path: a/../b") is true
+export fn entry_path(p: str) -> result[str] {
+    return __anchor(3, p);
+}

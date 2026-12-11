@@ -3603,11 +3603,11 @@ fn main() uses console {
 
 ## E0506 invalid_scope
 
-A scope in a `uses` clause is empty, absolute, or leaves the working directory (or its anchor) with `..`.
+A scope in a `uses` clause is empty, absolute, or leaves the working directory (or its anchor, or for `entry:` its repository) with `..`.
 
 Fixable: no
 
-File scopes are directories relative to the directory the program starts in, such as `"out/"` or `"data/raw/"`; `"./"` is the working directory itself. A file scope may instead start at the user's home or configuration directory: `"home:notes/"`, `"config:app/"` (`"home:"` alone, the whole home directory, is refused; a scope starting `~/` gets the fix `home:`). Environment and network scopes are non-empty names. Program scopes (`process`) are a name found through `PATH`, or a relative or absolute path to the program, without `..` and not ending in `/`.
+File scopes are directories relative to the directory the program starts in, such as `"out/"` or `"data/raw/"`; `"./"` is the working directory itself. A file scope may instead start at the user's home or configuration directory: `"home:notes/"`, `"config:app/"` (`"home:"` alone, the whole home directory, is refused; a scope starting `~/` gets the fix `home:`), or at the entry file's directory, `"entry:../web/"`, whose `..` components (only at its start) must stay inside the git repository that holds the entry file. Environment and network scopes are non-empty names. Program scopes (`process`) are a name found through `PATH`, or a relative or absolute path to the program, without `..` and not ending in `/`.
 
 ### Example
 

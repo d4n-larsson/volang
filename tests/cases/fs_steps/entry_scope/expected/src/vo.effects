@@ -1,0 +1,4 @@
+# vo effects record: update with `vo effects --update`
+main.vo:main uses console, file.read("entry:../web/")
+main.vo:page uses file.read("entry:../web/")
+main.vo:test "reads a page beside src" uses file.read("entry:../web/")
