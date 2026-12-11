@@ -45,6 +45,7 @@
 {"v":1,"kind":"doc","module":"builtins","name":"remove","item":"builtin","signature":"(m: map[K, T], k: K)","description":"no effect if the key is missing"}
 {"v":1,"kind":"doc","module":"builtins","name":"keys","item":"builtin","signature":"(m: map[K, T]) -> list[K]","description":"in insertion order"}
 {"v":1,"kind":"doc","module":"builtins","name":"clone","item":"builtin","signature":"(v: T) -> T","description":"a deep copy: changing it leaves `v`"}
+{"v":1,"kind":"doc","module":"builtins","name":"value_or","item":"builtin","signature":"(r: result[T, E], default: T) -> T","description":"the `ok` value, else `default`"}
 {"v":1,"kind":"doc","module":"builtins","name":"ok","item":"builtin","signature":"(v: T) -> result[T]","description":"success; `ok()` for `result[void]`; its type comes from its place"}
 {"v":1,"kind":"doc","module":"builtins","name":"err","item":"builtin","signature":"(message: str) -> result[T]","description":"failure with a message"}
 {"v":1,"kind":"doc","module":"builtins","name":"todo","item":"builtin","signature":"(what: str) -> T","description":"a hole of any type: the program checks; reaching it is R0011; `todo(id, what)` names its requirement"}
@@ -79,4 +80,4 @@
 {"v":1,"kind":"doc","module":"std.image","name":"std.image","item":"module","signature":"std.image","description":"Pictures from users: what the bytes are, and a smaller, upright copy without metadata."}
 {"v":1,"kind":"doc","module":"std.migrations","name":"std.migrations","item":"module","signature":"std.migrations","description":"A program's schema migrations, numbered SQL files in migrations/SET/ beside its entry file."}
 {"v":1,"kind":"doc","module":"std.terminal","name":"std.terminal","item":"module","signature":"std.terminal","description":"Keys as they are pressed, and the window's size, for consoles and clients in a terminal."}
-{"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":58}
+{"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":59}

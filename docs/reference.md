@@ -627,8 +627,8 @@ b
 vo has no exceptions and no `null`. A function that can fail returns `result[T]`, either `ok(value)` or `err(message)`; the error is always a `str`. One with no value returns `result[void]` and succeeds with `ok()`.
 
 - Build: `ok(v)`, `ok()`, `err("message")`. Match the success of a `result[void]` with `case ok()`, as it is built. The result type must be known from the function's return type or an annotation: `let r: result[int] = ok(1);` (`let r = ok(1);` is E0307).
-- Handle with `match`, which must cover both `ok` and `err`.
-- Propagate with `try`: `try e` gives the `ok` value, or immediately returns the `err` from the current function. `try` is only allowed in a function that returns a `result` (E0406). Any `result[T]` error can propagate through any `result[U]` function, since both carry a `str`.
+- Handle with `match`, covering `ok` and `err`.
+- Propagate with `try`: `try e` gives the `ok` value, or immediately returns the `err` from the current function. `try` is only allowed in a function that returns a `result` (E0406). The `ok` types may differ.
 - `try f();` as a statement is only for `result[void]`. For other results use the value, or write `let _ = try f();`.
 - A `result` can never be ignored: `f();` alone or `let _ = f();` when `f` returns one is E0404.
 - `main` may be `fn main() -> result[void]`, ending with `return ok();`. If it returns `err(msg)`, vo prints `error: msg` to stderr and exits with status 1.
@@ -748,7 +748,7 @@ fn main() -> result[void] uses console {
 not a number: x
 ```
 
-**Several steps, one message**: do not nest a `match` per step. Put the steps in a function that uses `try`, and replace its error once with `map_err`:
+**Several steps, one message**: do not nest a `match` per step. Put the steps in a function that uses `try`, and replace its error once with `map_err`, or the result with `value_or(r, default)`:
 
 ```vo
 import std.bytes;
@@ -904,6 +904,7 @@ fn main() uses console {
 | remove | `(m: map[K, T], k: K)` | no effect if the key is missing |
 | keys | `(m: map[K, T]) -> list[K]` | in insertion order |
 | clone | `(v: T) -> T` | a deep copy: changing it leaves `v` |
+| value_or | `(r: result[T, E], default: T) -> T` | the `ok` value, else `default` |
 | ok | `(v: T) -> result[T]` | success; `ok()` for `result[void]`; its type comes from its place |
 | err | `(message: str) -> result[T]` | failure with a message |
 | todo | `(what: str) -> T` | a hole of any type: the program checks; reaching it is R0011; `todo(id, what)` names its requirement |
@@ -1113,7 +1114,7 @@ PASS sorting twice changes nothing (100 cases, 0ms)
 
 ### Coverage and mutation testing
 
-`vo test --coverage` lists what the selected tests never ran in the program's own files: functions, branches (also an `if` whose condition was never false), `match` cases, loop bodies, then totals. `vo test --mutate` runs the tests (they must pass, T0012), then changes the functions they reach one step at a time (`<` to `<=`, `+` to `-`, `and` to `or`, `true` to `false`, dropping `not`, `n` to `n + 1`) and reruns the tests that reach it. A change no test notices (`SURVIVED`) is probably a missing check; a failing, erroring or much slower test notices. `--max-mutants N` (default 500) caps the changes, `--diff` limits them to changed functions; neither changes the exit status. `--mutate` goes with `--replay DIR`, not `--record` (T0001): record first. W0602 is a test with no check, W0603 a check that cannot depend on the program.
+`vo test --coverage` lists what the selected tests never ran in the program's own files: functions, branches (also an `if` whose condition was never false), `match` cases, loop bodies, then totals. `vo test --mutate` runs the tests (they must pass, T0012), then changes the functions they reach one step at a time (`<` to `<=`, `true` to `false`, ...) and reruns the tests that reach it. A change no test notices (`SURVIVED`) is probably a missing check; a failing, erroring or much slower test notices. `--max-mutants N` (default 500) caps the changes, `--diff` limits them to changed functions; neither changes the exit status. `--mutate` goes with `--replay DIR`, not `--record` (T0001): record first. W0602 is a test with no check, W0603 a check that cannot depend on the program.
 
 ## Programs in several files
 

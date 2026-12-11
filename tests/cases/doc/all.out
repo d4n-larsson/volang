@@ -93,6 +93,8 @@ keys (m: map[K, T]) -> list[K]
     in insertion order
 clone (v: T) -> T
     a deep copy: changing it leaves `v`
+value_or (r: result[T, E], default: T) -> T
+    the `ok` value, else `default`
 ok (v: T) -> result[T]
     success; `ok()` for `result[void]`; its type comes from its place
 err (message: str) -> result[T]

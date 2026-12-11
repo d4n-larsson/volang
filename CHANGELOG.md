@@ -4,6 +4,13 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **What may stop or change a program written for 0.22.0**: `value_or` is a builtin, so a function by
+  that name is E0202 and a local E0203.
+- `value_or(r, default)`: a result's `ok` value, or the default on `err`, for any error type; the result's
+  type may come from the default (`value_or(json.from_json(j), new Page {...})`) (spec 101).
+
 ## 0.22.0
 
 - A program's tests may be in files under `tests/` beside its entry file (`src/tests/*.vo` for

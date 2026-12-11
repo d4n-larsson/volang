@@ -1,0 +1,31 @@
+import std.json;
+
+record Page {
+    title: str;
+    n: int;
+}
+
+variant Problem {
+    missing;
+    bad(str);
+}
+
+fn lookup(k: str) -> result[int, Problem] {
+    if k == "a" {
+        return ok(1);
+    }
+    return err(Problem.missing);
+}
+
+fn main() uses console {
+    let j = value_or(json.parse_json(`{"link": "/x"}`), json.Json.null);
+    print(value_or(json.text_field(j, "link"), ""));
+    print("[" + value_or(json.text_field(j, "none"), "") + "]");
+    print(str(value_or(parse_int("12"), -1) + value_or(parse_int("x"), -1)));
+    print(str(value_or(lookup("a"), 0)) + " " + str(value_or(lookup("b"), 0)));
+    let pages: list[int] = value_or(json.from_json(json.Json.array([json.Json.integer(3)])), new list[int]);
+    print(str(len(pages)) + " " + str(pages[0]));
+    let p = value_or(json.from_json(json.Json.null), new Page { title: "none", n: 0 });
+    print(p.title);
+    print(str(len(value_or(ok([1, 2]), new list[int]))));
+}

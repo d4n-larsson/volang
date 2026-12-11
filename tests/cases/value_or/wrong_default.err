@@ -1,0 +1,5 @@
+wrong_default.vo:2:40: error[E0301]: Expected `int`, found `str`.
+   2 |     print(str(value_or(parse_int("1"), "x")));
+     |                                        ^^^
+  expected `int`, found `str`
+1 error, 0 warnings

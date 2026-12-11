@@ -469,7 +469,8 @@
 #define B_STARTED (136) /* spec 087: __started() -> list[list[str]]: a test's detached starts */
 #define B_TEXT_WIDTH (137) /* spec 088: __text_width(s) -> int: terminal columns (src/text_width.c) */
 #define B_CLONE (138) /* spec 089: clone(v: T) -> T, an independent copy (src/interp.c) */
-#define B_LAST (138) /* the last builtin id with a btab entry */
+#define B_VALUE_OR (139) /* spec 101: value_or(r: result[T, E], default: T) -> T */
+#define B_LAST (139) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)

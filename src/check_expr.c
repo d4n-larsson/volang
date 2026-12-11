@@ -25,7 +25,7 @@ static int is_ok_or_err(Node *n); /* spec 056 */
 #define B_MIN 34
 #define B_MAX 35
 #define B_SERVE_CALL 59 /* spec 011 */
-#define B_COUNT 138 /* names up to here (50, 51 and 83 are internal and unnamed) */
+#define B_COUNT 139 /* names up to here (50, 51 and 83 are internal and unnamed) */
 
 static const char *const builtin_names[B_COUNT + 1] = {
     0,          "print",       "write",     "eprint",  "read_line",    "read_all",     "read_file",
@@ -68,6 +68,7 @@ static const char *const builtin_names[B_COUNT + 1] = {
     "__run_detached", "__started", /* spec 087 */
     "__text_width", /* spec 088 */
     "clone", /* spec 089 */
+    "value_or", /* spec 101 */
 };
 
 /* Fixed signatures: argument codes, '>', result code. i int, f float, b bool, s str, v void,
@@ -331,6 +332,7 @@ static void raw_string_check(Node *n)
 }
 
 static Type *map_err_hint(Node *call, Type *expected);
+static int needs_expected(Node *e);
 
 Type *check_builtin(Node *call, long id, Type *expected)
 {
@@ -533,6 +535,19 @@ Type *check_builtin(Node *call, long id, Type *expected)
         if (!check_argc(call, 1)) return t_error;
         Type *m = kind_arg(call, 1 << TY_MAP | 1 << TY_OMAP, "a map");
         return m ? ty_list(m->a.t) : t_error;
+    }
+    case B_VALUE_OR: { /* value_or(result[T, E], T) -> T (spec 101) */
+        if (!check_argc(call, 2)) return t_error;
+        Node *r = vec_get(call->b.v, 0);
+        Type *dt = needs_expected(r) || is_ok_or_err(r) ? check_arg(call, 1, expected) : 0; /* value_or(from_json(j), d): T from d */
+        Type *rt = check_arg(call, 0, dt && !ty_bad(dt) ? ty_result(dt) : 0);
+        if (ty_bad(rt)) return t_error;
+        if (rt->kind != TY_RESULT) {
+            ck_err1("E0301", r, "Expected a `result`, found `$1`.", ty_name(rt));
+            return t_error;
+        }
+        if (!dt) check_arg(call, 1, rt->a.t);
+        return rt->a.t;
     }
     case B_CLONE: /* clone(v: T) -> T (spec 089): any type, the expected one passed on */
         if (!check_argc(call, 1)) return t_error;

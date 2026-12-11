@@ -233,7 +233,7 @@ what it does.
 
 | # | Finding | Size | Status |
 |---|---|---|---|
-| 1 | A default for a `result` | Small | open |
+| 1 | A default for a `result` | Small | done (spec 101: `value_or`; `try_or` not needed, see the spec) |
 | 2 | `expect` in test helpers | Medium | open |
 | 3 | Importable helper modules in `tests/` | Medium | open |
 | 4 | Structure limits for tests; W0702 independent of formatting | Small | open |
