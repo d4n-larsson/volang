@@ -24,7 +24,7 @@ $ vo run main.vo
 hello, world!
 ```
 
-A few things to notice, each of which holds for every vo program:
+This holds for every vo program:
 
 - A program starts at `fn main()`. Items (functions, records, variants, tests) can appear in any order
   in the file.
@@ -35,8 +35,8 @@ A few things to notice, each of which holds for every vo program:
   on [the next page](tests-and-effects.md).
 - Every simple statement ends with `;`, and every block has braces.
 
-`vo run` checks the program first and runs it only if there are no errors. The program's own output goes
-to stdout; anything vo reports goes to stderr, so the output stays clean.
+`vo run` checks the program first and runs it only if there are no errors. The program's output goes to
+stdout and vo's own messages go to stderr, so you can pipe the output without vo's messages in it.
 
 ## A deliberate mistake
 
@@ -81,9 +81,9 @@ Every diagnostic has the same parts:
 The last line counts errors and warnings. Errors make the command fail (exit status 65); warnings never
 change the exit status.
 
-When a diagnostic has a fix, apply it. When it has none, ask the toolchain what the code means:
-`vo explain E0301` prints the catalog entry, with a broken example and its corrected version. The same
-entries are in the [error catalog](../errors/index.md) on this site.
+When a diagnostic has a fix, apply it. When it has none, `vo explain E0301` prints what the code means,
+with a broken example and its corrected version. The same entries are in the
+[error catalog](../errors/index.md) on this site.
 
 Applying the fix gives a program that checks and runs:
 
@@ -138,8 +138,8 @@ Every record kind and field is described in [Machine-readable output](../referen
 
 ## Formatting
 
-vo has exactly one layout, and `vo fmt` produces it. Indentation means nothing to the language, so a
-program written carelessly still checks:
+vo has exactly one layout, and `vo fmt` produces it. Indentation means nothing to the language, so this
+carelessly written program still checks:
 
 ```vo
 fn main() uses console{

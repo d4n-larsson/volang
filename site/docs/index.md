@@ -44,8 +44,8 @@ fn main() uses console, clock {
 
 ///
 
-Agents write code in one shot, read the compiler's output and fix what it reports, often with nobody
-watching. vo is built for that loop.
+vo is made for the way coding agents work. They write a program in one go, read the compiler's output
+and fix what it reports, often with nobody watching.
 
 /// tab | A program
 
@@ -170,8 +170,9 @@ With `--json` every command reports one JSON object per line. The fix is an exac
 
     ---
 
-    A function declares its [effects](guide/effects.md): files, network, clock, environment. The checker
-    makes the declaration true, and `vo run` allows nothing beyond it.
+    A function declares its [effects](guide/effects.md), such as reading files or using the network or the
+    clock. The checker reports a function that does more than it declares, and `vo run` stops a program
+    that tries.
 
 - **Runs that repeat**
 
@@ -184,8 +185,8 @@ With `--json` every command reports one JSON object per line. The fix is an exac
 
     ---
 
-    The [complete reference](reference/index.md) is under 15,000 tokens, so an agent can read all of it
-    before writing a line.
+    The [complete reference](reference/index.md) is about 15,000 tokens, so an agent can read all of it
+    before it writes a line.
 
 ///
 

@@ -9,9 +9,9 @@ vo build [--json] [-o OUTPUT] [--base TOOLCHAIN] FILE
 ```
 
 `FILE` is the program's entry file, the one with `main`. The program is checked first, exactly as
-[vo check](check.md) checks it, including its effects record: a program with errors, or one whose effects
-grew since `vo.effects` was approved ([E0504](../errors/E0504.md)), is not built, so what was reviewed is
-what ships. The output holds the toolchain's runtime, the standard library and every file the program
+[vo check](check.md) checks it, including its effects record. A program with errors is not built, and
+neither is one whose effects grew since `vo.effects` was approved ([E0504](../errors/E0504.md)), so the
+executable can do only what a reviewer approved. The output holds the toolchain's runtime, the standard library and every file the program
 imports (its own files and its packages). Building the same program twice gives the same bytes.
 
 ```text
@@ -24,7 +24,7 @@ built notes: 3 files, 10331204 bytes
 | Option | Meaning |
 |---|---|
 | `-o OUTPUT` | The file to write (default: the entry's name without `.vo`, in the current directory). An existing file is replaced. |
-| `--base TOOLCHAIN` | Build for another architecture: `TOOLCHAIN` is the `vo` binary of the same version for that architecture. |
+| `--base TOOLCHAIN` | Build for another architecture. `TOOLCHAIN` is the `vo` binary of the same version for that architecture. |
 | `--json` | Diagnostics as JSON lines; on success one `build` record: `{"v":1,"kind":"build","output":"notes","files":3,"bytes":10331204}`. |
 
 ## Running the executable
@@ -33,8 +33,8 @@ built notes: 3 files, 10331204 bytes
 ./notes [--vo-OPTION [VALUE]]... [ARG]...
 ```
 
-The executable behaves as `vo run main.vo -- ARG...` does: the same output, exit statuses and runtime
-reports, and the same enforcement of effects. Every argument that does not start with `--vo-` reaches the
+The executable behaves like `vo run main.vo -- ARG...`, with the same output, exit statuses, runtime
+reports and enforcement of effects. Every argument that does not start with `--vo-` reaches the
 program through `args()`, in order, `--help` and `--` included. Relative paths the program opens are
 relative to the directory it is started in.
 
@@ -47,7 +47,7 @@ relative to the directory it is started in.
 | `--vo-timeout SEC` | A time limit. Unlike `vo run`, an executable has none by default. |
 | `--vo-version` | Print the toolchain version it was built with. |
 
-No option widens what the program may do: the grant is the one `main` declares.
+No option lets the program do more than `main` declares.
 
 ## What the executable may touch
 
@@ -58,8 +58,8 @@ $ ./notes --vo-effects
 main uses console, file.read("data/"), file.write("data/"), serve("localhost:8080")
 ```
 
-The line is not documentation: a read outside `data/` stops the program with
-[R0010](../errors/R0010.md), as under `vo run`.
+The program is held to that line. A read outside `data/` stops it with [R0010](../errors/R0010.md), as
+under `vo run`.
 
 ## Other architectures
 
@@ -81,14 +81,14 @@ ENTRYPOINT ["/notes"]
 ```
 
 The executable reads its program from its own file through `/proc/self/exe`, which container runtimes
-provide. HTTPS needs certificate authorities: copy a bundle into the image and name it with
+provide. For HTTPS, copy a bundle of certificate authorities into the image and name it with
 `--vo-ca-file`.
 
 ## Limits
 
-- The executable is the whole toolchain plus the program, about 10 MB; the program is checked again each
+- The executable is the whole toolchain plus the program, about 10 MB. It checks the program again each
   time it starts, which takes milliseconds.
-- An executable is not a toolchain: it has no `check` or `test`.
+- An executable has no `check` or `test` command.
 - A file whose program part was changed after the build does not start
   ([T0014](../errors/T0014.md)); one whose end was cut off has lost the part and starts as the plain
   toolchain, with a usage error.
