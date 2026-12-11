@@ -1,0 +1,47 @@
+$ vo test --results r.jsonl main.vo
+PASS cents (0ms)
+FAIL units (0ms) [FR-002]
+  main.vo:18:5: `expect_eq` failed: the values differ.
+    expected: 3
+    actual:   2
+spec FR-001: 1 test, all passing
+spec FR-002: 1 test, 1 not passing
+1 passed, 1 failed
+--- stderr
+--- exit 1
+$ vo spec status --results r.jsonl main.vo
+proven   FR-001 Cents are a hundred per unit.
+failing  FR-002 Units round down.
+    FAIL main.vo::units
+unproven FR-003 Nothing proves this one.
+3 requirements: 0 open, 1 failing, 1 unproven, 1 proven; 0 holes name no requirement
+--- stderr
+--- exit 1
+$ vo spec status --json --results r.jsonl main.vo
+{"v":1,"kind":"requirement","id":"FR-001","sentence":"Cents are a hundred per unit.","state":"proven","file":"vo.spec","start":{"line":1,"col":1},"holes":[],"tests":[{"id":"main.vo::cents","kind":"test","status":"pass"}],"functions":[]}
+{"v":1,"kind":"requirement","id":"FR-002","sentence":"Units round down.","state":"failing","file":"vo.spec","start":{"line":2,"col":1},"holes":[],"tests":[{"id":"main.vo::units","kind":"test","status":"fail"}],"functions":[]}
+{"v":1,"kind":"requirement","id":"FR-003","sentence":"Nothing proves this one.","state":"unproven","file":"vo.spec","start":{"line":3,"col":1},"holes":[],"tests":[],"functions":[]}
+{"v":1,"kind":"summary","command":"spec","errors":0,"warnings":0,"truncated":0,"files":1,"requirements":3,"open":0,"failing":1,"unproven":1,"proven":1,"unnamed_holes":0}
+--- stderr
+--- exit 1
+$ vo spec status --results r.jsonl main.vo
+proven   FR-001 Cents are a hundred per unit.
+failing  FR-002 Units round down.
+    FAIL main.vo::units
+unproven FR-003 Nothing proves this one.
+unproven FR-004 A new one.
+4 requirements: 0 open, 1 failing, 2 unproven, 1 proven; 0 holes name no requirement
+--- stderr
+--- exit 1
+$ vo spec status --results r.jsonl main.vo
+error[T0017]: The results `r.jsonl` were written for another version of the program: run `vo test --results r.jsonl ENTRY` again.
+--- stderr
+--- exit 65
+$ vo spec status --results missing.jsonl main.vo
+error[T0017]: Cannot read the results `missing.jsonl`: write them with `vo test --results missing.jsonl ENTRY`.
+--- stderr
+--- exit 65
+$ vo run --results r.jsonl main.vo
+--- stderr
+error[T0001]: `--results` only works with `test` or `spec status`.
+--- exit 64

@@ -61,6 +61,7 @@ file order.
 | `--ca-file FILE` | Trust the certificate authorities in `FILE` (PEM) for HTTPS, in addition to the machine's trust store, for this run; repeatable. Read before the program starts: unreadable is [T0002](../errors/T0002.md), no certificate is [T0013](../errors/T0013.md). Nothing turns certificate verification off. |
 | `--trace FILE` | Write a trace of every test's calls to `FILE` (a `test` record before each test, and before each case of a property). |
 | `--trace-limit N` | With `--trace`: at most `N` records (1 to 100000000, default 100000); the rest are counted. |
+| `--results FILE` | After the tests, `FILE` holds each one's result (a line with the program's fingerprint, then one per test: identifier and status), for [vo spec status](spec.md) `--results FILE` to read instead of running the tests again. An unwritable `FILE` is [T0009](../errors/T0009.md). |
 
 Without `--seed` and `--clock-ms`, every test starts from seed 1 and clock 0, so a test run is
 reproducible. `--record` is not available: only `vo run` records.

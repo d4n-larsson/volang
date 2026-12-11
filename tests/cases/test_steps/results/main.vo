@@ -1,0 +1,23 @@
+# Spec 108: vo spec status reads the results vo test wrote instead of running the tests again.
+
+fn cents(n: int) -> int {
+    return n * 100;
+}
+
+fn units(c: int) -> int {
+    return c / 100;
+}
+
+@spec("FR-001")
+test "cents" {
+    expect_eq(cents(2), 200);
+}
+
+@spec("FR-002")
+test "units" {
+    expect_eq(units(250), 3);
+}
+
+fn main() uses console {
+    print(str(cents(1)));
+}

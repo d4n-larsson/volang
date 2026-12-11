@@ -1,0 +1,9 @@
+vo test --results r.jsonl main.vo
+vo spec status --results r.jsonl main.vo
+vo spec status --json --results r.jsonl main.vo
+write vo.spec FR-001 Cents are a hundred per unit.\nFR-002 Units round down.\nFR-003 Nothing proves this one.\nFR-004 A new one.\n
+vo spec status --results r.jsonl main.vo
+write main.vo fn main() {\n}\n
+vo spec status --results r.jsonl main.vo
+vo spec status --results missing.jsonl main.vo
+vo run --results r.jsonl main.vo

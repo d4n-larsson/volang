@@ -2262,6 +2262,9 @@ extern long opt_dry_run;
 extern long opt_trace;
 extern long opt_trace_limit;
 extern long opt_record;
+extern long opt_results; /* spec 108 */
+extern void res_start(void);
+extern int res_finish(void);
 extern long opt_replay_dir; /* spec 054 */
 extern void rt_begin(Node *test);
 extern void rt_end(long failed, long timed_out);

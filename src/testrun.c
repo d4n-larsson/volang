@@ -749,6 +749,103 @@ long run_one_test(Node *test_in, long index_in)
     }
 }
 
+/* ---- spec 108: --results FILE ---- */
+
+static void *res_out;   /* vo test: the file being written */
+static char *res_text;  /* vo spec status: the file read */
+static long res_len;
+
+/* The first line: the program's fingerprint (replay.c, the one recordings carry). */
+static SB *res_header(void)
+{
+    SB *sb = sb_new();
+    sb_cstr(sb, "{\"v\":1,\"kind\":\"results\",\"fingerprint\":\"");
+    unsigned long h = (unsigned long)rp_fingerprint();
+    for (int k = 60; k >= 0; k -= 4) sb_byte(sb, "0123456789abcdef"[(h >> k) & 15]);
+    sb_cstr(sb, "\"}\n");
+    return sb;
+}
+
+static void res_refuse(char *tmpl, Str *id)
+{
+    Str *path = str_from_cstr((char *)opt_results);
+    toolchain_error((int)opt_json, (int)report_fd, "T0017", msg(tmpl, path, id, 0), path);
+    vo_exit(EXIT_CHECK);
+}
+
+/* Before the first test: vo test opens the file and writes its first line; vo spec status reads it and
+ * refuses it (T0017) unless it was written for this program as it is. */
+void res_start(void)
+{
+    SB *h = res_header();
+    Str *head = sb_finish(h);
+    if (!opt_status) {
+        res_out = fbuf_open((char *)opt_results);
+        if (!res_out) {
+            toolchain_error((int)opt_json, 2, "T0009", msg("Cannot write the results `$1`.", str_from_cstr((char *)opt_results), 0, 0), 0);
+            vo_exit(EXIT_OUTPUT);
+        }
+        fbuf_write(res_out, head->data, head->len);
+        return;
+    }
+    res_len = read_whole_file((char *)opt_results, &res_text);
+    if (res_len < 0)
+        res_refuse("Cannot read the results `$1`: write them with `vo test --results $1 ENTRY`.", 0);
+    if (res_len < head->len || !mem_eq(res_text, head->data, head->len))
+        res_refuse("The results `$1` were written for another version of the program: run `vo test --results $1 "
+                   "ENTRY` again.",
+                   0);
+}
+
+/* vo test: one line for a test that ran. */
+static void res_note(Node *test, long status)
+{
+    if (!res_out) return;
+    SB *sb = sb_new();
+    sb_cstr(sb, "{\"id\":");
+    json_test_id_into(sb, test);
+    sb_cstr(sb, ",\"status\":\"");
+    sb_cstr(sb, (char *)status_words[status]);
+    sb_cstr(sb, "\"}\n");
+    Str *line = sb_finish(sb);
+    fbuf_write(res_out, line->data, line->len);
+}
+
+/* vo spec status: the test's recorded status (T0017 when it has none). */
+static long res_status(Node *test)
+{
+    SB *sb = sb_new();
+    sb_cstr(sb, "{\"id\":");
+    json_test_id_into(sb, test);
+    sb_cstr(sb, ",\"status\":\"");
+    Str *key = sb_finish(sb);
+    for (long i = 0; i + key->len <= res_len; i++) {
+        if ((i && res_text[i - 1] != '\n') || !mem_eq(res_text + i, key->data, key->len)) continue;
+        char *w = res_text + i + key->len;
+        for (long s = 0; s < 4; s++) {
+            long n = cstr_len((char *)status_words[s]);
+            if (i + key->len + n < res_len && mem_eq(w, (char *)status_words[s], n) && w[n] == '"') return s;
+        }
+    }
+    SB *id = sb_new();
+    sb_str(id, file_get((int)test->file)->path);
+    sb_cstr(id, "::");
+    sb_str(id, test->a.s);
+    res_refuse("The results `$1` have no result for `$2`: run every test with `vo test --results $1 ENTRY`.",
+               sb_finish(id));
+    return 0;
+}
+
+/* After the tests: vo test's file written out; 1 when it could not be (T0009). */
+int res_finish(void)
+{
+    if (!res_out) return 0;
+    fbuf_flush(res_out);
+    if (!((FBuf *)res_out)->err) return 0;
+    toolchain_error((int)opt_json, 2, "T0009", msg("Cannot write the results `$1`.", str_from_cstr((char *)opt_results), 0, 0), 0);
+    return 1;
+}
+
 /* Runs the file's selected tests in source order and reports each. */
 void run_file_tests(int file)
 {
@@ -761,7 +858,8 @@ void run_file_tests(int file)
         if (!test_selected(test, items, i)) continue;
         cov_test = t_selected++; /* spec 018: its index, for --mutate's reach */
         long start = sys_clock_ms();
-        long status = run_one_test(test, i);
+        long status = opt_status && res_text ? res_status(test) : run_one_test(test, i); /* spec 108 */
+        res_note(test, status);
         if (opt_mutate) mut_note_test(test, i, sys_clock_ms() - start);
         if (status == ST_PASS)
             t_passed++;

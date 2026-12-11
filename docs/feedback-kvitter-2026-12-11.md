@@ -246,7 +246,7 @@ what it does.
 | 4 | Structure limits for tests; W0702 independent of formatting | Small | done (spec 103: 100 statements, 800 lines; counting statements deferred) |
 | 5 | Each diagnostic once; `std.log` captured per test | Small | done (spec 104: one note per callee; a repeated E0504 not reproduced) |
 | 6 | A launcher that runs the pinned vo | Medium | deferred (no vo on PATH, not a version mismatch: see under 6) |
-| 7 | `vo spec status` from recorded results | Small | open |
+| 7 | `vo spec status` from recorded results | Small | done (spec 108: `--results FILE` on both commands) |
 | 8 | Locals that shadow builtins | Small | open |
 | 9 | File scopes relative to the entry | Small | open |
 | 10 | `find` from an offset, list concatenation, JSON comparison, decode type arguments | Small | done (spec 102: `find_from`, `concat`, `covers`; `==` already ignores key order; type arguments deferred) |

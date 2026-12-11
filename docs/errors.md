@@ -6318,3 +6318,23 @@ vo init && vo init
 ```sh
 mkdir second && cd second && vo init
 ```
+
+## T0017 results_stale
+
+The results `vo spec status --results FILE` reads do not fit the program.
+
+Fixable: no
+
+`vo test --results FILE ENTRY` writes each test's result after a line with the program's fingerprint (its files' paths and texts), and `vo spec status --results FILE ENTRY` reads them instead of running the tests. It refuses them (exit status 65) when a file of the program changed since they were written, when a test it needs has no line in them (a run with `--filter` or `--test` leaves some out), or when the file cannot be read. Run `vo test --results FILE ENTRY` again, every test, from the same directory with the same entry path.
+
+### Example
+
+```sh
+vo test --results results.jsonl main.vo; echo "# changed" >> main.vo; vo spec status --results results.jsonl main.vo
+```
+
+### Fixed
+
+```sh
+vo test --results results.jsonl main.vo; vo spec status --results results.jsonl main.vo
+```

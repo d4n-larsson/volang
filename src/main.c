@@ -50,6 +50,7 @@ long opt_dry_run;
 long opt_trace;            /* char *: --trace FILE */
 long opt_trace_limit;      /* 0: not given (default 100000) */
 long opt_record;           /* char *: --record FILE (run), --record DIR (test, spec 054) */
+long opt_results;          /* char *: --results FILE (spec 108: vo test writes it, vo spec status reads it) */
 long opt_replay_dir;       /* char *: --replay DIR (test, spec 054) */
 Vec *opt_redact;           /* spec 054: --redact NAME (Str *), repeatable; 0: none */
 /* spec 018 options of `vo test` (contracts/cli.md) */
@@ -430,6 +431,8 @@ long opt_spec006(char *flag, char *next)
         file_opt = &opt_trace;
     else if (cstr_eq(flag, "--record"))
         file_opt = &opt_record;
+    else if (cstr_eq(flag, "--results")) /* spec 108 */
+        file_opt = &opt_results;
     else if (cstr_eq(flag, "--replay")) /* spec 054 */
         file_opt = &opt_replay_dir;
     else if (cstr_eq(flag, "--redact")) { /* spec 054 */
@@ -489,6 +492,7 @@ void opt_spec006_check(void)
     if (!opt_max_mutants) opt_max_mutants = 500;
     if (opt_dry_run && cmd != CMD_EDIT && cmd != CMD_PACKAGE) only_with("--dry-run", "edit` or `package"); /* spec 061 */
     if (opt_record && cmd != CMD_RUN && cmd != CMD_TEST) only_with("--record", "run` or `test");
+    if (opt_results && cmd != CMD_TEST) only_with("--results", "test` or `spec status"); /* spec 108 */
     if (opt_replay_dir && cmd != CMD_TEST) only_with("--replay", "test"); /* spec 054 */
     if (opt_replay_dir && opt_record)
         usage_error(str_from_cstr("`--record` and `--replay` cannot be combined: record, then replay."));
@@ -720,9 +724,11 @@ int cmd_test(void)
         }
         cov_reach = map_shared((tests ? tests : 1) * (cov_nfn ? cov_nfn : 1));
     }
+    if (opt_results) res_start(); /* spec 108: the results to write, or to read instead of running */
     interp_init();
     gc_start();
     for (long i = 0; i < m; i++) run_file_tests((int)ids[i]);
+    if (res_finish()) return EXIT_OUTPUT;
     long failing = t_failed + t_errored + t_timed_out;
     if (opt_mutate && !failing) mutate_run(); /* spec 018: before the summary, which reports it */
     if (opt_status) return req_status_report();

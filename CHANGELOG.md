@@ -24,6 +24,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - A function of the program's `tests/` folder may use `expect` and `expect_eq`, so a test helper checks
   its own steps; a failure there names the check and the test's call (`called from the test at ...`,
   `called_at` in JSON), and a test calling such a function is not W0602 (spec 107).
+- `vo test --results FILE` writes each test's result after the program's fingerprint, and
+  `vo spec status --results FILE` reads them instead of running the tests again; T0017 (new) when the
+  program changed since or a test it needs has no result (spec 108).
 - `time.advance(ms)` moves a fixed clock (every `vo test`, `--clock-ms`) as `sleep` does, workers' and
   servers' clocks with it, and says so where a test needs a later time; with the real clock it is R0007
   (spec 105).

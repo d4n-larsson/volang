@@ -6,7 +6,7 @@
 
 ```text
 vo spec status [--json] [--timeout SEC] [--seed N] [--clock-ms N] [--max-memory MiB] [--ca-file FILE]
-               [--record DIR [--redact NAME] | --replay DIR] ENTRY [ID]
+               [--record DIR [--redact NAME] | --replay DIR | --results FILE] ENTRY [ID]
 ```
 
 `ENTRY` is the program's entry file. Its requirements are the lines of `vo.spec`, beside the entry file
@@ -15,6 +15,14 @@ checks the program, budgets included, then runs the tests and properties that na
 each once and under the rules of [vo test](test.md): the same fixed clock and seed, grants and
 recordings. With `ID`, only that requirement and the ones under it (`ID/...`) are shown and only their
 tests run.
+
+With `--results FILE`, it runs no test: it takes each test's result from `FILE`, which
+`vo test --results FILE ENTRY` wrote (a first line with the program's fingerprint, then a line per test
+that ran: its identifier and its status). A build that runs `vo test` and then wants the requirements'
+states needs to run the tests only once. The file must be for the program as it is
+([T0017](../errors/T0017.md) when a file of the program changed since, when a shown requirement's test has no
+line, or when the file cannot be read); `vo.spec` may change. Run both from the same directory with the same
+entry path, which the fingerprint and the identifiers include.
 
 A requirement's state is the first of these that holds:
 
@@ -35,6 +43,7 @@ of its own state and theirs.
 |---|---|
 | `--json` | One `requirement` record per requirement, then a `summary` record (see [JSON output](json-output.md)). |
 | `--timeout`, `--seed`, `--clock-ms`, `--max-memory`, `--ca-file`, `--record`, `--redact`, `--replay` | As for [vo test](test.md). |
+| `--results FILE` | Take the tests' results from `FILE`, written by `vo test --results FILE`, instead of running them. |
 
 The options of `vo test` that select or report tests (`--filter`, `--test`, `--spec`, `--diff`, `--list`,
 `--coverage`, `--mutate`) do not work with `spec` ([T0001](../errors/T0001.md)).
@@ -61,7 +70,7 @@ includes a function outside its requirement's budget ([E0514](../errors/E0514.md
 | 0 | Every requirement shown is proven (also when none is shown). |
 | 1 | At least one is not. |
 | 64 | Usage error ([T0001](../errors/T0001.md)). |
-| 65 | The program has check errors; nothing ran. |
+| 65 | The program has check errors; nothing ran. Or the results of `--results` do not fit it ([T0017](../errors/T0017.md)). |
 | 66 | The file cannot be read ([T0002](../errors/T0002.md)), the program has no `vo.spec` ([T0015](../errors/T0015.md)), or `ID` is not defined in it ([T0011](../errors/T0011.md), with the closest IDs). |
 
 ## Example

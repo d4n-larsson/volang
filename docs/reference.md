@@ -1110,11 +1110,11 @@ PASS sorting twice changes nothing (100 cases, 0ms)
 1 passed, 1 failed
 ```
 
-`@spec("FR-003", "US1/AC2")` right above a `test` or `prop` names the requirements it proves, above a `fn` those its code belongs to (ID: letters, digits, `-`, `_`, parts separated by `/`). `vo test` adds the IDs to a failing test's line and a summary per ID. With a `vo.spec` beside or above the entry file (lines `ID sentence`; `#` comments; malformed E0123, repeated E0124) every ID must be defined (E0125), and a line `    pure` or `    uses ...` under a requirement bounds the effects of its `fn`s (E0514). `vo spec status ENTRY [ID]` runs the tests naming each requirement: `open` (a `todo(id, what)` names it), `failing`, `unproven` (no test) or `proven`; exit 0 when all are proven. The other annotation is `@allow` (Structure).
+`@spec("FR-003", "US1/AC2")` right above a `test` or `prop` names the requirements it proves, above a `fn` those its code belongs to (ID: letters, digits, `-`, `_`, parts separated by `/`). `vo test` adds the IDs to a failing test's line and a summary per ID. With a `vo.spec` beside or above the entry file (lines `ID sentence`; `#` comments; malformed E0123, repeated E0124) every ID must be defined (E0125), and a line `    pure` or `    uses ...` under a requirement bounds the effects of its `fn`s (E0514). `vo spec status ENTRY [ID]` runs the tests naming each requirement: `open` (a `todo(id, what)` names it), `failing`, `unproven` (no test) or `proven`; exit 0 when all are proven. With `--results FILE` it reads the results `vo test --results FILE` wrote instead (T0017 when the program changed).
 
 ### Coverage and mutation testing
 
-`vo test --coverage` lists what the selected tests never ran in the program's own files: functions, branches (also an `if` whose condition was never false), `match` cases, loop bodies, then totals. `vo test --mutate` runs the tests (they must pass, T0012), then changes the functions they reach one step at a time (`<` to `<=`, `true` to `false`, ...) and reruns the tests that reach it. A change no test notices (`SURVIVED`) is probably a missing check. `--max-mutants N` (default 500) caps the changes, `--diff` limits them to changed functions; neither changes the exit status. `--mutate` goes with `--replay DIR`, not `--record` (T0001): record first. W0602 is a test with no check, W0603 a check that cannot depend on the program.
+`vo test --coverage` lists what the selected tests never ran in the program's own files: functions, branches (also an `if` whose condition was never false), `match` cases, loop bodies, then totals. `vo test --mutate` runs the tests (they must pass, T0012), then changes the functions they reach one step at a time (`<` to `<=`, `true` to `false`, ...) and reruns the tests that reach it. A change no test notices (`SURVIVED`) is probably a missing check. `--max-mutants N` (default 500) caps the changes, `--diff` limits them to changed functions; neither changes the exit status. `--mutate` goes with `--replay DIR`, not `--record` (T0001): record first.
 
 ## Programs in several files
 
@@ -1318,8 +1318,8 @@ fn main() uses console {
 vo check     [--json] PATH...
 vo run       [--json] [--timeout SEC] [--seed N] [--clock-ms N] [--max-memory MiB] [--mem-stats] [--ca-file FILE] [--workers N] [--log-level LEVEL] [--drain SEC] FILE [-- ARG...]
 vo build     [--json] [-o OUTPUT] [--base TOOLCHAIN] FILE
-vo spec      [--json] status ENTRY [ID]
-vo test      [--json] [--timeout SEC] [--seed N] [--clock-ms N] [--max-memory MiB] [--mem-stats] [--filter TEXT] [--test ID] [--spec ID] [--diff FILE] [--ca-file FILE] [--record DIR [--redact NAME] | --replay DIR] [--list | --coverage | --mutate [--max-mutants N]] PATH...
+vo spec      [--json] [--results FILE] status ENTRY [ID]
+vo test      [--json] [--timeout SEC] [--seed N] [--clock-ms N] [--max-memory MiB] [--mem-stats] [--filter TEXT] [--test ID] [--spec ID] [--diff FILE] [--ca-file FILE] [--record DIR [--redact NAME] | --replay DIR] [--results FILE] [--list | --coverage | --mutate [--max-mutants N]] PATH...
 vo fmt       [--json] [--check] PATH...
 vo effects   [--json] [--update] FILE
 vo explain   [--json] CODE
