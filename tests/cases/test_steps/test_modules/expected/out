@@ -1,0 +1,19 @@
+$ vo effects --update main.vo
++ main.vo:main: console
+0 errors, 0 warnings
+--- stderr
+--- exit 0
+$ vo check main.vo
+0 errors, 0 warnings
+--- stderr
+--- exit 0
+$ vo test main.vo
+PASS twelve (0ms)
+PASS again (0ms)
+2 passed, 0 failed
+--- stderr
+--- exit 0
+$ vo run main.vo
+1200
+--- stderr
+--- exit 0

@@ -1,0 +1,7 @@
+import tests.helpers;
+import tests.support.more;
+
+test "twelve" {
+    expect_eq(helpers.twelve(), 1200);
+    expect_eq(more.twice(), 2400);
+}

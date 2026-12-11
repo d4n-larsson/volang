@@ -1,0 +1,7 @@
+# Spec 106: a module of tests/ without tests, imported by the test files; its own imports resolve as the
+# entry file's do (money), and one in a subfolder imports another.
+import money;
+
+export fn twelve() -> int {
+    return money.cents(12);
+}

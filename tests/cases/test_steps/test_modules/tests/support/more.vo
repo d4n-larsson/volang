@@ -1,0 +1,5 @@
+import tests.helpers;
+
+export fn twice() -> int {
+    return helpers.twelve() * 2;
+}

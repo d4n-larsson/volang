@@ -1,0 +1,7 @@
+# vo effects record: update with `vo effects --update`
+main.vo:main uses console
+money.vo:cents pure
+tests/a.vo:test "twelve" pure
+tests/b.vo:test "again" pure
+tests/helpers.vo:twelve pure
+tests/support/more.vo:twice pure

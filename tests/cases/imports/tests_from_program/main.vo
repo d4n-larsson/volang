@@ -1,0 +1,6 @@
+# Spec 106: a module of tests/ is test code: the program's own files cannot import it (E0217).
+import tests.helpers;
+
+fn main() uses console {
+    print(str(helpers.one()));
+}

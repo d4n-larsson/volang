@@ -1,0 +1,4 @@
+main.vo:2:1: error[E0217]: A module of `tests/` is test code: the program's own files cannot import it. Move what both need into a module of the program.
+   2 | import tests.helpers;
+     | ^^^^^^^^^^^^^^^^^^^^^
+1 error, 0 warnings

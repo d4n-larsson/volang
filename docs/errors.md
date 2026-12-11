@@ -1432,6 +1432,50 @@ fn main() uses console {
 }
 ```
 
+## E0217 tests_import
+
+The program's own code imports a module of its `tests/` folder.
+
+Fixable: no
+
+The `tests/` folder beside the entry file holds test code (spec 100): its files may import each other, as `import tests.helpers;`, and their imports resolve as the entry file's do. `vo run` and `vo build` leave the folder out, so a module of the program cannot import one of them. Move what both need into a module of the program, and import that from both.
+
+### Example
+
+```vo
+# file: tests/helpers.vo
+export fn one() -> int {
+    return 1;
+}
+```
+
+```vo
+# file: main.vo
+import tests.helpers;
+
+fn main() uses console {
+    print(str(helpers.one()));
+}
+```
+
+### Fixed
+
+```vo
+# file: numbers.vo
+export fn one() -> int {
+    return 1;
+}
+```
+
+```vo
+# file: main.vo
+import numbers;
+
+fn main() uses console {
+    print(str(numbers.one()));
+}
+```
+
 ## E0301 type_mismatch
 
 An expression has a different type than the one required.

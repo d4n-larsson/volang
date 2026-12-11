@@ -1,0 +1,5 @@
+import tests.helpers;
+
+test "again" {
+    expect_eq(helpers.twelve(), 1200);
+}

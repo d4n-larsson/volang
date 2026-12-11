@@ -27,6 +27,12 @@ reaches every module and package of the program. Its tests run after the program
 (`tests/accounts.vo:...`). W0705, which asks for a test to move next to its code, does not report them.
 `vo run` and `vo build` leave the folder out. Folders under `tests/` are not read.
 
+Helpers the test files share go in a module of the folder without tests, which the test files import as
+`import tests.server;` (one in a folder under it, `import tests.support.mail;`). It is test code too: its
+own imports resolve as the entry file's do, and it is held to the test limits of W0702 and W0703. The
+program's own files cannot import it ([E0217](../errors/E0217.md)): what both need belongs in a module of
+the program.
+
 The files are checked first, in test mode. If any has an error, the diagnostics and a summary are
 printed, no test runs, and the status is 65. Otherwise the warnings are printed, then the tests run in
 file order.

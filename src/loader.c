@@ -15,6 +15,7 @@ static Vec *ex_diags; /* ... and the diagnostic that carries the fix for each */
 static Vec *ld_stack; /* import nodes on the current DFS path */
 static Str *ld_tree;  /* spec 013 (M4): the program's tree (the entry file's directory, resolved) */
 static Vec *ld_tests; /* spec 100: the files of tests/ beside the entry file, loaded as part of the program */
+static FileRec *ld_entry; /* spec 106: the entry file, whose tests/ folder holds test code */
 
 /* 1 when the file at path, links followed, lies in the program's tree or a listed package (or does
  * not exist: reported as missing instead). */
@@ -189,6 +190,34 @@ void report_cycle(Node *import, long target)
     }
 }
 
+static void tests_add(long id);
+
+/* Spec 106: whether path lies under the entry file's tests/ folder. */
+static int in_tests_dir(Str *path)
+{
+    if (!ld_entry) return 0;
+    Str *d = ld_entry->dir;
+    return path->len > d->len + 6 && mem_eq(path->data, d->data, d->len) && mem_eq(path->data + d->len, "tests/", 6);
+}
+
+/* Spec 106: an import of a module of tests/. Test code may import it, and it is test code in turn: its
+ * imports resolve as the entry's do (as a file load_tests loads). The program's own code may not (E0217):
+ * `vo run` and `vo build` leave tests/ out. 0 when refused. */
+static int tests_import(Node *imp, int file, long target)
+{
+    if (!file_in_tests(file)) {
+        ck_err("E0217", imp,
+               str_from_cstr("A module of `tests/` is test code: the program's own files cannot import it. Move what "
+                             "both need into a module of the program."));
+        imp->d.i = 0;
+        return 0;
+    }
+    FileRec *t = file_get((int)target);
+    if (t->state == FS_NEW) t->dir = ld_entry->dir;
+    tests_add(target);
+    return 1;
+}
+
 /* Depth-first: loads every imported file, reports missing files and cycles, and appends files
  * to ld_order after their dependencies. */
 void load_imports(int file)
@@ -241,6 +270,7 @@ void load_imports(int file)
             ck_err("E0205", imp, msg("Cannot find `$1` for this import.", rel, 0, 0));
             continue;
         }
+        if (in_tests_dir(path) && !tests_import(imp, file, target)) continue; /* spec 106 */
         imp->d.i = target + 1;
         long state = file_get((int)target)->state;
         if (state == FS_LOADING) { /* back to a file on the current path: a cycle */
@@ -263,6 +293,11 @@ int file_in_tests(int file)
     for (long i = 0; ld_tests && i < ld_tests->n; i++)
         if ((long)vec_get(ld_tests, i) == file) return 1;
     return 0;
+}
+
+static void tests_add(long id)
+{
+    if (!file_in_tests((int)id)) vec_push(ld_tests, (void *)id);
 }
 
 /* Spec 100: loads the .vo files of tests/ beside the entry file, in name order, after the entry's
@@ -299,12 +334,12 @@ static void load_tests(FileRec *entry)
         Str *path = str_join2(dir, sorted[i]);
         if (!inside_tree(path)) continue; /* spec 013 (M4): never read outside */
         long seen = file_find(path);
-        if (seen >= 0 && file_get((int)seen)->state != FS_NEW) continue; /* already an import of the program */
+        if (seen >= 0 && file_get((int)seen)->state != FS_NEW) continue; /* already imported (spec 106: by a test file) */
         long id = load_file(path);
         if (id < 0) continue;
         FileRec *t = file_get((int)id);
         t->dir = entry->dir;
-        vec_push(ld_tests, (void *)id);
+        tests_add(id);
         load_imports((int)id);
     }
 }
@@ -695,6 +730,7 @@ void check_program(int file, int mode)
     ex_diags = vec_new();
     ld_tree = rt_resolve(f->dir);
     ld_tests = vec_new();
+    ld_entry = f;
     load_imports(file);
     if (mode != 1) load_tests(f); /* spec 100: not for vo run and vo build */
     pkg_program(f); /* the manifest's toolchain line, also when nothing imports a package */

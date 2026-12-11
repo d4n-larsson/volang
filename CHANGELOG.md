@@ -7,7 +7,7 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 ## Unreleased
 
 - **What may stop or change a program written for 0.22.0**: `value_or` is a builtin, so a function by
-  that name is E0202 and a local E0203. Under `vo test`, what a worker, a server or a task the test started
+  that name is E0202 and a local E0203. A program file that imports a file of its `tests/` folder is E0217. Under `vo test`, what a worker, a server or a task the test started
   logs is the test's output (shown under a test that did not pass), no longer on stderr.
 - `value_or(r, default)`: a result's `ok` value, or the default on `err`, for any error type; the result's
   type may come from the default (`value_or(json.from_json(j), new Page {...})`) (spec 101).
@@ -18,6 +18,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   W0703, and a file in `tests/` 800 code lines before W0702; the messages name the limit (spec 103).
 - E0504 and E0514 note each function that brings in an effect once, at its first call, with the number of
   other calls; they had a note per call (spec 104).
+- A test file imports a module of `tests/` as `import tests.x;` (`tests.support.x` in a folder under it):
+  a place for helpers the tests share. Its imports resolve as the entry file's do, and it is held to the
+  test limits; the program's own code cannot import it (new E0217) (spec 106).
 - `time.advance(ms)` moves a fixed clock (every `vo test`, `--clock-ms`) as `sleep` does, workers' and
   servers' clocks with it, and says so where a test needs a later time; with the real clock it is R0007
   (spec 105).
