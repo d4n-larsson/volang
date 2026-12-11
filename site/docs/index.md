@@ -156,18 +156,19 @@ $ vo check --json main.vo
 With `--json` every command reports one JSON object per line. The fix is an exact replacement an agent can apply.
 ///
 
-## Why vo
+## Features
 
 /// html | div.grid.cards
 
-- **Diagnostics that come with a fix**
+- **Errors with fixes**
 
     ---
 
-    Every error and warning has a code, a place and, when there is one, a fix, as text or as
-    [JSON lines](tools/json-output.md). The [error catalog](errors/index.md) explains each code.
+    Every error and warning has a code and a location, and a fix when there is one. They are printed as
+    text or as [JSON lines](tools/json-output.md), and the [error catalog](errors/index.md) explains each
+    code.
 
-- **Signatures that say what code may touch**
+- **Declared effects**
 
     ---
 
@@ -175,19 +176,19 @@ With `--json` every command reports one JSON object per line. The fix is an exac
     clock. The checker reports a function that does more than it declares, and `vo run` stops a program
     that tries.
 
-- **Runs that repeat**
+- **Repeatable runs**
 
     ---
 
-    The same inputs give the same output. Fix the seed and the clock, record a run and
-    [replay](guide/determinism.md) it exactly.
+    The same inputs give the same output. With a fixed seed and clock, a run can be recorded and
+    [replayed](guide/determinism.md) exactly.
 
-- **A language that fits in one read**
+- **A short reference**
 
     ---
 
     The [complete reference](reference/index.md) is about 15,000 tokens, so an agent can read all of it
-    before it writes a line.
+    before it writes code.
 
 ///
 
