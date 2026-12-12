@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.27.0
 
 - A file scope may name a file: `file.read("app.toml")` grants that one file, `file.write("report.txt")`
   may create it and `file.delete("app.lock")` may remove it. Such a scope compiled before but did not
