@@ -1,0 +1,54 @@
+# A test's worker that logs more than a pipe holds is not held up by it: the test, waiting on something
+# other than the worker's messages (here a connection from it), reads none of the worker's output yet.
+import std.log;
+import std.tcp;
+import std.workers;
+
+fn logs_then_connects(port: int) -> fn(workers.Link[int, int]) uses net("localhost"), log {
+    return fn(link) {
+        for i in 0..12000 {
+            log.log_info("a record of about a hundred and twenty bytes", [log.field("n", i)]);
+        }
+        match tcp.connect("localhost", port, 5000) {
+            case ok(c) {
+                tcp.close_conn(c);
+            }
+            case err(_) {
+            }
+        }
+        if workers.emit(link, 1) == ok() {
+        }
+    };
+}
+
+# Whether the worker got past its records and connected within 5 s.
+fn got_past() -> bool uses net("localhost"), serve("0"), log {
+    match tcp.listen("0") {
+        case ok(l) {
+            match workers.start_worker(logs_then_connects(l.port)) {
+                case ok(w) {
+                    var connected = false;
+                    match tcp.accept(l, 5000) {
+                        case ok(c) {
+                            tcp.close_conn(c);
+                            set connected = true;
+                        }
+                        case err(_) {
+                        }
+                    }
+                    return workers.receive(w, workers.Wait.forever) == ok(1) and connected;
+                }
+                case err(_) {
+                    return false;
+                }
+            }
+        }
+        case err(_) {
+            return false;
+        }
+    }
+}
+
+test "logs past the pipe" uses net("localhost"), serve("0"), log {
+    expect(got_past());
+}

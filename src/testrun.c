@@ -700,6 +700,7 @@ long run_one_test(Node *test_in, long index_in)
     {
         gc_start(); /* every test starts with an empty heap (spec 003 FR-009) */
         rt_test_home(++test_homes, sys_getpid()); /* spec 086: its own home, made only if used */
+        cap_share();
         cap_len = cap_dropped = 0; /* spec 018: its output is kept for its report */
         cap_on = 1;
         tf_node = tf_call = 0;

@@ -132,6 +132,10 @@ void rt_log_write(long level, Str *message, Str *fields)
         }
         return;
     }
+    if (cap_child && cap_shared) { /* spec 104: a test's child: into the test's output, never waiting on it */
+        cap_bytes(line->data, line->len);
+        return;
+    }
     out_bytes(cap_child ? 1 : 2, line->data, line->len); /* spec 104: a test's child: up to the test's output */
     out_flush(); /* one write per record, in order with the program's other output */
 }

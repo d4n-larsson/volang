@@ -8,21 +8,34 @@ static long in_len;
 static long in_eof;
 
 /* spec 018: what a test writes to standard output, kept with its report (research R4).
- * ponytail: a static 64 KiB per test (it survives the per-test heap reset); further bytes are only
- * counted. A growable buffer outside the heap if tests need longer output. */
-char cap_buf[CAP_MAX];
-long cap_len;
-long cap_dropped;
+ * ponytail: 64 KiB per test (it survives the per-test heap reset); further bytes are only counted. A growable
+ * buffer outside the heap if tests need longer output. */
+static Cap cap_own;
+Cap *cap_area = &cap_own;
+int cap_shared;
 long cap_on;
 long cap_child; /* spec 104: this process is a worker, server or task that a test started */
 
+/* The buffer in memory shared with the processes a test starts, so their log records land in it as they are
+ * written: a pipe the test reads only when it waits on that process would fill and block them. */
+void cap_share(void)
+{
+    if (cap_shared) return;
+    Cap *c = map_shared_try(sizeof(Cap), 1);
+    if (!c) return; /* the records go up the children's pipes, as before */
+    cap_area = c;
+    cap_shared = 1;
+}
+
+/* Several processes add to it at once: each takes its room first. */
 void cap_bytes(char *p, long n)
 {
-    long room = CAP_MAX - cap_len;
-    long k = n < room ? n : room;
-    mem_copy(cap_buf + cap_len, p, k);
-    cap_len += k;
-    cap_dropped += n - k;
+    long at = __atomic_load_n(&cap_area->len, __ATOMIC_RELAXED), k;
+    do {
+        k = n < CAP_MAX - at ? n : CAP_MAX - at;
+    } while (k > 0 && !__atomic_compare_exchange_n(&cap_area->len, &at, at + k, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED));
+    mem_copy(cap_area->buf + at, p, k);
+    if (n > k) __atomic_fetch_add(&cap_area->dropped, n - k, __ATOMIC_RELAXED);
 }
 
 void rt_print(int fd, Str *s, int newline)

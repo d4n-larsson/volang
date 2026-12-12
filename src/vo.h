@@ -2862,9 +2862,16 @@ extern long mutate_run(void);
 extern void mut_report(SB *sb);
 extern Vec *sel_diff_fns;
 #define CAP_MAX 65536 /* spec 018: captured test output per test */
-extern char cap_buf[CAP_MAX];
-extern long cap_len;
-extern long cap_dropped;
+typedef struct {
+    long len, dropped;
+    char buf[CAP_MAX];
+} Cap;
+extern Cap *cap_area; /* shared with the processes a test starts once cap_share has run */
+extern int cap_shared;
+#define cap_buf (cap_area->buf)
+#define cap_len (cap_area->len)
+#define cap_dropped (cap_area->dropped)
+extern void cap_share(void);
 extern long cap_on;
 extern long cap_child; /* spec 104 */
 extern void cap_bytes(char *p, long n);
