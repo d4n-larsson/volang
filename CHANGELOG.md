@@ -4,6 +4,12 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## 0.25.2
+
+- E0110 for a method call (`r.is_ok()`) no longer offers a fix to a function that does not exist: when
+  no function by that name is in scope, the message says so and there is no fix, where it suggested
+  `is_ok(r)` and following that gave E0201. `xs.len()` still gets the fix `len(xs)`.
+
 ## 0.25.1
 
 - A test whose server, worker or task logged more than its pipe held could time out: the records went
