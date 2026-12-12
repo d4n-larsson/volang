@@ -13,5 +13,5 @@
 | Criterion | Result |
 |---|---|
 | Tests | `fs_steps/file_scope`. `make test` passes (the examples and `diff_engines.py` run by hand after a `grammars.py` failure, fixed by formatting the new tests). |
-| Open | `vo fmt` and every report show a file scope as `"app.lock/"`: scopes are kept with a `/` after each component, which the coverage test (a byte prefix) relies on, so a file scope reads as a directory. |
+| Fixed after | `vo fmt` and every report showed a file scope as `"app.lock/"`: scopes are kept with a `/` after each component, which the coverage test (a byte prefix) relies on. Each scope now also records whether it was written without a final `/` (`EffScope.file`, set by `es_add_scope`, carried by `es_put_scope` wherever a scope is copied into another set), and `es_render_scope` leaves the `/` off for it; comparisons still use the stored form, so `"data"` and `"data/"` stay one scope and existing `vo.effects` records still match. A directory scope written without a slash (`"data"`) also keeps that form, where `fmt` added the slash. Test: `fmt/file_scopes`. |
 | Docs | The effects guide (the scope table; a paragraph on file scopes and SQLite), the files guide (deleting a file scope), `docs/errors.md` E0506, `docs/security.md` S2, the reference (15,200 of 15,200 tokens), CHANGELOG. |

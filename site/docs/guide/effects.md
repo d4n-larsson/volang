@@ -95,7 +95,8 @@ none (see [Functions that are given their target](#functions-that-are-given-thei
 
 A scope that names a file grants that one file: `file.read("app.toml")` reads the configuration and
 nothing beside it, and `file.write("report.txt")` may create it. Whether a scope is a file or a directory
-is what is on the disk when the program runs (`"data"` and `"data/"` are the same scope). SQLite keeps
+is what is on the disk when the program runs (`"data"` and `"data/"` are the same scope, and `vo fmt`
+keeps the form you wrote). SQLite keeps
 a journal beside a database, so a database needs a scope for its directory.
 
 ```vo

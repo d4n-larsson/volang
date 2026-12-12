@@ -10,6 +10,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   may create it and `file.delete("app.lock")` may remove it. Such a scope compiled before but did not
   work: `info` said the file was missing and reading or writing it failed. Whether a scope is a file or a
   directory is what is on the disk when the program runs, as `"data"` and `"data/"` are the same scope.
+  `vo fmt`, `vo.effects` and messages show a scope as it was written: `"app.lock"`, where they showed
+  `"app.lock/"`, and `"data"` stays `"data"` where `fmt` added the slash.
   A scope directory is still never removed. SQLite writes a journal beside a database, so a database
   still needs a scope for its directory.
 

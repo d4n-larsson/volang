@@ -46,19 +46,33 @@ int es_scoped(EffSet *set, long bit)
 }
 
 /* Appends a new {bit, str} pair to vec. */
-static void es_pair_push(Vec *v, long bit, Str *str)
+static void es_pair_push(Vec *v, long bit, Str *str, long file)
 {
     GC_ROOT(&v);
     GC_ROOT(&str);
     EffScope *p = alloc(ESC_SIZE);
     p->bit = bit;
     p->str = str;
+    p->file = file;
     vec_push(v, p);
     GC_UNROOT(2);
 }
 
+static void es_put(EffSet *set, long bit, Str *str, long file);
+
 /* Sets bit and inserts the scope pair in (bit, bytes) order unless it is already present. */
 void es_put_pair(EffSet *set, long bit, Str *str)
+{
+    es_put(set, bit, str, 0);
+}
+
+/* es_put_pair of a scope another set holds, shown as it was written (spec 113). */
+void es_put_scope(EffSet *set, EffScope *p)
+{
+    es_put(set, p->bit, p->str, p->file);
+}
+
+static void es_put(EffSet *set, long bit, Str *str, long file)
 {
     GC_ROOT(&set);
     GC_ROOT(&str);
@@ -72,12 +86,12 @@ void es_put_pair(EffSet *set, long bit, Str *str)
         EffScope *p = vec_get(old, i);
         if (!placed && (unsigned long)p->bit >= (unsigned long)bit) {
             if ((unsigned long)bit < (unsigned long)p->bit) {
-                es_pair_push(pairs, bit, str); /* place the new pair before this one */
+                es_pair_push(pairs, bit, str, file); /* place the new pair before this one */
                 placed = 1;
             } else {
                 int c = str_cmp(p->str, str);
                 if (c > 0) {
-                    es_pair_push(pairs, bit, str);
+                    es_pair_push(pairs, bit, str, file);
                     placed = 1;
                 } else if (c == 0) {
                     placed = 1; /* already present: keep the old pair */
@@ -86,7 +100,7 @@ void es_put_pair(EffSet *set, long bit, Str *str)
         }
         vec_push(pairs, p);
     }
-    if (!placed) es_pair_push(pairs, bit, str);
+    if (!placed) es_pair_push(pairs, bit, str, file);
     set->scopes = pairs;
     GC_UNROOT(4);
 }
@@ -194,9 +208,14 @@ int es_add_scope(EffSet *set, long bit, Str *str)
             return 0;
         }
     }
+    long file = 0; /* spec 113: written without a final "/", and naming something: shown so */
     if (bit & (EF_FREAD | EF_FWRITE | EF_FDELETE)) { /* env, net: kept verbatim */
         long pre = 0;
         int anchor = scope_anchor(str, &pre); /* spec 086: "home:" or "config:", then the rest */
+        long last = n;
+        while (last > pre && str->data[last - 1] != '/') last--;
+        file = n > pre && str->data[n - 1] != '/' && !(n - last == 1 && str->data[last] == '.') &&
+               !(n - last == 2 && str->data[last] == '.' && str->data[last + 1] == '.');
         if ((pre < n && str->data[pre] == '/') || (str->data[0] == '~' && (n == 1 || str->data[1] == '/'))) { /* absolute (after an anchor too), or `~/`: home: (spec 086) */
             GC_UNROOT(2);
             return 0;
@@ -232,7 +251,7 @@ int es_add_scope(EffSet *set, long bit, Str *str)
             return 0;
         }
     }
-    es_put_pair(set, bit, str);
+    es_put(set, bit, str, file);
     GC_UNROOT(2);
     return 1;
 }
@@ -246,7 +265,7 @@ static void es_copy_pairs(EffSet *dst, EffSet *src, long bit)
     GC_ROOT(&v);
     for (long i = 0; i < v->n; i++) {
         EffScope *p = vec_get(v, i);
-        if (p->bit == bit) es_put_pair(dst, bit, p->str);
+        if (p->bit == bit) es_put_scope(dst, p);
     }
     GC_UNROOT(2);
 }
@@ -345,7 +364,7 @@ EffSet *es_union(EffSet *a, EffSet *b)
                 covered = q->bit == bit && q->str->len < p->str->len && p->str->data[q->str->len] == ':' &&
                           mem_eq(q->str->data, p->str->data, q->str->len) && !net_scope_port(q->str);
             }
-            if (!covered) es_put_pair(u, p->bit, p->str);
+            if (!covered) es_put_scope(u, p);
         }
         GC_UNROOT(1);
     }
@@ -405,7 +424,7 @@ EffSet *es_missing(EffSet *d, EffSet *r)
                     Vec *rs = r->scopes;
                     for (long i = 0; i < rs->n; i++) {
                         EffScope *p = vec_get(rs, i);
-                        if (p->bit == bit && !es_pair_covered(d, bit, p->str)) es_put_pair(m, bit, p->str);
+                        if (p->bit == bit && !es_pair_covered(d, bit, p->str)) es_put_scope(m, p);
                     }
                 }
             }
@@ -479,8 +498,8 @@ EffSet *es_unused(EffSet *d, EffSet *r)
             GC_ROOT(&p);
             EffSet *one = es_new(0); /* does some required scope lie under this declared one? */
             GC_ROOT(&one);
-            es_put_pair(one, bit, p->str);
-            if (!es_any_pair_covered(r, one)) es_put_pair(u, bit, p->str);
+            es_put_scope(one, p);
+            if (!es_any_pair_covered(r, one)) es_put_scope(u, p);
             GC_UNROOT(2);
         }
         GC_UNROOT(1);
@@ -508,7 +527,7 @@ EffSet *es_minus(EffSet *a, EffSet *b)
         Vec *as = a->scopes;
         for (long i = 0; i < as->n; i++) {
             EffScope *p = vec_get(as, i);
-            if (p->bit == bit && !es_has_pair(b, bit, p->str)) es_put_pair(m, bit, p->str);
+            if (p->bit == bit && !es_has_pair(b, bit, p->str)) es_put_scope(m, p);
         }
     }
     m->any = a->any & ~(b->mask | b->any);
@@ -534,14 +553,17 @@ int es_equal(EffSet *a, EffSet *b)
     return 1;
 }
 
-/* A scope as a vo string literal; the working directory ("") is "./". */
-void es_render_scope(SB *sb, Str *str)
+/* A scope as a vo string literal; the working directory ("") is "./"; a file scope written without a
+ * final "/" is shown without it (spec 113). */
+void es_render_scope(SB *sb, EffScope *p)
 {
+    Str *str = p->str;
     sb_byte(sb, '"');
     if (str->len == 0) {
         sb_cstr(sb, "./");
     } else {
-        for (long i = 0; i < str->len; i++) {
+        long n = p->file && str->data[str->len - 1] == '/' ? str->len - 1 : str->len;
+        for (long i = 0; i < n; i++) {
             char c = str->data[i];
             if (c == '"' || c == '\\') sb_byte(sb, '\\');
             sb_byte(sb, (unsigned char)c);
@@ -567,7 +589,7 @@ void es_render(EffSet *set, SB *sb)
             if (p->bit != bit) continue;
             if (!first_scope) sb_cstr(sb, ", ");
             first_scope = 0;
-            es_render_scope(sb, p->str);
+            es_render_scope(sb, p);
         }
         sb_byte(sb, ')');
     }

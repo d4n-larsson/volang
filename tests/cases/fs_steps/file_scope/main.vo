@@ -14,12 +14,12 @@ fn said(label: str, r: result[void]) uses console {
     }
 }
 
-fn nested() uses console, file.delete("data/x.txt/") {
+fn nested() uses console, file.delete("data/x.txt") {
     said("delete data/x.txt", fs.delete("data/x.txt"));
 }
 
 fn main() -> result[void]
-    uses console, file.read("cfg/", "data/", "out.txt/"), file.write("data/", "moved.txt/", "out.txt/"), file.delete("app.lock/", "data/") {
+    uses console, file.read("cfg", "data/", "out.txt"), file.write("data/", "moved.txt", "out.txt"), file.delete("app.lock", "data/") {
     print("cfg: " + try read_file("cfg"));
     print("cfg is a file of 3 bytes: " + str(try fs.info("cfg") == fs.Info.file(3)));
     said("write out.txt", write_file("out.txt", "a"));

@@ -50,7 +50,7 @@ sibling.vo:3:25: error[E0503]: `main` declares too narrow a scope: it needs file
 --- exit 65
 $ vo run database.vo
 --- stderr
-database.vo:7:17: runtime error[R0010]: file.read("app.db-journal") is not allowed: `main` declares console, file.read("app.db/"), file.write("app.db/").
+database.vo:7:17: runtime error[R0010]: file.read("app.db-journal") is not allowed: `main` declares console, file.read("app.db"), file.write("app.db").
    7 |     let _ = try sqlite.exec(db, sqlite.sql("create table t (x int)"), []);
      |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 trace:

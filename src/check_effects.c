@@ -75,6 +75,8 @@ static void own_literal(Node *arg, long bit, int file_target)
         long slash = scope->len;
         while (slash > 0 && scope->data[slash - 1] != '/') slash--;
         scope = slash ? str_new(scope->data, slash) : str_from_cstr("./");
+    } else if (scope->len && scope->data[scope->len - 1] != '/') { /* a directory: shown as one (spec 113) */
+        scope = msg("$1/", scope, 0, 0);
     }
     if (!es_add_scope(o->scopes, bit, scope)) o->other |= (unsigned long)bit; /* absolute or "..": unscoped */
 }
@@ -657,7 +659,7 @@ static void own_propagate(void)
                     EffSet *only = es_new(0);
                     for (long k = 0; k < src->scopes->n; k++) {
                         EffScope *sc = vec_get(src->scopes, k);
-                        if (sc->bit == bit) es_put_pair(only, bit, sc->str);
+                        if (sc->bit == bit) es_put_scope(only, sc);
                     }
                     scopes = es_union(scopes, only);
                 }
@@ -683,11 +685,11 @@ static EffSet *fix_set(Fx *fx)
         EffSet *scoped = es_new((long)(set->mask & ~(unsigned long)bit));
         for (long k = 0; set->scopes && k < set->scopes->n; k++) {
             EffScope *sc = vec_get(set->scopes, k);
-            if (sc->bit != bit) es_put_pair(scoped, sc->bit, sc->str);
+            if (sc->bit != bit) es_put_scope(scoped, sc);
         }
         for (long k = 0; k < o->scopes->scopes->n; k++) {
             EffScope *sc = vec_get(o->scopes->scopes, k);
-            if (sc->bit == bit) es_put_pair(scoped, bit, sc->str);
+            if (sc->bit == bit) es_put_scope(scoped, sc);
         }
         scoped->evars = set->evars;
         scoped->any = set->any & ~(unsigned long)bit;

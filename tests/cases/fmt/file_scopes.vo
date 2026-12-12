@@ -1,0 +1,4 @@
+# Spec 113: a scope written without a final "/" keeps that form; one written with it keeps it.
+fn main() uses file.write("out/","report.txt"), file.read( "./app.toml", "data", "notes/", "./"), console {
+    print("x");
+}

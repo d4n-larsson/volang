@@ -21,6 +21,9 @@ Review (2026-12-12):
 - **A file scope may be deleted and renamed onto.** Delete and rename never remove a scope directory
   (spec 017: that would let the grant's structure change under the program). A file scope exists to
   reach that file, so `file.delete("app.lock")` removes it; a directory scope stays refused (R0010).
+- **A scope is shown as written** (found while testing): `vo fmt`, `vo.effects` and messages showed
+  `"app.lock"` as `"app.lock/"`, which reads as a directory. A scope written without a final `/` is
+  now shown without it; what it grants and how it compares are unchanged.
 - **Declined: a database's companion files.** SQLite writes `app.db-journal` (or `-wal`, `-shm`) beside
   the database; a scope naming only `app.db` does not cover them, and the R0010 names the journal. A
   database needs a scope for its directory, as before.

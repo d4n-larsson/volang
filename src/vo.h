@@ -356,7 +356,8 @@
 #define ES_SIZE (32)
 #define ESC_BIT (0)
 #define ESC_STR (8) /* str object */
-#define ESC_SIZE (16)
+#define ESC_FILE (16) /* spec 113: a file scope written without a final "/" (shown so) */
+#define ESC_SIZE (24)
 
 #define NF_MUT (1)
 #define NF_MAP (2)
@@ -1111,9 +1112,11 @@ CHECK_SIZE(EffSet, ES_SIZE);
 typedef struct EffScope {
     long bit;
     Str *str;
+    long file;
 } EffScope;
 CHECK_OFFSET(EffScope, bit, ESC_BIT);
 CHECK_OFFSET(EffScope, str, ESC_STR);
+CHECK_OFFSET(EffScope, file, ESC_FILE);
 CHECK_SIZE(EffScope, ESC_SIZE);
 
 /* semantic types (interned): kind | a | b | decl */
@@ -2024,6 +2027,7 @@ extern char *es_bit_name(long bit);
 extern long es_bit_by_name(char *p, long n);
 extern int es_scoped(EffSet *set, long bit);
 extern void es_put_pair(EffSet *set, long bit, Str *str);
+extern void es_put_scope(EffSet *set, EffScope *p);
 extern int es_add_scope(EffSet *set, long bit, Str *str);
 extern int scope_anchor(Str *s, long *pre); /* spec 086 */
 extern Str *entry_tree(void); /* spec 109 */
@@ -2061,7 +2065,7 @@ extern int es_lacks_bits(EffSet *d, EffSet *missing);
 extern EffSet *es_unused(EffSet *d, EffSet *r);
 extern EffSet *es_minus(EffSet *a, EffSet *b);
 extern int es_equal(EffSet *a, EffSet *b);
-extern void es_render_scope(SB *sb, Str *str);
+extern void es_render_scope(SB *sb, EffScope *p);
 extern void es_render(EffSet *set, SB *sb);
 extern EffSet *es_subst(EffSet *set, Node *owner, Vec *args);
 

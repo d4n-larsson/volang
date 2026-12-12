@@ -984,7 +984,7 @@ static void rt_denied_by(Frame *gf, EffSet *declared, long bit, Str *target)
         first = 0;
         SB *one = sb_new();
         GC_ROOT(&one);
-        es_render_scope(one, sc->str);
+        es_render_scope(one, sc);
         GC_UNROOT(1);
         Str *text = sb_finish(one);
         sb_bytes(sb, text->data, text->len);

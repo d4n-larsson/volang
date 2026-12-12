@@ -1,4 +1,4 @@
-fn save(path: str) -> result[void] uses console, file.write("a/", "b/") {
+fn save(path: str) -> result[void] uses console, file.write("a", "b/") {
     print(path);
     return write_file(path, "x");
 }
