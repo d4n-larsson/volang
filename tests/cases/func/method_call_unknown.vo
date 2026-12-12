@@ -1,0 +1,5 @@
+# `r.is_ok()` is E0110 with no fix: there is no `is_ok(r)` to write instead, and no second error for it.
+fn main() uses console {
+    let r: result[int] = ok(1);
+    print(str(r.is_ok()));
+}

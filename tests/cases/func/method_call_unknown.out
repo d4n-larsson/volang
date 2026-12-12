@@ -1,0 +1,2 @@
+{"v":1,"kind":"diagnostic","code":"E0110","name":"unexpected_token","severity":"error","file":"method_call_unknown.vo","start":{"line":4,"col":15},"end":{"line":4,"col":24},"text":"r.is_ok()","message":"vo has no methods, and no function `is_ok` to call in its place.","fixes":[],"related":[]}
+{"v":1,"kind":"summary","command":"check","errors":1,"warnings":0,"truncated":0,"files":1}

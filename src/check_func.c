@@ -402,9 +402,17 @@ Type *check_method_form(Node *node, Type *expected)
         }
     }
     W *e = node->e.p; /* the parser's E0110 and its fix: msg, start, end, fix text, file */
+    Node *call = node->d.n;
+    Str *name = call->a.n->a.s;
+    if (!scope_find(name) && !builtin_id(name)) { /* `r.is_ok()`: no `is_ok(r)` to write instead */
+        diag_add("E0110", SEV_ERROR, (int)e[4].i, e[1].i, e[2].i,
+                 msg("vo has no methods, and no function `$1` to call in its place.", name, 0, 0));
+        for (long i = 0; i < call->b.v->n; i++) check_arg(call, i, 0);
+        return t_error;
+    }
     Diag *d = diag_add("E0110", SEV_ERROR, (int)e[4].i, e[1].i, e[2].i, e[0].s);
     diag_add_fix(d, (int)e[4].i, e[1].i, e[2].i, e[3].s);
-    return check_call(node->d.n, expected);
+    return check_call(call, expected);
 }
 
 /* Spec 016 (E0314): where t holds a function type ("field `on_done` of `Job`"), or 0. Each record and
