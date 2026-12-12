@@ -4,6 +4,20 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## 0.25.0
+
+- **What may stop or change a program written for 0.24.0**: `embed` and `embed_bytes` are builtins, so a
+  function by either name is E0202 and a local E0203. An `entry:` scope that climbs with `..` is E0506
+  when the only git repository above the entry file is at or above the home directory (a home kept in
+  git); it counted as the program's repository before.
+- `embed("PATH")` gives a file's text and `embed_bytes("PATH")` its bytes, read once when the program is
+  checked: the program needs no `file.read`, and `vo build` carries the files in the executable. PATH is
+  a literal or a constant, relative to the file that names it, inside the entry file's git repository (or
+  its directory without one); at most 16 MiB a file and 64 MiB in all. `embed` may be a constant's value
+  and may stand where a literal is required, so `sql(embed("report.sql"))` checks the file's SQL. A
+  changed embedded file is a changed program for replays, `vo test --results` and `vo impact`. Mistakes
+  are E0218 (new) (spec 111).
+
 ## 0.24.0
 
 - **What may stop or change a program written for 0.23.0**: nothing known.
