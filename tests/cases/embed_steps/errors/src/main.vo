@@ -8,4 +8,7 @@ fn main() uses console {
     print(embed("logo.png"));
     print(str(len(embed_bytes("../big.bin"))));
     print(embed("/etc/hostname"));
+    print(embed("../../outside.txt\u{0}/../x/src/main.vo"));
+    print(embed("../../../../../../../no-such-dir/file.txt"));
+    print(embed("pipe"));
 }

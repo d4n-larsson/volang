@@ -175,7 +175,8 @@ from `src/` alike:
 
 - `"entry:../web/"`: `web/` beside the folder of the entry file. An `entry:` scope may start with `..`,
   but only inside the git repository that holds the entry file (the nearest directory above it with a
-  `.git`); one that leaves it, or any `..` after a name, is E0506.
+  `.git`, unless that is the home directory or above it); one that leaves it, or any `..` after a name,
+  is E0506.
 
 `std.fs.entry_path(p)` gives the absolute path of `p` from the entry file's directory (`p` may start with
 `..` too). A built program has no entry file, so there `entry_path` is `err("unavailable: ...")`.

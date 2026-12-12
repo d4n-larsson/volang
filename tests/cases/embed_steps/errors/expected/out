@@ -8,7 +8,7 @@ src/main.vo:5:17: error[E0218]: `embed` cannot find `nope.md`: there is no such 
 src/main.vo:6:17: error[E0218]: `embed` embeds a file, and `sub` is not one.
    6 |     print(embed("sub"));
      |                 ^^^^^
-src/main.vo:7:17: error[E0218]: `embed` embeds files inside the git repository of the program's entry file (or the entry's directory, without one): `link.txt` is outside it (links followed).
+src/main.vo:7:17: error[E0218]: `embed` embeds files inside the entry file's git repository (not one at or above the home directory), or inside the entry's directory without one: `link.txt` is outside it (links followed).
    7 |     print(embed("link.txt"));
      |                 ^^^^^^^^^^
 src/main.vo:8:17: error[E0218]: `logo.png` is not UTF-8 text: embed it as bytes with `embed_bytes`.
@@ -21,6 +21,15 @@ src/main.vo:9:31: error[E0218]: `embed_bytes` embeds at most 16 MiB per file, an
 src/main.vo:10:17: error[E0218]: `embed` takes a path relative to this file's directory, and `/etc/hostname` is not one.
   10 |     print(embed("/etc/hostname"));
      |                 ^^^^^^^^^^^^^^^
-7 errors, 0 warnings
+src/main.vo:11:17: error[E0218]: `embed` takes a path without control characters.
+  11 |     print(embed("../../outside.txt\u{0}/../x/src/main.vo"));
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/main.vo:12:17: error[E0218]: `embed` embeds files inside the entry file's git repository (not one at or above the home directory), or inside the entry's directory without one: `../../../../../../../no-such-dir/file.txt` is outside it (links followed).
+  12 |     print(embed("../../../../../../../no-such-dir/file.txt"));
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/main.vo:13:17: error[E0218]: `embed` embeds a file, and `pipe` is not one.
+  13 |     print(embed("pipe"));
+     |                 ^^^^^^
+10 errors, 0 warnings
 --- stderr
 --- exit 65

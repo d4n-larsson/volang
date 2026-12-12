@@ -113,8 +113,8 @@ redirect it.
 configuration or SQL, and `embed_bytes("PATH")` is a file's bytes. The checker reads the file once, so the
 program needs no `file.read` to use it, and `vo build` puts the file into the executable. PATH is a
 literal or a constant, relative to the file that names it. It may go up with `..` as long as the file
-stays inside the git repository of the entry file (or inside the entry file's directory when there is no
-repository).
+stays inside the git repository of the entry file. A repository at or above your home directory does not
+count, and without a repository the file must be inside the entry file's directory.
 
 ```vo
 # file: main.vo
@@ -134,8 +134,8 @@ usage: notes add TEXT | notes list
 usage: notes add TEXT | notes list
 ```
 
-A missing file, a file over 16 MiB or one outside the repository is [E0218](../errors/E0218.md), and so is
-`embed` of a file that is not UTF-8. `embed` may be a constant's value and may stand where a literal is
+A missing file, a file over 16 MiB (or 64 MiB embedded in all) or one outside the repository is
+[E0218](../errors/E0218.md), and so is `embed` of a file that is not UTF-8. `embed` may be a constant's value and may stand where a literal is
 required, so `sql(embed("report.sql"))` checks the file's SQL as `sql("...")` would. A change to an
 embedded file is a change to the program: a replay notes it, and `vo impact` reports the functions that
 embed the file. Embedding is meant for data the program uses itself, not for serving a website's files.

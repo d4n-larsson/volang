@@ -1482,7 +1482,7 @@ A file the program embeds cannot be read, or lies outside the program's reposito
 
 Fixable: sometimes
 
-`embed("PATH")` gives a file's text and `embed_bytes("PATH")` its bytes, read once when the program is checked; nothing is read when it runs, and no effect is needed. PATH is a string literal or a constant, relative to the directory of the file that names it. The file must be a regular file of at most 16 MiB inside the git repository that holds the entry file (inside the entry file's directory when there is no repository), links followed. `embed` needs UTF-8 text: for any other file the fix changes the call to `embed_bytes`. A package cannot embed files, because its pin covers only its `.vo` files.
+`embed("PATH")` gives a file's text and `embed_bytes("PATH")` its bytes, read once when the program is checked; nothing is read when it runs, and no effect is needed. PATH is a string literal or a constant without control characters, relative to the directory of the file that names it. The file must be a regular file of at most 16 MiB, and at most 64 MiB in all, inside the git repository that holds the entry file, links followed. A repository at or above the home directory does not count; without a repository, the file must be inside the entry file's directory. `embed` needs UTF-8 text: for any other file the fix changes the call to `embed_bytes`. A package cannot embed files, because its pin covers only its `.vo` files.
 
 ### Example
 
@@ -3640,7 +3640,7 @@ A scope in a `uses` clause is empty, absolute, or leaves the working directory (
 
 Fixable: no
 
-File scopes are directories relative to the directory the program starts in, such as `"out/"` or `"data/raw/"`; `"./"` is the working directory itself. A file scope may instead start at the user's home or configuration directory: `"home:notes/"`, `"config:app/"` (`"home:"` alone, the whole home directory, is refused; a scope starting `~/` gets the fix `home:`), or at the entry file's directory, `"entry:../web/"`, whose `..` components (only at its start) must stay inside the git repository that holds the entry file. Environment and network scopes are non-empty names. Program scopes (`process`) are a name found through `PATH`, or a relative or absolute path to the program, without `..` and not ending in `/`.
+File scopes are directories relative to the directory the program starts in, such as `"out/"` or `"data/raw/"`; `"./"` is the working directory itself. A file scope may instead start at the user's home or configuration directory: `"home:notes/"`, `"config:app/"` (`"home:"` alone, the whole home directory, is refused; a scope starting `~/` gets the fix `home:`), or at the entry file's directory, `"entry:../web/"`, whose `..` components (only at its start) must stay inside the git repository that holds the entry file (a repository at or above the home directory does not count). Environment and network scopes are non-empty names. Program scopes (`process`) are a name found through `PATH`, or a relative or absolute path to the program, without `..` and not ending in `/`.
 
 ### Example
 

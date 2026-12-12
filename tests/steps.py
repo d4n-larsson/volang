@@ -6,7 +6,8 @@ such folders). Everything in the folder except `expected/` is copied to a tempor
 each line of `steps` runs there, in order:
 
   vo ARGS... [< FILE]          run bin/vo ($VO_BIN, natively or under qemu) with stdin from FILE (default: empty)
-  env NAME=VALUE ... vo ARGS... the same, with extra environment variables (\\\\xNN in VALUE, written so, is that byte)
+  env NAME=VALUE ... vo ARGS... the same, with extra environment variables (\\\\xNN in VALUE, written so, is that byte;
+                                {work} is the case's directory, spec 111)
   unset NAME ... vo ARGS...     the same, without those variables
   app PATH ARGS... [< FILE]    (spec 034) runs the executable at PATH, built by `vo build`, with ARGS,
                                 natively or under qemu like vo; reported like a `vo` step
@@ -347,6 +348,7 @@ def run_case(case):
                         k, v = w.split("=", 1)
                         # spec 021: \xNN is that byte (values that are not UTF-8)
                         env[k] = os.fsdecode(re.sub(rb"\\x([0-9a-f]{2})", lambda m: bytes([int(m.group(1), 16)]), v.encode()))
+                        env[k] = env[k].replace("{work}", work)  # spec 111: the case's own directory
                     else:
                         env.pop(w, None)
             jail = words[0] == "no-trust-store"  # spec 019

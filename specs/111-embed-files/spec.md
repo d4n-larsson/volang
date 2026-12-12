@@ -25,6 +25,11 @@ Review (2026-12-12):
 - **Where a file may be**: as for an `entry:` scope (spec 109), `..` may lead out of the source file's
   directory, but the file must stay inside the git repository that holds the entry file, or inside the
   entry file's directory when there is no repository. A symbolic link may not lead outside that bound.
+- **After the security review** (2026-12-12): a path with a control character is E0218 (a NUL ended the
+  path the system opened early, past the bound check); a repository at or above the home directory does
+  not count as the bound (a home kept in git reached every file of the user's), which also holds for
+  spec 109's `entry:` scopes; a path out of the bound is "outside" whether or not the file exists; the
+  file is opened once and judged by what was opened; at most 64 MiB is embedded in all.
 - **Not in packages, for now** (decided while implementing): a package's pin hashes only its `.vo` files,
   and covering embedded files would change every existing pin. `embed` in a package is E0218.
 - **No effect**: the content is part of the program, not something it reads at run time. A reviewer sees

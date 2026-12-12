@@ -698,7 +698,8 @@ int rt_path_allowed(long bit, Str *path)
 /* 1 when the resolved path is dir or lies inside it ("" is the root). */
 /* Spec 109: the git repository that holds the entry file, resolved: the nearest directory above the
  * entry's with a `.git`; 0 when there is none (or no program is loaded). Spec 111 bounds embedded files
- * by it. */
+ * by it. A repository at or above the home directory (a home kept in git) does not count: it would
+ * reach every file of the user's (security review of spec 111, finding 2). */
 Str *entry_repo(void)
 {
     Str *tree = entry_tree();
@@ -716,6 +717,11 @@ Str *entry_repo(void)
         if (end == 0) break;
         while (end > 0 && tree->data[end - 1] != '/') end--;
         if (end > 0) end--;
+    }
+    char *home = env_raw("HOME");
+    if (root && home && home[0] == '/') {
+        Str *h = rt_resolve(no_trailing(home));
+        if (h && path_under(h, root)) root = 0;
     }
     GC_UNROOT(2);
     return root;

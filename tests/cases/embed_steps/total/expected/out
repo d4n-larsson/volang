@@ -1,0 +1,7 @@
+$ vo check src/main.vo
+src/main.vo:8:25: error[E0218]: `embed_bytes` would make the program embed more than 64 MiB in all.
+   8 |     let e = embed_bytes("e.bin");
+     |                         ^^^^^^^
+1 error, 0 warnings
+--- stderr
+--- exit 65

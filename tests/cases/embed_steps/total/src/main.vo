@@ -1,0 +1,10 @@
+# Spec 111, security review finding 5: at most 64 MiB embedded in all; a file embedded twice counts once.
+fn main() uses console {
+    let a = embed_bytes("a.bin");
+    let again = embed_bytes("a.bin");
+    let b = embed_bytes("b.bin");
+    let c = embed_bytes("c.bin");
+    let d = embed_bytes("d.bin");
+    let e = embed_bytes("e.bin");
+    print(str(len(a) + len(again) + len(b) + len(c) + len(d) + len(e)));
+}

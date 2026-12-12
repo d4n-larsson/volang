@@ -13,7 +13,8 @@
 #include "vo.h"
 
 #define EM_MAX (16L << 20)
-#define M_WHAT "`$1` embeds files inside the git repository of the program's entry file (or the entry's directory, without one): "
+#define EM_TOTAL (64L << 20)
+#define M_WHAT "`$1` embeds files inside the entry file's git repository (not one at or above the home directory), or inside the entry's directory without one: "
 
 typedef struct {
     Str *path;  /* as the loader would name it: the naming file's directory and PATH */
@@ -42,42 +43,40 @@ void embed_add_app(Str *path, Str *bytes)
     vec_push(em_app, bytes);
 }
 
-/* The bytes of a regular file of at most EM_MAX bytes, or 0 with *why set. */
-static Str *em_read(Str *path, char **why)
+/* The bytes of the regular file at path, at most EM_MAX, or 0 with *why set. The file is opened once and
+ * judged by what was opened: its real path (/proc/self/fd) must lie under bound, so a link or a pipe
+ * swapped in after the check is not read (security review of spec 111, finding 4). *real gets that path. */
+static Str *em_read(Str *path, Str *bound, Str **real, char **why)
 {
     long fd = sys_open(path->data, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) {
-        *why = "missing";
+        *why = fd == -2 || fd == -20 ? "missing" : "unreadable"; /* ENOENT, ENOTDIR */
         return 0;
     }
+    SB *sb = sb_new();
+    sb_cstr(sb, "/proc/self/fd/");
+    int_to_dec(sb, fd);
+    Str *link = sb_finish(sb);
+    char *buf = alloc(4097);
+    long n = sys_readlink(link->data, buf, 4096);
+    Str *at = n > 0 ? str_new(buf, n) : 0;
     long stx[32]; /* struct statx */
-    long r = vo_syscall5(SYS_statx, fd, (long)"", 0x1000 /* AT_EMPTY_PATH */, 0x1 /* STATX_TYPE */, (long)stx);
+    long r = vo_syscall5(SYS_statx, fd, (long)"", 0x1000 /* AT_EMPTY_PATH */, 0x201 /* STATX_TYPE | STATX_SIZE */, (long)stx);
     long mode = *(uint16_t *)((char *)stx + 28) & 0170000;
-    long size = r < 0 ? -1 : sys_file_size((int)fd);
+    long size = *(long *)((char *)stx + 40);
+    Str *bytes = 0;
+    *why = !at || r < 0 ? "unreadable" : !path_under(at, bound) ? "outside" : mode != 0100000 ? "not a file"
+         : size > EM_MAX ? "too large" : 0;
+    if (!*why) {
+        char *data = alloc(size + 1);
+        long got = 0, k = 1;
+        while (got <= size && (k = sys_read((int)fd, data + got, size + 1 - got)) > 0) got += k;
+        if (k < 0 || got > size) *why = "unreadable"; /* (it grew while read) */
+        else bytes = str_new(data, got);
+    }
     sys_close((int)fd);
-    if (r < 0 || size < 0) {
-        *why = "unreadable";
-        return 0;
-    }
-    if (mode != 0100000) {
-        *why = "not a file";
-        return 0;
-    }
-    if (size > EM_MAX) {
-        *why = "too large";
-        return 0;
-    }
-    char *text;
-    long n = read_whole_file(path->data, &text);
-    if (n < 0) {
-        *why = "unreadable";
-        return 0;
-    }
-    if (n > EM_MAX) {
-        *why = "too large";
-        return 0;
-    }
-    return str_new(text, n);
+    *real = at;
+    return bytes;
 }
 
 /* E0218 at the call's argument. */
@@ -97,6 +96,11 @@ Str *embed_load(Node *call, Str *rel, int as_text)
         em_err(call, msg("`$1` is not available in a package: a package's pin covers only its .vo files.", name, 0, 0));
         return 0;
     }
+    for (long i = 0; i < rel->len; i++) /* a NUL would end the path the system opens early (review, finding 1) */
+        if ((unsigned char)rel->data[i] < 0x20 || rel->data[i] == 0x7f) {
+            em_err(call, msg("`$1` takes a path without control characters.", name, 0, 0));
+            return 0;
+        }
     if (!rel->len || rel->data[0] == '/') {
         em_err(call, msg("`$1` takes a path relative to this file's directory, and `$2` is not one.", name, rel, 0));
         return 0;
@@ -109,14 +113,23 @@ Str *embed_load(Node *call, Str *rel, int as_text)
             if (str_eq(vec_get(em_app, i), path)) bytes = vec_get(em_app, i + 1);
         if (!bytes) why = "missing";
     } else {
-        long fd = sys_open(path->data, O_PATH | O_CLOEXEC);
-        if (fd >= 0) sys_close((int)fd);
-        real = fd >= 0 ? rt_resolve(path) : 0;
         Str *bound = entry_repo();
         if (!bound) bound = entry_tree();
-        if (fd < 0) why = "missing";
-        else if (!real || !bound || !path_under(real, bound)) why = "outside";
-        else bytes = em_read(path, &why);
+        Str *planned = rt_resolve(path); /* links followed, whether or not the file exists, so a path out of
+                                            the bound is "outside" either way (review, finding 3) */
+        if (!planned || !bound || !path_under(planned, bound)) why = "outside";
+        else bytes = em_read(path, bound, &real, &why);
+    }
+    long total = bytes ? bytes->len : 0; /* (review, finding 5) */
+    for (long i = 0; bytes && em_list && i < em_list->n; i++) {
+        Embed *o = vec_get(em_list, i);
+        int seen = str_eq(o->path, path);
+        for (long j = 0; j < i && !seen; j++) seen = str_eq(((Embed *)vec_get(em_list, j))->path, o->path);
+        if (!seen) total += o->bytes->len;
+    }
+    if (total > EM_TOTAL) {
+        em_err(call, msg("`$1` would make the program embed more than 64 MiB in all.", name, 0, 0));
+        return 0;
     }
     if (!bytes) {
         if (cstr_eq(why, "outside"))

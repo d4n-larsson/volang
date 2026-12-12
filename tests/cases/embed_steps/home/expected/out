@@ -1,0 +1,7 @@
+$ env HOME={work} vo check tool/src/main.vo
+tool/src/main.vo:4:17: error[E0218]: `embed` embeds files inside the entry file's git repository (not one at or above the home directory), or inside the entry's directory without one: `../../.netrc` is outside it (links followed).
+   4 |     print(embed("../../.netrc"));
+     |                 ^^^^^^^^^^^^^^
+1 error, 0 warnings
+--- stderr
+--- exit 65

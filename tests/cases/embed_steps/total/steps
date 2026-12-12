@@ -1,0 +1,6 @@
+write src/a.bin {bytes:15000000}
+write src/b.bin {bytes:15000000}
+write src/c.bin {bytes:15000000}
+write src/d.bin {bytes:15000000}
+write src/e.bin {bytes:15000000}
+vo check src/main.vo

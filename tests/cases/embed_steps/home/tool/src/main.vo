@@ -1,0 +1,5 @@
+# Spec 111, security review finding 2: a repository at or above the home directory (a home kept in git)
+# does not bound embedded files; without one, the entry's directory does.
+fn main() uses console {
+    print(embed("../../.netrc"));
+}

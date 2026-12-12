@@ -1,0 +1,2 @@
+mkdir .git
+env HOME={work} vo check tool/src/main.vo
