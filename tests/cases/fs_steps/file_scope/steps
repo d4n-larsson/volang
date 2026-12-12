@@ -1,0 +1,11 @@
+write real.toml cfg
+symlink real.toml cfg
+write app.lock l
+mkdir data/sub
+write data/x.txt in
+write data/tmp t
+vo run --seed 1 --record r.jsonl main.vo
+vo replay r.jsonl
+vo run scope_dir.vo
+vo run sibling.vo
+vo run database.vo

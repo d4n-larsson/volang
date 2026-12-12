@@ -73,7 +73,9 @@ Each property is a claim the review must try to break; each break is a finding.
   instead of escaping; links inside a scope that stay
   inside it work, absolute ones or ones leaving it do not (spec 013): a path inside the scopes as
   written that a link leads out of is `err("link outside the scope")`, not R0010, since the program
-  cannot know what links the disk holds (spec 112); nothing outside is touched either way. Paths with a
+  cannot know what links the disk holds (spec 112); nothing outside is touched either way. A scope that
+  names a file (spec 113) is reached as that name in its resolved directory, opened without following
+  a link like the last component of any path; delete and rename may remove it, never a scope directory. Paths with a
   NUL byte are refused.
   Spec 017's directory operations (listing, information, append, create, delete, rename) reach their
   target the same way and then act through the `*at` system call on the parent directory, so a swapped

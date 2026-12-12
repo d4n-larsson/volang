@@ -1,0 +1,44 @@
+# Spec 113: a scope that names a file grants that file: read, written (created when missing),
+# appended, its mode changed, deleted and renamed onto; a scope that is a link to a file follows it,
+# as a directory scope's does; a file scope nested in a directory scope may be deleted too.
+import std.fs;
+
+fn said(label: str, r: result[void]) uses console {
+    match r {
+        case ok() {
+            print(label + ": ok");
+        }
+        case err(e) {
+            print(label + ": " + e);
+        }
+    }
+}
+
+fn nested() uses console, file.delete("data/x.txt/") {
+    said("delete data/x.txt", fs.delete("data/x.txt"));
+}
+
+fn main() -> result[void]
+    uses console, file.read("cfg/", "data/", "out.txt/"), file.write("data/", "moved.txt/", "out.txt/"), file.delete("app.lock/", "data/") {
+    print("cfg: " + try read_file("cfg"));
+    print("cfg is a file of 3 bytes: " + str(try fs.info("cfg") == fs.Info.file(3)));
+    said("write out.txt", write_file("out.txt", "a"));
+    said("append out.txt", fs.append_file("out.txt", "b"));
+    print("out.txt: " + try read_file("out.txt"));
+    said("set_mode out.txt", fs.set_mode("out.txt", "600"));
+    print("mode: " + try fs.mode("out.txt"));
+    match fs.list_dir("cfg") {
+        case ok(_) {
+            print("list cfg: ok");
+        }
+        case err(e) {
+            print("list cfg: " + e);
+        }
+    }
+    said("delete app.lock", fs.delete("app.lock"));
+    said("delete app.lock", fs.delete("app.lock"));
+    nested();
+    said("rename data/tmp onto out.txt", fs.rename("data/tmp", "out.txt"));
+    said("rename data/tmp to moved.txt", fs.rename("data/tmp", "moved.txt"));
+    return ok();
+}

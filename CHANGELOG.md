@@ -4,6 +4,15 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- A file scope may name a file: `file.read("app.toml")` grants that one file, `file.write("report.txt")`
+  may create it and `file.delete("app.lock")` may remove it. Such a scope compiled before but did not
+  work: `info` said the file was missing and reading or writing it failed. Whether a scope is a file or a
+  directory is what is on the disk when the program runs, as `"data"` and `"data/"` are the same scope.
+  A scope directory is still never removed. SQLite writes a journal beside a database, so a database
+  still needs a scope for its directory.
+
 ## 0.26.0
 
 - **What may stop or change a program written for 0.25.2**: a file path that is inside the scopes as

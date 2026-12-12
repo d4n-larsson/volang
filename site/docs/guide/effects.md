@@ -82,7 +82,7 @@ An effect without a scope is not narrowed, so `file.read` may read any file the 
 
 | Effect | Scope | Example |
 |---|---|---|
-| `file.read`, `file.write`, `file.delete` | directories, relative to where the program starts, or under the user's home or configuration directory | `file.write("out/")`; `"./"` is that directory itself; `file.write("config:app/")` |
+| `file.read`, `file.write`, `file.delete` | directories or files, relative to where the program starts, or under the user's home or configuration directory | `file.write("out/")`; `"./"` is that directory itself; `file.read("app.toml")`; `file.write("config:app/")` |
 | `env` | variable names | `env("HOME", "LANG")` |
 | `net` | host names | `net("api.example.com")` |
 | `serve` | addresses | `serve("8000")` (this machine only), `serve("0.0.0.0:8000")` (the network) |
@@ -92,6 +92,11 @@ A directory scope covers the directories under it, so `file.read("data/")` cover
 `file.read("data/2026/")`. A caller's scopes must cover its callees' scopes, so the scope in `main`'s
 clause is the widest the program can use. A callee that declares the effect without scopes needs
 none (see [Functions that are given their target](#functions-that-are-given-their-target)).
+
+A scope that names a file grants that one file: `file.read("app.toml")` reads the configuration and
+nothing beside it, and `file.write("report.txt")` may create it. Whether a scope is a file or a directory
+is what is on the disk when the program runs (`"data"` and `"data/"` are the same scope). SQLite keeps
+a journal beside a database, so a database needs a scope for its directory.
 
 ```vo
 fn load_notes(name: str) -> result[str] uses file.read("data/notes/") {

@@ -1,0 +1,5 @@
+# Spec 113: a file scope covers that file only: a literal sibling is E0503.
+fn main() -> result[void] uses console, file.read("real.toml/") {
+    print(try read_file("real.tom"));
+    return ok();
+}

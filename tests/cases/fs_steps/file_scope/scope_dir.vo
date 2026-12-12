@@ -1,0 +1,7 @@
+# Spec 113: a scope that is a directory is still never deleted.
+import std.fs;
+
+fn main() -> result[void] uses file.delete("data/sub/") {
+    let p = "data/" + "sub";
+    return fs.delete(p);
+}

@@ -1,0 +1,10 @@
+# Spec 113: SQLite writes its journal beside the database, outside a scope that names only the
+# database file (R0010): a database needs its directory.
+import std.sqlite;
+
+fn main() -> result[void] uses console, file.read("app.db/"), file.write("app.db/") {
+    let db = try sqlite.open("app.db");
+    let _ = try sqlite.exec(db, sqlite.sql("create table t (x int)"), []);
+    print("created");
+    return ok();
+}

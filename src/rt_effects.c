@@ -1003,6 +1003,8 @@ static void rt_denied_by(Frame *gf, EffSet *declared, long bit, Str *target)
  * change after the check, the open cannot leave that directory; an attempt is R0010. Works on every
  * kernel (research R3's fallback; openat2 is missing under qemu user mode). The fd, or a negative errno. */
 #define E_LOOP 40
+#define E_NOTDIR 20
+#define E_NOENT 2
 
 /* Spec 017: the parent directory of a path that passed rt_check_path, as a descriptor (closed by the
  * caller), and the last component in *name ("." for the scope directory itself). Scoped grants walk
@@ -1059,10 +1061,11 @@ static long open_parent(long bit, Str *path, Str **name, int strict, int scoped)
         }
         if (!held) every = 0;
     }
-    if (!dir || !every || (strict && resolved->len == deepest)) { /* changed since the check, or the scope itself */
+    if (!dir || !every) { /* changed since the check */
         GC_UNROOT(4);
         rt_denied(bit, path);
     }
+    int self = strict && resolved->len == deepest; /* the scope itself: refused below when a directory */
     long fd = scope_anchor(scope, 0) /* spec 086: an anchored scope by its resolved absolute directory */
                   ? vo_syscall4(SYS_openat, AT_FDCWD, (long)(dir->len ? dir->data : "/"), O_PATH | O_DIRECTORY | O_CLOEXEC, 0)
                   : vo_syscall4(SYS_openat, base, (long)(scope->len ? scope->data : "."), O_PATH | O_DIRECTORY | O_CLOEXEC, 0);
@@ -1070,6 +1073,15 @@ static long open_parent(long bit, Str *path, Str **name, int strict, int scoped)
        links: a component swapped for a link after the check fails the open instead of escaping (H4) */
     char *rel = resolved->data + dir->len, *end = resolved->data + resolved->len;
     *name = str_from_cstr(".");
+    if ((fd == -E_NOTDIR || fd == -E_NOENT) && rel == end && dir->len) {
+        /* spec 113: the scope names a file, or nothing yet (its text, normalized as "data/", cannot
+           say): the path is the scope itself, reached as a name in its resolved directory */
+        long cut = dir->len;
+        while (cut > 0 && dir->data[cut - 1] != '/') cut--;
+        *name = str_new(dir->data + cut, dir->len - cut);
+        Str *up = cut > 1 ? str_new(dir->data, cut - 1) : str_from_cstr("/");
+        fd = vo_syscall4(SYS_openat, AT_FDCWD, (long)up->data, O_PATH | O_DIRECTORY | O_CLOEXEC, 0);
+    }
     while (fd >= 0) {
         while (rel < end && *rel == '/') rel++;
         if (rel >= end) break;
@@ -1085,6 +1097,17 @@ static long open_parent(long bit, Str *path, Str **name, int strict, int scoped)
         *rel = save;
         sys_close((int)fd);
         fd = next;
+    }
+    if (self && fd >= 0) { /* spec 113: a scope that is a file may go; a scope directory never does */
+        long stx[32];
+        int is_dir = (*name)->len == 1 && (*name)->data[0] == '.';
+        if (!is_dir && vo_syscall5(SYS_statx, fd, (long)(*name)->data, 0x100 /* AT_SYMLINK_NOFOLLOW */, 0x1 /* STATX_TYPE */, (long)stx) >= 0)
+            is_dir = (*(uint16_t *)((char *)stx + 28 /* stx_mode */) & 0170000) == 0040000;
+        if (is_dir) {
+            sys_close((int)fd);
+            GC_UNROOT(4);
+            rt_denied(bit, path);
+        }
     }
     GC_UNROOT(4);
     if (fd == -E_LOOP) rt_denied(bit, path); /* a link where the check saw none */

@@ -1,0 +1,61 @@
+$ vo run --seed 1 --record r.jsonl main.vo
+cfg: cfg
+cfg is a file of 3 bytes: true
+write out.txt: ok
+append out.txt: ok
+out.txt: ab
+set_mode out.txt: ok
+mode: 600
+list cfg: not a directory
+delete app.lock: ok
+delete app.lock: not found
+delete data/x.txt: ok
+rename data/tmp onto out.txt: already exists
+rename data/tmp to moved.txt: ok
+--- stderr
+--- exit 0
+$ vo replay r.jsonl
+cfg: cfg
+cfg is a file of 3 bytes: true
+write out.txt: ok
+append out.txt: ok
+out.txt: ab
+set_mode out.txt: ok
+mode: 600
+list cfg: not a directory
+delete app.lock: ok
+delete app.lock: not found
+delete data/x.txt: ok
+rename data/tmp onto out.txt: already exists
+rename data/tmp to moved.txt: ok
+--- stderr
+--- exit 0
+$ vo run scope_dir.vo
+--- stderr
+std/fs.vo:152:17: runtime error[R0010]: file.delete("data/sub") is not allowed: `main` declares file.delete("data/sub/").
+ 152 |     let _ = try __fs(5, path, "");
+     |                 ^^^^^^^^^^^^^^^^^
+trace:
+  at delete (std/fs.vo:152:17)
+      path: str = "data/sub"
+  at main (scope_dir.vo:6:12)
+      p: str = "data/sub"
+--- exit 70
+$ vo run sibling.vo
+--- stderr
+sibling.vo:3:25: error[E0503]: `main` declares too narrow a scope: it needs file.read("real.tom").
+   3 |     print(try read_file("real.tom"));
+     |                         ^^^^^^^^^^
+1 error, 0 warnings
+--- exit 65
+$ vo run database.vo
+--- stderr
+database.vo:7:17: runtime error[R0010]: file.read("app.db-journal") is not allowed: `main` declares console, file.read("app.db/"), file.write("app.db/").
+   7 |     let _ = try sqlite.exec(db, sqlite.sql("create table t (x int)"), []);
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at exec (database.vo:7:17)
+      db: Database[uses file.read, file.write] = new Database[uses file.read, file.write] { id: 0 }, st: Statement = new Statement { text: "create table t (x int)" }, params: list[Value] = []
+  at main (database.vo:7:17)
+      db: Database[uses file.read, file.write] = new Database[uses file.read, file.write] { id: 0 }
+--- exit 70

@@ -77,7 +77,8 @@ before it hashes the content.
 Deleting is its own effect. `file.write("out/")` lets a function create and replace files but not delete
 them, so "gains file.delete" stands out when you review a change (see [Effects](effects.md)). `delete`
 removes a link, never what it points to, and neither `delete` nor `rename` removes a scope directory
-itself. With `file.delete("tmp/")` everything inside `tmp/` can go, but `tmp/` stays. There is no
+itself. With `file.delete("tmp/")` everything inside `tmp/` can go, but `tmp/` stays. A scope that names a
+file is different: `file.delete("app.lock")` exists to remove that file, so it can. There is no
 recursive delete; a program that must clear a tree walks it.
 
 ```vo
