@@ -1,0 +1,14 @@
+# Spec 111: a constant's text, bytes and checked SQL from files of the repository; the built program
+# carries them and runs where they are gone.
+import std.sqlite;
+
+const help = embed("../docs/help.md");
+
+fn main() -> result[void] uses console {
+    print(help);
+    print("logo: " + str(len(embed_bytes("../docs/logo.png"))) + " bytes");
+    let db = sqlite.open_memory();
+    let rows = try sqlite.query(db, sqlite.sql(embed("q.sql")), []);
+    print("rows: " + str(len(rows)));
+    return ok();
+}

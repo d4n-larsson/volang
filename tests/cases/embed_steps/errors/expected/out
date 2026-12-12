@@ -1,0 +1,26 @@
+$ vo check src/main.vo
+src/main.vo:4:17: error[E0218]: `embed` takes the file's path as a string literal or a constant.
+   4 |     print(embed(name));
+     |                 ^^^^
+src/main.vo:5:17: error[E0218]: `embed` cannot find `nope.md`: there is no such file in `src/`.
+   5 |     print(embed("nope.md"));
+     |                 ^^^^^^^^^
+src/main.vo:6:17: error[E0218]: `embed` embeds a file, and `sub` is not one.
+   6 |     print(embed("sub"));
+     |                 ^^^^^
+src/main.vo:7:17: error[E0218]: `embed` embeds files inside the git repository of the program's entry file (or the entry's directory, without one): `link.txt` is outside it (links followed).
+   7 |     print(embed("link.txt"));
+     |                 ^^^^^^^^^^
+src/main.vo:8:17: error[E0218]: `logo.png` is not UTF-8 text: embed it as bytes with `embed_bytes`.
+   8 |     print(embed("logo.png"));
+     |                 ^^^^^^^^^^
+  fix: replace with `embed_bytes`
+src/main.vo:9:31: error[E0218]: `embed_bytes` embeds at most 16 MiB per file, and `../big.bin` is larger.
+   9 |     print(str(len(embed_bytes("../big.bin"))));
+     |                               ^^^^^^^^^^^^
+src/main.vo:10:17: error[E0218]: `embed` takes a path relative to this file's directory, and `/etc/hostname` is not one.
+  10 |     print(embed("/etc/hostname"));
+     |                 ^^^^^^^^^^^^^^^
+7 errors, 0 warnings
+--- stderr
+--- exit 65

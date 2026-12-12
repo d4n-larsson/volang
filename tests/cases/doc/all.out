@@ -95,6 +95,10 @@ clone (v: T) -> T
     a deep copy: changing it leaves `v`
 value_or (r: result[T, E], default: T) -> T
     the `ok` value, else `default`
+embed (path: str) -> str
+    a file's text, read when checked (E0218)
+embed_bytes (path: str) -> bytes
+    a file's bytes, likewise
 ok (v: T) -> result[T]
     success; `ok()` for `result[void]`; its type comes from its place
 err (message: str) -> result[T]

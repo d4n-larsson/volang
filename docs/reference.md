@@ -257,7 +257,7 @@ fn main() uses console {
 
 ### Constants
 
-`const name = value;` (or `const name: type = value;`) names a value at the top level, written in `snake_case`. Its type is `int`, `float`, `bool` or `str` (E0332), its value literals, other constants and operators: no calls, not even `len` or `str` (E0212). The checker computes it by the run-time rules, so an overflow or a division by zero is a check error (E0333). A constant cannot be changed (E0208) or declared inside a function (E0122: use `let`). It works wherever a value of its type does and where a literal is required: effect scopes, field annotations, and the templates of `format`, `regex`, `sql` and routes. `vo.effects` and every report show the value.
+`const name = value;` (or `const name: type = value;`) names a value at the top level, written in `snake_case`. Its type is `int`, `float`, `bool` or `str` (E0332), its value literals, other constants and operators: no calls but `embed`, not even `len` or `str` (E0212). The checker computes it by the run-time rules, so an overflow or a division by zero is a check error (E0333). A constant cannot be changed (E0208) or declared inside a function (E0122: use `let`). It works wherever a value of its type does and where a literal is required: effect scopes, field annotations, and the templates of `format`, `regex`, `sql` and routes. `vo.effects` and every report show the value.
 
 ```vo
 const out_dir = "out/";
@@ -905,6 +905,8 @@ fn main() uses console {
 | keys | `(m: map[K, T]) -> list[K]` | in insertion order |
 | clone | `(v: T) -> T` | a deep copy: changing it leaves `v` |
 | value_or | `(r: result[T, E], default: T) -> T` | the `ok` value, else `default` |
+| embed | `(path: str) -> str` | a file's text, read when checked (E0218) |
+| embed_bytes | `(path: str) -> bytes` | a file's bytes, likewise |
 | ok | `(v: T) -> result[T]` | success; `ok()` for `result[void]`; its type comes from its place |
 | err | `(message: str) -> result[T]` | failure with a message |
 | todo | `(what: str) -> T` | a hole of any type: the program checks; reaching it is R0011; `todo(id, what)` names its requirement |
@@ -1010,7 +1012,7 @@ A `test "name" uses ... { ... }` item (`uses` is optional, see Effects) holds st
 
 `vo test file.vo` runs every test and property of the program: the file, the files it imports, and those of `tests/` beside it, which import as it does and each other as `tests.x` (not the program's own code: E0217); a file with tests needs no `main`; `vo run` ignores tests. `--filter TEXT` runs only tests whose name contains `TEXT`. A test hitting a runtime error is `error`; the others still run. Exit status 1 if any test did not pass.
 
-Each test has an identifier `FILE::NAME` (`main.vo::doubles`). `--list` checks and lists the selected tests (identifier, kind, location, `@spec` IDs, effects, the comment above), running nothing. `--test ID` runs that test, `--spec ID` the tests naming `ID` (or `ID/...`), `--diff FILE` the tests `vo impact` reports. Options combine; an empty selection passes. A failing `expect` on a comparison shows each operand (for `and`, the false part); a failing `expect_eq` on larger values shows the first difference. What a test prints is shown under a test that did not pass, and as `output` in JSON. Tests share the working directory and run in listed order: a test can see files another wrote.
+Each test has an identifier `FILE::NAME` (`main.vo::doubles`). `--list` lists the selected tests without running them. `--test ID` runs that test, `--spec ID` the tests naming `ID` (or `ID/...`), `--diff FILE` the tests `vo impact` reports. Options combine; an empty selection passes. A failing check shows its operands or the first difference. What a test prints is shown when it did not pass. Tests share the working directory and run in listed order: a test can see files another wrote.
 
 ```vo-test
 fn clamp(x: int, hi: int) -> int {

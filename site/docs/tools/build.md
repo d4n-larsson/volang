@@ -12,7 +12,8 @@ vo build [--json] [-o OUTPUT] [--base TOOLCHAIN] FILE
 [vo check](check.md) checks it, including its effects record. A program with errors is not built, and
 neither is one whose effects grew since `vo.effects` was approved ([E0504](../errors/E0504.md)), so the
 executable can do only what a reviewer approved. The output holds the toolchain's runtime, the standard library and every file the program
-imports (its own files and its packages). Building the same program twice gives the same bytes.
+imports (its own files and its packages), and the files it [embeds](../guide/files-and-processes.md#files-in-the-program).
+Building the same program twice gives the same bytes.
 
 ```text
 $ vo build main.vo -o notes

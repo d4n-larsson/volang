@@ -46,7 +46,7 @@ def blocks(text):
     `# file: vo.packages` manifest for the example."""
     return [b for lang, b in re.findall(r"```(vo|text)\n(.*?)```", text, re.S)
             if lang == "vo" or b.startswith(("# file: vo.effects", "# file: vo.packages", "# file: vo.spec",
-                                             "# file: migrations/"))]
+                                             "# file: migrations/", "# file: assets/"))]
 
 
 REPEAT = re.compile(r"^(\s*)# \(the next line, (\d+) times: [A-Za-z]\w*?_(\d+) to [A-Za-z]\w*?_\d+\)\n(.*\n)", re.M)
@@ -71,7 +71,7 @@ def write_program(blks, d):
         name = m.group(1) if m else ("main.vo" if len(unnamed) == 1 else f"part{i}.vo")
         path = os.path.join(d, name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        if name.endswith(".sql"):  # spec 074: a migration file is the block without its `# file:` line
+        if name.endswith(".sql") or name.startswith("assets/"):  # spec 074, 111: the block without its `# file:` line
             b = b.split("\n", 1)[1]
         open(path, "w", encoding="utf-8").write(b)
         paths.append((path, "fn main" in b))
@@ -104,7 +104,7 @@ def contract():
         else:
             fixable = "yes"
         out[code] = (name, fixable)
-    for spec in ("005-holes-props-contracts", "006-query-edit-trace", "007-stdlib-packages", "009-small-fixes", "010-export-visibility", "012-spec-annotations", "013-security-fixes", "014-complex-data-structures", "016-concurrency", "017-filesystem-processes", "018-agent-testing", "019-https", "024-string-formatting", "025-regular-expressions", "026-sqlite", "027-structure-standards", "029-web-package", "030-readable-signatures", "031-constants", "032-typed-errors", "033-map-keys", "034-vo-build", "041-package-download", "042-strings", "043-bits", "046-iteration", "051-html-templates", "055-service-operations", "056-consistency-pass", "058-module-imports", "059-inferred-function-types", "060-case-fields-value-match", "061-package-manager", "064-checked-requirements", "066-richer-doc-comments", "067-examples-in-queries", "074-schema-migrations", "090-grouped-arms", "096-vo-init", "106-test-modules", "108-spec-status-results", "bug-sweep-2026-12-03"):
+    for spec in ("005-holes-props-contracts", "006-query-edit-trace", "007-stdlib-packages", "009-small-fixes", "010-export-visibility", "012-spec-annotations", "013-security-fixes", "014-complex-data-structures", "016-concurrency", "017-filesystem-processes", "018-agent-testing", "019-https", "024-string-formatting", "025-regular-expressions", "026-sqlite", "027-structure-standards", "029-web-package", "030-readable-signatures", "031-constants", "032-typed-errors", "033-map-keys", "034-vo-build", "041-package-download", "042-strings", "043-bits", "046-iteration", "051-html-templates", "055-service-operations", "056-consistency-pass", "058-module-imports", "059-inferred-function-types", "060-case-fields-value-match", "061-package-manager", "064-checked-requirements", "066-richer-doc-comments", "067-examples-in-queries", "074-schema-migrations", "090-grouped-arms", "096-vo-init", "106-test-modules", "108-spec-status-results", "111-embed-files", "bug-sweep-2026-12-03"):
         codes = os.path.join(ROOT, "specs", spec, "contracts", "codes.md")
         for code, name, fix in re.findall(r"^\| ([EWRT]\d{4}) \| `(\w+)` \| [^|]* \| ([^|]*) \|",
                                           open(codes, encoding="utf-8").read(), re.M):

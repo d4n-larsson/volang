@@ -696,16 +696,14 @@ int rt_path_allowed(long bit, Str *path)
 }
 
 /* 1 when the resolved path is dir or lies inside it ("" is the root). */
-/* Spec 109: whether an "entry:" scope stays in the git repository that holds the entry file (the nearest
- * directory above it with a `.git`); one that does not climb with `..` always does. */
-int entry_scope_inside(Str *scope)
+/* Spec 109: the git repository that holds the entry file, resolved: the nearest directory above the
+ * entry's with a `.git`; 0 when there is none (or no program is loaded). Spec 111 bounds embedded files
+ * by it. */
+Str *entry_repo(void)
 {
-    long pre = 0;
-    if (scope_anchor(scope, &pre) != 3 || scope->len < pre + 3 || !mem_eq(scope->data + pre, "../", 3)) return 1;
-    if (app_options) return 1; /* a built program was checked when it was built, and has no entry file */
     Str *tree = entry_tree();
-    if (!tree) return 1;
-    GC_ROOT(&scope);
+    if (!tree) return 0;
+    GC_ROOT(&tree);
     Str *root = 0;
     GC_ROOT(&root);
     for (long end = tree->len; end >= 0 && !root;) { /* the directories from the entry's up */
@@ -719,6 +717,21 @@ int entry_scope_inside(Str *scope)
         while (end > 0 && tree->data[end - 1] != '/') end--;
         if (end > 0) end--;
     }
+    GC_UNROOT(2);
+    return root;
+}
+
+/* Spec 109: whether an "entry:" scope stays in the git repository that holds the entry file (the nearest
+ * directory above it with a `.git`); one that does not climb with `..` always does. */
+int entry_scope_inside(Str *scope)
+{
+    long pre = 0;
+    if (scope_anchor(scope, &pre) != 3 || scope->len < pre + 3 || !mem_eq(scope->data + pre, "../", 3)) return 1;
+    if (app_options) return 1; /* a built program was checked when it was built, and has no entry file */
+    if (!entry_tree()) return 1;
+    GC_ROOT(&scope);
+    Str *root = entry_repo();
+    GC_ROOT(&root);
     Variant *r = rt_anchor_path(3, str_new(scope->data + pre, scope->len - pre));
     int in = root && !r->tag && path_under(r->pay.s, root);
     GC_UNROOT(2);

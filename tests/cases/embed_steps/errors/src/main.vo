@@ -1,0 +1,11 @@
+# Spec 111: E0218 for each way an embedded file can be wrong.
+fn main() uses console {
+    let name = "x.md";
+    print(embed(name));
+    print(embed("nope.md"));
+    print(embed("sub"));
+    print(embed("link.txt"));
+    print(embed("logo.png"));
+    print(str(len(embed_bytes("../big.bin"))));
+    print(embed("/etc/hostname"));
+}

@@ -25,7 +25,7 @@ static int is_ok_or_err(Node *n); /* spec 056 */
 #define B_MIN 34
 #define B_MAX 35
 #define B_SERVE_CALL 59 /* spec 011 */
-#define B_COUNT 140 /* names up to here (50, 51 and 83 are internal and unnamed) */
+#define B_COUNT 142 /* names up to here (50, 51 and 83 are internal and unnamed) */
 
 static const char *const builtin_names[B_COUNT + 1] = {
     0,          "print",       "write",     "eprint",  "read_line",    "read_all",     "read_file",
@@ -70,6 +70,7 @@ static const char *const builtin_names[B_COUNT + 1] = {
     "clone", /* spec 089 */
     "value_or", /* spec 101 */
     "__advance", /* spec 105 */
+    "embed", "embed_bytes", /* spec 111 */
 };
 
 /* Fixed signatures: argument codes, '>', result code. i int, f float, b bool, s str, v void,
@@ -550,6 +551,27 @@ Type *check_builtin(Node *call, long id, Type *expected)
         }
         if (!dt) check_arg(call, 1, rt->a.t);
         return rt->a.t;
+    }
+    case B_EMBED: /* spec 111: embed(path) -> str becomes the file's text, a literal; embed_bytes keeps its bytes */
+    case B_EMBED_BYTES: {
+        if (!check_argc(call, 1)) return t_error;
+        Node *arg = vec_get(call->b.v, 0);
+        if (!const_template(arg)) {
+            if (!ty_bad(check_expr(arg, t_str)))
+                ck_err1("E0218", arg, "`$1` takes the file's path as a string literal or a constant.", call->a.n->a.s);
+            return t_error;
+        }
+        Str *content = embed_load(call, arg->a.s, id == B_EMBED);
+        if (!content) return t_error;
+        if (id == B_EMBED_BYTES) {
+            call->e.p = content;
+            return t_bytes;
+        }
+        call->kind = N_STR; /* as a constant's use: the compiler and every literal check see a literal */
+        call->a.s = content;
+        call->b.p = call->c.p = call->d.p = call->e.p = 0;
+        call->flags = (uint16_t)((call->flags & NF_PAREN) | NF_CONST);
+        return t_str;
     }
     case B_CLONE: /* clone(v: T) -> T (spec 089): any type, the expected one passed on */
         if (!check_argc(call, 1)) return t_error;

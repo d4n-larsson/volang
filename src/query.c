@@ -870,6 +870,7 @@ long df_file(char *p, long n)
     Str *path = str_new(p, n);
     long file = q_program_file(path);
     if (file >= 0) return file;
+    if (embed_diff_path(path)) return -1; /* spec 111: the items that embed it change (im_items) */
     if (req_active() && path_suffix_match(file_get((int)req_file())->path, path)) return req_file(); /* spec 064 */
     if (!df_ignored) df_ignored = vec_new(); /* not part of the program: reported as ignored */
     vec_push(df_ignored, path);
@@ -994,7 +995,8 @@ void im_items(void)
                 im_add(it, r_added, 0);
                 continue;
             }
-            if (df_count_in(df_minus, file, l1, l2, 1) + added) im_add(it, r_changed, 0);
+            if (df_count_in(df_minus, file, l1, l2, 1) + added || embed_changed_in(file, it->start, it->end))
+                im_add(it, r_changed, 0);
         }
     }
 }

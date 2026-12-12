@@ -471,7 +471,9 @@
 #define B_CLONE (138) /* spec 089: clone(v: T) -> T, an independent copy (src/interp.c) */
 #define B_VALUE_OR (139) /* spec 101: value_or(r: result[T, E], default: T) -> T */
 #define B_ADVANCE (140) /* spec 105: __advance(ms): time.advance, a fixed clock moved on (src/rt_effects.c) */
-#define B_LAST (140) /* the last builtin id with a btab entry */
+#define B_EMBED (141) /* spec 111: embed(path) -> str, a file's text read when the program is checked (src/embed.c) */
+#define B_EMBED_BYTES (142) /* spec 111: embed_bytes(path) -> bytes */
+#define B_LAST (142) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -2025,6 +2027,16 @@ extern int es_add_scope(EffSet *set, long bit, Str *str);
 extern int scope_anchor(Str *s, long *pre); /* spec 086 */
 extern Str *entry_tree(void); /* spec 109 */
 extern int entry_scope_inside(Str *scope); /* spec 109 */
+extern Str *entry_repo(void); /* spec 109, 111 */
+extern void embed_begin(void); /* spec 111 (src/embed.c) */
+extern int embed_call(Node *e); /* spec 111 (src/check_const.c) */
+extern void embed_add_app(Str *path, Str *bytes);
+extern Str *embed_load(Node *call, Str *rel, int as_text);
+extern long embed_fingerprint(long h);
+extern void embed_build_put(void (*put)(SB *, long, char *, long), SB *sb, long k_embed, long k_bytes);
+extern int embed_diff_path(Str *path);
+extern int embed_changed_in(long file, long start, long end);
+extern int path_suffix_match(Str *a, Str *b);
 extern Variant *anchor_base(int kind);        /* spec 086 (src/rt_effects.c) */
 extern void rt_test_home(long n, long pid);
 extern Str *rt_test_home_now(void);
@@ -2443,7 +2455,6 @@ extern void q_members(Node *decl);
 extern void q_fail(Str *message);
 extern void q_fail_code(Str *message, char *code);
 extern long q_program_file(Str *path);
-extern int path_suffix_match(Str *a, Str *b);
 extern long q_parse_pos(char *text, long *file_out);
 extern long q_tail_number(char *text, long n, long *before);
 extern RefLog *q_entry_at(long file, long off);

@@ -1,0 +1,8 @@
+mkdir .git
+write-bytes docs/logo.png \x89PNG\x00\xff
+vo run src/main.vo
+mkdir out
+vo build src/main.vo -o out/app
+rm docs
+rm src
+app out/app

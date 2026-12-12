@@ -735,6 +735,7 @@ void check_program(int file, int mode)
     mm_names = 0;
     ex_diags = vec_new();
     ld_tree = rt_resolve(f->dir);
+    embed_begin(); /* spec 111 */
     ld_tests = vec_new();
     ld_entry = f;
     load_imports(file);

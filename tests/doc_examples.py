@@ -63,10 +63,14 @@ def check_text(text, page=""):
         examples += 1
         group = [(pos, body)]
         if lang == "vo" and body.startswith("# file: "):
-            while i + 1 < len(blocks) and ((blocks[i + 1][1] == "vo" and blocks[i + 1][3].startswith("# file: ")) or
+            while i + 1 < len(blocks) and ((blocks[i + 1][1] in ("vo", "text") and blocks[i + 1][3].startswith("# file: ")) or
                                            (blocks[i + 1][1] == "sql" and blocks[i + 1][3].startswith("-- file: "))):
                 i += 1
-                group.append((blocks[i][0], blocks[i][3]))
+                body_i = blocks[i][3]
+                if blocks[i][1] == "text":  # spec 111: a file the program embeds: its name, then its content
+                    name_line, _, rest = body_i.partition("\n")
+                    body_i = "\0" + name_line[len("# file: "):] + "\n" + rest
+                group.append((blocks[i][0], body_i))
         nxt = blocks[i + 1] if i + 1 < len(blocks) else None
         stdin = None
         if lang == "vo" and nxt and nxt[1] == "stdin":  # spec 015: input for the run
@@ -78,6 +82,8 @@ def check_text(text, page=""):
             for k, (_, b) in enumerate(group):
                 m = re.match(r"(?:#|--) file: (\S+)\n", b)  # spec 074: `-- file:` names a migration file
                 name = m.group(1) if m else "main.vo"
+                if b.startswith("\0"):  # spec 111: an embedded file (its name, then its content)
+                    name, _, b = b[1:].partition("\n")
                 p = os.path.join(d, name)
                 os.makedirs(os.path.dirname(p), exist_ok=True)
                 open(p, "w", encoding="utf-8").write(b)

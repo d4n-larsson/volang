@@ -1,0 +1,6 @@
+mkdir .git
+mkdir src/sub
+symlink /etc/hostname src/link.txt
+write-bytes src/logo.png \x89PNG\x00\xff
+write big.bin {bytes:16777217}
+vo check src/main.vo

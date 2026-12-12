@@ -1278,7 +1278,7 @@ A constant's value uses something other than literals, constants and operators.
 
 Fixable: no
 
-The checker works out a constant's value once, before the program runs, so the value can only be made of literals, other constants, parentheses and operators (`+ - * / %`, comparisons, `and`, `or`, `not`). Calls (even `len` or `str`), variables, lists, records and anything else are not constants: compute the value in a function, or write it out.
+The checker works out a constant's value once, before the program runs, so the value can only be made of literals, other constants, parentheses and operators (`+ - * / %`, comparisons, `and`, `or`, `not`). Calls (even `len` or `str`; `embed` is the one exception), variables, lists, records and anything else are not constants: compute the value in a function, or write it out.
 
 ### Example
 
@@ -1473,6 +1473,39 @@ import numbers;
 
 fn main() uses console {
     print(str(numbers.one()));
+}
+```
+
+## E0218 embed_file
+
+A file the program embeds cannot be read, or lies outside the program's repository.
+
+Fixable: sometimes
+
+`embed("PATH")` gives a file's text and `embed_bytes("PATH")` its bytes, read once when the program is checked; nothing is read when it runs, and no effect is needed. PATH is a string literal or a constant, relative to the directory of the file that names it. The file must be a regular file of at most 16 MiB inside the git repository that holds the entry file (inside the entry file's directory when there is no repository), links followed. `embed` needs UTF-8 text: for any other file the fix changes the call to `embed_bytes`. A package cannot embed files, because its pin covers only its `.vo` files.
+
+### Example
+
+```vo
+const help = embed("help.txt");
+
+fn main() uses console {
+    print(help);
+}
+```
+
+### Fixed
+
+```text
+# file: assets/help.txt
+Use it with care.
+```
+
+```vo
+const help = embed("assets/help.txt");
+
+fn main() uses console {
+    print(help);
 }
 ```
 

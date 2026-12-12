@@ -1,0 +1,5 @@
+# Spec 111: without a git repository, an embedded file stays in the entry file's directory.
+fn main() uses console {
+    print(embed("in.txt"));
+    print(embed("../top.txt"));
+}

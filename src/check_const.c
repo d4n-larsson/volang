@@ -14,6 +14,12 @@ enum { CS_NEW, CS_BUSY, CS_DONE }; /* and CS_BAD (vo.h) */
 
 static Vec *cs_stack; /* the constants being worked out, innermost last (E0213) */
 
+/* Spec 111: whether e is a call of `embed` (a builtin's name: nothing else can have it). */
+int embed_call(Node *e)
+{
+    return e && e->kind == N_CALL && e->a.n && (e->a.n->kind == N_NAME || e->a.n->kind == N_IDENT) && e->a.n->a.s && str_eq_cstr(e->a.n->a.s, "embed");
+}
+
 static int is_literal(Node *n)
 {
     return n && (n->kind == N_INT || n->kind == N_FLOAT || n->kind == N_STR || n->kind == N_BOOL);
@@ -48,6 +54,7 @@ static int value_ok(Node *e)
     }
     case N_UNARY: return value_ok(e->a.n);
     case N_CALL:
+        if (embed_call(e)) return 1; /* spec 111: a file's text, known when the program is checked */
         if (e->a.n && e->a.n->a.s) {
             ck_err1("E0212", e, M_VALUE "it cannot call `$1`.", e->a.n->a.s);
             return 0;
@@ -229,7 +236,7 @@ static int const_shaped(Node *e)
     }
     if (e->kind == N_BINARY) return const_shaped(e->a.n) && const_shaped(e->b.n);
     if (e->kind == N_UNARY) return const_shaped(e->a.n);
-    return 0;
+    return embed_call(e); /* spec 111 */
 }
 
 /* A template, pattern, statement or route argument (checked or not): a constant expression becomes the

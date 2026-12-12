@@ -330,7 +330,7 @@ long rp_fingerprint(void)
         h = fnv_bytes(h, f->path->data, f->path->len);
         h = fnv_bytes(h, f->text, f->len);
     }
-    return h;
+    return embed_fingerprint(h); /* spec 111: unchanged when nothing is embedded */
 }
 
 long fnv_bytes(long h, char *p, long n)

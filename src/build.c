@@ -15,6 +15,7 @@
 #define K_BYTES 4
 #define K_MANIFEST 5 /* vo.packages' path; its bytes follow */
 #define K_MIGRATION 6 /* spec 074: a migration file's SET/NAME (SET/ for a set with no files); its bytes follow */
+#define K_EMBED 7 /* spec 111: an embedded file's path as the checker names it; its bytes follow */
 #define PKG_ROOT "/vo-app" /* stands for the manifest's directory, so a build does not depend on where it ran */
 
 static const char magic[16] = "VO-PROGRAM-v1";
@@ -82,7 +83,7 @@ static char *app_payload(long *len_out)
 static void app_register(char *p, long len)
 {
     Vec *paths = vec_new(), *texts = vec_new();
-    Str *pending = 0, *manifest = 0, *migration = 0;
+    Str *pending = 0, *manifest = 0, *migration = 0, *embedded = 0;
     for (long at = 0; at < len;) {
         if (len - at < 16) app_damaged();
         unsigned long kind = get_u64(p + at), n = get_u64(p + at + 8);
@@ -102,6 +103,11 @@ static void app_register(char *p, long len)
         } else if (kind == K_BYTES && migration) {
             mg_add_app(migration, s);
             migration = 0;
+        } else if (kind == K_EMBED && !pending && !migration && !embedded) {
+            embedded = s;
+        } else if (kind == K_BYTES && embedded) {
+            embed_add_app(embedded, s);
+            embedded = 0;
         } else if (kind == K_BYTES && pending) {
             vec_push(paths, pending);
             vec_push(texts, s);
@@ -110,7 +116,7 @@ static void app_register(char *p, long len)
             app_damaged();
         }
     }
-    if (!app_entry || pending || migration) app_damaged();
+    if (!app_entry || pending || migration || embedded) app_damaged();
     long entry = -1;
     for (long i = 0; i < paths->n; i++)
         if (str_eq(vec_get(paths, i), app_entry)) entry = i;
@@ -309,6 +315,7 @@ int cmd_build(char *output, char *base)
     }
     if (pkg_entries && pkg_manifest >= 0) build_put_file(pay, K_MANIFEST, file_get((int)pkg_manifest));
     mg_build_put(put_record, pay); /* spec 074: the migration files, read from here by the executable */
+    embed_build_put(put_record, pay, K_EMBED, K_BYTES); /* spec 111: the embedded files */
     Str *self = rt_resolve(str_from_cstr("/proc/self/exe"));
     if (out_real && self && str_eq(out_real, self))
         build_refuse("The output `$1` is the toolchain itself: choose another name with `-o`.", out->data);

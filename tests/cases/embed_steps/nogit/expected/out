@@ -1,0 +1,7 @@
+$ vo check src/main.vo
+src/main.vo:4:17: error[E0218]: `embed` embeds files inside the git repository of the program's entry file (or the entry's directory, without one): `../top.txt` is outside it (links followed).
+   4 |     print(embed("../top.txt"));
+     |                 ^^^^^^^^^^^^
+1 error, 0 warnings
+--- stderr
+--- exit 65
