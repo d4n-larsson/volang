@@ -4,6 +4,13 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## 0.25.1
+
+- A test whose server, worker or task logged more than its pipe held could time out: the records went
+  up a pipe the test read only when it received from that process or ended, so a full pipe held up the
+  server's answer. Pipes are 64 KB when the user's pipe budget is used up, as with several `vo test`
+  runs at once. The records now go straight into the test's output, in order with the test's own.
+
 ## 0.25.0
 
 - **What may stop or change a program written for 0.24.0**: `embed` and `embed_bytes` are builtins, so a
