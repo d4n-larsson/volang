@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.26.0
 
 - **What may stop or change a program written for 0.25.2**: a file path that is inside the scopes as
   written but that a symbolic link leads out of is now `err("link outside the scope")` (from
