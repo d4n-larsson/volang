@@ -276,3 +276,20 @@ export fn set_executable(path: str, on: bool) -> result[void] uses file.write {
     let _ = try __fs(7, path, flag);
     return ok();
 }
+
+# The permission bits of the file or directory at path as three octal digits, as `chmod` takes them, such as "644" (needs file.read).
+#     mode("no-such-file.vo-doc") == err("not found") is true
+export fn mode(path: str) -> result[str] uses file.read {
+    let parts = split(try __fs(1, path, "d"), " ");
+    if len(parts) < 4 {
+        return err("not found");
+    }
+    return ok(parts[3]);
+}
+
+# Sets the permission bits of a file to bits, three octal digits such as "600" (needs file.write); only a regular file.
+#     set_mode("no-such-file.vo-doc", "600") == err("not found") is true
+export fn set_mode(path: str, bits: str) -> result[void] uses file.write {
+    let _ = try __fs(8, path, bits);
+    return ok();
+}

@@ -1,5 +1,5 @@
-# A recorded R0010 that a link caused (the path itself is inside the scope) repeats in replay, which
-# checks paths without looking at the disk.
+# A link out of the scope (the path itself is inside it) is a recorded err (spec 112; it was R0010),
+# which replay repeats while checking paths without looking at the disk.
 import std.fs;
 
 fn main() -> result[void] uses console, file.read("work/") {

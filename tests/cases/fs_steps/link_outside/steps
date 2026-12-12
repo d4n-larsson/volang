@@ -1,0 +1,13 @@
+write outside.txt out
+mkdir outdir
+mkdir work
+write work/in.txt in
+chmod 644 work/in.txt
+chmod 644 outside.txt
+symlink ../outside.txt work/link
+symlink ../outdir work/dirlink
+symlink in.txt work/inside
+vo run --seed 1 --record r.jsonl main.vo
+vo replay r.jsonl
+vo run written.vo
+vo run untouched.vo

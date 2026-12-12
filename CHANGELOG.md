@@ -4,6 +4,20 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **What may stop or change a program written for 0.25.2**: a file path that is inside the scopes as
+  written but that a symbolic link leads out of is now `err("link outside the scope")` (from
+  `read_file` and `write_file`: `"cannot read PATH: link outside the scope"`) instead of R0010, so a
+  program that walks a tree holding such a link can report it and go on, where it stopped with exit 70.
+  Nothing outside the scope is read or written either way; a path outside as written (`..`, absolute)
+  is still R0010. The same holds for every `std.fs` function, SQLite's `open` and a process's working
+  directory, and a literal such path is no longer E0503 at `vo check`.
+- `std.fs.mode(path)` gives a file's or directory's permission bits as three octal digits, such as
+  `"644"`, and `std.fs.set_mode(path, bits)` sets a regular file's, such as `"600"` for a private file
+  (vo creates files as 644). With them a build tool's cache restores outputs with their permissions.
+  `set_mode` and `set_executable` now also change a file its owner may not read.
+
 ## 0.25.2
 
 - E0110 for a method call (`r.is_ok()`) no longer offers a fix to a function that does not exist: when

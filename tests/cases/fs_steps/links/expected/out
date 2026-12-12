@@ -8,11 +8,6 @@ data:
   to_outside: other (link)
 data/to_file is file 3
 data/to_dir is directory
+err cannot read data/to_outside: link outside the scope
 --- stderr
-main.vo:59:11: runtime error[R0010]: file.read("data/to_outside") is not allowed: `main` declares console, file.read("data/").
-  59 |     match read_file(outside) {
-     |           ^^^^^^^^^^^^^^^^^^
-trace:
-  at main (main.vo:59:11)
-      outside: str = "data/to_outside"
---- exit 70
+--- exit 0

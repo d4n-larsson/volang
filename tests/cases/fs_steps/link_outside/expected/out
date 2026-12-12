@@ -1,0 +1,101 @@
+$ vo run --seed 1 --record r.jsonl main.vo
+-- work/inside
+info: true
+read_file: in
+read_bytes: 2
+each_line: ok
+write_file: ok
+append_file: ok
+mode: 644
+set_mode: ok
+set_executable: ok
+list_dir: not a directory
+sqlite.open: corrupt: file is not a database
+run_with: not a directory
+-- work/link
+info: link outside the scope
+read_file: cannot read work/link: link outside the scope
+read_bytes: cannot read work/link: link outside the scope
+each_line: link outside the scope
+write_file: cannot write work/link: link outside the scope
+append_file: link outside the scope
+mode: link outside the scope
+set_mode: link outside the scope
+set_executable: link outside the scope
+list_dir: link outside the scope
+sqlite.open: link outside the scope
+run_with: link outside the scope
+-- work/dirlink
+info: link outside the scope
+read_file: cannot read work/dirlink: link outside the scope
+read_bytes: cannot read work/dirlink: link outside the scope
+each_line: link outside the scope
+write_file: cannot write work/dirlink: link outside the scope
+append_file: link outside the scope
+mode: link outside the scope
+set_mode: link outside the scope
+set_executable: link outside the scope
+list_dir: link outside the scope
+sqlite.open: link outside the scope
+run_with: link outside the scope
+true
+--- stderr
+--- exit 0
+$ vo replay r.jsonl
+-- work/inside
+info: true
+read_file: in
+read_bytes: 2
+each_line: ok
+write_file: ok
+append_file: ok
+mode: 644
+set_mode: ok
+set_executable: ok
+list_dir: not a directory
+sqlite.open: corrupt: file is not a database
+run_with: not a directory
+-- work/link
+info: link outside the scope
+read_file: cannot read work/link: link outside the scope
+read_bytes: cannot read work/link: link outside the scope
+each_line: link outside the scope
+write_file: cannot write work/link: link outside the scope
+append_file: link outside the scope
+mode: link outside the scope
+set_mode: link outside the scope
+set_executable: link outside the scope
+list_dir: link outside the scope
+sqlite.open: link outside the scope
+run_with: link outside the scope
+-- work/dirlink
+info: link outside the scope
+read_file: cannot read work/dirlink: link outside the scope
+read_bytes: cannot read work/dirlink: link outside the scope
+each_line: link outside the scope
+write_file: cannot write work/dirlink: link outside the scope
+append_file: link outside the scope
+mode: link outside the scope
+set_mode: link outside the scope
+set_executable: link outside the scope
+list_dir: link outside the scope
+sqlite.open: link outside the scope
+run_with: link outside the scope
+true
+--- stderr
+--- exit 0
+$ vo run written.vo
+--- stderr
+std/fs.vo:53:31: runtime error[R0010]: file.read("work/../outside.txt") is not allowed: `main` declares console, file.read("work/").
+  53 |     return ok(decode_info(try __fs(1, path, "")));
+     |                               ^^^^^^^^^^^^^^^^^
+trace:
+  at info (std/fs.vo:53:31)
+      path: str = "work/../outside.txt"
+  at main (written.vo:6:19)
+      up: str = "work/../outside.txt"
+--- exit 70
+$ vo run untouched.vo
+out 644
+--- stderr
+--- exit 0

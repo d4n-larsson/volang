@@ -138,6 +138,10 @@ static int start_dir(Str *dir)
 static long open_dir(Str *dir, Variant **bad)
 {
     if (start_dir(dir)) return -1;
+    if (rt_check_path(EF_FREAD, dir)) { /* spec 112: a link out of the scope is an err */
+        *bad = make_err(RT_LINK_OUTSIDE);
+        return -2;
+    }
     Str *name = 0;
     GC_ROOT(&dir);
     GC_ROOT(&name);
@@ -382,7 +386,7 @@ static Str *run_check(List *argv, List *env, Str *dir, long kind)
     Str *name = process_name(program);
     io_pend(kind, program);
     rt_check_name(EF_PROCESS, name ? name : program);
-    if (!start_dir(dir)) rt_check_path(EF_FREAD, dir);
+    if (!start_dir(dir)) rt_check_path(EF_FREAD, dir); /* (spec 112: a link out of the scope: open_dir's err) */
     return program;
 }
 

@@ -851,7 +851,8 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_ANCHOR (48) /* spec 086: an anchor's base (name: home or config; value: "ok BASE" or "err TEXT") */
 #define EVK_DETACH (49) /* spec 087: a detached start (as run: the program, its arguments, the result) */
 #define EVK_SET_EXECUTABLE (50) /* spec 110: std.fs.set_executable (path, result) */
-#define EVK_LAST (50)
+#define EVK_SET_MODE (51) /* spec 112: std.fs.set_mode (path, result) */
+#define EVK_LAST (51)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)
@@ -2567,7 +2568,9 @@ extern long fx_serial_of(Frame *f);
 extern long fx_nacts;
 extern void rt_check_bit(long id);
 extern void rt_check_name(long bit, Str *name);
-extern void rt_check_path(long bit, Str *path);
+extern int rt_check_path(long bit, Str *path);
+#define RT_LINK_OUTSIDE "link outside the scope" /* spec 112 */
+extern Str *rt_resolve_written(long bit, Str *path);
 extern int path_under(Str *path, Str *dir);
 extern Str *rt_resolve(Str *path);
 extern Str *rt_start_cwd(void);

@@ -1,0 +1,6 @@
+# Spec 112: set_mode's path is a target: a literal outside the scope is E0503.
+import std.fs;
+
+fn main() -> result[void] uses file.write("data/") {
+    return fs.set_mode("other/key", "600");
+}

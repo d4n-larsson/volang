@@ -6,10 +6,12 @@
  * then the *at system call on that parent. Failures that depend on the file system are err values
  * with the fixed texts of contracts/codes.md. The ok texts (data-model.md) are decoded by std/fs.vo:
  *   1 info       "m" missing, "f<size>", "d", "o"; with b non-empty (spec 110) the others add
- *                " <modified ms> <1 if the owner may execute, else 0>"
+ *                " <modified ms> <1 if the owner may execute, else 0> <mode>"
  *   2 list_dir   entries joined by "/": "<kind>[l] <name>", sorted by name bytes, non-UTF-8 names left out
  *   3 append_file (a, text), 4 make_dir, 5 delete, 6 rename (a to b): ""
- *   7 set_executable (a, "1" or "0"; spec 110): "" */
+ *   7 set_executable (a, "1" or "0"; spec 110): "", 8 set_mode (a, three octal digits; spec 112): ""
+ *   Spec 112: info's detail ends with the permission bits, three octal digits; a path a link leads out
+ *   of the scope is err("link outside the scope") (rt_check_path). */
 #include "vo.h"
 
 #define STATX_SIZE 0x200
@@ -103,20 +105,23 @@ static Variant *fs_info(long bit, Str *path, int detail)
         GC_ROOT(&ms);
         GC_ROOT(&x);
         ms = int_to_str(more[0]);
-        x = str_from_cstr(more[1] & 0100 ? "1" : "0");
+        char bits[6] = {more[1] & 0100 ? '1' : '0', ' ', (char)('0' + (more[1] >> 6 & 7)), (char)('0' + (more[1] >> 3 & 7)), (char)('0' + (more[1] & 7)), 0};
+        x = str_from_cstr(bits); /* spec 112: the permission bits after the executable bit */
         t = msg("$1 $2 $3", t, ms, x);
         GC_UNROOT(3);
     }
     return make_result(0, (long)t);
 }
 
-/* Sets or clears the executable bits of a regular file that passed the check (spec 110): on sets
- * them where the file is readable (as chmod +x under umask 022 would for a 644 file), off clears all
- * three. ponytail: opened for reading to stay beneath the scope (rt_open_file's link rules), so a file
- * nobody may read cannot be changed; O_PATH with fchmodat2 when that matters. */
-static Variant *fs_set_executable(Str *path, int on)
+/* Changes the permission bits of a regular file that passed the check: want -1 sets the executable
+ * bits where the file is readable (spec 110: as chmod +x under umask 022 would for a 644 file), -2
+ * clears all three, otherwise (spec 112) they become want's 0777 bits, setuid and the like cleared.
+ * The file is opened with O_PATH (rt_open_file's link rules keep it beneath the scope, and a link is
+ * not followed), so a file its owner may not read or write can still be changed; that descriptor is
+ * changed through fchmodat2, or on a kernel before 6.6 through /proc/self/fd. */
+static Variant *fs_chmod(Str *path, long want)
 {
-    long fd = rt_open_file(EF_FWRITE, path, O_RDONLY | O_NONBLOCK);
+    long fd = rt_open_file(EF_FWRITE, path, O_PATH);
     if (fd < 0) return fs_err(fd);
     long stx[32];
     long r = vo_syscall5(SYS_statx, fd, (long)"", 0x1000 /* AT_EMPTY_PATH */, STATX_TYPE | STATX_MODE, (long)stx);
@@ -125,9 +130,26 @@ static Variant *fs_set_executable(Str *path, int on)
         sys_close((int)fd);
         return make_err("not a regular file");
     }
-    if (r >= 0) r = sys_fchmod((int)fd, on ? (mode & 07777) | ((mode & 0444) >> 2) : mode & 07666);
+    long to = want == -1 ? (mode & 07777) | ((mode & 0444) >> 2) : want == -2 ? mode & 07666 : want & 0777;
+    if (r >= 0) r = vo_syscall4(SYS_fchmodat2, fd, (long)"", to, 0x1000 /* AT_EMPTY_PATH */);
+    if (r == -38 /* ENOSYS */) {
+        char proc[40] = "/proc/self/fd/";
+        long n = 14, d = 1;
+        while (d * 10 <= fd) d *= 10;
+        for (; d; d /= 10) proc[n++] = (char)('0' + fd / d % 10);
+        proc[n] = 0;
+        r = vo_syscall4(SYS_fchmodat, AT_FDCWD, (long)proc, to, 0);
+    }
     sys_close((int)fd);
     return r < 0 ? fs_err(r) : make_result(0, 0);
+}
+
+/* Spec 112: want of a mode text, three octal digits ("644"), or -3. */
+static long fs_mode_of(Str *t)
+{
+    long m = t->len == 3 ? 0 : -3;
+    for (long i = 0; i < t->len && m >= 0; i++) m = t->data[i] >= '0' && t->data[i] <= '7' ? m * 8 + (t->data[i] - '0') : -3;
+    return m;
 }
 
 #define O_WRAPPEND 0x441 /* O_WRONLY | O_CREAT | O_APPEND (the same on all three platforms) */
@@ -389,9 +411,9 @@ static Variant *fs_list(Str *path)
  * checked, lexically). */
 Variant *io_fs(long op, Str *a, Str *b)
 {
-    static const long kinds[] = {0, EVK_INFO, EVK_LIST_DIR, EVK_APPEND_FILE, EVK_MAKE_DIR, EVK_DELETE, EVK_RENAME, EVK_SET_EXECUTABLE};
-    static const long bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FDELETE, EF_FWRITE};
-    if (op < 1 || op > 7) return make_result(1, (long)str_from_cstr("not supported"));
+    static const long kinds[] = {0, EVK_INFO, EVK_LIST_DIR, EVK_APPEND_FILE, EVK_MAKE_DIR, EVK_DELETE, EVK_RENAME, EVK_SET_EXECUTABLE, EVK_SET_MODE};
+    static const long bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FDELETE, EF_FWRITE, EF_FWRITE};
+    if (op < 1 || op > 8) return make_result(1, (long)str_from_cstr("not supported"));
     GC_ROOT(&a);
     GC_ROOT(&b);
     fs_check_text(a);
@@ -406,15 +428,17 @@ Variant *io_fs(long op, Str *a, Str *b)
         r = io_replay(kind, a, op == 6 ? b : 0, 0);
     } else {
         io_pend(kind, a);
-        rt_check_path(bit, a);
-        if (op == 6) rt_check_path(EF_FWRITE, b);
-        switch (op) {
+        int link = rt_check_path(bit, a); /* spec 112: a link out of the scope is an err */
+        if (op == 6) link |= rt_check_path(EF_FWRITE, b);
+        if (link) r = make_err(RT_LINK_OUTSIDE);
+        else switch (op) {
         case 1: r = fs_info(EF_FREAD, a, b->len > 0); break;
         case 2: r = fs_list(a); break;
         case 3: r = fs_append(a, b); break;
         case 4: r = fs_make_dir(a); break;
         case 5: r = fs_delete(a); break;
-        case 7: r = fs_set_executable(a, b->len == 1 && b->data[0] == '1'); break;
+        case 7: r = fs_chmod(a, b->len == 1 && b->data[0] == '1' ? -1 : -2); break;
+        case 8: r = fs_mode_of(b) < 0 ? make_result(1, (long)msg("invalid mode: $1", b, 0, 0)) : fs_chmod(a, fs_mode_of(b)); break;
         default: r = fs_rename(a, b); break;
         }
         io_record(kind, a, op == 6 ? b : 0, 0, r);
@@ -508,9 +532,10 @@ static Str *fs_block(Str *path, long offset, long size, int grow, Variant **err)
             *err = make_result(1, (long)e->value.s);
     } else {
         io_pend(EVK_FILE_BLOCK, path);
-        rt_check_path(EF_FREAD, path);
+        int link = rt_check_path(EF_FREAD, path);
         io_pend(0, 0);
-        for (;;) {
+        if (link) *err = make_err(RT_LINK_OUTSIDE); /* spec 112 */
+        for (; !link;) {
             s = fs_block_read(path, offset, size, err);
             if (!s || !grow || s->len < size || size > LINE_MAX) break;
             int nl = 0;

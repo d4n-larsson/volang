@@ -1,0 +1,93 @@
+# Spec 112: a path inside the scope as written that a link leads out of is err("link outside the
+# scope"), from every function that takes a path, recorded and replayed; nothing outside is touched,
+# and deleting the link removes the link.
+import std.fs;
+import std.process;
+import std.sqlite;
+
+fn said(label: str, r: result[void]) uses console {
+    match r {
+        case ok() {
+            print(label + ": ok");
+        }
+        case err(e) {
+            print(label + ": " + e);
+        }
+    }
+}
+
+fn each(path: str)
+    uses console, file.read("work/"), file.write("work/"), file.delete("work/"), process("true") {
+    print("-- " + path);
+    match fs.info(path) {
+        case ok(i) {
+            print("info: " + str(i == fs.Info.file(2)));
+        }
+        case err(e) {
+            print("info: " + e);
+        }
+    }
+    match read_file(path) {
+        case ok(t) {
+            print("read_file: " + t);
+        }
+        case err(e) {
+            print("read_file: " + e);
+        }
+    }
+    match fs.read_bytes(path) {
+        case ok(b) {
+            print("read_bytes: " + str(len(b)));
+        }
+        case err(e) {
+            print("read_bytes: " + e);
+        }
+    }
+    said("each_line", fs.each_line(path, fn(line) => ok(line == line)));
+    said("write_file", write_file(path, "in"));
+    said("append_file", fs.append_file(path, ""));
+    match fs.mode(path) {
+        case ok(m) {
+            print("mode: " + m);
+        }
+        case err(e) {
+            print("mode: " + e);
+        }
+    }
+    said("set_mode", fs.set_mode(path, "644"));
+    said("set_executable", fs.set_executable(path, false));
+    match fs.list_dir(path) {
+        case ok(es) {
+            print("list_dir: " + str(len(es)));
+        }
+        case err(e) {
+            print("list_dir: " + e);
+        }
+    }
+    match sqlite.open(path) {
+        case ok(_) {
+            print("sqlite.open: ok");
+        }
+        case err(e) {
+            print("sqlite.open: " + e);
+        }
+    }
+    match process.run_with("true", [], "", [], path) {
+        case ok(o) {
+            print("run_with: " + str(o.code));
+        }
+        case err(e) {
+            print("run_with: " + e);
+        }
+    }
+}
+
+fn main() -> result[void]
+    uses console, file.read("work/"), file.write("work/"), file.delete("work/"), process("true") {
+    each("work/inside");
+    each("work/link");
+    each("work/dirlink");
+    try fs.delete("work/link");
+    print(str(try fs.info("work/link") == fs.Info.missing));
+    return ok();
+}

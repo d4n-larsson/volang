@@ -369,11 +369,12 @@ void fx_builtin(long id)
     if (id != 6 && id != 7) own_other(builtin_effects[id]); /* spec 057: read_file, write_file: by path */
 }
 
-/* Spec 017: the effect bits of __fs operation op (1-7; 7 is spec 110's set_executable), or 0. */
+/* Spec 017: the effect bits of __fs operation op (1-8; 7 is spec 110's set_executable, 8 spec 112's
+ * set_mode), or 0. */
 long fs_op_effects(long op)
 {
-    static const unsigned short bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FWRITE | EF_FDELETE, EF_FWRITE};
-    return op >= 1 && op <= 7 ? bits[op] : 0;
+    static const unsigned short bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FWRITE | EF_FDELETE, EF_FWRITE, EF_FWRITE};
+    return op >= 1 && op <= 8 ? bits[op] : 0;
 }
 
 /* Spec 017: __fs(OP, ...) in std/fs.vo needs the effect of its literal operation, in some scope. */
@@ -485,6 +486,8 @@ static const struct {
     {"std/fs.vo", "modified", 0, EF_FREAD, TG_FILE},       /* spec 110 */
     {"std/fs.vo", "executable", 0, EF_FREAD, TG_FILE},     /* spec 110 */
     {"std/fs.vo", "set_executable", 0, EF_FWRITE, TG_FILE}, /* spec 110 */
+    {"std/fs.vo", "mode", 0, EF_FREAD, TG_FILE},           /* spec 112 */
+    {"std/fs.vo", "set_mode", 0, EF_FWRITE, TG_FILE},      /* spec 112 */
     {"std/process.vo", "run", 0, EF_PROCESS, TG_FILE},
     {"std/process.vo", "run_with", 0, EF_PROCESS, TG_FILE},
     {"std/process.vo", "run_bytes", 0, EF_PROCESS, TG_FILE},      /* spec 057 */
@@ -546,13 +549,15 @@ static void fx_report_literals(Vec *items)
         Str *lit = e->callee->a.s;
         if (bit & (EF_FREAD | EF_FWRITE | EF_FDELETE)) {
             /* resolved as the run-time check does (links followed, from the working directory), so a
-               path the run would allow is never refused here */
-            Str *real = rt_resolve_for(bit, lit);
-            int inside = !real;
+               path the run would allow is never refused here; spec 112: nor one inside as written,
+               which a link leading out makes an err at run time, not R0010 */
+            Str *real = rt_resolve_for(bit, lit), *written = rt_resolve_written(bit, lit);
+            int inside = !real || !written;
             for (long k = 0; !inside && k < d->scopes->n; k++) {
                 EffScope *sc = vec_get(d->scopes, k);
-                Str *dir = sc->bit == bit && !scope_anchor(sc->str, 0) ? rt_resolve(sc->str) : 0; /* (spec 086: an anchor is no directory here) */
-                inside = dir && path_under(real, dir);
+                if (sc->bit != bit || scope_anchor(sc->str, 0)) continue; /* (spec 086: an anchor is no directory here) */
+                Str *dir = rt_resolve(sc->str), *dir_written = rt_resolve_written(0, sc->str);
+                inside = (dir && path_under(real, dir)) || (dir_written && path_under(written, dir_written));
             }
             if (inside) continue;
         } else if (bit == EF_PROCESS) { /* spec 017: programs, exactly after process_name */

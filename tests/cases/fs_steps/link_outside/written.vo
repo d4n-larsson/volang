@@ -1,0 +1,8 @@
+# Spec 112: a path outside the scope as written is still R0010, whatever is on the disk.
+import std.fs;
+
+fn main() -> result[void] uses console, file.read("work/") {
+    let up = "work/" + "../outside.txt";
+    print(str(try fs.info(up) == fs.Info.missing));
+    return ok();
+}

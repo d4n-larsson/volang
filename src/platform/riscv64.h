@@ -77,4 +77,6 @@
 
 #define SYS_lseek 62 /* spec 034: vo build and the program part of a built executable (src/build.c) */
 #define SYS_fchmod 52
+#define SYS_fchmodat 53
+#define SYS_fchmodat2 452 /* spec 112 */
 #endif

@@ -640,11 +640,40 @@ void rt_check_net(Str *host, long port)
         if (!es_pair_covered(it.set, EF_NET, both)) rt_denied_by(f, it.set, EF_NET, grant_ports(it.set) ? both : host);
 }
 
+static int res_lexical; /* spec 112: rt_resolve follows no links (as while replaying) */
+
+/* Spec 112: rt_resolve_for without following links: the path as written, from the start directory. */
+Str *rt_resolve_written(long bit, Str *path)
+{
+    res_lexical = 1;
+    Str *r = rt_resolve_for(bit, path);
+    res_lexical = 0;
+    return r;
+}
+
+/* Spec 112: 1 when path, its links not followed, lies under a scope of every grant on the call path
+ * that scopes bit (scopes taken the same way): then a link, which is data, not the program's text,
+ * leads it outside. */
+static int inside_as_written(long bit, Str *path)
+{
+    PathIt it;
+    Str *lexical = rt_resolve_written(bit, path);
+    GC_ROOT(&lexical);
+    res_lexical = 1; /* (the scopes too) */
+    int in = lexical != 0;
+    for (Frame *f = path_first(&it, bit); f && in; f = path_next(&it)) in = grant_has_path(it.set, bit, lexical);
+    GC_UNROOT(1);
+    res_lexical = 0;
+    return in;
+}
+
 /* Scoped file effects: the resolved path must lie under a resolved scope of every grant on the call
  * path that scopes the effect. A NUL byte
  * is refused outright (C1: the check would see the whole string, the open only its first part), and
- * so is every scoped access when the start directory is unknown (H2). */
-void rt_check_path(long bit, Str *path)
+ * so is every scoped access when the start directory is unknown (H2). Spec 112: 1, not R0010, when
+ * the path as written is inside and a link leads it out; the caller returns err(RT_LINK_OUTSIDE), and
+ * one that does not fails closed, since rt_open_parent then finds no scope that holds it (R0010). */
+int rt_check_path(long bit, Str *path)
 {
     PathIt it;
     Frame *first = path_first(&it, bit); /* (one walk: the loop below goes on from it) */
@@ -652,7 +681,7 @@ void rt_check_path(long bit, Str *path)
     int nul = 0;
     for (long i = 0; i < path->len; i++) nul |= path->data[i] == 0;
     if (nul || (scoped && !rt_start_cwd_known())) rt_denied(bit, path);
-    if (!scoped) return;
+    if (!scoped) return 0;
     GC_ROOT(&path);
     Str *resolved = rt_resolve_for(bit, path);
     GC_ROOT(&resolved);
@@ -662,8 +691,11 @@ void rt_check_path(long bit, Str *path)
             refused = f; /* (it.set stays its set) */
             break;
         }
+    int link = refused && resolved && inside_as_written(bit, path);
     GC_UNROOT(2);
+    if (link) return 1;
     if (refused) rt_denied_by(refused, it.set, bit, path);
+    return 0;
 }
 
 /* Spec 017: 1 when a grant on the call path scopes bit (operations then walk beneath the scopes, never
@@ -822,7 +854,7 @@ Str *rt_resolve(Str *path)
         len += clen;
         res_buf[len] = 0;
         /* a symbolic link? (spec 013, L2: never looked at while replaying: the check is lexical) */
-        long target = rcd_mode == 2 ? 0 : sys_readlink(res_buf, link_buf, PATH_MAX);
+        long target = rcd_mode == 2 || res_lexical ? 0 : sys_readlink(res_buf, link_buf, PATH_MAX);
         if (target <= 0) continue;
         if (++links > 40) break;
         len = link_buf[0] == '/' ? 0 : before; /* replace the link with its target, then the rest */

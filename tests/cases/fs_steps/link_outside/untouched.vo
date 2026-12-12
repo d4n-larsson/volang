@@ -1,0 +1,7 @@
+# Spec 112: nothing reached the file outside the scope.
+import std.fs;
+
+fn main() -> result[void] uses console, file.read("./") {
+    print(try read_file("outside.txt") + " " + try fs.mode("outside.txt"));
+    return ok();
+}

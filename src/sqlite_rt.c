@@ -515,10 +515,10 @@ static Slot *slot_of(long id, Node *call)
     if (s->bits) {
         cur_node = (long)std_user_call(call);
         rt_check_effect(EF_FREAD); /* the bits, then their scopes */
-        rt_check_path(EF_FREAD, s->path);
+        if (rt_check_path(EF_FREAD, s->path)) rt_denied(EF_FREAD, s->path); /* swapped for a link since the open */
         if (s->bits & EF_FWRITE) {
             rt_check_effect(EF_FWRITE);
-            rt_check_path(EF_FWRITE, s->path);
+            if (rt_check_path(EF_FWRITE, s->path)) rt_denied(EF_FWRITE, s->path);
         }
     }
     return s;
@@ -584,6 +584,7 @@ Variant *sql_prim_open(Str *path, long mode, Node *call)
             rt_raise("R0007", str_from_cstr("Too many open databases (64): close some."), std_user_call(call));
         return err_result(str_from_cstr("too many open databases (64)"));
     }
+    int link = 0; /* spec 112: a link out of the scope is an err, recorded like the open's own */
     if (mode != 2) {
         int nul = path->len == 0;
         for (long i = 0; i < path->len; i++) nul |= path->data[i] == 0;
@@ -593,15 +594,15 @@ Variant *sql_prim_open(Str *path, long mode, Node *call)
                                                 : "use open_memory() for an in-memory database"));
         }
         cur_node = (long)std_user_call(call);
-        rt_check_path(EF_FREAD, path); /* outside SQLite: R0010 directly */
-        if (mode == 0) rt_check_path(EF_FWRITE, path);
+        link = rt_check_path(EF_FREAD, path); /* outside SQLite: R0010 directly */
+        if (mode == 0) link |= rt_check_path(EF_FWRITE, path);
     }
     const char *op = mode == 0 ? "open" : mode == 1 ? "open_readonly" : "open_memory";
     Str *ident = rcd_mode ? event_ident(op, -1, mode == 2 ? 0 : path, 0, 0, 0) : 0;
     GC_ROOT(&ident);
     Str *name = mode == 2 ? str_from_cstr((char *)op) : path;
     GC_ROOT(&name);
-    Variant *r = rcd_mode == 2 ? 0 : open_db(path, mode, id, call);
+    Variant *r = rcd_mode == 2 ? 0 : link ? err_result(str_from_cstr(RT_LINK_OUTSIDE)) : open_db(path, mode, id, call);
     r = event(ident, OP_OPEN, name, r, call);
     GC_UNROOT(3);
     if (r->tag != 0) {

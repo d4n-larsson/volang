@@ -71,7 +71,10 @@ Each property is a claim the review must try to break; each break is a finding.
   from its scope directory (itself opened from the directory the program started in) one path
   component at a time without following links, so a link swapped in after the check fails the open
   instead of escaping; links inside a scope that stay
-  inside it work, absolute ones or ones leaving it do not (spec 013). Paths with a NUL byte are refused.
+  inside it work, absolute ones or ones leaving it do not (spec 013): a path inside the scopes as
+  written that a link leads out of is `err("link outside the scope")`, not R0010, since the program
+  cannot know what links the disk holds (spec 112); nothing outside is touched either way. Paths with a
+  NUL byte are refused.
   Spec 017's directory operations (listing, information, append, create, delete, rename) reach their
   target the same way and then act through the `*at` system call on the parent directory, so a swapped
   link cannot redirect them either; deleting and renaming act on a link itself, never on its target,

@@ -5,8 +5,9 @@
 
 use     write and read under "config:veamo/" from two start directories; XDG_CONFIG_HOME absolute is
         used, relative is ignored (US1)
-escape  under "config:veamo/": a sibling, `..`, an absolute path elsewhere and a link leading out are
-        each R0010 and nothing is written outside (SC-002; a link swapped after the check is refused by
+escape  under "config:veamo/": a sibling, `..` and an absolute path elsewhere are each R0010, a link
+        leading out is an err (spec 112), and nothing is written outside (SC-002; a link swapped after
+        the check is refused by
         the same component-by-component walk start-directory scopes use, tests/scope_paths.py)
 unset   HOME unset, empty or relative: config_path errs, and a hand-written path under the would-be
         directory is R0010 (FR-008)
@@ -154,6 +155,9 @@ def group_escape(w):
     before = listing(w)
     for what, extra in (("sibling", []), ("up", []), ("absolute", [os.path.join(outside, "y")]), ("link", [])):
         code, out, err = vo(["run", "e.vo", "--", what] + extra, prog, home)
+        if what == "link":  # spec 112: inside as written, so an err the program can handle
+            case("escape/link is an err", code == 1 and "link outside the scope" in err and "written" not in out, f"{code} {out} {err[:300]}")
+            continue
         case(f"escape/{what} is R0010", code == 70 and "R0010" in err and "written" not in out, f"{code} {out} {err[:300]}")
     case("escape/nothing written outside", listing(w) == before, set(listing(w)) ^ set(before))
 

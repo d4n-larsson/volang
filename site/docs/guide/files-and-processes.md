@@ -57,8 +57,10 @@ of its target when the target is inside your `file.read` scopes (`other` otherwi
 never tells you about files outside the grant. Names that are not UTF-8 are left out.
 
 `modified(path)` is when a file or directory last changed, in milliseconds since 1970 (as `std.time`
-counts), and `executable(path)` whether it is a file its owner may run; both are `err("not found")` for
-a missing path. A build tool, for example, compares a file's time and size with the last build's
+counts), `executable(path)` whether it is a file its owner may run, and `mode(path)` its permission bits
+as three octal digits, such as `"644"`; all three are `err("not found")` for a missing path. Files vo
+creates are 644: `set_mode(path, "600")` makes one private, and `mode` with `set_mode` copies a file's
+permissions to another. A build tool, for example, compares a file's time and size with the last build's
 before it hashes the content.
 
 ## Changing files
@@ -70,6 +72,7 @@ before it hashes the content.
 | `delete(path)` | `file.delete` | `"not found"`, `"not empty"` (only empty directories) |
 | `rename(from, to)` | `file.delete` for `from`, `file.write` for `to` | `"already exists"` (nothing is overwritten), `"not found"` |
 | `set_executable(path, on)` | `file.write` | `"not found"`, `"not a regular file"`; `true` lets whoever may read the file run it, `false` no one |
+| `set_mode(path, bits)` | `file.write` | `"not found"`, `"not a regular file"`, `"invalid mode: X"`; bits are three octal digits as `chmod` takes them, such as `"600"` |
 
 Deleting is its own effect. `file.write("out/")` lets a function create and replace files but not delete
 them, so "gains file.delete" stands out when you review a change (see [Effects](effects.md)). `delete`
@@ -105,7 +108,9 @@ done
 
 Every path is checked at run time against your scopes ([R0010](../errors/R0010.md) outside them), and the
 operation then stays beneath the scope directory, so a symbolic link that another process swaps in cannot
-redirect it.
+redirect it. A path inside your scopes whose symbolic link points outside them, such as a link a user put
+in the project, is `err("link outside the scope")` from every function, so a program that walks a tree
+meets it as an error it can report; `delete` removes the link itself.
 
 ## Files in the program
 

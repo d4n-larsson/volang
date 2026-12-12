@@ -1,0 +1,8 @@
+write data/key 0123
+chmod 644 data/key
+mkdir data/sub
+chmod 750 data/sub
+vo run main.vo
+vo run outside.vo
+vo run --seed 1 --record r.jsonl main.vo
+vo replay r.jsonl

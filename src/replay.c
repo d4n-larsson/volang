@@ -48,7 +48,8 @@ static const char *const ev_names[] = {0,         "read_line", "read_all",    "r
                                        "tls", /* spec 083 */
                                        "anchor", /* spec 086 */
                                        "detach", /* spec 087 */
-                                       "set_executable"}; /* spec 110 */
+                                       "set_executable", /* spec 110 */
+                                       "set_mode"}; /* spec 112 */
 static const char *const ev_results[] = {"ok", "err", "denied"};
 static Str *run_desc(Str *program, Str *joined, Str *dir);
 static Str *rt_id;     /* spec 054: the replayed test's FILE::NAME (0 outside tests) */
@@ -109,7 +110,8 @@ static const char *const d_table[] = {0,
                                       "loads the TLS pair `$1`",
                                       "finds the $1 directory", /* spec 086 */
                                       "starts `$1` without waiting", /* spec 087 */
-                                      "sets the executable bit of `$1`"}; /* spec 110 */
+                                      "sets the executable bit of `$1`", /* spec 110 */
+                                      "sets the mode of `$1`"}; /* spec 112 */
 static const char *const n_table[] = {0,
                                       "a line of stdin",
                                       "the rest of stdin",
@@ -160,7 +162,8 @@ static const char *const n_table[] = {0,
                                       "a TLS pair `$1`",
                                       "the $1 directory", /* spec 086 */
                                       "a detached start of `$1`", /* spec 087 */
-                                      "a change to the executable bit of `$1`"}; /* spec 110 */
+                                      "a change to the executable bit of `$1`", /* spec 110 */
+                                      "a change to the mode of `$1`"}; /* spec 112 */
 /* spec 082: every kind has its words (kinds 42 to 45 had none, and a mismatch on one read past the end) */
 _Static_assert(sizeof d_table / sizeof *d_table == EVK_LAST + 1, "d_table covers every event kind");
 _Static_assert(sizeof n_table / sizeof *n_table == EVK_LAST + 1, "n_table covers every event kind");
@@ -248,7 +251,7 @@ void rcd_event(long kind, Str *name, long result, Str *value, long int_value)
            : kind == EVK_SERVE_LISTEN   ? "\",\"address\":"
            : kind == EVK_WORKER         ? "\",\"name\":" /* spec 047 */
            : kind == EVK_DETACH         ? "\",\"program\":" /* spec 087: as a run */
-           : kind == EVK_SET_EXECUTABLE ? "\",\"path\":" /* spec 110 */
+           : kind == EVK_SET_EXECUTABLE || kind == EVK_SET_MODE ? "\",\"path\":" /* spec 110, 112 */
            : kind >= EVK_SERVE_TAKE     ? "\",\"name\":" /* spec 063, spec 070 */
            : kind == EVK_RUN            ? "\",\"program\":"
            : kind >= EVK_PROC_LINE      ? "\",\"program\":"
@@ -443,9 +446,9 @@ void *io_read_file(Str *path)
             rcd_pending_kind = EVK_READ_FILE;
             rcd_pending_path = path;
         }
-        rt_check_path(EF_FREAD, path);
+        int link = rt_check_path(EF_FREAD, path); /* spec 112: a link out of the scope is an err */
         rcd_pending_kind = 0;
-        r = rt_read_file(path);
+        r = link ? make_result(1, (long)msg("cannot read $1: " RT_LINK_OUTSIDE, path, 0, 0)) : rt_read_file(path);
         if (rcd_mode) rcd_result(EVK_READ_FILE, path, r);
     }
     GC_UNROOT(1);
@@ -468,9 +471,9 @@ void *io_write_file(Str *path, Str *text)
             rcd_pending_kind = EVK_WRITE_FILE;
             rcd_pending_path = path;
         }
-        rt_check_path(EF_FWRITE, path);
+        int link = rt_check_path(EF_FWRITE, path); /* spec 112: a link out of the scope is an err */
         rcd_pending_kind = 0;
-        r = rt_write_file(path, text);
+        r = link ? make_result(1, (long)msg("cannot write $1: " RT_LINK_OUTSIDE, path, 0, 0)) : rt_write_file(path, text);
         if (rcd_mode) rcd_result(EVK_WRITE_FILE, path, r);
     }
     GC_UNROOT(2);
@@ -1390,11 +1393,11 @@ void rp_check_event(Event *e)
     if (e->kind >= EVK_INFO) { /* spec 017: path or program, a result, `to` and `args`, and the value */
         if (!e->name || e->result < 0) rp_bad();
         if (e->result == EVR_DENIED) { /* only what records it: files and a run (fs.c, process.c) */
-            if (e->kind > EVK_RUN && e->kind != EVK_FILE_BLOCK && e->kind != EVK_DETACH && e->kind != EVK_SET_EXECUTABLE) rp_bad();
+            if (e->kind > EVK_RUN && e->kind != EVK_FILE_BLOCK && e->kind != EVK_DETACH && e->kind < EVK_SET_EXECUTABLE) rp_bad();
             return;
         }
         if ((e->kind == EVK_RENAME || e->kind == EVK_RUN || e->kind == EVK_DETACH) && !e->request) rp_bad();
-        if (e->result == EVR_OK && ((e->kind >= EVK_APPEND_FILE && e->kind <= EVK_RENAME) || e->kind == EVK_DETACH || e->kind == EVK_SET_EXECUTABLE)) return; /* ok() */
+        if (e->result == EVR_OK && ((e->kind >= EVK_APPEND_FILE && e->kind <= EVK_RENAME) || e->kind == EVK_DETACH || e->kind >= EVK_SET_EXECUTABLE)) return; /* ok() */
         if (!e->value.p) rp_bad();
         return;
     }

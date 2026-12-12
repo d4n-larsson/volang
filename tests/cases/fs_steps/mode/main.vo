@@ -1,0 +1,39 @@
+# Spec 112: a file's permission bits, read and set as three octal digits.
+import std.fs;
+
+fn show(label: str, r: result[str]) uses console {
+    match r {
+        case ok(m) {
+            print(label + ": " + m);
+        }
+        case err(e) {
+            print(label + ": err " + e);
+        }
+    }
+}
+
+fn change(path: str, bits: str) uses console, file.read("data/"), file.write("data/") {
+    match fs.set_mode(path, bits) {
+        case ok() {
+            show(path + " " + bits, fs.mode(path));
+        }
+        case err(e) {
+            print(path + " " + bits + ": err " + e);
+        }
+    }
+}
+
+fn main() uses console, file.read("data/"), file.write("data/") {
+    show("data/key", fs.mode("data/key"));
+    show("data/sub", fs.mode("data/sub"));
+    show("data/none", fs.mode("data/none"));
+    change("data/key", "600");
+    change("data/key", "000");
+    change("data/key", "755");
+    change("data/key", "644");
+    change("data/key", "4755");
+    change("data/key", "9");
+    change("data/key", "rw-");
+    change("data/sub", "700");
+    change("data/none", "600");
+}

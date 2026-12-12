@@ -344,7 +344,8 @@ b
 File paths and variable names are often computed, so the checker cannot see them. vo checks them again
 when the program runs, after resolving `..`, absolute paths and symbolic links. A target outside the
 declared scopes stops the program with runtime error [R0010](../errors/R0010.md) (exit status 70)
-before anything is read or written:
+before anything is read or written. A path that is inside as written but that a symbolic link on the
+disk leads out of is an `err("link outside the scope")` instead, which the program can handle:
 
 ```vo
 fn save(name: str, text: str) -> result[void] uses file.write("out/") {
