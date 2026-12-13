@@ -198,4 +198,7 @@ fn main() uses console {
     print(listed(decimal.allocate(d("1.00"), [1, -1])));
     print(listed(decimal.allocate(d("1.00"), [0, 0])));
     print(listed(decimal.allocate(d("1.00"), [2147483647, 1])));
+    # largest remainder: 33.3 and 66.7 give [0.33, 0.67]; 1.1, 5.5 and 4.4 give the unit to the 5.5 part
+    print(listed(decimal.allocate(d("1.00"), [1, 2])));
+    print(listed(decimal.allocate(d("-0.11"), [1, 5, 4])));
 }

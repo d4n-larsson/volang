@@ -7,7 +7,8 @@
 arith  add, sub, mul, compare, equal, normalize: 10,000 random cases each (SC-001)
 round  round_to and div in the six modes: 10,000 each (SC-001)
 text   parse_decimal, decimal_text and grouped_text (10,000 each), to_int, to_float (SC-001)
-alloc  split_evenly and allocate: the parts sum to the amount, each within a unit of its share (SC-002)
+alloc  split_evenly and allocate: the parts sum to the amount, each within a unit of its share (SC-002), the
+       left-over units to the largest remainders
 speed  100,000 invoice lines under 1 s on x86-64 (SC-003)
 
 A case whose exact result does not fit 64 bits of units or 18 places must stop with R0001: those run
@@ -339,14 +340,15 @@ def group_text(d):
 
 
 def shares(u, ratios):
+    """Largest remainder: each part's whole units, then the left-over units to the parts with the largest
+    remainders, the earlier part on a tie (equal ratios: the first parts, as split_evenly gives them)."""
     total = sum(ratios)
     mag = abs(u)
     parts = [mag * r // total for r in ratios]
     left = mag - sum(parts)
-    for i, r in enumerate(ratios):
-        if left and r > 0:
-            parts[i] += 1
-            left -= 1
+    order = sorted(range(len(ratios)), key=lambda i: (-(mag * ratios[i] % total), i))
+    for i in order[:left]:
+        parts[i] += 1
     return [x if u >= 0 else -x for x in parts]
 
 

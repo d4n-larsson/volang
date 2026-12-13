@@ -495,10 +495,11 @@ export fn split_evenly(d: Decimal, n: int) -> result[list[Decimal]]
     return ok(out);
 }
 
-# Splits an amount by ratios into parts that sum to it exactly: each part gets the whole units of
-# its share, and the left-over units go to the first parts with a ratio, one each. An error when
-# there is no ratio, one is negative, or they sum to 0 or to more than 2147483647.
-#     allocate(decimal(10000, 2), [1, 1, 2]) == ok([decimal(2500, 2), decimal(2500, 2), decimal(5000, 2)]) is true
+# Splits an amount by ratios into parts that sum to it exactly, by largest remainder: each part gets
+# the whole units of its share, and the left-over units go one each to the parts whose shares had the
+# largest remainders, the earlier part on a tie. An error when there is no ratio, one is negative, or
+# they sum to 0 or to more than 2147483647.
+#     allocate(decimal(100, 2), [1, 2]) == ok([decimal(33, 2), decimal(67, 2)]) is true
 #     allocate(decimal(5, 2), [3, 7]) == ok([decimal(2, 2), decimal(3, 2)]) is true
 export fn allocate(d: Decimal, ratios: list[int]) -> result[list[Decimal]]
     requires places_0_to_18(d.places) {
@@ -520,13 +521,21 @@ export fn allocate(d: Decimal, ratios: list[int]) -> result[list[Decimal]]
         push(shares, share);
         set left = left - share;
     }
+    # the left-over units (-left of them) to the largest remainders, the earlier part on a tie: a stable
+    # sort by remainder, largest first (nu % sum * r cannot overflow: both are below 2^31)
+    let order = new list[int];
+    let remainders = new list[int];
+    for i in 0..len(ratios) {
+        push(order, i);
+        push(remainders, 0 - nu % sum * ratios[i] % sum);
+    }
+    sort_by(order, fn(i) => 0 - remainders[i]);
+    for k in 0..0 - left {
+        set shares[order[k]] = shares[order[k]] - 1;
+    }
     let out = new list[Decimal];
     for i in 0..len(ratios) {
         var part = shares[i];
-        if left < 0 and ratios[i] > 0 {
-            set part = part - 1;
-            set left = left + 1;
-        }
         if d.units > 0 {
             set part = 0 - part;
         }

@@ -4,6 +4,13 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **What may change a program written for 0.28.0**: `decimal.allocate` gives the left-over units to the
+  parts with the largest remainders (the earlier part on a tie), where it gave them to the first parts:
+  splitting 1.00 by `[1, 2]` gives 0.33 and 0.67, not 0.34 and 0.66. The parts still sum to the amount,
+  each within a unit of its share; `split_evenly` is unchanged.
+
 ## 0.28.0
 
 - **What may stop or change a program written for 0.27.0**:

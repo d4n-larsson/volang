@@ -60,3 +60,5 @@ error: invalid ratios: their sum is 0
 error: invalid ratios: each must be 0 or more, and their sum at most 2147483647
 error: invalid ratios: their sum is 0
 error: invalid ratios: each must be 0 or more, and their sum at most 2147483647
+0.33 0.67 = 1.00
+-0.01 -0.06 -0.04 = -0.11

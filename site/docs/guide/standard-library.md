@@ -994,7 +994,7 @@ rounded unless you say how, and a result that does not fit stops the program wit
 | `compare(a, b)`, `equal(a, b)`, `is_zero(d)`, `is_negative(d)` | by value: 1.5 equals 1.50 |
 | `normalize(d)` | the same value with the fewest places |
 | `to_int(d)`, `to_float(d)` | a `result[int]` when whole; the nearest float |
-| `split_evenly(d, n)`, `allocate(d, ratios)` | parts that sum to `d` exactly |
+| `split_evenly(d, n)`, `allocate(d, ratios)` | parts that sum to `d` exactly (the left-over units by largest remainder) |
 | `negate(d)`, `absolute(d)` | the sign |
 
 There is no default rounding. `div` and `round_to` take a `Rounding` (`half_even`, `half_up`, `down`,

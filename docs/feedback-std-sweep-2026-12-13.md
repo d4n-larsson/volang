@@ -592,4 +592,4 @@ Next: sha1, hmac_sha1 and base32 (10), then the spec for shared state.
 | 17 | vochat, vositegen and voledger's postgres copy out of date; rename notes in CHANGELOG | Small | open (programs); open (CHANGELOG) |
 | 18 | Pure functions: intervals, top_k_by, unique_by, partition, durations, period bounds, business days | Small | done (spec 114: `contains` is `in_interval`) |
 | 18 | Spec: state shared across workers (TTL/LRU store, get_or_compute, window counters) | Large | open |
-| 18 | `decimal.allocate` leftover rule | Small | open (decide) |
+| 18 | `decimal.allocate` leftover rule | Small | done (decided 2026-12-13: largest remainder) |
