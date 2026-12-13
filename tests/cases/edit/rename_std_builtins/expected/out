@@ -1,0 +1,16 @@
+$ vo edit rename main.vo shown display
+main.vo:10:4 shown -> display
+main.vo:16:11 shown -> display
+renamed shown to display: 2 changes in 1 file
+--- stderr
+--- exit 0
+$ vo edit add-field main.vo Point y: int = 0
+main.vo:8:1 +     y: int;\n
+main.vo:16:35 + , y: 0
+added field y to Point: 2 changes in 1 file
+--- stderr
+--- exit 0
+$ vo run main.vo
+   1hello… [1,2]
+--- stderr
+--- exit 0

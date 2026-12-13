@@ -369,6 +369,7 @@ long ed_recheck(void)
         long old = (long)vec_get(ed_files, i);
         Str *text = ed_text(old);
         entry = file_add(file_get((int)old)->path, text->data, text->len);
+        file_get((int)entry)->std = file_get((int)old)->std; /* std's `__` builtins stay callable (vo 0.28.0 bug) */
         vec_push(ed_new_ids, (void *)entry);
     }
     q_collect = 1;

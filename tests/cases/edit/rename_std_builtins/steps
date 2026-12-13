@@ -1,0 +1,4 @@
+vo edit rename main.vo shown display
+vo edit add-field main.vo Point y: int = 0
+vo run main.vo
+keep main.vo

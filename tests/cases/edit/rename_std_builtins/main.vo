@@ -1,0 +1,18 @@
+# vo 0.28.0: the recheck after an edit lost the std flag of the std modules it reloads, so their __ builtins
+# (std.text, std.json) were undefined and every edit of a program importing them was refused (T0006).
+import std.json;
+import std.text;
+
+record Point {
+    x: int;
+}
+
+fn shown(p: Point) -> str {
+    return text.pad_left(str(p.x), 4, " ") + text.truncate("hello world", 7, "…");
+}
+
+fn main() -> result[void] uses console {
+    let j = try json.parse_json("[1, 2]");
+    print(shown(new Point { x: 1 }) + " " + try json.write_json(j));
+    return ok();
+}

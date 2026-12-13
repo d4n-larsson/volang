@@ -10,6 +10,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   parts with the largest remainders (the earlier part on a tie), where it gave them to the first parts:
   splitting 1.00 by `[1, 2]` gives 0.33 and 0.67, not 0.34 and 0.66. The parts still sum to the amount,
   each within a unit of its share; `split_evenly` is unchanged.
+- `vo edit rename` and `vo edit add-field` refused every edit of a program importing std.text or std.json
+  (T0006, the modules' own builtins reported as undefined): the check of the edited program lost which
+  files are the standard library's. Fixed.
 
 ## 0.28.0
 
