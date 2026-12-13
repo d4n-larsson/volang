@@ -582,7 +582,7 @@ Next: sha1, hmac_sha1 and base32 (10), then the spec for shared state.
 | 7 | Backoff and supervise; `workers.retry` (18) | Small | done (spec 114) |
 | 8 | std.time: pattern format, HTTP and mail dates, ago | Small | open |
 | 9 | sha256_hex, random_token, same_text, to_text_lossy, floor_div/mod, json.encode/quote | Small | open |
-| 10 | sha1, hmac_sha1, base32; then TOTP | Small | open |
+| 10 | sha1, hmac_sha1, base32; then TOTP | Small | done (spec 116; TOTP not yet) |
 | 11 | `@trim`, error codes on `@size`/`@pattern` | Small | open |
 | 12 | Webhook sign and check | Small | open |
 | 13 | Bounded fetch with redirects and a host check | Medium | open |

@@ -14,3 +14,7 @@ fn password_outdated(stored: str) -> bool
     Whether stored is a hash made with a lower cost than hash_password uses now: after a successful verify_password, store hash_password(password) in its place. False for a text that is not a hash.
 fn uuid4() -> str uses entropy
     A random version-4 UUID (RFC 9562), lower case: 16 bytes of random_bytes with the version and variant bits set. Under vo test, as random_bytes, the same sequence every run.
+fn sha1(b: bytes) -> bytes
+    The SHA-1 hash of b: 20 bytes (spec 116). Only for HMAC and the formats that require SHA-1: TOTP two-factor codes, older webhook signatures, OAuth 1.0a, git, the WebSocket handshake. Collisions can be found for SHA-1, so use sha256 for anything new that must resist them.
+fn hmac_sha1(key: bytes, message: bytes) -> bytes
+    The HMAC-SHA1 of message under key (RFC 2104): 20 bytes (spec 116). For TOTP codes (RFC 6238) and the services that still sign with it; hmac_sha256 for anything new. Compare a received signature with same_bytes.

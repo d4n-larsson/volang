@@ -1,0 +1,33 @@
+# Spec 116, story 2: bytes.to_base32 and from_base32 (RFC 4648 section 6), one line per row.
+import std.bytes;
+
+fn back(s: str) -> str {
+    match bytes.from_base32(s) {
+        case ok(b) {
+            return "ok " + value_or(bytes.to_text(b), "?");
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn main() uses console {
+    # the RFC 4648 table, unpadded, and back
+    for t in ["", "f", "fo", "foo", "foob", "fooba", "foobar"] {
+        let e = bytes.to_base32(bytes.from_text(t));
+        print("[" + t + "] " + e + " " + back(e));
+    }
+    # padded, lower case and mixed case input
+    for s in ["MY======", "MZXW6YQ=", "MZXW6YTBOI======", "mzxw6ytboi", "MzXw6"] {
+        print(s + ": " + back(s));
+    }
+    # errs
+    for s in ["MZXW6YQ1", "MZ XW", "M=ZXW6", "MZXW6YQ==", "M", "MZX", "MZ"] {
+        print(s + ": " + back(s));
+    }
+    # a 20-byte secret round trip
+    let secret = bytes.from_hex("3132333435363738393031323334353637383930");
+    let shown = bytes.to_base32(value_or(secret, bytes.from_text("")));
+    print("secret: " + shown + " " + str(bytes.from_base32(shown) == secret));
+}

@@ -25,7 +25,7 @@ cases() {
     typed_errors) echo "typed_errors check generic prop tasks test run web doc" ;; # spec 032
     map_keys) echo "map_keys check bytes generic prop tasks test fmt doc" ;; # spec 033
     build) echo "build cli run replay packages" ;; # spec 034
-    crypto) echo "crypto effects effect_sets replay tasks doc" ;; # spec 035
+    crypto) echo "crypto effects effect_sets replay tasks doc library" ;; # spec 035, 116
     image) echo "image doc" ;; # spec 068
     mcp) echo "cli query" ;; # spec 036
     grammars) echo "lex" ;; # spec 037
@@ -52,7 +52,7 @@ cases() {
     rooms) echo "rooms held_ws serve_workers_steps doc" ;; # spec 073
     migrations) echo "migrations sqlite sqlite_steps doc" ;; # spec 074
     zones) echo "time sleep_steps run check effects replay cli doc" ;; # spec 048
-    bytes) echo "bytes bytes_steps run doc" ;;
+    bytes) echo "bytes bytes_steps run doc library" ;; # spec 116: library/base32
     float) echo "math json run text doc" ;;
     json) echo "json doc" ;;
     text) echo "text doc run library" ;;
@@ -93,7 +93,7 @@ scripts() { # one per line, with arguments
     typed_errors) printf '%s\n' catalog.py apply_fixes.py ref_examples.py doc_conformance.py ;; # spec 032
     map_keys) printf '%s\n' catalog.py apply_fixes.py ref_examples.py doc_conformance.py ;; # spec 033
     build) printf '%s\n' catalog.py ref_examples.py build_examples.py ;; # spec 034
-    crypto) printf '%s\n' catalog.py ref_examples.py doc_conformance.py crypto_vectors.py ;; # spec 035
+    crypto) printf '%s\n' catalog.py ref_examples.py doc_conformance.py crypto_vectors.py "std_batch.py --group crypto --quick" ;; # spec 035, 116
     image) printf '%s\n' doc_conformance.py std_names.py image_check.py "image_fuzz.py --count 2000" ;; # spec 068
     mcp) printf '%s\n' catalog.py ref_examples.py mcp.py ;; # spec 036
     grammars) echo grammars.py ;; # spec 037
@@ -121,7 +121,7 @@ scripts() { # one per line, with arguments
     rooms) printf '%s\n' doc_conformance.py std_names.py "rooms.py --quick" ;; # spec 073
     migrations) printf '%s\n' catalog.py doc_conformance.py std_names.py "migrations.py --quick" ;; # spec 074
     zones) printf '%s\n' ref_examples.py doc_conformance.py time_check.py zones.py ;; # spec 048
-    bytes) printf '%s\n' doc_conformance.py "gzip_check.py --quick" ;; # spec 085
+    bytes) printf '%s\n' doc_conformance.py "gzip_check.py --quick" "std_batch.py --group crypto --quick" ;; # spec 085, 116
     float) printf '%s\n' math_vectors.py json_corpus.py json_stream.py ref_examples.py doc_conformance.py ;;
     json) printf '%s\n' json_corpus.py json_stream.py doc_conformance.py ;;
     time) printf '%s\n' time_check.py doc_conformance.py "std_batch.py --group dates --quick" ;; # spec 114

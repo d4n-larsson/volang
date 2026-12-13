@@ -24,3 +24,7 @@ fn to_base64url(b: bytes) -> str
     Base64url (RFC 4648 section 5: - and _ for + and /), without padding, as JWTs and many API ids use it (spec 088).
 fn from_base64url(s: str) -> result[bytes]
     Bytes from base64url, padded or not; err("invalid base64url: S; not base64url at position N") for another character, err("invalid base64url: S; not canonical") when the text is not what to_base64url gives for its bytes.
+fn to_base32(b: bytes) -> str
+    Base32 (RFC 4648 section 6, A-Z and 2-7) in upper case, without padding, as authenticator apps and otpauth:// URIs take a secret (spec 116).
+fn from_base32(s: str) -> result[bytes]
+    Bytes from base32, upper or lower case, padded or not (spec 116); err("invalid base32: S; REASON") for a character outside the alphabet ("not base32 at position N"), padding in the wrong place or of the wrong length ("wrong padding"), a length no encoding has ("wrong length"), or unused bits set ("not canonical"). A secret shown in groups with spaces is cleaned first: from_base32(text.replace(s, " ", "")).

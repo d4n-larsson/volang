@@ -131,3 +131,96 @@ export fn from_base64url(s: str) -> result[bytes] {
         }
     }
 }
+
+# Base32 (RFC 4648 section 6, A-Z and 2-7) in upper case, without padding, as authenticator apps and otpauth:// URIs
+# take a secret (spec 116).
+#     to_base32(from_text("foobar")) is "MZXW6YTBOI"
+#     to_base32(from_text("f")) is "MY"
+export fn to_base32(b: bytes) -> str {
+    let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    let out = new list[str];
+    var buffer = 0;
+    var bits = 0;
+    for i in 0..len(b) {
+        set buffer = buffer % 256 * 256 + b[i];
+        set bits = bits + 8;
+        while bits >= 5 {
+            set bits = bits - 5;
+            let v = buffer / pow2(bits) % 32;
+            push(out, slice(alphabet, v, v + 1));
+        }
+    }
+    if bits > 0 {
+        let v = buffer % pow2(bits) * pow2(5 - bits);
+        push(out, slice(alphabet, v, v + 1));
+    }
+    return join(out, "");
+}
+
+# Bytes from base32, upper or lower case, padded or not (spec 116); err("invalid base32: S; REASON") for a character
+# outside the alphabet ("not base32 at position N"), padding in the wrong place or of the wrong length ("wrong
+# padding"), a length no encoding has ("wrong length"), or unused bits set ("not canonical"). A secret shown in groups
+# with spaces is cleaned first: from_base32(text.replace(s, " ", "")).
+#     from_base32("mzxw6ytboi") == ok(from_text("foobar")) is true
+#     from_base32("MZXW6YQ1") == err("invalid base32: MZXW6YQ1; not base32 at position 7") is true
+export fn from_base32(s: str) -> result[bytes] {
+    var body = s;
+    var padding = 0;
+    while len(body) > 0 and byte_at(body, len(body) - 1) == 61 {
+        set body = slice(body, 0, len(body) - 1);
+        set padding = padding + 1;
+    }
+    if find(body, "=") >= 0 {
+        return base32_err(s, "wrong padding");
+    }
+    let values = new list[int];
+    for i in 0..len(body) {
+        let c = byte_at(body, i);
+        var v = -1;
+        if c >= 65 and c <= 90 {
+            set v = c - 65;
+        } else if c >= 97 and c <= 122 {
+            set v = c - 97;
+        } else if c >= 50 and c <= 55 {
+            set v = c - 24;
+        }
+        if v < 0 {
+            return base32_err(s, "not base32 at position " + str(i));
+        }
+        push(values, v);
+    }
+    let rest = len(body) % 8;
+    if rest == 1 or rest == 3 or rest == 6 {
+        return base32_err(s, "wrong length");
+    }
+    if padding > 0 and padding != (8 - rest) % 8 {
+        return base32_err(s, "wrong padding");
+    }
+    let out = new list[int];
+    var buffer = 0;
+    var bits = 0;
+    for v in values {
+        set buffer = buffer % 256 * 32 + v;
+        set bits = bits + 5;
+        if bits >= 8 {
+            set bits = bits - 8;
+            push(out, buffer / pow2(bits) % 256);
+        }
+    }
+    if buffer % pow2(bits) != 0 {
+        return base32_err(s, "not canonical");
+    }
+    return ok(from_ints(out));
+}
+
+fn pow2(n: int) -> int {
+    var p = 1;
+    for _ in 0..n {
+        set p = p * 2;
+    }
+    return p;
+}
+
+fn base32_err(s: str, reason: str) -> result[bytes] {
+    return err("invalid base32: " + s + "; " + reason);
+}

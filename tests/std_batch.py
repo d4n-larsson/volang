@@ -11,6 +11,8 @@ http   form_encode equals urlencode(quote_via=quote) and parses back; resolve_ur
 paths  relative(r, join(r, q)) is normalize(q); normalize, base, dir against posixpath; glob_match
        against a matcher of the spec's rules
 dates  start_of/end_of against zoneinfo in three zones; business_days_between against a brute force
+crypto (spec 116) sha1 and hmac_sha1 against hashlib and hmac; to_base32 against base64.b32encode
+       without padding, and from_base32 back from it and from its lower case
 VO_BIN picks the binary (bin/vo).
 """
 import json
@@ -442,7 +444,50 @@ def group_dates(d):
     compare("dates/business_days_between as a brute force", pairs, out, brute)
 
 
-GROUPS = {"html": group_html, "text": group_text, "http": group_http, "paths": group_paths, "dates": group_dates}
+CRYPTO = """import std.bytes;
+import std.crypto;
+import std.fs;
+
+fn hex(h: str) -> result[bytes] {
+    # "-" stands for no bytes (an empty field cannot be split out)
+    if h == "-" {
+        return ok(bytes.from_text(""));
+    }
+    return bytes.from_hex(h);
+}
+
+fn main() -> result[void] uses console, file.read("./") {
+    try fs.each_line("in.txt", fn(line) {
+        let parts = split(line, " ");
+        let b = try hex(parts[0]);
+        let k = try hex(parts[1]);
+        let t = bytes.to_base32(b);
+        print(bytes.to_hex(crypto.sha1(b)) + " " + bytes.to_hex(crypto.hmac_sha1(k, b)) + " [" + t + "] "
+            + str(bytes.from_base32(t) == ok(b)) + " " + str(bytes.from_base32(lower(t)) == ok(b)));
+        return ok(true);
+    });
+    return ok();
+}
+"""
+
+
+def group_crypto(d):
+    import base64
+    import hashlib
+    import hmac
+    rnd = random.Random(116)
+    items = [(rnd.randbytes(rnd.randrange(0, 301)), rnd.randbytes(rnd.randrange(0, 201))) for _ in range(N)]
+    code, out, err = run(d, CRYPTO, [f"{b.hex() or '-'} {k.hex() or '-'}" for b, k in items])
+    case("crypto/ran", code == 0, f"{code} {err[:300]}")
+
+    def want(x):
+        b, k = x
+        return (hashlib.sha1(b).hexdigest() + " " + hmac.new(k, b, hashlib.sha1).hexdigest() + " ["
+                + base64.b32encode(b).rstrip(b"=").decode() + "] true true")
+    compare("crypto/sha1, hmac_sha1, base32 as Python's", items, out, want)
+
+
+GROUPS = {"html": group_html, "text": group_text, "http": group_http, "paths": group_paths, "dates": group_dates, "crypto": group_crypto}
 
 
 def main():

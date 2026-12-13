@@ -106,6 +106,44 @@ Str *crypto_hmac(Str *key, Str *msg)
     return digest_str(d);
 }
 
+/* Spec 116: SHA-1 (src/sha1.c) for HMAC and the formats that require it (TOTP, older webhook signatures,
+ * OAuth 1.0a); hashed into stack buffers, the result allocated last. */
+Str *crypto_sha1(Str *b)
+{
+    Sha1 c;
+    char d[20];
+    sha1_start(&c);
+    sha1_add(&c, b->data, b->len);
+    sha1_end(&c, d);
+    return str_new(d, 20);
+}
+
+/* Spec 116: HMAC-SHA1 (RFC 2104): a key over the 64-byte block is hashed first, then zero-padded. */
+Str *crypto_hmac_sha1(Str *key, Str *msg)
+{
+    unsigned char k[64] = {0}, pad[64];
+    char inner[20], d[20];
+    Sha1 c;
+    if (key->len > 64) {
+        sha1_start(&c);
+        sha1_add(&c, key->data, key->len);
+        sha1_end(&c, (char *)k);
+    } else {
+        for (long i = 0; i < key->len; i++) k[i] = (unsigned char)key->data[i];
+    }
+    for (int i = 0; i < 64; i++) pad[i] = k[i] ^ 0x36;
+    sha1_start(&c);
+    sha1_add(&c, (char *)pad, 64);
+    sha1_add(&c, msg->data, msg->len);
+    sha1_end(&c, inner);
+    for (int i = 0; i < 64; i++) pad[i] = k[i] ^ 0x5c;
+    sha1_start(&c);
+    sha1_add(&c, (char *)pad, 64);
+    sha1_add(&c, inner, 20);
+    sha1_end(&c, d);
+    return str_new(d, 20);
+}
+
 /* R0007 for a cost outside 1 to 10,000,000 (std.crypto checks stored texts before it calls). */
 Str *crypto_pbkdf2(Str *pw, Str *salt, long iterations, Node *call)
 {

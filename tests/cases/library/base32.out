@@ -1,0 +1,20 @@
+[]  ok 
+[f] MY ok f
+[fo] MZXQ ok fo
+[foo] MZXW6 ok foo
+[foob] MZXW6YQ ok foob
+[fooba] MZXW6YTB ok fooba
+[foobar] MZXW6YTBOI ok foobar
+MY======: ok f
+MZXW6YQ=: ok foob
+MZXW6YTBOI======: ok foobar
+mzxw6ytboi: ok foobar
+MzXw6: ok foo
+MZXW6YQ1: err invalid base32: MZXW6YQ1; not base32 at position 7
+MZ XW: err invalid base32: MZ XW; not base32 at position 2
+M=ZXW6: err invalid base32: M=ZXW6; wrong padding
+MZXW6YQ==: err invalid base32: MZXW6YQ==; wrong padding
+M: err invalid base32: M; wrong length
+MZX: err invalid base32: MZX; wrong length
+MZ: err invalid base32: MZ; not canonical
+secret: GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ true

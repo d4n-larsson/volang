@@ -754,6 +754,8 @@ not UTF-8 at byte 4
 - **Every bytes function has a text twin**: `read_bytes`, `write_bytes`, `append_bytes` (`std.fs`),
   `run_bytes`, `run_with_bytes` (`std.process`), `get_bytes`, `post_bytes`, `serve_bytes` (`std.http`),
   with the same effects and scopes.
+- **Base32** (`to_base32`, `from_base32`) is how authenticator apps take a two-factor secret: upper case,
+  without padding; reading accepts either case and padding.
 
 ## std.crypto: hashes and secrets
 
@@ -816,6 +818,10 @@ true false
   the key, so two hashes of one password differ and old hashes still verify if the cost is raised
   later. It takes about a third of a second on purpose. `verify_password` answers `false` for anything
   that is not such a line.
+
+`sha1` and `hmac_sha1` exist for the formats that require SHA-1: two-factor codes from authenticator apps
+(TOTP), older webhook signatures and OAuth 1.0a. Collisions can be found for SHA-1, so anything new uses
+`sha256` and `hmac_sha256`.
 
 Details: [std.crypto](../std/crypto.md).
 

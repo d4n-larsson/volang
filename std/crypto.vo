@@ -113,3 +113,18 @@ export fn uuid4() -> str uses entropy {
     let kind = slice("89ab", r[8] % 4, r[8] % 4 + 1);
     return slice(h, 0, 8) + "-" + slice(h, 8, 12) + "-4" + slice(h, 13, 16) + "-" + kind + slice(h, 17, 20) + "-" + slice(h, 20, 32);
 }
+
+# The SHA-1 hash of b: 20 bytes (spec 116). Only for HMAC and the formats that require SHA-1: TOTP two-factor codes,
+# older webhook signatures, OAuth 1.0a, git, the WebSocket handshake. Collisions can be found for SHA-1, so use sha256
+# for anything new that must resist them.
+#     to_hex(sha1(from_text("abc"))) is "a9993e364706816aba3e25717850c26c9cd0d89d"
+export fn sha1(b: bytes) -> bytes {
+    return __sha1(b);
+}
+
+# The HMAC-SHA1 of message under key (RFC 2104): 20 bytes (spec 116). For TOTP codes (RFC 6238) and the services that
+# still sign with it; hmac_sha256 for anything new. Compare a received signature with same_bytes.
+#     to_hex(hmac_sha1(from_text("Jefe"), from_text("what do ya want for nothing?"))) is "effcdf6ae5eb2fa2d27416d5f184df9c259a7c79"
+export fn hmac_sha1(key: bytes, message: bytes) -> bytes {
+    return __hmac_sha1(key, message);
+}

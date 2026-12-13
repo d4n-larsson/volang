@@ -1,0 +1,67 @@
+# Spec 116, story 1: crypto.sha1 and hmac_sha1 against FIPS 180-4, RFC 2202 and RFC 6238.
+import std.bytes;
+import std.crypto;
+
+fn repeated(b: int, n: int) -> bytes {
+    let xs = new list[int];
+    for _ in 0..n {
+        push(xs, b);
+    }
+    return bytes.from_ints(xs);
+}
+
+fn text(s: str) -> bytes {
+    return bytes.from_text(s);
+}
+
+fn totp(secret: bytes, counter: int, digits: int) -> str {
+    # RFC 6238 over RFC 4226: the counter as 8 big-endian bytes, HMAC-SHA1, dynamic truncation
+    let c = new list[int];
+    var shift = 72057594037927936;
+    for _ in 0..8 {
+        push(c, counter / shift % 256);
+        set shift = shift / 256;
+    }
+    let h = crypto.hmac_sha1(secret, bytes.from_ints(c));
+    let at = h[19] % 16;
+    let n = (h[at] % 128) * 16777216 + h[at + 1] * 65536 + h[at + 2] * 256 + h[at + 3];
+    var modulus = 1;
+    for _ in 0..digits {
+        set modulus = modulus * 10;
+    }
+    var code = str(n % modulus);
+    while len(code) < digits {
+        set code = "0" + code;
+    }
+    return code;
+}
+
+fn main() uses console {
+    # FIPS 180-4
+    print("sha1 abc: " + bytes.to_hex(crypto.sha1(text("abc"))));
+    print("sha1 empty: " + bytes.to_hex(crypto.sha1(text(""))));
+    print("sha1 448 bits: " + bytes.to_hex(crypto.sha1(text("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"))));
+    # RFC 2202, test cases 1 to 7
+    let ints25 = new list[int];
+    for i in 1..26 {
+        push(ints25, i);
+    }
+    let cases = [
+        [repeated(11, 20), text("Hi There")],
+        [text("Jefe"), text("what do ya want for nothing?")],
+        [repeated(170, 20), repeated(221, 50)],
+        [bytes.from_ints(ints25), repeated(205, 50)],
+        [repeated(12, 20), text("Test With Truncation")],
+        [repeated(170, 80), text("Test Using Larger Than Block-Size Key - Hash Key First")],
+        [repeated(170, 80), text("Test Using Larger Than Block-Size Key and Larger Than One Block-Size Data")]
+    ];
+    var n = 1;
+    for c in cases {
+        print("hmac_sha1 case " + str(n) + ": " + bytes.to_hex(crypto.hmac_sha1(c[0], c[1])));
+        set n = n + 1;
+    }
+    # RFC 6238: T = 59 s, a 30 s step, 8 digits
+    print("totp rfc 6238: " + totp(text("12345678901234567890"), 59 / 30, 8));
+    # SC-001: kvitter's code_at(secret, 1) example, 6 digits
+    print("kvitter code_at: " + totp(text("12345678901234567890"), 1, 6));
+}

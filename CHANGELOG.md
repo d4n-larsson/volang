@@ -34,6 +34,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   `parse_duration` and `duration_text` (`"1h30m"`), `start_of` and `end_of` a day, week, month or year
   in a zone, and `add_business_days` and `business_days_between` in std.time.
 - Spec 114 (from `docs/feedback-std-sweep-2026-12-13.md`).
+- `crypto.sha1` and `crypto.hmac_sha1` (RFC 2104), for the formats that require SHA-1 (TOTP two-factor codes,
+  older webhook signatures, OAuth 1.0a); `bytes.to_base32` and `from_base32` (RFC 4648, unpadded, either case),
+  as authenticator apps take a secret (spec 116).
 - `std.matrix` (spec 115): `Matrix` (row-major `data`), `zeros`, `identity`, `from_rows`, `to_rows`,
   `transpose`, `matmul`, `mat_vec`, `dot`, `norm`, `nearest(m, q, k)` (cosine ranking, for stored
   embeddings), `solve` (LU with partial pivoting) and `least_squares` (Householder QR). The loops run in C;
