@@ -1,0 +1,38 @@
+# Spec 118: bytes.from_uint_be and to_uint_be, big-endian unsigned numbers of 1 to 8 bytes.
+import std.bits;
+import std.bytes;
+
+test "values" {
+    expect(bytes.to_hex(bytes.from_uint_be(0, 1)) == "00");
+    expect(bytes.to_hex(bytes.from_uint_be(255, 1)) == "ff");
+    expect(bytes.to_hex(bytes.from_uint_be(443, 2)) == "01bb");
+    expect(bytes.to_hex(bytes.from_uint_be(65535, 2)) == "ffff");
+    expect(bytes.to_hex(bytes.from_uint_be(70000, 3)) == "011170");
+    expect(bytes.to_hex(bytes.from_uint_be(4294967295, 4)) == "ffffffff");
+    expect(bytes.to_hex(bytes.from_uint_be(72057594037927935, 7)) == "ffffffffffffff");
+    expect(bytes.to_hex(bytes.from_uint_be(9223372036854775807, 8)) == "7fffffffffffffff");
+    expect(bytes.to_hex(bytes.from_uint_be(-1, 8)) == "ffffffffffffffff");
+    expect(bytes.to_hex(bytes.from_uint_be(-9223372036854775807 - 1, 8)) == "8000000000000000");
+}
+
+test "reading" {
+    let frame = bytes.from_ints([0, 0, 0, 5, 4, 1, 187, 255, 255, 255, 255, 255, 255, 255, 255]);
+    expect(bytes.to_uint_be(frame, 0, 4) == 5);
+    expect(bytes.to_uint_be(frame, 4, 1) == 4);
+    expect(bytes.to_uint_be(frame, 5, 2) == 443);
+    expect(bytes.to_uint_be(frame, 7, 4) == 4294967295);
+    expect(bytes.to_uint_be(frame, 7, 8) == -1);
+    expect(bytes.to_uint_be(frame, 11, 4) == 4294967295);
+}
+
+prop "round trip at every width and offset" (n: int, w: int, pad: bytes) {
+    let width = (w % 8 + 8) % 8 + 1;
+    var v = n;
+    if width < 8 {
+        set v = bits.bit_and(n, bits.shift_left(1, 8 * width) - 1);
+    }
+    let b = bytes.from_uint_be(v, width);
+    expect(len(b) == width);
+    expect(bytes.to_uint_be(b, 0, width) == v);
+    expect(bytes.to_uint_be(pad + b + pad, len(pad), width) == v);
+}

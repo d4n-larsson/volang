@@ -767,6 +767,9 @@ not UTF-8 at byte 4
   with the same effects and scopes.
 - **Base32** (`to_base32`, `from_base32`) is how authenticator apps take a two-factor secret: upper case,
   without padding; reading accepts either case and padding.
+- **Binary numbers**: `from_uint_be(n, width)` writes n as 1 to 8 bytes, most significant first, as
+  protocols and file formats write lengths and ports; `to_uint_be(b, at, width)` reads one back from
+  index `at`. A frame's 4-byte length is `bytes.to_uint_be(head, 0, 4)`.
 - **Text from outside**: `to_text_lossy` reads bytes that may be cut short or not UTF-8, with U+FFFD for
   each bad sequence; `from_latin1` reads Latin-1 (an older bank export); `without_bom` drops a leading
   byte order mark.

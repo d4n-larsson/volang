@@ -27,6 +27,24 @@ export fn to_ints(b: bytes) -> list[int] {
     return __ints_of_bytes(b);
 }
 
+# n as width bytes, most significant first (big-endian, network order), as binary formats and protocols
+# write lengths, ports and counts (spec 118). width is 1 to 8, and n must fit: 0 to 256^width - 1; at
+# width 8 any int, as its 64-bit pattern (-1 is eight 255s). Anything else stops the program with R0007.
+#     to_hex(from_uint_be(443, 2)) is "01bb"
+#     to_hex(from_uint_be(1, 4)) is "00000001"
+export fn from_uint_be(n: int, width: int) -> bytes {
+    return __bytes_be(n, width);
+}
+
+# The number in width bytes of b from index at, most significant first (spec 118): from_uint_be read
+# back. width is 1 to 8; at width 8 a top bit set gives a negative int (the 64-bit pattern). Bytes past
+# the end of b stop the program with R0007, as an index would: check len(b) first.
+#     to_uint_be(from_ints([0, 0, 1, 187]), 2, 2) is 443
+#     to_uint_be(from_uint_be(70000, 3), 0, 3) is 70000
+export fn to_uint_be(b: bytes, at: int, width: int) -> int {
+    return __bytes_unbe(b, at, width);
+}
+
 # Two lowercase hex digits per byte.
 #     to_hex(from_text("hi")) is "6869"
 export fn to_hex(b: bytes) -> str {

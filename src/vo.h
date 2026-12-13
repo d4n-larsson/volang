@@ -480,7 +480,9 @@
 #define B_SHA1 (146) /* spec 116: __sha1(b) -> bytes (src/crypto.c over src/sha1.c) */
 #define B_HMAC_SHA1 (147) /* spec 116: __hmac_sha1(key, message) -> bytes */
 #define B_BYTES_LOSSY (148) /* spec 117: __bytes_lossy(b) -> str: invalid UTF-8 as U+FFFD (src/bytes.c) */
-#define B_LAST (148) /* the last builtin id with a btab entry */
+#define B_BYTES_BE (149) /* spec 118: __bytes_be(n, width) -> bytes: big-endian, R0007 unless it fits (src/bytes.c) */
+#define B_BYTES_UNBE (150) /* spec 118: __bytes_unbe(b, at, width) -> int */
+#define B_LAST (150) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -2066,6 +2068,8 @@ extern long matrix_op(long op, long a, long b, Node *call); /* spec 115 */
 extern Str *crypto_sha1(Str *b); /* spec 116 */
 extern Str *crypto_hmac_sha1(Str *key, Str *msg);
 extern Str *bytes_lossy(Str *b); /* spec 117 */
+extern Str *bytes_be(long n, long width, Node *node); /* spec 118 */
+extern long bytes_unbe(Str *b, long at, long width, Node *node);
 extern int es_pair_covered(EffSet *set, long bit, Str *str);
 extern int es_has_pair(EffSet *set, long bit, Str *str);
 extern int es_has_evar(EffSet *set, void *param);

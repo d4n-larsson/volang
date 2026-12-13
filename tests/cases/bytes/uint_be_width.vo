@@ -1,0 +1,6 @@
+# Spec 118: a width outside 1 to 8 is R0007.
+import std.bytes;
+
+fn main() uses console {
+    print(bytes.to_hex(bytes.from_uint_be(1, 9)));
+}

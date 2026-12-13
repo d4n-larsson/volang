@@ -1,0 +1,7 @@
+# Spec 118: reading past the end of the bytes is R0007, naming the index, the width and the length.
+import std.bytes;
+
+fn main() uses console {
+    let b = bytes.from_ints([0, 0, 1]);
+    print(str(bytes.to_uint_be(b, 1, 4)));
+}

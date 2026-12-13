@@ -1,0 +1,6 @@
+# Spec 118: a number that does not fit its width is R0007, with the range.
+import std.bytes;
+
+fn main() uses console {
+    print(bytes.to_hex(bytes.from_uint_be(65536, 2)));
+}

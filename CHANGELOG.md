@@ -4,6 +4,12 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- `bytes.from_uint_be(n, width)` and `bytes.to_uint_be(b, at, width)`: unsigned big-endian numbers of 1 to
+  8 bytes, as binary formats and network protocols write lengths, ports and counts (spec 118). A number
+  that does not fit its width, or a read past the end, stops the program with R0007.
+
 ## 0.29.0
 
 - **What may change a program written for 0.28.0**: `decimal.allocate` gives the left-over units to the

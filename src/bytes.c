@@ -103,6 +103,49 @@ Str *bytes_from_ints(List *xs, Node *node)
     return s;
 }
 
+/* Spec 118: R0007 unless width is 1 to 8. */
+static void be_width(long width, Node *node)
+{
+    if (width >= 1 && width <= 8) return;
+    rt_raise("R0007", msg("The width is $1, not 1 to 8.", int_to_str(width), 0, 0), std_user_call(node));
+}
+
+/* Spec 118: __bytes_be(n, width), n as width bytes, most significant first. n fits when it is 0 to
+ * 256^width - 1; at width 8 every int does (its 64-bit pattern, as std.bits sees it). */
+Str *bytes_be(long n, long width, Node *node)
+{
+    be_width(width, node);
+    if (width < 8 && (n < 0 || n >> (8 * width) != 0)) {
+        Str *a = int_to_str(n);
+        GC_ROOT(&a); /* (rt_raise does not return: no unroot) */
+        Str *w = int_to_str(width);
+        GC_ROOT(&w);
+        Str *top = int_to_str((1L << (8 * width)) - 1);
+        rt_raise("R0007", msg("$1 does not fit $2 bytes: 0 to $3.", a, w, top), std_user_call(node));
+    }
+    Str *s = bytes_alloc(width);
+    unsigned long u = (unsigned long)n;
+    for (long i = width - 1; i >= 0; i--, u >>= 8) s->data[i] = (char)(u & 0xFF);
+    return s;
+}
+
+/* Spec 118: __bytes_unbe(b, at, width), the width bytes of b from index at, most significant first. */
+long bytes_unbe(Str *b, long at, long width, Node *node)
+{
+    be_width(width, node);
+    if (at < 0 || at > b->len - width) {
+        Str *a = int_to_str(at);
+        GC_ROOT(&a); /* (rt_raise does not return: no unroot) */
+        Str *w = int_to_str(width);
+        GC_ROOT(&w);
+        Str *n = int_to_str(b->len);
+        rt_raise("R0007", msg("$2 bytes from index $1 run past the end: the length is $3.", a, w, n), std_user_call(node));
+    }
+    unsigned long u = 0;
+    for (long i = 0; i < width; i++) u = u << 8 | (unsigned char)b->data[at + i];
+    return (long)u;
+}
+
 List *bytes_to_ints(Str *b)
 {
     GC_ROOT(&b);

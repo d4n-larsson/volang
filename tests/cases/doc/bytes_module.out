@@ -6,6 +6,10 @@ fn from_ints(xs: list[int]) -> bytes
     Bytes from integers 0 to 255; another value stops the program with R0007 naming its index.
 fn to_ints(b: bytes) -> list[int]
     The bytes as integers 0 to 255.
+fn from_uint_be(n: int, width: int) -> bytes
+    n as width bytes, most significant first (big-endian, network order), as binary formats and protocols write lengths, ports and counts (spec 118). width is 1 to 8, and n must fit: 0 to 256^width - 1; at width 8 any int, as its 64-bit pattern (-1 is eight 255s). Anything else stops the program with R0007.
+fn to_uint_be(b: bytes, at: int, width: int) -> int
+    The number in width bytes of b from index at, most significant first (spec 118): from_uint_be read back. width is 1 to 8; at width 8 a top bit set gives a negative int (the 64-bit pattern). Bytes past the end of b stop the program with R0007, as an index would: check len(b) first.
 fn to_hex(b: bytes) -> str
     Two lowercase hex digits per byte.
 fn from_hex(s: str) -> result[bytes]
