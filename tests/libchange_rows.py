@@ -49,12 +49,21 @@ def program(row):
         return (f"{imp}import std.{module}.{old};\n\n"
                 f"fn main() -> result[void] uses process(\"true\") {{\n    let _ = try {old}({args});\n"
                 f"    return ok();\n}}\n")
+    if kind == "LC_ADDED":  # spec 114: a literal of the record without the added field
+        return ADDED[old]
     if kind == "LC_CASE":
         variant, case = old.split(".")
         return (f"import std.{module}.{variant};\n\n"
                 f"fn f(e: {variant}) -> bool {{\n    return e == {variant}.{case};\n}}\n\nfn main() {{\n}}\n")
     return None
 
+
+# An added-field row: a program whose literal lacks the field.
+ADDED = {
+    "Url.user": ('import std.http;\n\nfn main() uses console {\n'
+                 '    let u = new http.Url { tls: true, host: "a.example", port: 443, target: "/" };\n'
+                 '    print(u.host);\n}\n'),
+}
 
 # A lookup row: (imports, the parameter, the call's arguments, the element type).
 _M, _S = ("m: ordered_map[int, int]", "int"), ("s: ordered_set[int]", "int")

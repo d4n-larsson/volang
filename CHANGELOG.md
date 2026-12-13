@@ -4,12 +4,13 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.28.0
 
 - **What may stop or change a program written for 0.27.0**:
   - `text.align_left` and `align_right` pad to a width in terminal columns (`display_width`), not
     characters: ASCII is unchanged, and `align_left("日本", 4)` no longer adds spaces.
-  - `http.Url` has a field `user`, the part before `@`: add `user: ""` to a `new Url { ... }`.
+  - `http.Url` has a field `user`, the part before `@`: add `user: ""` to a `new Url { ... }` (E0214 says
+    so, and `vo check --json`'s fix inserts it).
     `parse_url` now reads a user part and an `[IPv6]` host (without brackets in `host`), where it gave
     "bad host" and "IPv6 addresses are not supported"; the clients (`get`, `post`, `send`, ...) refuse a
     URL with a user part, `err("credentials in a URL are not sent: URL")`, and still do not connect to
@@ -32,8 +33,7 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - Intervals in std.collections (`Interval`, `interval`, `overlaps`, `in_interval`, `merge_intervals`,
   `subtract_intervals`, half-open); `top_k_by`, `unique_by`, `partition`, `chunks` in std.lists;
   `parse_duration` and `duration_text` (`"1h30m"`), `start_of` and `end_of` a day, week, month or year
-  in a zone, and `add_business_days` and `business_days_between` in std.time.
-- Spec 114 (from `docs/feedback-std-sweep-2026-12-13.md`).
+  in a zone, and `add_business_days` and `business_days_between` in std.time (spec 114).
 - `crypto.sha1` and `crypto.hmac_sha1` (RFC 2104), for the formats that require SHA-1 (TOTP two-factor codes,
   older webhook signatures, OAuth 1.0a); `bytes.to_base32` and `from_base32` (RFC 4648, unpadded, either case),
   as authenticator apps take a secret (spec 116).

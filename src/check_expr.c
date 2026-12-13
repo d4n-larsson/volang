@@ -1363,6 +1363,7 @@ Type *check_new_record(Node *node, Type *expected)
         Type *vt = vts[i] ? vts[i] : check_expr(init->b.n, ft);
         expect_type(init->b.n, ft, vt);
     }
+    libchange_added(decl, node, seen); /* spec 114: a std field added since: E0214 with its fix */
     SB *missing = sb_new();
     int any = 0;
     for (long i = 0;; i++) {

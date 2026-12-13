@@ -5,7 +5,7 @@
  * use then reports E0214 with the fix of its kind. Rows match std items only. */
 #include "vo.h"
 
-enum { LC_RENAME = 1, LC_REMOVE, LC_SWAP, LC_OPTION, LC_FIELD, LC_CASE, LC_ARG, LC_FIELDS };
+enum { LC_RENAME = 1, LC_REMOVE, LC_SWAP, LC_OPTION, LC_FIELD, LC_CASE, LC_ARG, LC_FIELDS, LC_ADDED };
 
 struct LibChange {
     const char *module; /* std file stem: "lists" */
@@ -83,6 +83,9 @@ static const LibChange rows[] = {
     {"time", "RuleDay.seconds", LC_FIELD, "time_s", 0, 0, 0},
     /* spec 060: a record used as one case's payload became that case's fields (message only) */
     {"time", "Repeated", LC_FIELDS, "LocalError.repeated", 0, 0, 0},
+    /* spec 114: a field added to a std record (added: the field in `new_`, the value that keeps the old
+       meaning in `call`, the version in `value`) */
+    {"http", "Url.user", LC_ADDED, "user", "\"\"", "0.28.0", 0},
     {0, 0, 0, 0, 0, 0, 0},
 };
 
@@ -129,6 +132,9 @@ static Str *message(const LibChange *c)
     case LC_SWAP: return msg("`$1` takes the text first since vo 0.2.0.", q, 0, 0);
     case LC_OPTION: return msg("`$1` returns an `Option` since vo 0.2.0: `some(value)` or `none`.", q, 0, 0);
     case LC_CASE: return msg("`$1` was renamed `$2` in vo 0.2.0.", q, str_from_cstr((char *)c->new_), 0);
+    case LC_ADDED: /* spec 114 */
+        return msg("`$1` is a field added in vo $2: `$3` keeps the old meaning.", q, str_from_cstr((char *)c->value),
+                   msg("$1: $2", str_from_cstr((char *)c->new_), str_from_cstr((char *)c->call), 0));
     case LC_FIELDS: /* spec 060 */
         return msg("`$1` became the fields of the case `$2` in vo 0.6.0: write `$2 { ... }`.", q,
                    str_from_cstr((char *)c->new_), 0);
@@ -405,3 +411,38 @@ void libchange_arg_call(Node *call)
     for (long i = call->b.v->n - 1; i > c->factor; i--) call->b.v->data[i] = call->b.v->data[i - 1];
     call->b.v->data[c->factor].p = arg;
 }
+
+/* Spec 114: a std record literal missing fields that rows say were added since: E0214 for each, with a fix
+ * that inserts `field: value` before the closing brace, and the field counted as given (seen). */
+void libchange_added(Node *decl, Node *literal, long *seen)
+{
+    if (!decl || !literal) return;
+    FileRec *df = file_get((int)decl->file);
+    if (!df->std) return;
+    Str *module = str_new(df->path->data + 4, df->path->len - 7);
+    GC_ROOT(&module);
+    for (long i = 0;; i++) {
+        Node *m = member_at(decl->b.v, i);
+        if (!m) break;
+        if (seen[i]) continue;
+        SB *sb = sb_new();
+        sb_str(sb, decl->a.n->a.s);
+        sb_byte(sb, '.');
+        sb_str(sb, m->a.n->a.s);
+        const LibChange *c = find_kind(module, sb_finish(sb), LC_ADDED);
+        if (!c) continue;
+        seen[i] = 1;
+        Diag *d = ck_err("E0214", literal, message(c));
+        int file = (int)literal->file;
+        FileRec *f = file_get(file);
+        long close = literal->end - 1, at = close;
+        if (close < literal->start || f->text[close] != '}') continue; /* no fix without the brace */
+        while (at > literal->start && (f->text[at - 1] == ' ' || f->text[at - 1] == '\n' || f->text[at - 1] == '\t')) at--;
+        char before = f->text[at - 1];
+        Str *ins = msg(before == '{' || before == ',' ? " $1: $2" : ", $1: $2", str_from_cstr((char *)c->new_),
+                       str_from_cstr((char *)c->call), 0);
+        diag_add_fix(d, file, at, at, ins);
+    }
+    GC_UNROOT(1);
+}
+

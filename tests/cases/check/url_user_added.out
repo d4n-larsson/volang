@@ -1,0 +1,2 @@
+{"v":1,"kind":"diagnostic","code":"E0214","name":"library_changed","severity":"error","file":"url_user_added.vo","start":{"line":5,"col":13},"end":{"line":5,"col":74},"text":"new http.Url { tls: true, host: \"a\", port: 443, target: \"/\" }","message":"`std.http.Url.user` is a field added in vo 0.28.0: `user: \"\"` keeps the old meaning.","fixes":[{"file":"url_user_added.vo","start":{"line":5,"col":72},"end":{"line":5,"col":72},"replacement":", user: \"\""}],"related":[]}
+{"v":1,"kind":"summary","command":"check","errors":1,"warnings":0,"truncated":0,"files":1}

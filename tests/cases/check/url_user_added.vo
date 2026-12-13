@@ -1,0 +1,7 @@
+# Spec 114: a std.http.Url literal from before vo 0.28.0, without `user`: E0214 with a fix inserting `user: ""`.
+import std.http;
+
+fn main() uses console {
+    let u = new http.Url { tls: true, host: "a", port: 443, target: "/" };
+    print(u.host);
+}

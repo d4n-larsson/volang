@@ -1332,7 +1332,7 @@ fn main() uses console {
 
 ## E0214 library_changed
 
-A standard library item was renamed, removed or changed in vo 0.2.0, 0.3.0 or 0.6.0.
+A standard library item was renamed, removed or changed in vo 0.2.0, 0.3.0, 0.6.0 or 0.28.0.
 
 Fixable: sometimes
 
@@ -1345,7 +1345,9 @@ a function that now takes the text first gets its arguments swapped. A function 
 gets it inserted with the value that keeps the old behavior (`"./"`, the start directory, for the working
 directory of `std.process.run_with`, `run_with_bytes` and `run_lines` in 0.3.0). A record that became a
 case's fields in 0.6.0 (`std.time.Repeated`, now `LocalError.repeated { first: ..., second: ... }`) has no
-fix: the message names the case to build instead. Apply the fixes of
+fix: the message names the case to build instead. A field added to a std record is reported at a literal
+without it, and the fix inserts the value that keeps the old meaning (`user: ""` for `std.http.Url.user`,
+a URL without a user part, in 0.28.0). Apply the fixes of
 `vo check --json` to migrate a program; the changelog lists every change.
 
 ### Example

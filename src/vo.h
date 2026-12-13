@@ -1938,6 +1938,7 @@ extern Node *ck_result_ctx;
 extern long libchange_case(Node *decl, Node *case_name);
 extern void fix_remove_line(Diag *d, Node *a);
 extern long libchange_field(Node *decl, Node *name, Node *whole, Node *value);
+extern void libchange_added(Node *decl, Node *literal, long *seen); /* spec 114 */
 extern Node *ck_set_place, *ck_set_value;
 extern int libchange_swap_call(Node *call);
 extern void libchange_arg_call(Node *call); /* spec 057 */
