@@ -191,7 +191,14 @@ def group_text(d):
     # Unicode 16 whose category did not change between them.
     u16 = {}
     path = os.path.join(ROOT, "build", "unicode-16.0.0", "extracted_DerivedGeneralCategory.txt")
-    for line in open(path, encoding="utf-8"):
+    if not os.path.exists(path):  # fetched (and checked against its pinned hashes) by the tool, as text_width.py does
+        subprocess.run([sys.executable, os.path.join(ROOT, "tools", "unicode_width.py"), "--check"], timeout=600)
+    if not os.path.exists(path):
+        print("std_batch: text/is_letter skipped: no Unicode data in build/unicode-16.0.0 (offline?)")
+        open_lines = []
+    else:
+        open_lines = open(path, encoding="utf-8").read().split("\n")
+    for line in open_lines:
         line = line.split("#")[0].strip()
         if not line:
             continue
@@ -201,7 +208,7 @@ def group_text(d):
             u16[c] = cat
     pts = [c for c in range(0x110000) if not 0xD800 <= c <= 0xDFFF and u16.get(c, "Cn") != "Cn"
            and unicodedata.category(chr(c)) == u16[c]]
-    if QUICK:
+    if QUICK and pts:
         pts = random.Random(114).sample(pts, 20000)
     code, out, err = run(d, LETTERS, [str(c) for c in pts])
     case("text/letters ran", code == 0, f"{code} {err[:300]}")
