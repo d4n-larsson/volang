@@ -1,0 +1,64 @@
+$ vo run --seed 1 --record r.jsonl main.vo
+replace: ok
+replaced mode: 600
+replaced text: new
+new: ok
+new mode: 644
+missing dir: not found
+temporary files left: 0
+delete tree: ok
+del gone: true
+delete missing: ok
+delete a file: ok
+file gone: true
+copy private: ok
+copy mode: 600
+copy tree, merged: ok
+copy tree with a link: a link in the tree: work/linked/l
+copy tree into itself: cannot copy a directory into itself: work/tree/sub/inner
+nothing copied into itself: true
+walk: a.txt sub/b.txt
+private dir: ok
+dir mode: 700
+real path through a link: true
+real path out of the scope: err link outside the scope
+--- stderr
+--- exit 0
+$ vo replay r.jsonl
+replace: ok
+replaced mode: 600
+replaced text: new
+new: ok
+new mode: 644
+missing dir: not found
+temporary files left: 0
+delete tree: ok
+del gone: true
+delete missing: ok
+delete a file: ok
+file gone: true
+copy private: ok
+copy mode: 600
+copy tree, merged: ok
+copy tree with a link: a link in the tree: work/linked/l
+copy tree into itself: cannot copy a directory into itself: work/tree/sub/inner
+nothing copied into itself: true
+walk: a.txt sub/b.txt
+private dir: ok
+dir mode: 700
+real path through a link: true
+real path out of the scope: err link outside the scope
+--- stderr
+--- exit 0
+$ vo run scope.vo
+--- stderr
+std/fs.vo:152:17: runtime error[R0010]: file.delete("work") is not allowed: `main` declares console, file.read("work/"), file.delete("work/").
+ 152 |     let _ = try __fs(5, path, "");
+     |                 ^^^^^^^^^^^^^^^^^
+trace:
+  at delete (std/fs.vo:152:17)
+      path: str = "work"
+  at delete_tree (std/fs.vo:311:11)
+      path: str = "work"
+  at main (scope.vo:5:9)
+--- exit 70

@@ -1,0 +1,83 @@
+# Spec 114, story 2: std.text by columns, character classes, control characters, one line per row.
+import std.option;
+import std.text;
+
+fn row(name: str, value: str) uses console {
+    print(name + ": [" + value + "]");
+}
+
+fn shown(o: option.Option[str]) -> str {
+    match o {
+        case some(v) {
+            return "some " + v;
+        }
+        case none {
+            return "none";
+        }
+    }
+}
+
+fn main() uses console {
+    # truncate
+    row("fits", text.truncate("short", 10, "…"));
+    row("cut, space dropped", text.truncate("hello world", 7, "…"));
+    row("wide", text.truncate("日本語テキスト", 7, "…"));
+    row("flag kept whole", text.truncate("ab🇸🇪cd", 4, "…") + " " + text.truncate("ab🇸🇪cd", 5, "…"));
+    row("zwj kept whole", text.truncate("x👨‍👩‍👧yz", 4, "…") + " " + text.truncate("x👨‍👩‍👧yz", 3, "…"));
+    row("mark kept", text.truncate("cafe\u{301} au lait", 5, "…"));
+    row("narrower than the ellipsis", text.truncate("abcdef", 2, "..."));
+    row("empty", text.truncate("", 3, "…"));
+    # fit_columns
+    row("fit pads", text.fit_columns("ab", 4));
+    row("fit cuts", text.fit_columns("hello world", 7));
+    row("fit wide", text.fit_columns("日本語", 5));
+    # wrap
+    row("wrap", join(text.wrap("the quick brown fox jumps over the lazy dog", 10), "|"));
+    row("wrap long word", join(text.wrap("abcdefghijklmnop", 5), "|"));
+    row("wrap newline", join(text.wrap("one\ntwo  three", 20), "|"));
+    row("wrap empty", join(text.wrap("", 5), "|") + " " + str(len(text.wrap("", 5))));
+    row("wrap wide", join(text.wrap("日本語のテキスト", 6), "|"));
+    # align by columns
+    row("align_left", text.align_left("日本", 6) + "|");
+    row("align_right", text.align_right("ab", 4));
+    # character classes
+    row("is_letter", str(text.is_letter("a")) + " " + str(text.is_letter("å")) + " " + str(text.is_letter("ж")) + " "
+        + str(text.is_letter("日")) + " " + str(text.is_letter("1")));
+    row("is_digit", str(text.is_digit("7")) + " " + str(text.is_digit("٣")));
+    row("is_space", str(text.is_space(" ")) + " " + str(text.is_space("\u{a0}")) + " " + str(text.is_space("x")));
+    # control characters
+    row("has_control", str(text.has_control("a\tb", false)) + " " + str(text.has_control("a\nb", true)) + " "
+        + str(text.has_control("a\nb", false)) + " " + str(text.has_control("a\u{85}b", true)) + " "
+        + str(text.has_control("plain å", false)));
+    row("strip_control keep", text.strip_control("a\u{1b}[31mb\u{7f}c\u{9b}d\ne", true));
+    row("strip_control drop", text.strip_control("a\u{1b}[31mb\u{7f}c\u{9b}d\ne", false));
+    # squish, slug
+    row("squish", text.squish("  a \t b\n\nc\u{a0}d  "));
+    row("slug", text.slug("Effects & Scopes!") + " " + text.slug("Åsa går") + " " + text.slug("---") + " "
+        + text.slug("Version 2.0 notes"));
+    # distance, closest
+    row("distance", str(text.distance("kitten", "sitting")) + " " + str(text.distance("ab", "ba")) + " "
+        + str(text.distance("", "abc")) + " " + str(text.distance("form", "from")));
+    row("closest", shown(text.closest("lenght", ["width", "length", "height"], 2)) + ", "
+        + shown(text.closest("xyz", ["all", "link"], 1)) + ", " + shown(text.closest("cat", ["bat", "cut"], 1)));
+    # SC-001: the programs' own functions and their examples
+    # kvitter pages.vo summary (white space collapsed, then cut)
+    row("kvitter summary", text.truncate(text.squish("  hello   world  again "), 12, "…"));
+    # kvitter previews.vo shortened
+    row("kvitter shortened", text.truncate("abcdefgh", 5, "…"));
+    # kvitter words.vo controls
+    row("kvitter controls", str(text.has_control("a\nb", true)) + " " + str(text.has_control("a\u{7}b", true)));
+    # veamo util.vo clip: cut without an ellipsis
+    row("veamo clip", text.truncate("héllo", 2, ""));
+    # veamo theme.fit: cut to columns without an ellipsis, padded
+    row("veamo fit", text.align_left(text.truncate("héllo", 3, ""), 3) + "|" + text.align_left(text.truncate("ab", 4, ""), 4)
+        + "|" + text.align_left(text.truncate("日本語", 5, ""), 5) + "|");
+    # veamo html.safe: tabs as spaces, other control characters gone, newlines kept
+    row("veamo safe", text.strip_control(text.replace("a\u{1b}[31mb\tc", "\t", " "), true));
+    # voke report.vo cut: at most width - 1 columns, ending in an ellipsis
+    row("voke cut", text.truncate("abcdefgh", 5, "…"));
+    # voke syntax.vo nearest: the closest other name, within a third of its length
+    row("voke nearest", shown(text.closest("src/mian.c", ["src/main.c", "src/mian.h"], 3)));
+    # vositegen markdown.vo heading_id
+    row("vositegen heading_id", text.slug("Effects & Scopes!"));
+}

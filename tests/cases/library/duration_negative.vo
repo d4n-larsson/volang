@@ -1,0 +1,5 @@
+import std.time;
+
+fn main() uses console {
+    print(time.duration_text(-1));
+}

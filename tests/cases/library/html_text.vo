@@ -1,0 +1,41 @@
+# Spec 114, story 1: text.html_escape and html_unescape, one line per row.
+import std.regex;
+import std.text;
+
+fn row(name: str, value: str) uses console {
+    print(name + ": " + value);
+}
+
+fn main() uses console {
+    # html_escape
+    row("escape", text.html_escape("<a href=\"x\" title='y'>&amp; å</a>"));
+    row("escape plain", text.html_escape("plain text"));
+    # html_unescape: named, decimal, hex
+    row("named", text.html_unescape("&amp; &eacute; &lt;&gt; &quot;"));
+    row("numeric", text.html_unescape("&#233; &#xE9; &#XE9; &#128512;"));
+    row("apos", text.html_unescape("it&apos;s"));
+    row("unknown", text.html_unescape("&bogus; &amp"));
+    row("bad numbers", text.html_unescape("[&#0;] [&#xD800;] [&#x110000;]"));
+    row("once", text.html_unescape("&amp;lt;"));
+    row("bare amp", text.html_unescape("a & b && c &; &#; &#x;"));
+    row("greek and symbols", text.html_unescape("&alpha;&Omega;&euro;&hellip;&nbsp;|"));
+    # round trips
+    for s in ["", "&<>\"'", "Åsa & Göran <3 'quotes'", "&amp;lt;"] {
+        row("round trip", str(text.html_unescape(text.html_escape(s)) == s));
+    }
+    # SC-001: the programs' own functions and their examples
+    # kvitter pages.vo escaped
+    row("kvitter escaped", str(text.html_escape("<a href=\"x\">&'") == "&lt;a href=&quot;x&quot;&gt;&amp;&#39;"));
+    # kvitter previews.vo clean: entities (&nbsp; as a plain space there), then white space collapsed
+    let page = "  Caf&eacute; &amp;\n  bar &#39;x&#39;&nbsp;";
+    let decoded = text.replace(text.html_unescape(page), "\u{a0}", " ");
+    row("kvitter clean", trim(regex.replace_matches(decoded, regex.regex(`\s+`), " ")));
+    # kvitter tests/languages.vo unescaped
+    row("kvitter unescaped", text.html_unescape("&lt;b&gt; &quot;x&quot; &#39;y&#39; &amp;"));
+    # veamo html.vo from_text (its escaping part; veamo leaves quotes as they are)
+    row("veamo from_text", "<p>" + text.replace(text.html_escape("a<b & c\nd"), "\n", "<br>") + "</p>");
+    # veamo entity.vo decode: Teams' &nbsp; became a plain space there
+    row("veamo decode", text.replace(text.html_unescape("a&lt;b&gt;&quot;&#39;&nbsp;&#x41;"), "\u{a0}", " "));
+    # vositegen text.vo escape
+    row("vositegen escape", text.html_escape("a<b"));
+}

@@ -474,7 +474,9 @@
 #define B_ADVANCE (140) /* spec 105: __advance(ms): time.advance, a fixed clock moved on (src/rt_effects.c) */
 #define B_EMBED (141) /* spec 111: embed(path) -> str, a file's text read when the program is checked (src/embed.c) */
 #define B_EMBED_BYTES (142) /* spec 111: embed_bytes(path) -> bytes */
-#define B_LAST (142) /* the last builtin id with a btab entry */
+#define B_TEXT_CELLS (143) /* spec 114: __text_cells(s) -> list[str]: the cells display_width counts (src/text_width.c) */
+#define B_TEXT_LETTER (144) /* spec 114: __text_letter(c) -> bool: general category L */
+#define B_LAST (144) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -853,7 +855,9 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_DETACH (49) /* spec 087: a detached start (as run: the program, its arguments, the result) */
 #define EVK_SET_EXECUTABLE (50) /* spec 110: std.fs.set_executable (path, result) */
 #define EVK_SET_MODE (51) /* spec 112: std.fs.set_mode (path, result) */
-#define EVK_LAST (51)
+#define EVK_WRITE_ATOMIC (52) /* spec 114: std.fs.write_atomic and copy (path, result) */
+#define EVK_REAL_PATH (53) /* spec 114: std.fs.real_path (path, result: the resolved path) */
+#define EVK_LAST (53)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)
@@ -2051,6 +2055,8 @@ extern Variant *io_run_detached(List *all, List *env); /* spec 087 (src/process.
 extern List *rt_started(void);
 extern void proc_test_reset(void);
 extern long rt_text_width(Str *s); /* spec 088 */
+extern List *rt_text_cells(Str *s); /* spec 114 */
+extern long rt_text_letter(long c);
 extern int es_pair_covered(EffSet *set, long bit, Str *str);
 extern int es_has_pair(EffSet *set, long bit, Str *str);
 extern int es_has_evar(EffSet *set, void *param);

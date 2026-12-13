@@ -1,0 +1,8 @@
+# Spec 114: delete_tree of the scope directory itself stops with R0010 before anything is deleted.
+import std.fs;
+
+fn main() -> result[void] uses console, file.read("work/"), file.delete("work/") {
+    try fs.delete_tree("work");
+    print("not reached");
+    return ok();
+}

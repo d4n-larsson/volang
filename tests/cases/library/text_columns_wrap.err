@@ -1,0 +1,5 @@
+text_columns_wrap.vo:4:16: runtime error[R0012]: Precondition `columns_at_least_1(columns)` of `wrap` does not hold.
+   4 |     print(join(text.wrap("x", 0), "|"));
+     |                ^^^^^^^^^^^^^^^^^
+trace:
+  at main (text_columns_wrap.vo:4:16)

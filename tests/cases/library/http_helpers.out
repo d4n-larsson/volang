@@ -1,0 +1,29 @@
+form: a=1&b=x%20y%26z
+form repeated: t=1&t=2
+form empty parts: a=&=b
+query: /search?q=vo%20lang&page=2
+query appended: /s?x=1&y=2
+query none: /s
+header: some text/plain, some 1, none
+header of a BytesRequest: some k
+absolute: ok https://b.example/p
+network path: ok https://other.example/p
+absolute path: ok https://a.example/p
+dot dot: ok https://a.example/z?q
+query only: ok https://a.example/x/y?q2
+above the root: ok https://a.example/up
+fragment: ok https://a.example/x/z#frag
+empty: ok https://a.example/x/y?q
+dots: ok https://a.example/x/c/e
+bad base: err not an http:// or https:// URL: ftp://x/
+user: ok true user=u:p host=a.example port=443 /
+ipv6: ok false user= host=::1 port=8080 /x
+ipv6 unclosed: err bad host in http://[::1/x
+no user: ok false user= host=a.example port=81 /p?q
+credentials: credentials in a URL are not sent: https://u@a.example/
+bearer: some abc, some abc, some a-b.c_d~e+f/g==, none, none, none
+text_reply: 201 Content-Type=text/plain; charset=utf-8;Cache-Control=max-age=60; hi
+kvitter header: [text/plain][]
+kvitter redirect_target: ok https://a.example/y, ok https://b.example/z
+veamo form_body: a=1%202&b=x
+vorelay header: k

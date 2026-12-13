@@ -128,3 +128,71 @@ export fn concat[T](xs: list[T], ys: list[T]) -> list[T] {
     }
     return out;
 }
+
+# The elements a predicate split xs into, each list in the order of xs (spec 114).
+#     new Partition { matching: [1], rest: [2] }.rest[0] is 2
+export record Partition[T] {
+    # The elements for which the predicate was true.
+    matching: list[T];
+    # The others.
+    rest: list[T];
+}
+
+# The k elements of xs with the largest keys, largest first, equal keys in the order of xs (spec 114): all of them,
+# sorted, when k >= len(xs); none when k <= 0.
+#     join(top_k_by(["fig", "pear", "kiwi", "apple"], 2, fn(w) => len(w)), " ") is "apple pear"
+export fn top_k_by[T, C: ordered, E: effects](xs: list[T], k: int, key: fn(T) -> C uses E) -> list[T] uses E {
+    if k <= 0 {
+        return slice(xs, 0, 0);
+    }
+    let sorted = slice(xs, 0, len(xs));
+    sort_by_desc(sorted, key);
+    return slice(sorted, 0, min(k, len(sorted)));
+}
+
+# The first element of xs for each key, in the order of xs (spec 114).
+#     join(unique_by(["fig", "pear", "kiwi", "apple"], fn(w) => len(w)), " ") is "fig pear apple"
+export fn unique_by[T, K: key, E: effects](xs: list[T], key: fn(T) -> K uses E) -> list[T] uses E {
+    let seen = new map[K, bool];
+    let out = new list[T];
+    for x in xs {
+        let k = key(x);
+        if not has(seen, k) {
+            set seen[k] = true;
+            push(out, x);
+        }
+    }
+    return out;
+}
+
+# xs split by f: the elements for which f is true, and the rest (spec 114).
+#     partition([1, 2, 3, 4], fn(n) => n > 2).matching[0] is 3
+export fn partition[T, E: effects](xs: list[T], f: fn(T) -> bool uses E) -> Partition[T] uses E {
+    let yes = new list[T];
+    let no = new list[T];
+    for x in xs {
+        if f(x) {
+            push(yes, x);
+        } else {
+            push(no, x);
+        }
+    }
+    return new Partition { matching: yes, rest: no };
+}
+
+# xs in lists of n elements, the last one perhaps shorter (spec 114); n must be at least 1 (R0012).
+#     len(chunks([1, 2, 3, 4, 5], 2)) is 3
+export fn chunks[T](xs: list[T], n: int) -> list[list[T]]
+    requires chunk_size_at_least_1(n) {
+    let out = new list[list[T]];
+    var at = 0;
+    while at < len(xs) {
+        push(out, slice(xs, at, min(at + n, len(xs))));
+        set at = at + n;
+    }
+    return out;
+}
+
+fn chunk_size_at_least_1(n: int) -> bool {
+    return n >= 1;
+}

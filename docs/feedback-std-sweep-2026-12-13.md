@@ -573,13 +573,13 @@ Next: sha1, hmac_sha1 and base32 (10), then the spec for shared state.
 
 | # | Finding | Size | Status |
 |---|---|---|---|
-| 1 | `std.html`: escape, unescape, tokenizer | Medium | open |
-| 2 | std.text: truncate, fit, wrap by column; character classes; control characters; squish, slug, distance | Medium | open |
-| 3 | std.http/web: form and query encoding, header lookup, resolve_url, lenient parse_url, bearer_token, text_reply | Medium | open |
-| 4 | `std.path` | Small | open |
-| 5 | std.fs: atomic write or replacing rename, delete_tree, copy, make_dir with parents and mode, walk options, working_dir | Medium | open |
+| 1 | `std.html`: escape, unescape, tokenizer | Medium | done (spec 114: `text.html_escape`/`html_unescape`, no module since spec 053 removed one; no tokenizer) |
+| 2 | std.text: truncate, fit, wrap by column; character classes; control characters; squish, slug, distance | Medium | done (spec 114: `fit` is `fit_columns`) |
+| 3 | std.http/web: form and query encoding, header lookup, resolve_url, lenient parse_url, bearer_token, text_reply | Medium | done (spec 114) |
+| 4 | `std.path` | Small | done (spec 114: `clean`, `join_path`) |
+| 5 | std.fs: atomic write or replacing rename, delete_tree, copy, make_dir with parents and mode, walk options, working_dir | Medium | done (spec 114: `write_atomic`, `delete_tree`, `copy`, `copy_tree`, `walk_relative`, `real_path`, `set_mode` on directories; make_dir already made parents) |
 | 6 | `std.args` | Medium | open |
-| 7 | Backoff and supervise; `workers.retry` (18) | Small | open (first batch) |
+| 7 | Backoff and supervise; `workers.retry` (18) | Small | done (spec 114) |
 | 8 | std.time: pattern format, HTTP and mail dates, ago | Small | open |
 | 9 | sha256_hex, random_token, same_text, to_text_lossy, floor_div/mod, json.encode/quote | Small | open |
 | 10 | sha1, hmac_sha1, base32; then TOTP | Small | open |
@@ -590,6 +590,6 @@ Next: sha1, hmac_sha1 and base32 (10), then the spec for shared state.
 | 15 | Package work: vo-postgres, vo-e2e, vo-markdown, oauth2, jobs | — | open (in the packages) |
 | 16 | Hints toward existing std functions | Small | open |
 | 17 | vochat, vositegen and voledger's postgres copy out of date; rename notes in CHANGELOG | Small | open (programs); open (CHANGELOG) |
-| 18 | Pure functions: intervals, top_k_by, unique_by, partition, durations, period bounds, business days | Small | open (first batch) |
+| 18 | Pure functions: intervals, top_k_by, unique_by, partition, durations, period bounds, business days | Small | done (spec 114: `contains` is `in_interval`) |
 | 18 | Spec: state shared across workers (TTL/LRU store, get_or_compute, window counters) | Large | open |
 | 18 | `decimal.allocate` leftover rule | Small | open (decide) |

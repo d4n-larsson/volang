@@ -1,11 +1,11 @@
 $ vo run main.vo
 err bad host in https://
-err bad host in HTTPS://user@x/
+err credentials in a URL are not sent: HTTPS://user@x/
 err not an http:// or https:// URL: ftp://localhost/
 err bad host in http://
 err bad host in http://x:99999/
 err bad port in http://x:abc/
-err bad host in http://user@x/
+err credentials in a URL are not sent: http://user@x/
 err not an http:// or https:// URL: localhost/plain
 --- stderr
 --- exit 0

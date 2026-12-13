@@ -1,0 +1,172 @@
+# std.path: Paths taken apart and put together, as text: base name, directory, extension, clean, join, relative, glob.
+# Part of the vo standard library (spec 114). Import the module, `import std.path;`, and write its items as `path.NAME`.
+# No effects: nothing here reads the file system, and `/` is the only separator (vo runs on Linux). std.fs takes
+# the paths these make.
+import std.text;
+
+# The last segment of p: what follows its last `/` ("" when p ends with one).
+#     base("src/net/http.c") is "http.c"
+#     base("a/b/") is ""
+export fn base(p: str) -> str {
+    return slice(p, text.rfind(p, "/") + 1, len(p));
+}
+
+# Everything before the last `/` of p: "." when it has none, "/" for a path just under the root.
+#     dir("src/net/http.c") is "src/net"
+#     dir("a.c") is "."
+#     dir("/a") is "/"
+export fn dir(p: str) -> str {
+    let i = text.rfind(p, "/");
+    if i < 0 {
+        return ".";
+    }
+    if i == 0 {
+        return "/";
+    }
+    return slice(p, 0, i);
+}
+
+# The last segment of p without its extension (ext).
+#     stem("src/a.tar.gz") is "a.tar"
+#     stem(".bashrc") is ".bashrc"
+export fn stem(p: str) -> str {
+    let b = base(p);
+    let i = text.rfind(b, ".");
+    if i <= 0 {
+        return b;
+    }
+    return slice(b, 0, i);
+}
+
+# The extension of p's last segment, from its last `.` ("" when there is none, or the segment starts with it).
+#     ext("src/a.tar.gz") is ".gz"
+#     ext(".bashrc") is ""
+#     ext("Makefile") is ""
+export fn ext(p: str) -> str {
+    let b = base(p);
+    let i = text.rfind(b, ".");
+    if i <= 0 {
+        return "";
+    }
+    return slice(b, i, len(b));
+}
+
+# p without `.` segments, empty segments and `x/..` pairs: a relative path keeps its leading `..`, `/..` is `/`, and
+# the empty path is ".".
+#     clean("a/./b//c/../d") is "a/b/d"
+#     clean("a/../..") is ".."
+#     clean("/a/../..") is "/"
+export fn clean(p: str) -> str {
+    let rooted = len(p) > 0 and byte_at(p, 0) == 47;
+    var out = new list[str];
+    for seg in split(p, "/") {
+        if seg == "" or seg == "." {
+            continue;
+        }
+        if seg == ".." {
+            if len(out) > 0 and out[len(out) - 1] != ".." {
+                set out = slice(out, 0, len(out) - 1);
+            } else if not rooted {
+                push(out, "..");
+            }
+            continue;
+        }
+        push(out, seg);
+    }
+    let joined = join(out, "/");
+    if rooted {
+        return "/" + joined;
+    }
+    if joined == "" {
+        return ".";
+    }
+    return joined;
+}
+
+# b under a, cleaned: an absolute b is joined under a, not taken instead of it. Not a containment check: `..` in b can
+# still climb out of a; to stay inside, check that relative(a, join_path(a, b)) does not start with "..".
+#     join_path("/srv/www", "img/../x.png") is "/srv/www/x.png"
+#     join_path("uploads", "/etc/passwd") is "uploads/etc/passwd"
+export fn join_path(a: str, b: str) -> str {
+    if a == "" {
+        return clean(join(filter(split(b, "/"), fn(s) => s != ""), "/"));
+    }
+    return clean(a + "/" + b);
+}
+
+# The path from root to p, both cleaned first: it may start with "..". err when one is absolute and the other not, or
+# when root climbs (`..`) past where p starts.
+#     relative("/a/b", "/a/c/d") == ok("../c/d") is true
+#     relative("src", "src") == ok(".") is true
+export fn relative(root: str, p: str) -> result[str] {
+    let r = clean(root);
+    let q = clean(p);
+    if (byte_at(r, 0) == 47) != (byte_at(q, 0) == 47) {
+        return err("relative needs two absolute or two relative paths: " + root + ", " + p);
+    }
+    let rs = filter(split(r, "/"), fn(s) => s != "" and s != ".");
+    let qs = filter(split(q, "/"), fn(s) => s != "" and s != ".");
+    var same = 0;
+    while same < len(rs) and same < len(qs) and rs[same] == qs[same] {
+        set same = same + 1;
+    }
+    let out = new list[str];
+    for k in same..len(rs) {
+        if rs[k] == ".." {
+            return err("cannot find the way from " + root + " to " + p + ": " + root + " climbs out");
+        }
+        push(out, "..");
+    }
+    for k in same..len(qs) {
+        push(out, qs[k]);
+    }
+    if len(out) == 0 {
+        return ok(".");
+    }
+    return ok(join(out, "/"));
+}
+
+# Whether p matches the glob pattern: `*` any characters and `?` one character within a segment, a segment that is
+# exactly `**` zero or more segments, anything else itself.
+#     glob_match("src/**/*.vo", "src/a/b/c.vo") is true
+#     glob_match("src/*.vo", "src/x/c.vo") is false
+#     glob_match("a?c", "abc") is true
+export fn glob_match(pattern: str, p: str) -> bool {
+    return segments_match(split(pattern, "/"), 0, split(p, "/"), 0);
+}
+
+fn segments_match(pat: list[str], pi: int, s: list[str], si: int) -> bool {
+    if pi == len(pat) {
+        return si == len(s);
+    }
+    if pat[pi] == "**" {
+        for k in si..len(s) + 1 {
+            if segments_match(pat, pi + 1, s, k) {
+                return true;
+            }
+        }
+        return false;
+    }
+    if si == len(s) {
+        return false;
+    }
+    return chars_match(chars(pat[pi]), 0, chars(s[si]), 0) and segments_match(pat, pi + 1, s, si + 1);
+}
+
+fn chars_match(pat: list[str], pi: int, s: list[str], si: int) -> bool {
+    if pi == len(pat) {
+        return si == len(s);
+    }
+    if pat[pi] == "*" {
+        for k in si..len(s) + 1 {
+            if chars_match(pat, pi + 1, s, k) {
+                return true;
+            }
+        }
+        return false;
+    }
+    if si == len(s) {
+        return false;
+    }
+    return (pat[pi] == "?" or pat[pi] == s[si]) and chars_match(pat, pi + 1, s, si + 1);
+}

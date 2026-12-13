@@ -1,0 +1,5 @@
+import std.lists;
+
+fn main() uses console {
+    print(str(len(lists.chunks([1, 2, 3], 0))));
+}

@@ -1,0 +1,6 @@
+retry_options.vo:5:26: runtime error[R0012]: Precondition `retry_options_valid(options)` of `retry` does not hold.
+   5 |     let r: result[int] = workers.retry(o, fn(e) => true, fn() => ok(1));
+     |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (retry_options.vo:5:26)
+      o: RetryOptions = new RetryOptions { attempts: 0, base_ms: 100, max_ms: 1000, within_ms: 1000 }

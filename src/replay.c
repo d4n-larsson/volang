@@ -49,7 +49,8 @@ static const char *const ev_names[] = {0,         "read_line", "read_all",    "r
                                        "anchor", /* spec 086 */
                                        "detach", /* spec 087 */
                                        "set_executable", /* spec 110 */
-                                       "set_mode"}; /* spec 112 */
+                                       "set_mode", /* spec 112 */
+                                       "write_atomic", "real_path"}; /* spec 114 */
 static const char *const ev_results[] = {"ok", "err", "denied"};
 static Str *run_desc(Str *program, Str *joined, Str *dir);
 static Str *rt_id;     /* spec 054: the replayed test's FILE::NAME (0 outside tests) */
@@ -111,7 +112,8 @@ static const char *const d_table[] = {0,
                                       "finds the $1 directory", /* spec 086 */
                                       "starts `$1` without waiting", /* spec 087 */
                                       "sets the executable bit of `$1`", /* spec 110 */
-                                      "sets the mode of `$1`"}; /* spec 112 */
+                                      "sets the mode of `$1`", /* spec 112 */
+                                      "writes `$1` atomically", "finds the real path of `$1`"}; /* spec 114 */
 static const char *const n_table[] = {0,
                                       "a line of stdin",
                                       "the rest of stdin",
@@ -163,7 +165,8 @@ static const char *const n_table[] = {0,
                                       "the $1 directory", /* spec 086 */
                                       "a detached start of `$1`", /* spec 087 */
                                       "a change to the executable bit of `$1`", /* spec 110 */
-                                      "a change to the mode of `$1`"}; /* spec 112 */
+                                      "a change to the mode of `$1`", /* spec 112 */
+                                      "an atomic write of `$1`", "the real path of `$1`"}; /* spec 114 */
 /* spec 082: every kind has its words (kinds 42 to 45 had none, and a mismatch on one read past the end) */
 _Static_assert(sizeof d_table / sizeof *d_table == EVK_LAST + 1, "d_table covers every event kind");
 _Static_assert(sizeof n_table / sizeof *n_table == EVK_LAST + 1, "n_table covers every event kind");
@@ -251,7 +254,7 @@ void rcd_event(long kind, Str *name, long result, Str *value, long int_value)
            : kind == EVK_SERVE_LISTEN   ? "\",\"address\":"
            : kind == EVK_WORKER         ? "\",\"name\":" /* spec 047 */
            : kind == EVK_DETACH         ? "\",\"program\":" /* spec 087: as a run */
-           : kind == EVK_SET_EXECUTABLE || kind == EVK_SET_MODE ? "\",\"path\":" /* spec 110, 112 */
+           : kind == EVK_SET_EXECUTABLE || kind == EVK_SET_MODE || kind == EVK_WRITE_ATOMIC || kind == EVK_REAL_PATH ? "\",\"path\":" /* spec 110, 112, 114 */
            : kind >= EVK_SERVE_TAKE     ? "\",\"name\":" /* spec 063, spec 070 */
            : kind == EVK_RUN            ? "\",\"program\":"
            : kind >= EVK_PROC_LINE      ? "\",\"program\":"
@@ -1008,7 +1011,7 @@ void rp_denied(long kind, Str *name)
 {
     long bit = kind == EVK_RUN || kind == EVK_DETACH                                     ? EF_PROCESS
                : kind == EVK_DELETE || kind == EVK_RENAME                                ? EF_FDELETE
-               : kind == EVK_READ_FILE || kind == EVK_INFO || kind == EVK_LIST_DIR || kind == EVK_FILE_BLOCK ? EF_FREAD
+               : kind == EVK_READ_FILE || kind == EVK_INFO || kind == EVK_LIST_DIR || kind == EVK_FILE_BLOCK || kind == EVK_REAL_PATH ? EF_FREAD
                                                                                          : EF_FWRITE;
     rt_denied(bit, name);
 }
@@ -1397,7 +1400,7 @@ void rp_check_event(Event *e)
             return;
         }
         if ((e->kind == EVK_RENAME || e->kind == EVK_RUN || e->kind == EVK_DETACH) && !e->request) rp_bad();
-        if (e->result == EVR_OK && ((e->kind >= EVK_APPEND_FILE && e->kind <= EVK_RENAME) || e->kind == EVK_DETACH || e->kind >= EVK_SET_EXECUTABLE)) return; /* ok() */
+        if (e->result == EVR_OK && ((e->kind >= EVK_APPEND_FILE && e->kind <= EVK_RENAME) || e->kind == EVK_DETACH || (e->kind >= EVK_SET_EXECUTABLE && e->kind != EVK_REAL_PATH))) return; /* ok() */
         if (!e->value.p) rp_bad();
         return;
     }

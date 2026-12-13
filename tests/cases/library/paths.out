@@ -1,0 +1,14 @@
+base: b.txt [] []
+dir: a . / / a/b
+stem: b.tar .bashrc Makefile
+ext: .gz [] [] []
+clean: a/b/d .. / . . a /
+join_path: a/b a /srv/www/x.png ../b
+relative: ok ../c/d, ok ., ok c, err relative needs two absolute or two relative paths: /a, b
+glob: true true true true true false true false
+voke base dir stem: http.c . a.tar
+voke valid: true false false false
+voke project_path: inc/a.h ok src/a.h
+voke glob_match: true false
+vositegen parent: a/b .
+vositegen resolve: docs/api/x.md ../x.md

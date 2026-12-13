@@ -42,7 +42,7 @@ cases() {
     lambdas) echo "lambda_types func generic check parse fmt run query" ;; # spec 059
     match) echo "value_match case_fields check parse fmt run query edit doc json prop clone" ;; # spec 060, 089
     iteration) echo "run check fmt doc" ;; # spec 046
-    workers) echo "workers tasks test doc" ;; # spec 047
+    workers) echo "workers tasks test doc library" ;; # spec 047, 114
     terminal) echo "terminal workers test doc" ;; # spec 082
     https_serve) echo "http https https_steps serve serve_concurrent replay" ;; # spec 083
     events) echo "sse websocket web serve_workers_steps tcp doc" ;; # spec 063
@@ -55,14 +55,15 @@ cases() {
     bytes) echo "bytes bytes_steps run doc" ;;
     float) echo "math json run text doc" ;;
     json) echo "json doc" ;;
-    text) echo "text doc run" ;;
-    time) echo "time sleep_steps doc" ;;
+    text) echo "text doc run library" ;;
+    path) echo "library doc" ;; # spec 114
+    time) echo "time sleep_steps doc library" ;; # spec 114: library/intervals_lists_durations
     spec) echo "spec hole query annotations fmt cli test" ;; # spec 064
     init) echo "init cli" ;; # spec 096
     serve_listener) echo "tcp serve web" ;; # spec 097
     random) echo "random doc" ;;
-    collections) echo "collections ordered doc" ;;
-    http) echo "http https https_steps serve serve_concurrent replay security" ;;
+    collections) echo "collections ordered doc library" ;; # spec 114
+    http) echo "http https https_steps serve serve_concurrent replay security library" ;; # spec 114: library/http_helpers
     fs) echo "fs fs_steps process process_steps security" ;;
     front) echo "lex parse check effects func generic multi fmt hole contract prop spec" ;;
     query) echo "query edit doc_examples" ;; # spec 067
@@ -83,7 +84,8 @@ scripts() { # one per line, with arguments
     structure) printf '%s\n' apply_fixes.py catalog.py structure_corpus.py ;;
     serve_workers) printf '%s\n' doc_conformance.py "serve_workers.py --quick" ;;
     web) printf '%s\n' doc_conformance.py "web_fuzz.py --quick" ;;
-    text) printf '%s\n' doc_conformance.py catalog.py ref_examples.py strings.py "std_gaps.py --quick" text_width.py "../tools/unicode_width.py --check" ;; # spec 042, 088
+    path) printf '%s\n' ref_examples.py doc_conformance.py "std_batch.py --group paths --quick" ;; # spec 114
+    text) printf '%s\n' doc_conformance.py catalog.py ref_examples.py strings.py "std_gaps.py --quick" text_width.py "../tools/unicode_width.py --check" "../tools/html_entities.py --check" "std_batch.py --group html,text --quick" ;; # spec 042, 088, 114
     effects) printf '%s\n' fmt_corpus.py catalog.py effect_sets_records.py apply_fixes.py "scope_paths.py --count 300 --seed 1" "scope_fuzz.py --iterations 300 --seed 1" "scope_calls.py --iterations 300 --seed 1" anchored_scopes.py ;; # spec 050, 062, 086
     const) printf '%s\n' apply_fixes.py catalog.py fmt_corpus.py ref_examples.py const_equiv.py ;; # spec 031
     typed_errors) printf '%s\n' catalog.py apply_fixes.py ref_examples.py doc_conformance.py ;; # spec 032
@@ -120,12 +122,12 @@ scripts() { # one per line, with arguments
     bytes) printf '%s\n' doc_conformance.py "gzip_check.py --quick" ;; # spec 085
     float) printf '%s\n' math_vectors.py json_corpus.py json_stream.py ref_examples.py doc_conformance.py ;;
     json) printf '%s\n' json_corpus.py json_stream.py doc_conformance.py ;;
-    time) printf '%s\n' time_check.py doc_conformance.py ;;
+    time) printf '%s\n' time_check.py doc_conformance.py "std_batch.py --group dates --quick" ;; # spec 114
     spec) printf '%s\n' catalog.py message_style.py spec_identity.py ;; # spec 064
     init) printf '%s\n' init_templates.py catalog.py message_style.py ;; # spec 096
     serve_listener) printf '%s\n' "serve_listener.py --quick" doc_conformance.py ref_examples.py ;; # spec 097
     text|random|collections) echo doc_conformance.py ;;
-    http) echo https_interop.py ;;
+    http) printf '%s\n' https_interop.py "std_batch.py --group http --quick" ;; # spec 114
     front) printf '%s\n' apply_fixes.py catalog.py fmt_corpus.py "fuzz.py --iterations 50 --seed 1" ;;
     packages) printf '%s\n' packages_check.py catalog.py ref_examples.py package_fetch.py package_git.py package_graphs.py ;;
     docs) printf '%s\n' ref_examples.py site_examples.py doc_conformance.py catalog.py example_forms.py ;; # spec 091
@@ -183,7 +185,9 @@ area_of() {
     src/bytes.c|std/bytes.vo|tests/bytes/*|tests/bytes_*.py|tests/process_helpers/allbytes|tests/gzip_check.py) echo bytes ;;
     src/inflate.c) echo packages bytes ;; # spec 085: vo package's reader is also std.bytes' from_gzip
     std/json.vo) echo json ;;
-    std/text.vo|src/text.c|src/text_width.c|src/text_width_table.c|tools/unicode_width.py|tests/text_width.py|tests/std_gaps.py) echo text ;;
+    std/path.vo) echo path ;; # spec 114
+    tests/std_batch.py) echo "path text http time" ;; # spec 114
+    std/text.vo|src/text.c|src/text_width.c|src/text_width_table.c|tools/unicode_width.py|tools/html_entities.py|tests/text_width.py|tests/std_gaps.py) echo text ;;
     std/time.vo|src/tz.c|tests/zones.py|third_party/tzdata/*|tools/vendor_tzdata.sh) echo zones ;; # spec 048
     tests/sleep_check.py) echo time ;;
     src/spec.c|tests/spec_identity.py|tests/spec_speed.py) echo spec ;; # spec 064
@@ -236,7 +240,7 @@ for a in $areas; do
     dir:*) dirs="$dirs ${a#dir:}"; continue ;;
     esac
     c=$(cases "$a")
-    if [ -z "$c" ]; then echo "quick: unknown area $a (known: imports lambdas match math format regex sqlite structure serve_workers web effects const typed_errors map_keys build crypto image bytes float json text time random collections http fs front query testing tasks trace packages docs cli tcp stream bits decimal web_security iteration workers zones recorded spec)"; exit 2; fi
+    if [ -z "$c" ]; then echo "quick: unknown area $a (known: path imports lambdas match math format regex sqlite structure serve_workers web effects const typed_errors map_keys build crypto image bytes float json text time random collections http fs front query testing tasks trace packages docs cli tcp stream bits decimal web_security iteration workers zones recorded spec)"; exit 2; fi
     dirs="$dirs $c"; scr="$scr
 $(scripts "$a")"; tgt="$tgt $(targets "$a")"
 done

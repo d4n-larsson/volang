@@ -1,0 +1,7 @@
+import std.workers;
+
+fn main() uses console, clock, random {
+    let o = new workers.RetryOptions { attempts: 0, base_ms: 100, max_ms: 1000, within_ms: 1000 };
+    let r: result[int] = workers.retry(o, fn(e) => true, fn() => ok(1));
+    print(str(value_or(r, 0)));
+}

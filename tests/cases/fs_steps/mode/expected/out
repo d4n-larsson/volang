@@ -9,7 +9,7 @@ data/key 644: 644
 data/key 4755: err invalid mode: 4755
 data/key 9: err invalid mode: 9
 data/key rw-: err invalid mode: rw-
-data/sub 700: err not a regular file
+data/sub 700: 700
 data/none 600: err not found
 --- stderr
 --- exit 0
@@ -22,7 +22,7 @@ outside.vo:5:24: error[E0503]: `main` declares too narrow a scope: it needs file
 --- exit 65
 $ vo run --seed 1 --record r.jsonl main.vo
 data/key: 644
-data/sub: 750
+data/sub: 700
 data/none: err not found
 data/key 600: 600
 data/key 000: 000
@@ -31,13 +31,13 @@ data/key 644: 644
 data/key 4755: err invalid mode: 4755
 data/key 9: err invalid mode: 9
 data/key rw-: err invalid mode: rw-
-data/sub 700: err not a regular file
+data/sub 700: 700
 data/none 600: err not found
 --- stderr
 --- exit 0
 $ vo replay r.jsonl
 data/key: 644
-data/sub: 750
+data/sub: 700
 data/none: err not found
 data/key 600: 600
 data/key 000: 000
@@ -46,7 +46,7 @@ data/key 644: 644
 data/key 4755: err invalid mode: 4755
 data/key 9: err invalid mode: 9
 data/key rw-: err invalid mode: rw-
-data/sub 700: err not a regular file
+data/sub 700: 700
 data/none 600: err not found
 --- stderr
 --- exit 0

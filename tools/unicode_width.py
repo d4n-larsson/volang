@@ -11,6 +11,7 @@ Tables (sorted, inclusive ranges):
   wide   East Asian Width W or F, and Emoji_Presentation, but regional indicators (1 each: a flag is 2)
   emoji  Emoji (for VS16: a 1-column emoji becomes 2)
   pict   Extended_Pictographic (after a ZWJ: joined into the previous cell)
+  letter general category L: Lu, Ll, Lt, Lm, Lo (spec 114: std.text.is_letter)
 """
 import hashlib
 import os
@@ -97,7 +98,8 @@ def tables(texts):
     wide = without(wide, 0x1F1E6, 0x1F1FF)  # regional indicators: 1 each, so a flag (a pair) is 2
     emoji = merged(ranges_of(emo, lambda p: p == "Emoji"))
     pict = merged(ranges_of(emo, lambda p: p == "Extended_Pictographic"))
-    return {"zero": zero, "wide": wide, "emoji": emoji, "pict": pict}
+    letter = merged(ranges_of(gc, lambda p: p in ("Lu", "Ll", "Lt", "Lm", "Lo")))
+    return {"zero": zero, "wide": wide, "emoji": emoji, "pict": pict, "letter": letter}
 
 
 def render(t, texts):
@@ -109,7 +111,8 @@ def render(t, texts):
     lines += [
         " * The data is Copyright (c) 1991-2024 Unicode, Inc., under the Unicode License v3",
         " * (https://www.unicode.org/license.txt): permission to use, copy, modify and distribute the data",
-        " * files and software, with this notice kept. Spec 088: std.text.display_width (src/text_width.c). */",
+        " * files and software, with this notice kept. Spec 088: std.text.display_width (src/text_width.c);",
+        " * spec 114: std.text.is_letter and the cells of truncate and wrap. */",
         '#include "vo.h"',
         "",
     ]

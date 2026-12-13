@@ -1,0 +1,5 @@
+lists_chunks.vo:4:19: runtime error[R0012]: Precondition `chunk_size_at_least_1(n)` of `chunks` does not hold.
+   4 |     print(str(len(lists.chunks([1, 2, 3], 0))));
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (lists_chunks.vo:4:19)

@@ -202,3 +202,81 @@ fn found[T](r: result[T]) -> option.Option[T] {
         }
     }
 }
+
+# A half-open range of ints [start, end) (spec 114): start is in it, end is not; one with start >= end is empty (made by
+# interval, start > end is an err). For booking, scheduling and availability: times as ms.
+#     new Interval { start: 1, end: 3 }.end is 3
+export record Interval {
+    # The first value in it.
+    start: int;
+    # The first value after it.
+    end: int;
+}
+
+# The interval [start, end); err when start > end (start == end is the empty interval).
+#     interval(1, 3) == ok(new Interval { start: 1, end: 3 }) is true
+#     interval(3, 1) == err("an interval ends before it starts: [3, 1)") is true
+export fn interval(start: int, end: int) -> result[Interval] {
+    if start > end {
+        return err("an interval ends before it starts: [" + str(start) + ", " + str(end) + ")");
+    }
+    return ok(new Interval { start: start, end: end });
+}
+
+# Whether a and b share a value: [1, 3) and [3, 5) do not; an empty interval overlaps nothing.
+#     overlaps(new Interval { start: 1, end: 4 }, new Interval { start: 3, end: 5 }) is true
+#     overlaps(new Interval { start: 1, end: 3 }, new Interval { start: 3, end: 5 }) is false
+export fn overlaps(a: Interval, b: Interval) -> bool {
+    return a.start < a.end and b.start < b.end and a.start < b.end and b.start < a.end;
+}
+
+# Whether x is in i: i.start <= x < i.end.
+#     in_interval(new Interval { start: 1, end: 3 }, 1) is true
+#     in_interval(new Interval { start: 1, end: 3 }, 3) is false
+export fn in_interval(i: Interval, x: int) -> bool {
+    return i.start <= x and x < i.end;
+}
+
+# The values of xs as sorted intervals that neither overlap nor touch, without empty ones: [1, 3) and [3, 5) become
+# [1, 5).
+#     len(merge_intervals([new Interval { start: 3, end: 5 }, new Interval { start: 1, end: 3 }])) is 1
+export fn merge_intervals(xs: list[Interval]) -> list[Interval] {
+    let sorted = filter(xs, fn(i) => i.start < i.end);
+    sort_by(sorted, fn(i) => i.start);
+    let out = new list[Interval];
+    for i in sorted {
+        if len(out) > 0 and i.start <= out[len(out) - 1].end {
+            let prev = out[len(out) - 1];
+            set out[len(out) - 1] = new Interval { start: prev.start, end: max(prev.end, i.end) };
+        } else {
+            push(out, new Interval { start: i.start, end: i.end });
+        }
+    }
+    return out;
+}
+
+# The values of xs that are in no interval of ys, merged as merge_intervals gives them.
+#     len(subtract_intervals([new Interval { start: 0, end: 10 }], [new Interval { start: 2, end: 3 }])) is 2
+export fn subtract_intervals(xs: list[Interval], ys: list[Interval]) -> list[Interval] {
+    let cuts = merge_intervals(ys);
+    let out = new list[Interval];
+    var j = 0;
+    for a in merge_intervals(xs) {
+        while j < len(cuts) and cuts[j].end <= a.start {
+            set j = j + 1;
+        }
+        var at = a.start;
+        var k = j;
+        while k < len(cuts) and cuts[k].start < a.end {
+            if cuts[k].start > at {
+                push(out, new Interval { start: at, end: cuts[k].start });
+            }
+            set at = max(at, cuts[k].end);
+            set k = k + 1;
+        }
+        if at < a.end {
+            push(out, new Interval { start: at, end: a.end });
+        }
+    }
+    return out;
+}

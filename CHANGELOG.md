@@ -4,6 +4,37 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **What may stop or change a program written for 0.27.0**:
+  - `text.align_left` and `align_right` pad to a width in terminal columns (`display_width`), not
+    characters: ASCII is unchanged, and `align_left("日本", 4)` no longer adds spaces.
+  - `http.Url` has a field `user`, the part before `@`: add `user: ""` to a `new Url { ... }`.
+    `parse_url` now reads a user part and an `[IPv6]` host (without brackets in `host`), where it gave
+    "bad host" and "IPv6 addresses are not supported"; the clients (`get`, `post`, `send`, ...) refuse a
+    URL with a user part, `err("credentials in a URL are not sent: URL")`, and still do not connect to
+    an IPv6 host.
+  - `fs.set_mode` sets a directory's bits too, where it gave `err("not a regular file")`.
+- Text (std.text): `html_escape` and `html_unescape` (the HTML 4 entities, `&apos;`, numeric
+  references); `truncate`, `fit_columns` and `wrap` by terminal columns, never splitting a character
+  from its marks, an emoji sequence or a flag; `is_letter`, `is_digit`, `is_space`; `has_control` and
+  `strip_control`; `squish`, `slug`, `distance` and `closest` (for "did you mean").
+- HTTP (std.http, std.web): `form_encode` and `with_query` from `Pair`s, `header_in` for any header
+  list (a `BytesRequest`'s too), `resolve_url` (RFC 3986), `bearer_token`, `text_reply`,
+  `with_response_header`.
+- `std.path`, a new module without effects: `base`, `dir`, `stem`, `ext`, `clean`, `join_path` (an
+  absolute part is joined under, never instead of, the first), `relative`, `glob_match` (`*`, `?`, `**`).
+- Files (std.fs): `write_atomic` (a reader sees the old file or the new one whole), `delete_tree`,
+  `copy` and `copy_tree` (bits kept; a private file is never written readable), `walk_relative` (with
+  directories to skip), `real_path`. Recordings gain the events `write_atomic` and `real_path`.
+- `workers.retry(options, worth_retrying, f)`: capped exponential backoff with full jitter, a number of
+  attempts and a time budget, for any error type; `backoff_ms` and `supervise` (restart a worker loop).
+- Intervals in std.collections (`Interval`, `interval`, `overlaps`, `in_interval`, `merge_intervals`,
+  `subtract_intervals`, half-open); `top_k_by`, `unique_by`, `partition`, `chunks` in std.lists;
+  `parse_duration` and `duration_text` (`"1h30m"`), `start_of` and `end_of` a day, week, month or year
+  in a zone, and `add_business_days` and `business_days_between` in std.time.
+- Spec 114 (from `docs/feedback-std-sweep-2026-12-13.md`).
+
 ## 0.27.0
 
 - A file scope may name a file: `file.read("app.toml")` grants that one file, `file.write("report.txt")`

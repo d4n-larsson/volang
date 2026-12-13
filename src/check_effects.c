@@ -375,8 +375,8 @@ void fx_builtin(long id)
  * set_mode), or 0. */
 long fs_op_effects(long op)
 {
-    static const unsigned short bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FWRITE | EF_FDELETE, EF_FWRITE, EF_FWRITE};
-    return op >= 1 && op <= 8 ? bits[op] : 0;
+    static const unsigned short bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FWRITE | EF_FDELETE, EF_FWRITE, EF_FWRITE, EF_FREAD};
+    return op >= 1 && op <= 9 ? bits[op] : 0; /* spec 114: 9 real_path */
 }
 
 /* Spec 017: __fs(OP, ...) in std/fs.vo needs the effect of its literal operation, in some scope. */
@@ -400,7 +400,7 @@ void fx_builtin_worker(Node *call)
     own_other(bit);
 }
 
-/* spec 021: __fsb(op, ...): 1 reads (file.read), 2 and 3 write (file.write). */
+/* spec 021: __fsb(op, ...): 1 reads (file.read), 2 and 3 write (file.write); spec 114: 4 and 5 write atomically. */
 void fx_builtin_fsb(Node *call)
 {
     if (!ck_fx || !ck_fx->direct || call->b.v->n < 1) return;
@@ -490,6 +490,15 @@ static const struct {
     {"std/fs.vo", "set_executable", 0, EF_FWRITE, TG_FILE}, /* spec 110 */
     {"std/fs.vo", "mode", 0, EF_FREAD, TG_FILE},           /* spec 112 */
     {"std/fs.vo", "set_mode", 0, EF_FWRITE, TG_FILE},      /* spec 112 */
+    {"std/fs.vo", "write_atomic", 0, EF_FWRITE, TG_FILE},  /* spec 114 */
+    {"std/fs.vo", "delete_tree", 0, EF_FDELETE, TG_DIR},
+    {"std/fs.vo", "delete_tree", 0, EF_FREAD, TG_DIR},
+    {"std/fs.vo", "copy", 0, EF_FREAD, TG_FILE},
+    {"std/fs.vo", "copy", 1, EF_FWRITE, TG_FILE},
+    {"std/fs.vo", "copy_tree", 0, EF_FREAD, TG_DIR},
+    {"std/fs.vo", "copy_tree", 1, EF_FWRITE, TG_DIR},
+    {"std/fs.vo", "walk_relative", 0, EF_FREAD, TG_DIR},
+    {"std/fs.vo", "real_path", 0, EF_FREAD, TG_FILE},
     {"std/process.vo", "run", 0, EF_PROCESS, TG_FILE},
     {"std/process.vo", "run_with", 0, EF_PROCESS, TG_FILE},
     {"std/process.vo", "run_bytes", 0, EF_PROCESS, TG_FILE},      /* spec 057 */

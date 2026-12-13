@@ -6,7 +6,7 @@ ok a b+c
 err invalid percent-encoding: 50%; bad escape at position 2
 err invalid percent-encoding: %FF; not UTF-8
 ok true example.com 443 /a?b
-err IPv6 addresses are not supported: http://[::1]:8080/
+ok false ::1 8080 /
 err not an http:// or https:// URL: ftp://x
 err bad host in http://a:0/
 aGk_

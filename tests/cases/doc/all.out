@@ -140,3 +140,4 @@ modules:
   std.image Pictures from users: what the bytes are, and a smaller, upright copy without metadata.
   std.migrations A program's schema migrations, numbered SQL files in migrations/SET/ beside its entry file.
   std.terminal Keys as they are pressed, and the window's size, for consoles and clients in a terminal.
+  std.path Paths taken apart and put together, as text: base name, directory, extension, clean, join, relative, glob.

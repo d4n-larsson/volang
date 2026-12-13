@@ -206,3 +206,103 @@ export fn receive_line_or_first[In, Out](ws: list[Worker[In, Out]], wait: Wait) 
         }
     }
 }
+
+# How retry tries (spec 114): at most attempts calls, waits from base_ms doubling up to max_ms, and no wait that would end
+# more than within_ms after the first call began. Every field is at least 1, and base_ms at most max_ms (R0012).
+#     new RetryOptions { attempts: 3, base_ms: 100, max_ms: 1000, within_ms: 5000 }.attempts is 3
+export record RetryOptions {
+    # The most calls of the function, the first one included.
+    attempts: int;
+    # The wait after the first failure, in ms, before jitter.
+    base_ms: int;
+    # The longest wait, in ms.
+    max_ms: int;
+    # The time from the first call within which every wait must end, in ms.
+    within_ms: int;
+}
+
+# The wait after failed attempt number attempt (1 and up): base_ms doubled attempt - 1 times, at most max_ms; it never
+# overflows (spec 114).
+#     backoff_ms(1, 100, 1000) is 100
+#     backoff_ms(3, 100, 1000) is 400
+#     backoff_ms(50, 100, 1000) is 1000
+export fn backoff_ms(attempt: int, base_ms: int, max_ms: int) -> int {
+    var wait = base_ms;
+    var k = 1;
+    while k < attempt {
+        if wait > max_ms / 2 {
+            return max_ms;
+        }
+        set wait = wait * 2;
+        set k = k + 1;
+    }
+    return min(wait, max_ms);
+}
+
+# f's result, called again after each error worth_retrying accepts (spec 114; needs clock and random): it stops at an
+# ok, an error not worth retrying, options.attempts calls, or a wait that would end more than options.within_ms after
+# the first call began, and gives the last result. Each wait is a random time from 0 to backoff_ms of the attempt
+# ("full jitter"), so many clients failing together do not retry together; under vo test and --seed the waits are the
+# same every run. The time limit is checked between calls; to limit one call, wrap f in with_deadline. Retry only what
+# is safe to repeat: a write that is not idempotent may happen twice.
+#     let o = new RetryOptions { attempts: 3, base_ms: 10, max_ms: 100, within_ms: 1000 }; let r: result[int] = retry(o, fn(e) => true, fn() => ok(7)); r == ok(7) is true
+export fn retry[T, X, E: effects](
+    options: RetryOptions,
+    worth_retrying: fn(X) -> bool,
+    f: fn() -> result[T, X] uses E
+) -> result[T, X] uses clock, random, E
+    requires retry_options_valid(options) {
+    let start = now_ms();
+    var last = f();
+    var attempt = 1;
+    while attempt < options.attempts and failed_and_worth(last, worth_retrying) {
+        let wait = random_int(0, backoff_ms(attempt, options.base_ms, options.max_ms));
+        if now_ms() - start + wait > options.within_ms {
+            break;
+        }
+        __sleep(wait);
+        set last = f();
+        set attempt = attempt + 1;
+    }
+    return last;
+}
+
+# Calls f again each time it returns an error (spec 114; needs clock): the error goes to on_error, then a wait of
+# backoff_ms (no jitter); it returns when f returns ok. The count of attempts starts again after a run of f that lasted
+# longer than max_ms, so a worker that ran for a while restarts quickly.
+#     supervise(fn() => ok(), 10, 100, fn(e) { }) == ok() is true
+export fn supervise[E: effects](f: fn() -> result[void] uses E, base_ms: int, max_ms: int, on_error: fn(str) uses E)
+    -> result[void] uses clock, E {
+    var attempt = 1;
+    while true {
+        let started = now_ms();
+        match f() {
+            case ok() {
+                return ok();
+            }
+            case err(e) {
+                on_error(e);
+                if now_ms() - started > max_ms {
+                    set attempt = 1;
+                }
+                __sleep(backoff_ms(attempt, base_ms, max_ms));
+                set attempt = attempt + 1;
+            }
+        }
+    }
+}
+
+fn failed_and_worth[T, X](r: result[T, X], worth_retrying: fn(X) -> bool) -> bool {
+    match r {
+        case ok(_) {
+            return false;
+        }
+        case err(e) {
+            return worth_retrying(e);
+        }
+    }
+}
+
+fn retry_options_valid(o: RetryOptions) -> bool {
+    return o.attempts >= 1 and o.base_ms >= 1 and o.max_ms >= o.base_ms and o.within_ms >= 1;
+}

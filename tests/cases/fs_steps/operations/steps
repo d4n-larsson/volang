@@ -1,0 +1,30 @@
+write outside.txt keep
+mkdir work
+mkdir work/tree
+mkdir work/tree/sub
+mkdir work/tree/node_modules
+write work/tree/a.txt a
+write work/tree/sub/b.txt bb
+write work/tree/node_modules/x.js x
+mkdir work/merged
+write work/merged/a.txt stale
+write work/priv.txt secret
+chmod 600 work/priv.txt
+write work/replace.txt old
+chmod 600 work/replace.txt
+mkdir work/del
+mkdir work/del/inner
+write work/del/inner/f.txt f
+symlink ../../outside.txt work/del/out
+mkdir work/linked
+write work/linked/f.txt f
+symlink f.txt work/linked/l
+mkdir work/realdir
+symlink realdir work/rl
+symlink ../outside.txt work/outlink
+mkdir work/privdir
+chmod 755 work/privdir
+vo run --seed 1 --record r.jsonl main.vo
+vo replay r.jsonl
+vo run scope.vo
+keep outside.txt work/replace.txt work/copy_priv.txt work/merged/a.txt work/merged/sub/b.txt work/tree/a.txt

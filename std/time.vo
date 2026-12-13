@@ -1058,3 +1058,258 @@ export fn local_error_text(e: LocalError) -> str {
         }
     }
 }
+
+# A calendar period for start_of and end_of (spec 114); a week starts on Monday at 00:00 local time.
+#     Period.week == Period.week is true
+export variant Period {
+    # From 00:00 to the next 00:00.
+    day;
+    # From Monday 00:00 to the next.
+    week;
+    # From the 1st at 00:00 to the next month's.
+    month;
+    # From 1 January at 00:00 to the next year's.
+    year;
+}
+
+# The milliseconds a duration text says (spec 114): one or more parts of digits and a unit, d, h, m, s or ms, each unit
+# at most once and the largest first, with no sign or space; err("invalid duration: ...") otherwise.
+#     parse_duration("1h30m") == ok(5400000) is true
+#     parse_duration("250ms") == ok(250) is true
+#     parse_duration("30m1h") == err("invalid duration: 30m1h") is true
+export fn parse_duration(s: str) -> result[int] {
+    let bad: result[int] = err("invalid duration: " + s);
+    var total = 0;
+    var i = 0;
+    var last_rank = -1;
+    if s == "" {
+        return bad;
+    }
+    while i < len(s) {
+        var amount = 0;
+        let from = i;
+        while i < len(s) and byte_at(s, i) >= 48 and byte_at(s, i) <= 57 {
+            if amount > 922337203685477 {
+                return bad;
+            }
+            set amount = amount * 10 + (byte_at(s, i) - 48);
+            set i = i + 1;
+        }
+        if i == from or i == len(s) {
+            return bad;
+        }
+        var rank = -1;
+        var unit = 0;
+        let u = byte_at(s, i);
+        if u == 109 and i + 1 < len(s) and byte_at(s, i + 1) == 115 {
+            set rank = 4;
+            set unit = 1;
+            set i = i + 2;
+        } else {
+            set i = i + 1;
+            if u == 100 {
+                set rank = 0;
+                set unit = 86400000;
+            } else if u == 104 {
+                set rank = 1;
+                set unit = 3600000;
+            } else if u == 109 {
+                set rank = 2;
+                set unit = 60000;
+            } else if u == 115 {
+                set rank = 3;
+                set unit = 1000;
+            }
+        }
+        if rank <= last_rank or amount > (9223372036854775807 - total) / unit {
+            return bad;
+        }
+        set last_rank = rank;
+        set total = total + amount * unit;
+    }
+    return ok(total);
+}
+
+# The shortest duration text of ms milliseconds that parse_duration reads back (spec 114); ms must not be negative
+# (R0012).
+#     duration_text(5400000) is "1h30m"
+#     duration_text(250) is "250ms"
+#     duration_text(0) is "0s"
+export fn duration_text(ms: int) -> str
+    requires not_negative(ms) {
+    if ms == 0 {
+        return "0s";
+    }
+    var rest = ms;
+    var out = "";
+    for unit in [86400000, 3600000, 60000, 1000, 1] {
+        if rest >= unit {
+            set out = out + str(rest / unit) + unit_name(unit);
+            set rest = rest % unit;
+        }
+    }
+    return out;
+}
+
+# The first instant of the period containing ms, as zone z shows it (spec 114); when DST skips that local start, the
+# instant of the jump.
+#     start_of(90000000, Period.day, offset_zone(0)) is 86400000
+#     start_of(0, Period.week, offset_zone(0)) is -259200000
+export fn start_of(ms: int, p: Period, z: Zone) -> int {
+    let d = period_first_day(in_zone(z, ms), p);
+    return local_midnight(z, d[0], d[1], d[2]);
+}
+
+# The first instant after the period containing ms (the next period's start_of), as zone z shows it (spec 114): with
+# start_of, the period as a half-open interval.
+#     end_of(90000000, Period.day, offset_zone(0)) is 172800000
+export fn end_of(ms: int, p: Period, z: Zone) -> int {
+    let d = period_first_day(in_zone(z, ms), p);
+    match p {
+        case day {
+            return local_midnight(z, d[0], d[1], d[2] + 1);
+        }
+        case week {
+            return local_midnight(z, d[0], d[1], d[2] + 7);
+        }
+        case month {
+            return local_midnight(z, d[0], d[1] + 1, 1);
+        }
+        case year {
+            return local_midnight(z, d[0] + 1, 1, 1);
+        }
+    }
+}
+
+# The date n business days after date (before it for a negative n; date itself for 0), skipping Saturdays, Sundays
+# and the holidays (spec 114). Dates are UTC midnights as date gives them (R0012 otherwise); the holidays are yours.
+#     format_time(add_business_days(value_or(date(2026, 12, 11), 0), 1, new list[int])) is "2026-12-14T00:00:00Z"
+export fn add_business_days(day: int, n: int, holidays: list[int]) -> int
+    requires utc_midnight(day) {
+    let off = holiday_set(holidays);
+    var step = 86400000;
+    var left = n;
+    if n < 0 {
+        set step = -86400000;
+        set left = 0 - n;
+    }
+    var t = day;
+    while left > 0 {
+        set t = t + step;
+        if business_day(t, off) {
+            set left = left - 1;
+        }
+    }
+    return t;
+}
+
+# How many business days are in [a, b) (spec 114): Monday to Friday, not the holidays; negative when b is before a.
+# Dates are UTC midnights as date gives them (R0012 otherwise).
+#     business_days_between(value_or(date(2026, 12, 11), 0), value_or(date(2026, 12, 18), 0), new list[int]) is 5
+export fn business_days_between(a: int, b: int, holidays: list[int]) -> int
+    requires utc_midnight(a) and utc_midnight(b) {
+    if b < a {
+        return 0 - business_days_between(b, a, holidays);
+    }
+    let off = holiday_set(holidays);
+    var count = 0;
+    var t = a;
+    # ponytail: one step per day; add a weeks shortcut if a program counts across many years
+    while t < b {
+        if business_day(t, off) {
+            set count = count + 1;
+        }
+        set t = t + 86400000;
+    }
+    return count;
+}
+
+fn unit_name(unit: int) -> str {
+    match unit {
+        case 86400000 {
+            return "d";
+        }
+        case 3600000 {
+            return "h";
+        }
+        case 60000 {
+            return "m";
+        }
+        case 1000 {
+            return "s";
+        }
+        else {
+            return "ms";
+        }
+    }
+}
+
+fn period_first_day(d: DateTime, p: Period) -> list[int] {
+    # [year, month, day] of the local date the period containing d starts on.
+    match p {
+        case day {
+            return [d.year, d.month, d.day];
+        }
+        case week {
+            let monday = from_ms(value_or(date(d.year, d.month, d.day), 0) - (d.weekday - 1) * 86400000);
+            return [monday.year, monday.month, monday.day];
+        }
+        case month {
+            return [d.year, d.month, 1];
+        }
+        case year {
+            return [d.year, 1, 1];
+        }
+    }
+}
+
+fn local_midnight(z: Zone, year: int, month: int, day: int) -> int {
+    # 00:00 of a local date (a day or month past the end rolls over), or the instant the clocks jump past it.
+    var y = year;
+    var m = month;
+    if m > 12 {
+        set y = y + 1;
+        set m = m - 12;
+    }
+    let first = value_or(date(y, m, 1), 0) + (day - 1) * 86400000;
+    let d = from_ms(first);
+    let local = new DateTime { year: d.year, month: d.month, day: d.day, hour: 0, minute: 0, second: 0, ms: 0, weekday: d.weekday };
+    match from_local(z, local) {
+        case ok(t) {
+            return t;
+        }
+        case err(e) {
+            match e {
+                case skipped(t) {
+                    return t;
+                }
+                case repeated(r) {
+                    return r.first;
+                }
+                case invalid(_) {
+                    return first;
+                }
+            }
+        }
+    }
+}
+
+fn holiday_set(holidays: list[int]) -> map[int, bool] {
+    let off = new map[int, bool];
+    for h in holidays {
+        set off[h] = true;
+    }
+    return off;
+}
+
+fn business_day(t: int, off: map[int, bool]) -> bool {
+    return from_ms(t).weekday <= 5 and not has(off, t);
+}
+
+fn utc_midnight(t: int) -> bool {
+    return ((t % 86400000) + 86400000) % 86400000 == 0;
+}
+
+fn not_negative(n: int) -> bool {
+    return n >= 0;
+}

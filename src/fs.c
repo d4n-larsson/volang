@@ -119,14 +119,14 @@ static Variant *fs_info(long bit, Str *path, int detail)
  * The file is opened with O_PATH (rt_open_file's link rules keep it beneath the scope, and a link is
  * not followed), so a file its owner may not read or write can still be changed; that descriptor is
  * changed through fchmodat2, or on a kernel before 6.6 through /proc/self/fd. */
-static Variant *fs_chmod(Str *path, long want)
+static Variant *fs_chmod(Str *path, long want, int dirs)
 {
     long fd = rt_open_file(EF_FWRITE, path, O_PATH);
     if (fd < 0) return fs_err(fd);
     long stx[32];
     long r = vo_syscall5(SYS_statx, fd, (long)"", 0x1000 /* AT_EMPTY_PATH */, STATX_TYPE | STATX_MODE, (long)stx);
     long mode = *(uint16_t *)((char *)stx + STATX_MODE_OFF);
-    if (r >= 0 && (mode & S_IFMT) != S_IFREG) {
+    if (r >= 0 && (mode & S_IFMT) != S_IFREG && !(dirs && (mode & S_IFMT) == S_IFDIR)) { /* spec 114: set_mode, directories too */
         sys_close((int)fd);
         return make_err("not a regular file");
     }
@@ -409,11 +409,109 @@ static Variant *fs_list(Str *path)
 /* Checks the effect and the paths (R0010), then runs operation op; while recording, writes its event;
  * while replaying, returns the recorded result instead and touches nothing (the paths are still
  * checked, lexically). */
+/* Spec 114: real_path, for a path that passed the check: absolute, every link resolved. */
+static Variant *fs_real_path(Str *path)
+{
+    Str *r = rt_resolve(path);
+    if (!r) return make_err("cannot resolve the path");
+    return make_result(0, (long)(r->len ? r : str_from_cstr("/")));
+}
+
+#define O_WRITE_NEW 0xC1 /* O_WRONLY | O_CREAT | O_EXCL: the same on x86-64, ARM64 and RISC-V */
+
+/* Spec 114: write_atomic and copy, for a path that passed the check. The bytes go to a new file beside
+ * path (".NAME.vo-tmp-PID-N", mode 0600), synced, given its mode (private: 0600; else the replaced file's,
+ * or 0644 for a new one), then renamed over path, so a reader sees the old file or the new one whole.
+ * On a failure the temporary file is removed. ponytail: the directory is not synced, so after a crash
+ * the rename may be lost (the old file then stays whole); sync it if a program needs the rename durable. */
+static Variant *fs_atomic(Str *path, Str *data, int private_mode)
+{
+    static long serial;
+    Str *name = 0;
+    GC_ROOT(&path);
+    GC_ROOT(&data);
+    GC_ROOT(&name);
+    int scoped = rt_bit_scoped(EF_FWRITE);
+    long parent = rt_open_parent(EF_FWRITE, path, &name, 0);
+    GC_UNROOT(3);
+    if (parent < 0) return fs_err(parent);
+    if (name->len == 1 && name->data[0] == '.') {
+        sys_close((int)parent);
+        return make_err("is a directory");
+    }
+    long mode = private_mode ? 0600 : 0644;
+    long stx[32];
+    if (vo_syscall5(SYS_statx, parent, (long)name->data, AT_SYMLINK_NOFOLLOW, STATX_TYPE | STATX_MODE, (long)stx) >= 0) {
+        long m = *(uint16_t *)((char *)stx + STATX_MODE_OFF);
+        if ((m & S_IFMT) == S_IFDIR) {
+            sys_close((int)parent);
+            return make_err("is a directory");
+        }
+        if ((m & S_IFMT) == S_IFREG && !private_mode) mode = m & 07777;
+    }
+    char tmp[320];
+    long fd = -17, pid = vo_syscall0(SYS_getpid);
+    for (int tries = 0; tries < 100 && fd == -17 /* EEXIST */; tries++) {
+        long n = 0, digits[2] = {pid, serial++};
+        if (name->len > 255) break;
+        tmp[n++] = '.';
+        mem_copy(tmp + n, name->data, name->len);
+        n += name->len;
+        mem_copy(tmp + n, ".vo-tmp-", 8);
+        n += 8;
+        for (int k = 0; k < 2; k++) {
+            if (k) tmp[n++] = '-';
+            char rev[24];
+            long v = digits[k], m = 0;
+            do rev[m++] = (char)('0' + v % 10), v /= 10;
+            while (v > 0);
+            while (m > 0) tmp[n++] = rev[--m];
+        }
+        tmp[n] = 0;
+        fd = vo_syscall4(SYS_openat, parent, (long)tmp, O_WRITE_NEW | O_CLOEXEC | (scoped ? O_NOFOLLOW : 0), 0600);
+    }
+    if (fd < 0) {
+        sys_close((int)parent);
+        return fs_err(fd);
+    }
+    long w = 0;
+    for (long done = 0; done < data->len && w >= 0; done += w) w = sys_write((int)fd, data->data + done, data->len - done);
+    long r = w < 0 ? w : vo_syscall1(SYS_fsync, fd);
+    if (r >= 0) r = vo_syscall2(SYS_fchmod, fd, mode);
+    sys_close((int)fd);
+    if (r >= 0) r = vo_syscall5(SYS_renameat2, parent, (long)tmp, parent, (long)name->data, 0);
+    if (r < 0) vo_syscall3(SYS_unlinkat, parent, (long)tmp, 0);
+    sys_close((int)parent);
+    return r < 0 ? fs_err(r) : make_result(0, 0);
+}
+
+/* Spec 114: __fsb(4 or 5, path, data): the grant check, link rule and recording of write_bytes, then
+ * fs_atomic (5: private, for copy). */
+static Variant *io_fs_atomic(Str *path, Str *data, int private_mode)
+{
+    GC_ROOT(&path);
+    GC_ROOT(&data);
+    fs_check_text(path);
+    rt_check_effect(EF_FWRITE);
+    Variant *r;
+    if (rcd_mode == 2) {
+        rt_check_path(EF_FWRITE, path);
+        r = io_replay(EVK_WRITE_ATOMIC, path, 0, 0);
+    } else {
+        io_pend(EVK_WRITE_ATOMIC, path);
+        int link = rt_check_path(EF_FWRITE, path); /* spec 112: a link out of the scope is an err */
+        r = link ? make_err(RT_LINK_OUTSIDE) : fs_atomic(path, data, private_mode);
+        io_record(EVK_WRITE_ATOMIC, path, 0, 0, r);
+    }
+    GC_UNROOT(2);
+    return r;
+}
+
 Variant *io_fs(long op, Str *a, Str *b)
 {
-    static const long kinds[] = {0, EVK_INFO, EVK_LIST_DIR, EVK_APPEND_FILE, EVK_MAKE_DIR, EVK_DELETE, EVK_RENAME, EVK_SET_EXECUTABLE, EVK_SET_MODE};
-    static const long bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FDELETE, EF_FWRITE, EF_FWRITE};
-    if (op < 1 || op > 8) return make_result(1, (long)str_from_cstr("not supported"));
+    static const long kinds[] = {0, EVK_INFO, EVK_LIST_DIR, EVK_APPEND_FILE, EVK_MAKE_DIR, EVK_DELETE, EVK_RENAME, EVK_SET_EXECUTABLE, EVK_SET_MODE, EVK_REAL_PATH};
+    static const long bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FDELETE, EF_FWRITE, EF_FWRITE, EF_FREAD};
+    if (op < 1 || op > 9) return make_result(1, (long)str_from_cstr("not supported"));
     GC_ROOT(&a);
     GC_ROOT(&b);
     fs_check_text(a);
@@ -437,8 +535,9 @@ Variant *io_fs(long op, Str *a, Str *b)
         case 3: r = fs_append(a, b); break;
         case 4: r = fs_make_dir(a); break;
         case 5: r = fs_delete(a); break;
-        case 7: r = fs_chmod(a, b->len == 1 && b->data[0] == '1' ? -1 : -2); break;
-        case 8: r = fs_mode_of(b) < 0 ? make_result(1, (long)msg("invalid mode: $1", b, 0, 0)) : fs_chmod(a, fs_mode_of(b)); break;
+        case 7: r = fs_chmod(a, b->len == 1 && b->data[0] == '1' ? -1 : -2, 0); break;
+        case 8: r = fs_mode_of(b) < 0 ? make_result(1, (long)msg("invalid mode: $1", b, 0, 0)) : fs_chmod(a, fs_mode_of(b), 1); break;
+        case 9: r = fs_real_path(a); break;
         default: r = fs_rename(a, b); break;
         }
         io_record(kind, a, op == 6 ? b : 0, 0, r);
@@ -456,6 +555,7 @@ Variant *io_fsb(long op, Str *path, Str *data)
     case 1: rt_check_effect(EF_FREAD); return io_read_file(path);
     case 2: rt_check_effect(EF_FWRITE); return io_write_file(path, data);
     case 3: return io_fs(3, path, data);
+    case 4: case 5: return io_fs_atomic(path, data, op == 5);
     default: return make_result(1, (long)str_from_cstr("not supported"));
     }
 }

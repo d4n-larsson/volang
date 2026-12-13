@@ -1,0 +1,146 @@
+# Spec 114, story 6: workers.backoff_ms, retry and supervise, under vo test's fixed clock and seed.
+import std.workers;
+
+variant Failure {
+    busy;
+    gone;
+}
+
+fn options(attempts: int, within_ms: int) -> workers.RetryOptions {
+    return new workers.RetryOptions { attempts: attempts, base_ms: 100, max_ms: 1000, within_ms: within_ms };
+}
+
+test "backoff doubles up to its cap, at any attempt" {
+    expect_eq(workers.backoff_ms(1, 100, 1000), 100);
+    expect_eq(workers.backoff_ms(2, 100, 1000), 200);
+    expect_eq(workers.backoff_ms(3, 100, 1000), 400);
+    expect_eq(workers.backoff_ms(4, 100, 1000), 800);
+    expect_eq(workers.backoff_ms(5, 100, 1000), 1000);
+    expect_eq(workers.backoff_ms(200, 100, 1000), 1000);
+    expect_eq(workers.backoff_ms(1000000000, 7, 9223372036854775807), 9223372036854775807);
+}
+
+test "retry stops at the first ok, waiting within the backoffs" uses clock, random {
+    let calls = [0];
+    let start = now_ms();
+    let r: result[str] = workers.retry(options(5, 10000), fn(e) => true, fn() {
+        set calls[0] = calls[0] + 1;
+        if calls[0] < 3 {
+            return err("busy");
+        }
+        return ok("done");
+    });
+    expect_eq(r, ok("done"));
+    expect_eq(calls[0], 3);
+    # the clock moves 1 ms per read under vo test; the waits are at most 100 + 200
+    expect(now_ms() - start <= 300 + 10);
+}
+
+test "an error not worth retrying is returned at once" uses clock, random {
+    let calls = [0];
+    let r: result[int] = workers.retry(options(5, 10000), fn(e) => e != "bad request", fn() {
+        set calls[0] = calls[0] + 1;
+        return err("bad request");
+    });
+    expect_eq(r, err("bad request"));
+    expect_eq(calls[0], 1);
+}
+
+test "the attempts run out" uses clock, random {
+    let calls = [0];
+    let r: result[int] = workers.retry(options(4, 100000), fn(e) => true, fn() {
+        set calls[0] = calls[0] + 1;
+        return err("busy " + str(calls[0]));
+    });
+    expect_eq(r, err("busy 4"));
+    expect_eq(calls[0], 4);
+}
+
+test "the budget stops before a wait that would pass it; the first attempt always runs" uses clock, random {
+    let calls = [0];
+    let r: result[int] = workers.retry(options(100, 250), fn(e) => true, fn() {
+        set calls[0] = calls[0] + 1;
+        return err("busy");
+    });
+    expect_eq(r, err("busy"));
+    expect(calls[0] >= 1 and calls[0] < 100);
+    let once = [0];
+    let r1: result[int] = workers.retry(options(1, 1), fn(e) => true, fn() {
+        set once[0] = once[0] + 1;
+        return err("busy");
+    });
+    expect_eq(once[0], 1);
+    expect_eq(r1, err("busy"));
+}
+
+test "typed errors retry by case" uses clock, random {
+    let calls = [0];
+    let worth: fn(Failure) -> bool = fn(f) {
+        match f {
+            case busy {
+                return true;
+            }
+            case gone {
+                return false;
+            }
+        }
+    };
+    let r: result[int, Failure] = workers.retry(options(10, 100000), worth, fn() {
+        set calls[0] = calls[0] + 1;
+        if calls[0] < 3 {
+            return err(Failure.busy);
+        }
+        return err(Failure.gone);
+    });
+    expect_eq(r, err(Failure.gone));
+    expect_eq(calls[0], 3);
+}
+
+test "supervise restarts with backoff until ok, and starts the count again after a long run" uses clock {
+    let errors = new list[str];
+    let runs = [0];
+    let waits = new list[int];
+    let last = [now_ms()];
+    let r = workers.supervise(fn() {
+        let now = now_ms();
+        push(waits, now - last[0]);
+        set last[0] = now;
+        set runs[0] = runs[0] + 1;
+        if runs[0] == 4 {
+            sleep_ms(1500);
+            set last[0] = now_ms();
+            return err("slow failure");
+        }
+        if runs[0] < 6 {
+            return err("failure " + str(runs[0]));
+        }
+        return ok();
+    }, 100, 1000, fn(e) {
+        push(errors, e);
+    });
+    expect_eq(r, ok());
+    expect_eq(len(errors), 5);
+    expect_eq(errors[0], "failure 1");
+    expect_eq(errors[3], "slow failure");
+    # waits before runs 2, 3, 4: 100, 200, 400 (each read moves the fixed clock by 1 ms);
+    # run 4 lasted longer than max_ms, so the wait before run 5 is back at 100
+    expect(waits[1] >= 100 and waits[1] < 110);
+    expect(waits[2] >= 200 and waits[2] < 210);
+    expect(waits[3] >= 400 and waits[3] < 410);
+    expect(waits[4] >= 100 and waits[4] < 110);
+}
+
+fn sleep_ms(ms: int) uses clock {
+    let until = now_ms() + ms;
+    while now_ms() < until {
+    }
+}
+
+# SC-001: the programs' own backoffs as backoff_ms.
+test "veamo next_wait and vorelay after_attempt" {
+    # veamo trouter.vo next_wait: 1 s doubling to 60 s (the wait after attempt n is backoff_ms(n + 1, ...))
+    expect_eq(workers.backoff_ms(2, 1000, 60000), 2000);
+    expect_eq(workers.backoff_ms(7, 1000, 60000), 60000);
+    # vorelay rules.vo after_attempt: the wait after attempt n is base_ms doubled n - 1 times, uncapped there
+    expect_eq(workers.backoff_ms(3, 2000, 9223372036854775807), 8000);
+}

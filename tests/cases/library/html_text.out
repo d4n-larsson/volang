@@ -1,0 +1,20 @@
+escape: &lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;amp; å&lt;/a&gt;
+escape plain: plain text
+named: & é <> "
+numeric: é é é 😀
+apos: it's
+unknown: &bogus; &amp
+bad numbers: [�] [�] [�]
+once: &lt;
+bare amp: a & b && c &; &#; &#x;
+greek and symbols: αΩ€… |
+round trip: true
+round trip: true
+round trip: true
+round trip: true
+kvitter escaped: true
+kvitter clean: Café & bar 'x'
+kvitter unescaped: <b> "x" 'y' &
+veamo from_text: <p>a&lt;b &amp; c<br>d</p>
+veamo decode: a<b>"' A
+vositegen escape: a&lt;b

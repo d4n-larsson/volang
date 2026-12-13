@@ -1,0 +1,5 @@
+business_day_time.vo:4:15: runtime error[R0012]: Precondition `utc_midnight(day)` of `add_business_days` does not hold.
+   4 |     print(str(time.add_business_days(3600000, 1, new list[int])));
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (business_day_time.vo:4:15)

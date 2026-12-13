@@ -34,6 +34,7 @@ fn main() uses console, file.read("data/"), file.write("data/") {
     change("data/key", "4755");
     change("data/key", "9");
     change("data/key", "rw-");
+    # a directory: refused until spec 114, set since
     change("data/sub", "700");
     change("data/none", "600");
 }

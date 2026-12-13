@@ -1618,3 +1618,50 @@ export fn on_upload[C, E: effects](
         max_body: limit
     };
 }
+
+# The token of an Authorization header value `Bearer TOKEN` (spec 114): the scheme in any case, then spaces, then
+# the token's characters (letters, digits, `-._~+/`, then perhaps `=`s); none for anything else.
+#     bearer_token("Bearer abc.def") == option.Option.some("abc.def") is true
+#     bearer_token("Basic abc") == option.Option.none is true
+export fn bearer_token(value: str) -> option.Option[str] {
+    if len(value) < 8 or lower(slice(value, 0, 7)) != "bearer " {
+        return option.Option.none;
+    }
+    let token = trim(slice(value, 7, len(value)));
+    var padding = false;
+    for i in 0..len(token) {
+        let b = byte_at(token, i);
+        let plain = (b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or b == 45 or b == 46
+            or b == 95 or b == 126 or b == 43 or b == 47;
+        if b == 61 {
+            set padding = true;
+        } else if padding or not plain {
+            return option.Option.none;
+        }
+    }
+    if token == "" or byte_at(token, 0) == 61 {
+        return option.Option.none;
+    }
+    return option.Option.some(token);
+}
+
+# A response with this status and body, its Content-Type content_type (spec 114).
+#     text_reply(200, "text/plain; charset=utf-8", "hi").headers[0].value is "text/plain; charset=utf-8"
+export fn text_reply(status: int, content_type: str, body: str) -> http.Response {
+    return new http.Response {
+        status: status,
+        headers: [new http.Header { name: "Content-Type", value: content_type }],
+        body: body
+    };
+}
+
+# The response with one more header, as with_header gives a request one (spec 114).
+#     len(with_response_header(no_content(), "Cache-Control", "no-store").headers) is 1
+export fn with_response_header(resp: http.Response, name: str, value: str) -> http.Response {
+    let headers = new list[http.Header];
+    for h in resp.headers {
+        push(headers, h);
+    }
+    push(headers, new http.Header { name: name, value: value });
+    return new http.Response { status: resp.status, headers: headers, body: resp.body };
+}

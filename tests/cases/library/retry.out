@@ -1,0 +1,9 @@
+PASS backoff doubles up to its cap, at any attempt (0ms)
+PASS retry stops at the first ok, waiting within the backoffs (0ms)
+PASS an error not worth retrying is returned at once (0ms)
+PASS the attempts run out (0ms)
+PASS the budget stops before a wait that would pass it; the first attempt always runs (0ms)
+PASS typed errors retry by case (0ms)
+PASS supervise restarts with backoff until ok, and starts the count again after a long run (0ms)
+PASS veamo next_wait and vorelay after_attempt (0ms)
+8 passed, 0 failed

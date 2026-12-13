@@ -1,9 +1,9 @@
-std/text.vo:72:13: runtime error[R0007]: `ord` needs exactly one character, found "ab".
-  72 |     let _ = ord(fill);
+std/text.vo:73:13: runtime error[R0007]: `ord` needs exactly one character, found "ab".
+  73 |     let _ = ord(fill);
      |             ^^^^^^^^^
 trace:
-  at one_char (std/text.vo:72:13)
+  at one_char (std/text.vo:73:13)
       fill: str = "ab"
-  at pad_left (std/text.vo:49:19)
+  at pad_left (std/text.vo:50:19)
       s: str = "7", width: int = 3, fill: str = "ab", missing: int = 2
   at main (pad_bad_fill.vo:5:11)

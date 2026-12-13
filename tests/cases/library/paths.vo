@@ -1,0 +1,53 @@
+# Spec 114, story 4: std.path, one line per row.
+import std.path;
+
+fn row(name: str, value: str) uses console {
+    print(name + ": " + value);
+}
+
+fn rel(root: str, p: str) -> str {
+    match path.relative(root, p) {
+        case ok(r) {
+            return "ok " + r;
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn main() uses console {
+    # base, dir, stem, ext
+    row("base", path.base("a/b.txt") + " [" + path.base("a/b/") + "] [" + path.base("/") + "]");
+    row("dir", path.dir("a/b.txt") + " " + path.dir("b.txt") + " " + path.dir("/a") + " " + path.dir("/") + " " + path.dir("a/b/"));
+    row("stem", path.stem("a/b.tar.gz") + " " + path.stem(".bashrc") + " " + path.stem("Makefile"));
+    row("ext", path.ext("a/b.tar.gz") + " [" + path.ext(".bashrc") + "] [" + path.ext("Makefile") + "] [" + path.ext("a.dir/file") + "]");
+    # clean
+    row("clean", path.clean("a/./b//c/../d") + " " + path.clean("a/../..") + " " + path.clean("/a/../..") + " "
+        + path.clean("") + " " + path.clean("./") + " " + path.clean("a/") + " " + path.clean("/"));
+    # join_path
+    row("join_path", path.join_path("a", "/b") + " " + path.join_path("a", "") + " " + path.join_path("/srv/www", "img/../x.png")
+        + " " + path.join_path("a", "../../b"));
+    # relative
+    row("relative", rel("/a/b", "/a/c/d") + ", " + rel("/a", "/a") + ", " + rel("a/b", "a/b/c") + ", " + rel("/a", "b"));
+    # glob_match
+    row("glob", str(path.glob_match("*.vo", "main.vo")) + " " + str(path.glob_match("src/**/*.vo", "src/a/b/c.vo")) + " "
+        + str(path.glob_match("src/**/*.vo", "src/c.vo")) + " " + str(path.glob_match("**", "a/b/c")) + " "
+        + str(path.glob_match("a?c", "abc")) + " " + str(path.glob_match("*", "a/b")) + " " + str(path.glob_match("**x", "ax"))
+        + " " + str(path.glob_match("**x", "a/x")));
+    # SC-001: the programs' own functions and their examples
+    # voke paths.vo base, dir, stem
+    row("voke base dir stem", path.base("src/net/http.c") + " " + path.dir("a.c") + " " + path.stem("a.tar.gz"));
+    # voke paths.vo valid: relative, no ".", ".." or empty segments: clean leaves it as it is
+    let valid: fn(str) -> bool = fn(p) => p != "" and path.clean(p) == p and byte_at(p, 0) != 47 and path.base(p) != ".."
+        and not (len(p) >= 3 and slice(p, 0, 3) == "../");
+    row("voke valid", str(valid("build/a.o")) + " " + str(valid("./a")) + " " + str(valid("/etc/passwd")) + " " + str(valid("a//b")));
+    # voke paths.vo project_path
+    row("voke project_path", path.clean("src/../inc/./a.h") + " " + rel("/p", "/p/src/a.h"));
+    # voke paths.vo glob_match
+    row("voke glob_match", str(path.glob_match("src/**/*.c", "src/a.c")) + " " + str(path.glob_match("src/*.c", "src/x/a.c")));
+    # vositegen main.vo parent ("" for a top-level file there; dir says ".")
+    row("vositegen parent", path.dir("a/b/c.md") + " " + path.dir("c.md"));
+    # vositegen inline.vo resolve: a link from a page's directory; above the root starts with ".."
+    row("vositegen resolve", path.join_path("docs/guide", "../api/x.md") + " " + path.join_path("docs", "../../x.md"));
+}

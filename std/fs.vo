@@ -287,9 +287,159 @@ export fn mode(path: str) -> result[str] uses file.read {
     return ok(parts[3]);
 }
 
-# Sets the permission bits of a file to bits, three octal digits such as "600" (needs file.write); only a regular file.
+# Sets the permission bits of a file or directory (spec 114) to bits, three octal digits such as "600" (needs file.write).
 #     set_mode("no-such-file.vo-doc", "600") == err("not found") is true
 export fn set_mode(path: str, bits: str) -> result[void] uses file.write {
     let _ = try __fs(8, path, bits);
     return ok();
+}
+
+# Writes b to path atomically (spec 114; needs file.write): a reader sees the old file or the new one whole, never part
+# of either. The bytes go to a new file beside path, synced, then renamed over it; a replaced file keeps its permission
+# bits, a new one is 644. On a failure (a missing directory) no temporary file is left.
+#     write_atomic("no-such-dir.vo-doc/a.txt", from_text("x")) == err("not found") is true
+export fn write_atomic(path: str, b: bytes) -> result[void] uses file.write {
+    let _ = try __fsb(4, path, b);
+    return ok();
+}
+
+# Deletes path and everything under it (spec 114; needs file.read and file.delete): a file, a link (never what it leads
+# to), or a directory with its contents. A missing path is ok. A scope directory itself stops the program with R0010
+# before anything is deleted, as delete does.
+#     delete_tree("no-such-dir.vo-doc") == ok() is true
+export fn delete_tree(path: str) -> result[void] uses file.read, file.delete {
+    match delete(path) {
+        case ok() {
+            return ok();
+        }
+        case err(e) {
+            if e == "not found" {
+                return ok();
+            }
+            if e != "not empty" {
+                return err(e);
+            }
+        }
+    }
+    for e in try list_dir(path) {
+        let child = path + "/" + e.name;
+        var tree = false;
+        match e.info {
+            case directory {
+                set tree = not e.link;
+            }
+            case file(_), missing, other {
+            }
+        }
+        if tree {
+            try delete_tree(child);
+        } else {
+            try delete(child);
+        }
+    }
+    return delete(path);
+}
+
+# Copies the file from to to (spec 114; needs file.read and file.write): its bytes and permission bits, replacing a
+# file at to atomically. A private source is never written readable: the copy is 600 until its bits are set.
+#     copy("no-such-file.vo-doc", "copy.vo-doc") == err("cannot read no-such-file.vo-doc") is true
+export fn copy(from: str, to: str) -> result[void] uses file.read, file.write {
+    let b = try read_bytes(from);
+    let bits = try mode(from);
+    let _ = try __fsb(5, to, b);
+    return set_mode(to, bits);
+}
+
+# Copies every file and directory under from into to (spec 114; needs file.read and file.write), making directories and
+# replacing files already there. A link in the tree is an err naming it (what was copied before it stays), and so is a
+# to inside from.
+#     copy_tree("no-such-dir.vo-doc", "copy.vo-doc") == err("not found") is true
+export fn copy_tree(from: str, to: str) -> result[void] uses file.read, file.write {
+    # ponytail: the paths as written, cleaned; a to reached through a link into from is not seen here, and the copy
+    # then stops when the path grows too long. Compare real paths if that matters (it needs file.read on to).
+    let source = cleaned(from);
+    let target = cleaned(to);
+    if target == source or (len(target) > len(source) and slice(target, 0, len(source) + 1) == source + "/") {
+        return err("cannot copy a directory into itself: " + to);
+    }
+    let entries = try list_dir(from);
+    try make_dir(to);
+    for e in entries {
+        let src = from + "/" + e.name;
+        let dst = to + "/" + e.name;
+        if e.link {
+            return err("a link in the tree: " + src);
+        }
+        match e.info {
+            case directory {
+                try copy_tree(src, dst);
+            }
+            case file(_) {
+                try copy(src, dst);
+            }
+            case missing, other {
+                return err("not a file or directory: " + src);
+            }
+        }
+    }
+    return ok();
+}
+
+# Every file below dir (spec 114; needs file.read), sorted, as paths relative to dir; a directory for which skip(its
+# relative path) is true is not entered, and links to directories are not followed, as in walk.
+#     walk_relative("no-such-dir.vo-doc", fn(d) => false) == err("not found") is true
+export fn walk_relative[E: effects](dir: str, skip: fn(str) -> bool uses E) -> result[list[str]] uses file.read, E {
+    let out = new list[str];
+    try walk_relative_into(dir, "", skip, out);
+    sort(out);
+    return ok(out);
+}
+
+fn walk_relative_into[E: effects](dir: str, rel: str, skip: fn(str) -> bool uses E, out: list[str]) -> result[void]
+    uses file.read, E {
+    for e in try list_dir(dir) {
+        var r = e.name;
+        if rel != "" {
+            set r = rel + "/" + e.name;
+        }
+        match e.info {
+            case directory {
+                if not e.link and not skip(r) {
+                    try walk_relative_into(dir + "/" + e.name, r, skip, out);
+                }
+            }
+            case file(_) {
+                push(out, r);
+            }
+            case missing, other {
+            }
+        }
+    }
+    return ok();
+}
+
+# The absolute path of p with every link resolved (spec 114; needs file.read); real_path(".") is the working directory.
+# A link leading out of the caller's scopes is err("link outside the scope").
+#     real_path("/") == ok("/") is true
+export fn real_path(p: str) -> result[str] uses file.read {
+    return __fs(9, p, "");
+}
+
+fn cleaned(p: str) -> str {
+    # p without "." and empty segments and with "x/.." pairs removed, as std.path.clean gives it.
+    var out = new list[str];
+    for seg in split(p, "/") {
+        if seg == "" or seg == "." {
+            continue;
+        }
+        if seg == ".." and len(out) > 0 and out[len(out) - 1] != ".." {
+            set out = slice(out, 0, len(out) - 1);
+        } else {
+            push(out, seg);
+        }
+    }
+    if len(p) > 0 and byte_at(p, 0) == 47 {
+        return "/" + join(out, "/");
+    }
+    return join(out, "/");
 }

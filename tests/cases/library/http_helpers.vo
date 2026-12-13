@@ -1,0 +1,115 @@
+# Spec 114, story 3: form and query encoding, header lookup, URL resolution and parsing, bearer tokens,
+# text replies; one line per row.
+import std.bytes;
+import std.http;
+import std.option;
+import std.web;
+
+fn row(name: str, value: str) uses console {
+    print(name + ": " + value);
+}
+
+fn pair(name: str, value: str) -> http.Pair {
+    return new http.Pair { name: name, value: value };
+}
+
+fn shown(o: option.Option[str]) -> str {
+    match o {
+        case some(v) {
+            return "some " + v;
+        }
+        case none {
+            return "none";
+        }
+    }
+}
+
+fn result_text(r: result[str]) -> str {
+    match r {
+        case ok(v) {
+            return "ok " + v;
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn url(u: str) -> str {
+    match http.parse_url(u) {
+        case ok(p) {
+            return "ok " + str(p.tls) + " user=" + p.user + " host=" + p.host + " port=" + str(p.port) + " " + p.target;
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn main() uses console, net("a.example") {
+    # form_encode, with_query
+    row("form", http.form_encode([pair("a", "1"), pair("b", "x y&z")]));
+    row("form repeated", http.form_encode([pair("t", "1"), pair("t", "2")]));
+    row("form empty parts", http.form_encode([pair("a", ""), pair("", "b")]));
+    row("query", http.with_query("/search", [pair("q", "vo lang"), pair("page", "2")]));
+    row("query appended", http.with_query("/s?x=1", [pair("y", "2")]));
+    row("query none", http.with_query("/s", new list[http.Pair]));
+    # header_in
+    let hs = [
+        new http.Header { name: "Content-Type", value: "text/plain" },
+        new http.Header { name: "X-A", value: "1" },
+        new http.Header { name: "x-a", value: "2" }
+    ];
+    row("header", shown(http.header_in(hs, "content-type")) + ", " + shown(http.header_in(hs, "X-a")) + ", "
+        + shown(http.header_in(new list[http.Header], "a")));
+    let r = web.bytes_request(web.with_header(web.request("GET", "/", ""), "X-Api-Key", "k"), bytes.from_text(""));
+    row("header of a BytesRequest", shown(http.header_in(r.headers, "x-api-key")));
+    # resolve_url
+    let base = "https://a.example/x/y?q#f";
+    row("absolute", result_text(http.resolve_url(base, "https://b.example/p")));
+    row("network path", result_text(http.resolve_url(base, "//other.example/p")));
+    row("absolute path", result_text(http.resolve_url(base, "/p")));
+    row("dot dot", result_text(http.resolve_url("https://a.example/x/y", "../z?q")));
+    row("query only", result_text(http.resolve_url(base, "?q2")));
+    row("above the root", result_text(http.resolve_url(base, "../../../up")));
+    row("fragment", result_text(http.resolve_url(base, "z#frag")));
+    row("empty", result_text(http.resolve_url(base, "")));
+    row("dots", result_text(http.resolve_url(base, "./c/./d/../e")));
+    row("bad base", result_text(http.resolve_url("ftp://x/", "a")));
+    # parse_url: user parts and IPv6
+    row("user", url("https://u:p@A.example/"));
+    row("ipv6", url("http://[::1]:8080/x"));
+    row("ipv6 unclosed", url("http://[::1/x"));
+    row("no user", url("http://a.example:81/p?q"));
+    # the clients refuse credentials in a URL, before connecting
+    match http.get("https://u@a.example/") {
+        case ok(_) {
+            row("credentials", "sent");
+        }
+        case err(e) {
+            row("credentials", e);
+        }
+    }
+    # bearer_token
+    row("bearer", shown(web.bearer_token("Bearer abc")) + ", " + shown(web.bearer_token("bearer abc")) + ", "
+        + shown(web.bearer_token("Bearer  a-b.c_d~e+f/g==")) + ", " + shown(web.bearer_token("Basic abc")) + ", "
+        + shown(web.bearer_token("Bearer")) + ", " + shown(web.bearer_token("Bearer a b")));
+    # text_reply, with_response_header
+    let reply = web.with_response_header(web.text_reply(201, "text/plain; charset=utf-8", "hi"), "Cache-Control", "max-age=60");
+    var shown_headers = "";
+    for h in reply.headers {
+        set shown_headers = shown_headers + h.name + "=" + h.value + ";";
+    }
+    row("text_reply", str(reply.status) + " " + shown_headers + " " + reply.body);
+    # SC-001: the programs' own functions and their examples
+    # kvitter images.vo identity_of, tests/test_server.vo header_of, previews.vo header, live.vo: a header or ""
+    row("kvitter header", "[" + option.or_else(http.header_in(hs, "content-type"), "") + "]["
+        + option.or_else(http.header_in(hs, "x-identity"), "") + "]");
+    # kvitter previews.vo redirect_target
+    row("kvitter redirect_target", result_text(http.resolve_url("https://a.example/x", "/y")) + ", "
+        + result_text(http.resolve_url("https://a.example/x", "//b.example/z")));
+    # veamo util.vo form_body
+    row("veamo form_body", http.form_encode([pair("a", "1 2"), pair("b", "x")]));
+    # vorelay receive.vo header on a BytesRequest
+    row("vorelay header", option.or_else(http.header_in(r.headers, "X-API-KEY"), ""));
+}

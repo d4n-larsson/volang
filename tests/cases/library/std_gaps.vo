@@ -46,6 +46,7 @@ fn main() uses console {
     print(shown(http.percent_decode("50%")));
     print(shown(http.percent_decode("%FF")));
     print(url("https://Example.com/a?b#c"));
+    # an IPv6 host: refused by parse_url until spec 114, read since (the clients still refuse it)
     print(url("http://[::1]:8080/"));
     print(url("ftp://x"));
     print(url("http://a:0/"));

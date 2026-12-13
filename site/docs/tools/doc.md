@@ -100,9 +100,9 @@ fn pad_left(s: str, width: int, fill: str) -> str
 fn pad_right(s: str, width: int, fill: str) -> str
     s padded on the right with fill (one character) to width characters.
 fn align_left(s: str, width: int) -> str
-    s, then spaces up to width characters: s aligned left in a column.
+    s, then spaces up to width columns (display_width, spec 114): s aligned left in a column.
 fn align_right(s: str, width: int) -> str
-    Spaces, then s, up to width characters: s aligned right in a column.
+    Spaces, then s, up to width columns (display_width, spec 114): s aligned right in a column.
 fn lines(s: str) -> list[str]
     The lines of s: split on newlines, a trailing carriage return dropped, no final empty line.
 fn words(s: str) -> list[str]
@@ -121,6 +121,34 @@ fn rfind(s: str, sub: str) -> int
     The byte offset of the last occurrence of sub in s, or -1 (find gives the first); an empty sub is found at len(s).
 fn find_from(s: str, sub: str, from: int) -> int
     The byte offset of the first occurrence of sub in s at or after byte from, or -1 (find starts at 0); a from below 0 is 0.
+fn html_escape(s: str) -> str
+    s with `&`, `<`, `>`, `"` and `'` as `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&#39;` (spec 114), everything else as it is: safe as the text of an HTML element and inside a quoted attribute, for a mail body or an error page.
+fn html_unescape(s: str) -> str
+    s with its HTML character references decoded, once each (spec 114): the named ones of HTML 4 and `&apos;`, decimal (`&#233;`) and hex (`&#xE9;`); a number that is 0, a surrogate or above U+10FFFF is U+FFFD; anything else, a name it does not know or a reference without its `;`, is left as written.
+fn truncate(s: str, columns: int, ellipsis: str) -> str
+    s cut to at most columns columns (display_width) with ellipsis at the end, s itself when it fits (spec 114): the longest start of s that fits with the ellipsis, without its trailing white space; it never splits a character from its marks, an emoji sequence or a flag. With columns narrower than the ellipsis, as much of the ellipsis as fits.
+fn fit_columns(s: str, columns: int) -> str
+    s in exactly columns columns: cut as truncate(s, columns, "…") does, then padded with spaces (spec 114).
+fn wrap(s: str, columns: int) -> list[str]
+    s as lines of at most columns columns (spec 114): broken at spaces (dropped there; a run of spaces between words on one line becomes one), a newline also breaks, and a word wider than columns is split between characters.
+fn is_letter(c: str) -> bool
+    Whether c, one character, is a letter (Unicode 16 general category L, spec 114); c must be one character (R0012).
+fn is_digit(c: str) -> bool
+    Whether c, one character, is an ASCII digit 0 to 9 (spec 114); c must be one character (R0012).
+fn is_space(c: str) -> bool
+    Whether c, one character, is white space (Unicode White_Space: space, tab, line breaks, no-break and other spaces, spec 114); c must be one character (R0012).
+fn has_control(s: str, allow_newline: bool) -> bool
+    Whether s has a control character: C0 (U+0000 to U+001F), DEL or C1 (U+0080 to U+009F); a newline (U+000A) is allowed when allow_newline is true (spec 114).
+fn strip_control(s: str, keep_newline: bool) -> str
+    s without its control characters (those has_control finds); newlines stay when keep_newline is true (spec 114).
+fn squish(s: str) -> str
+    s with each run of white space (is_space) as one space, and none at either end (spec 114).
+fn slug(s: str) -> str
+    s as a slug (spec 114): letters lower-cased, letters and ASCII digits kept, each run of anything else one "-", none at either end; letters outside ASCII stay (for an ASCII-only slug, check the result with a regex).
+fn distance(a: str, b: str) -> int
+    The edit distance between a and b in characters (spec 114): the fewest insertions, deletions, substitutions and swaps of two neighbours (optimal string alignment) that turn a into b.
+fn closest(s: str, options: list[str], max_distance: int) -> Option[str]
+    The option nearest to s by distance, at most max_distance away, the first of them on a tie; none when no option is that near (spec 114). For "did you mean".
 ```
 
 A package's modules are documented the same way once it is in `vo.packages`; see [vo package](package.md).

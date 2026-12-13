@@ -1,0 +1,96 @@
+# Spec 114, story 5: std.fs write_atomic, delete_tree, copy, copy_tree, walk_relative, real_path and
+# set_mode on a directory, recorded and replayed; nothing outside work/ is touched.
+import std.bytes;
+import std.fs;
+import std.text;
+
+fn said(label: str, r: result[void]) uses console {
+    match r {
+        case ok() {
+            print(label + ": ok");
+        }
+        case err(e) {
+            print(label + ": " + e);
+        }
+    }
+}
+
+fn text_of(label: str, r: result[str]) uses console {
+    match r {
+        case ok(v) {
+            print(label + ": " + v);
+        }
+        case err(e) {
+            print(label + ": err " + e);
+        }
+    }
+}
+
+fn exists(path: str) -> bool uses file.read("work/") {
+    match fs.info(path) {
+        case ok(i) {
+            return i != fs.Info.missing;
+        }
+        case err(_) {
+            return false;
+        }
+    }
+}
+
+fn main() uses console, file.read("work/"), file.write("work/"), file.delete("work/") {
+    # write_atomic
+    said("replace", fs.write_atomic("work/replace.txt", bytes.from_text("new")));
+    text_of("replaced mode", fs.mode("work/replace.txt"));
+    text_of("replaced text", read_file("work/replace.txt"));
+    said("new", fs.write_atomic("work/new.txt", bytes.from_text("n")));
+    text_of("new mode", fs.mode("work/new.txt"));
+    said("missing dir", fs.write_atomic("work/missing/x.txt", bytes.from_text("x")));
+    var left = 0;
+    match fs.list_dir("work") {
+        case ok(es) {
+            for e in es {
+                if text.contains(e.name, "vo-tmp") {
+                    set left = left + 1;
+                }
+            }
+        }
+        case err(_) {
+        }
+    }
+    print("temporary files left: " + str(left));
+    # delete_tree
+    said("delete tree", fs.delete_tree("work/del"));
+    print("del gone: " + str(not exists("work/del")));
+    said("delete missing", fs.delete_tree("work/none"));
+    said("delete a file", fs.delete_tree("work/new.txt"));
+    print("file gone: " + str(not exists("work/new.txt")));
+    # copy, copy_tree
+    said("copy private", fs.copy("work/priv.txt", "work/copy_priv.txt"));
+    text_of("copy mode", fs.mode("work/copy_priv.txt"));
+    said("copy tree, merged", fs.copy_tree("work/tree", "work/merged"));
+    said("copy tree with a link", fs.copy_tree("work/linked", "work/linked_copy"));
+    said("copy tree into itself", fs.copy_tree("work/tree", "work/tree/sub/inner"));
+    print("nothing copied into itself: " + str(not exists("work/tree/sub/inner")));
+    # walk_relative
+    match fs.walk_relative("work/tree", fn(d) => d == "node_modules") {
+        case ok(paths) {
+            print("walk: " + join(paths, " "));
+        }
+        case err(e) {
+            print("walk: err " + e);
+        }
+    }
+    # set_mode on a directory
+    said("private dir", fs.set_mode("work/privdir", "700"));
+    text_of("dir mode", fs.mode("work/privdir"));
+    # real_path
+    match fs.real_path("work/rl") {
+        case ok(p) {
+            print("real path through a link: " + str(text.ends_with(p, "/work/realdir") and text.starts_with(p, "/")));
+        }
+        case err(e) {
+            print("real path through a link: err " + e);
+        }
+    }
+    text_of("real path out of the scope", fs.real_path("work/outlink"));
+}

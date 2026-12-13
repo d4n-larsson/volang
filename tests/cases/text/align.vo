@@ -1,4 +1,4 @@
-# align_left and align_right pad with spaces to a width in characters (spec 009).
+# align_left and align_right pad with spaces to a width (spec 009), in display columns since spec 114.
 import std.text;
 
 fn main() uses console {

@@ -72,14 +72,27 @@ before it hashes the content.
 | `delete(path)` | `file.delete` | `"not found"`, `"not empty"` (only empty directories) |
 | `rename(from, to)` | `file.delete` for `from`, `file.write` for `to` | `"already exists"` (nothing is overwritten), `"not found"` |
 | `set_executable(path, on)` | `file.write` | `"not found"`, `"not a regular file"`; `true` lets whoever may read the file run it, `false` no one |
-| `set_mode(path, bits)` | `file.write` | `"not found"`, `"not a regular file"`, `"invalid mode: X"`; bits are three octal digits as `chmod` takes them, such as `"600"` |
+| `set_mode(path, bits)` | `file.write` | `"not found"`, `"invalid mode: X"`; a file or a directory; bits are three octal digits as `chmod` takes them, such as `"600"` |
+| `write_atomic(path, b)` | `file.write` | `"not found"` (no such directory), `"is a directory"`; a reader sees the old file or the new one whole |
+| `copy(from, to)` | `file.read` for `from`, `file.write` for `to` | `"cannot read FROM"`; the bytes and permission bits, replacing `to` atomically |
+| `copy_tree(from, to)` | `file.read` for `from`, `file.write` for `to` | `"a link in the tree: PATH"`, `"cannot copy a directory into itself: TO"` |
+| `delete_tree(path)` | `file.read`, `file.delete` | a file, a link or a directory with everything under it; a missing path is ok |
 
 Deleting is its own effect. `file.write("out/")` lets a function create and replace files but not delete
 them, so "gains file.delete" stands out when you review a change (see [Effects](effects.md)). `delete`
 removes a link, never what it points to, and neither `delete` nor `rename` removes a scope directory
 itself. With `file.delete("tmp/")` everything inside `tmp/` can go, but `tmp/` stays. A scope that names a
-file is different: `file.delete("app.lock")` exists to remove that file, so it can. There is no
-recursive delete; a program that must clear a tree walks it.
+file is different: `file.delete("app.lock")` exists to remove that file, so it can. `delete_tree` deletes
+a whole tree the same way: never through a link, and a scope directory itself stops the program (R0010)
+before anything is deleted.
+
+`write_file` and `write_bytes` replace a file in place, so a program that stops halfway, or one reading at
+the same time, can see half of it. `write_atomic` writes the bytes beside the file and renames them over
+it: a state file or a cache entry written with it is always whole. To make a private directory, `make_dir`
+then `set_mode(dir, "700")`. `real_path(p)` is `p` absolute with its links resolved (`real_path(".")` is the
+directory the program runs in), and `walk_relative(dir, skip)` lists the files under `dir` relative to it,
+not entering the directories `skip` names. Paths themselves (the directory, extension, joining, globs) are
+`std.path`'s.
 
 ```vo
 import std.fs;

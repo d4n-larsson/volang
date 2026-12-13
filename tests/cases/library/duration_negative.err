@@ -1,0 +1,5 @@
+duration_negative.vo:4:11: runtime error[R0012]: Precondition `not_negative(ms)` of `duration_text` does not hold.
+   4 |     print(time.duration_text(-1));
+     |           ^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (duration_negative.vo:4:11)

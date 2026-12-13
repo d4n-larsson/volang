@@ -1,0 +1,10 @@
+PASS intervals: making, overlapping, containing (0ms)
+PASS intervals: merging and subtracting (0ms)
+PASS merging is idempotent and keeps the same points (100 cases, 0ms)
+PASS subtracting what was merged leaves nothing; subtracting keeps the points not removed (100 cases, 0ms)
+PASS lists: top_k_by, unique_by, partition, chunks (0ms)
+PASS durations (0ms)
+PASS durations round-trip (100 cases, 0ms)
+PASS period bounds in a zone, across a DST change (0ms)
+PASS business days (0ms)
+9 passed, 0 failed

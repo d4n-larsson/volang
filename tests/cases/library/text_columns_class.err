@@ -1,0 +1,5 @@
+text_columns_class.vo:4:15: runtime error[R0012]: Precondition `one_character(c)` of `is_letter` does not hold.
+   4 |     print(str(text.is_letter("ab")));
+     |               ^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (text_columns_class.vo:4:15)

@@ -423,14 +423,20 @@ fn main() -> result[void] uses console, clock {
 true
 ```
 
+`parse_duration("1h30m")` and `duration_text` read and write durations for settings and logs.
+`start_of(ms, Period.month, zone)` and `end_of` give where a day, week (from Monday), month or year
+begins and ends in a zone, through DST changes, and `add_business_days` and `business_days_between`
+count Monday to Friday with a list of holidays you give.
+
 ## std.text
 
 Text helpers beyond the builtins: `starts_with`, `ends_with`, `contains`, `replace`, `repeat`,
 `pad_left` and `pad_right`, `align_left` and `align_right` for columns, `lines` and `words` for
-splitting input. Widths count characters, not bytes, so a column of names with accents still lines up.
-The `format` builtin pads the same way in one call: `format("{:<18}{:>6}", page, visits)`. For a
-terminal, `display_width` counts columns instead, 2 for CJK characters and emoji and 0 for combining
-marks. `trim_start` and `trim_end` trim one end; `rfind` finds the last match.
+splitting input. `align_left` and `align_right` count terminal columns (`display_width`: 2 for CJK
+characters and emoji, 0 for combining marks), so a column of names with accents or CJK still lines up;
+`pad_left` and `pad_right` count characters. The `format` builtin pads by characters in one call:
+`format("{:<18}{:>6}", page, visits)`. `trim_start` and `trim_end` trim one end; `rfind` finds the last
+match.
 
 ```vo
 import std.text;
@@ -464,7 +470,16 @@ letter case. The builtins `upper` and `lower` map Latin, Greek and Cyrillic lett
 `"ÅÄÖ"`); a letter whose upper case is several characters, such as `ß`, stays as it is.
 
 `lines` drops a trailing carriage return and the empty line after a final newline; `words` splits on
-any run of spaces, tabs and newlines, so it ignores the double space after `/home`. Details:
+any run of spaces, tabs and newlines, so it ignores the double space after `/home`.
+
+For text shown to people: `truncate(s, columns, "…")` cuts a title to a width and `fit_columns(s, n)`
+also pads it, `wrap(s, columns)` breaks a paragraph into lines (for a plain-text mail or a terminal),
+and none of them splits a character from its accent, an emoji sequence or a flag. `squish` collapses
+white space, `slug` makes `"Effects & Scopes!"` into `"effects-scopes"`, and `distance` with `closest`
+gives "did you mean". For text you store or log: `has_control` finds control characters and
+`strip_control` removes them (a terminal escape in a user's name cannot then drive a terminal). For
+HTML a service sends, a mail body or an error page, `html_escape` makes text safe in an element and in
+a quoted attribute; `html_unescape` decodes the entities of a page or feed it fetched. Details:
 [std.text](../std/text.md).
 
 ## std.random
@@ -681,11 +696,19 @@ A server can be recorded and replayed like any program (see [Determinism](determ
 A body larger than 16 MiB, or one you want while it arrives, is read with `send_stream` (see
 [Large inputs](files-and-processes.md#large-inputs)).
 
+## std.path: paths as text
+
+`base`, `dir`, `stem` and `ext` take a path apart, `clean` removes `.` and `x/..`, `join_path` puts
+two together (an absolute second part is joined under the first, never instead of it), `relative`
+gives the way from one to another and `glob_match` matches `*`, `?` and `**`. None of them touches the
+file system, so they need no effect.
+
 ## std.fs and std.process
 
-`std.fs` lists directories and looks at paths (`file.read`), appends and creates directories
-(`file.write`), and deletes and renames (`file.delete`); `std.process` runs other programs to their end
-with no shell (`process`). Both are described in [Files and processes](files-and-processes.md).
+`std.fs` lists directories and looks at paths (`file.read`), appends, writes atomically, copies and
+creates directories (`file.write`), and deletes, deletes trees and renames (`file.delete`);
+`std.process` runs other programs to their end with no shell (`process`). Both are described in
+[Files and processes](files-and-processes.md).
 
 ## std.bytes: binary data
 
@@ -1066,11 +1089,20 @@ last in the alphabet: plum
 The builtin `sort_by` sorts from smallest to largest; negating a number key reverses it, but a text
 key cannot be negated, which is what `sort_by_desc` is for.
 
+`top_k_by(xs, k, key)` keeps the k largest, `unique_by(xs, key)` the first of each key, `partition(xs, f)`
+splits a list in two and `chunks(xs, n)` makes batches, for example of ids for a bulk request.
+
 ## std.workers: processes beside the program
 
 `start_worker` runs a function in a process of its own and returns at once; the program and the
 worker exchange typed messages with `tell`, `receive`, `next_message` and `emit`. `with_deadline`
 gives one call a time limit. The chapter [Workers](workers.md) shows them.
+
+`retry(options, worth_retrying, f)` calls a function that can fail for a while (a request to another
+service, a busy database) again after waits that double up to a cap, each a random part of it so that
+clients failing together do not retry together, until it succeeds, an error is not worth retrying, the
+attempts run out or the time budget would pass. Retry only what is safe to repeat. `supervise` restarts
+a worker loop that ended with an error, waiting longer each time.
 
 ## std.log and std.metrics: operating a service
 
@@ -1161,6 +1193,10 @@ first week only: bo cy
 The neighbor functions return an `Option` because there may be no such key. Details:
 [std.collections](../std/collections.md) and the [collections](collections.md) chapter; the
 [help-desk example](../examples/helpdesk.md) uses all four collections.
+
+Intervals are half-open ranges of ints, `[start, end)`, for bookings, opening hours and availability
+as ms: `overlaps`, `in_interval`, `merge_intervals` (overlapping and touching ones become one) and
+`subtract_intervals` (what is left of the free time once the bookings are taken out).
 
 ## std.regex
 
@@ -1383,7 +1419,7 @@ Receiving the file and serving the result are in [APIs](apis.md#files).
 ## What is not in the library
 
 There is no serving over HTTPS (run a vo server behind a proxy for that), no threads, no long-running or interactive child
-processes, no file permissions, links or modification times, and no way to call code in another
+processes, no way to make a link, and no way to call code in another
 language. A program that needs such a thing gets it from outside, for example by running a tool with
 `std.process`, or by talking HTTP to a local service. Shared vo code that is not in the library comes in as a
 [package](modules-and-packages.md#packages).

@@ -1,0 +1,15 @@
+# Spec 114: a literal path outside the declared scope is E0503 at check time, for each new std.fs function.
+import std.bytes;
+import std.fs;
+
+fn main() -> result[void] uses console, file.read("work/"), file.write("work/"), file.delete("work/") {
+    try fs.write_atomic("other/a.txt", bytes.from_text("x"));
+    try fs.delete_tree("other/old");
+    try fs.copy("work/a.txt", "other/a.txt");
+    try fs.copy("other/b.txt", "work/b.txt");
+    try fs.copy_tree("other/tree", "work/tree");
+    let files = try fs.walk_relative("other", fn(d) => false);
+    let p = try fs.real_path("other/link");
+    print(str(len(files)) + p);
+    return ok();
+}
