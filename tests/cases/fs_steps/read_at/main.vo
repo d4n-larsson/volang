@@ -1,0 +1,30 @@
+# Spec 119: fs.read_at reads a piece of a file from an offset, without the rest.
+import std.bytes;
+import std.fs;
+
+fn show(path: str, offset: int, n: int) uses console, file.read("data/") {
+    let what = path + " at " + str(offset) + " by " + str(n) + ": ";
+    match fs.read_at(path, offset, n) {
+        case ok(b) {
+            print(what + "ok [" + bytes.to_text_lossy(b) + "]");
+        }
+        case err(e) {
+            print(what + "err " + e);
+        }
+    }
+}
+
+fn main() uses console, file.read("data/") {
+    show("data/ten.txt", 0, 4);
+    show("data/ten.txt", 4, 4);
+    show("data/ten.txt", 8, 4);
+    show("data/ten.txt", 10, 4);
+    show("data/ten.txt", 99, 4);
+    show("data/ten.txt", 3, 1);
+    show("data/ten.txt", -1, 4);
+    show("data/ten.txt", 0, 0);
+    show("data/ten.txt", 0, 16777217);
+    show("data/missing.txt", 0, 4);
+    show("data", 0, 4);
+    show("data/pipe", 0, 4);
+}

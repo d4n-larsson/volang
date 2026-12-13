@@ -1,0 +1,45 @@
+$ vo run main.vo
+data/ten.txt at 0 by 4: ok [0123]
+data/ten.txt at 4 by 4: ok [4567]
+data/ten.txt at 8 by 4: ok [89]
+data/ten.txt at 10 by 4: ok []
+data/ten.txt at 99 by 4: ok []
+data/ten.txt at 3 by 1: ok [3]
+data/ten.txt at -1 by 4: err read_at: the offset is -1, not 0 or more
+data/ten.txt at 0 by 0: err read_at: n is 0, not 1 to 16777216
+data/ten.txt at 0 by 16777217: err read_at: n is 16777217, not 1 to 16777216
+data/missing.txt at 0 by 4: err cannot read data/missing.txt
+data at 0 by 4: err cannot read data
+data/pipe at 0 by 4: err not a regular file: read it whole with read_file
+--- stderr
+--- exit 0
+$ vo run --record r.jsonl main.vo
+data/ten.txt at 0 by 4: ok [0123]
+data/ten.txt at 4 by 4: ok [4567]
+data/ten.txt at 8 by 4: ok [89]
+data/ten.txt at 10 by 4: ok []
+data/ten.txt at 99 by 4: ok []
+data/ten.txt at 3 by 1: ok [3]
+data/ten.txt at -1 by 4: err read_at: the offset is -1, not 0 or more
+data/ten.txt at 0 by 0: err read_at: n is 0, not 1 to 16777216
+data/ten.txt at 0 by 16777217: err read_at: n is 16777217, not 1 to 16777216
+data/missing.txt at 0 by 4: err cannot read data/missing.txt
+data at 0 by 4: err cannot read data
+data/pipe at 0 by 4: err not a regular file: read it whole with read_file
+--- stderr
+--- exit 0
+$ vo replay r.jsonl
+data/ten.txt at 0 by 4: ok [0123]
+data/ten.txt at 4 by 4: ok [4567]
+data/ten.txt at 8 by 4: ok [89]
+data/ten.txt at 10 by 4: ok []
+data/ten.txt at 99 by 4: ok []
+data/ten.txt at 3 by 1: ok [3]
+data/ten.txt at -1 by 4: err read_at: the offset is -1, not 0 or more
+data/ten.txt at 0 by 0: err read_at: n is 0, not 1 to 16777216
+data/ten.txt at 0 by 16777217: err read_at: n is 16777217, not 1 to 16777216
+data/missing.txt at 0 by 4: err cannot read data/missing.txt
+data at 0 by 4: err cannot read data
+data/pipe at 0 by 4: err not a regular file: read it whole with read_file
+--- stderr
+--- exit 0

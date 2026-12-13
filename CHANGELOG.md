@@ -9,6 +9,11 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - `bytes.from_uint_be(n, width)` and `bytes.to_uint_be(b, at, width)`: unsigned big-endian numbers of 1 to
   8 bytes, as binary formats and network protocols write lengths, ports and counts (spec 118). A number
   that does not fit its width, or a read past the end, stops the program with R0007.
+- `fs.read_at(path, offset, n)`: up to n bytes of a file from a byte offset, without reading the rest
+  (spec 119).
+- The doc comments of `http.serve_workers_background` and `web.serve_app_background` say what
+  `with_teardown`'s already did: with a setup from `http.with_teardown`, the background function sees
+  `stopping()` at the stop and is waited for, so it can finish its work; without one it is ended at once.
 
 ## 0.29.0
 

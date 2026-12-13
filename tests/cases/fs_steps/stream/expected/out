@@ -21,11 +21,11 @@ growing: 4 lines, no error
 --- exit 0
 $ vo run outside.vo
 --- stderr
-std/fs.vo:198:38: runtime error[R0010]: file.read("other/x.txt") is not allowed: `main` declares console, file.read("data/").
- 198 |         let got: result[list[str]] = __fs_lines(path, offset);
+std/fs.vo:213:38: runtime error[R0010]: file.read("other/x.txt") is not allowed: `main` declares console, file.read("data/").
+ 213 |         let got: result[list[str]] = __fs_lines(path, offset);
      |                                      ^^^^^^^^^^^^^^^^^^^^^^^^
 trace:
-  at each_line (std/fs.vo:198:38)
+  at each_line (std/fs.vo:213:38)
       path: str = "other/x.txt", f: fn(str) -> result[bool] = <fn(str) -> result[bool]>, offset: int = 0, count: int = 0
   at main (outside.vo:4:11)
 --- exit 70

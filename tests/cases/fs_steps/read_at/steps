@@ -1,0 +1,6 @@
+write data/ten.txt 0123456789
+mkfifo data/pipe
+vo run main.vo
+vo run --record r.jsonl main.vo
+rm data/ten.txt
+vo replay r.jsonl

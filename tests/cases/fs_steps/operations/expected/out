@@ -52,13 +52,13 @@ real path out of the scope: err link outside the scope
 --- exit 0
 $ vo run scope.vo
 --- stderr
-std/fs.vo:152:17: runtime error[R0010]: file.delete("work") is not allowed: `main` declares console, file.read("work/"), file.delete("work/").
- 152 |     let _ = try __fs(5, path, "");
+std/fs.vo:167:17: runtime error[R0010]: file.delete("work") is not allowed: `main` declares console, file.read("work/"), file.delete("work/").
+ 167 |     let _ = try __fs(5, path, "");
      |                 ^^^^^^^^^^^^^^^^^
 trace:
-  at delete (std/fs.vo:152:17)
+  at delete (std/fs.vo:167:17)
       path: str = "work"
-  at delete_tree (std/fs.vo:311:11)
+  at delete_tree (std/fs.vo:326:11)
       path: str = "work"
   at main (scope.vo:5:9)
 --- exit 70

@@ -278,6 +278,10 @@ fn main() -> result[void] uses console, file.read("./"), file.write("./") {
 51 bytes
 ```
 
+To read one piece from the middle of a large file, without the rest, `read_at(path, offset, n)` gives up
+to `n` bytes from byte `offset`: fewer at the end of the file, none past it. A program that serves parts
+of a file (a range of a download, a piece of a shared file) reads only what it sends.
+
 `run_lines(program, args, input, env, dir, f)` runs a program like `run_with` and calls the function with
 each line of its standard output as soon as the program has written it, so a long build shows its
 progress and can be stopped at its first error:

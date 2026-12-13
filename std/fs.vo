@@ -125,6 +125,21 @@ export fn read_bytes(path: str) -> result[bytes] uses file.read {
     return __fsb(1, path, __bytes_of_text(""));
 }
 
+# Up to n bytes of a file from byte offset on (needs file.read; spec 119): a piece of a large file
+# without reading the rest, as a file server or a peer sharing pieces does. Fewer bytes at the end of the
+# file, none past it. n is 1 to 16777216 and offset 0 or more, else an err; only regular files.
+#     read_at("no-such-file.vo-doc", 0, 16) == err("cannot read no-such-file.vo-doc") is true
+#     read_at("x", -1, 16) == err("read_at: the offset is -1, not 0 or more") is true
+export fn read_at(path: str, offset: int, n: int) -> result[bytes] uses file.read {
+    if offset < 0 {
+        return err("read_at: the offset is " + str(offset) + ", not 0 or more");
+    }
+    if n < 1 or n > 16777216 {
+        return err("read_at: n is " + str(n) + ", not 1 to 16777216");
+    }
+    return __fs_block(path, offset, n);
+}
+
 # Writes b to a file (needs file.write), creating or replacing it.
 #     write_bytes("/", from_text("")) == err("cannot write /") is true
 export fn write_bytes(path: str, b: bytes) -> result[void] uses file.write {

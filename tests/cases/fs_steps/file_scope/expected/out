@@ -32,11 +32,11 @@ rename data/tmp to moved.txt: ok
 --- exit 0
 $ vo run scope_dir.vo
 --- stderr
-std/fs.vo:152:17: runtime error[R0010]: file.delete("data/sub") is not allowed: `main` declares file.delete("data/sub/").
- 152 |     let _ = try __fs(5, path, "");
+std/fs.vo:167:17: runtime error[R0010]: file.delete("data/sub") is not allowed: `main` declares file.delete("data/sub/").
+ 167 |     let _ = try __fs(5, path, "");
      |                 ^^^^^^^^^^^^^^^^^
 trace:
-  at delete (std/fs.vo:152:17)
+  at delete (std/fs.vo:167:17)
       path: str = "data/sub"
   at main (scope_dir.vo:6:12)
       p: str = "data/sub"
