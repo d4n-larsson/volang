@@ -1,0 +1,13 @@
+start vo run main.vo -- sleep
+wait 300
+signal TERM
+start vo run main.vo -- worker
+wait 300
+signal TERM
+start vo run main.vo -- never
+wait 300
+signal TERM
+start vo run --drain 1 main.vo -- ignore
+wait 300
+signal TERM
+vo run --timeout 1 main.vo -- never

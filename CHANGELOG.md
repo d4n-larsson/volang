@@ -6,6 +6,14 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **What may change a program written for 0.29.0**: `vo run` gives a program whose `main` uses `serve` no
+  default time limit (it was 10 s); `--timeout SEC` still sets one. A program that relied on the default
+  to end a server now runs until it is stopped (spec 120).
+- Servers written with std.tcp (spec 120): they run until stopped, and once a program has asked
+  `http.stopping()`, SIGTERM or SIGINT makes it true instead of ending the program. The wait in progress
+  ends as at its time limit, the program's workers get the signal, and the program finishes its work and
+  ends itself. A second signal or `--drain` ends it as the signal would; a program that never asks ends
+  at the first signal, as before.
 - `bytes.from_uint_be(n, width)` and `bytes.to_uint_be(b, at, width)`: unsigned big-endian numbers of 1 to
   8 bytes, as binary formats and network protocols write lengths, ports and counts (spec 118). A number
   that does not fit its width, or a read past the end, stops the program with R0007.

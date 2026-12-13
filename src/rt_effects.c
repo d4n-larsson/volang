@@ -194,11 +194,14 @@ void rt_sleep(long ms, Node *node)
         if (deadline_ms && now >= deadline_ms) rt_timeout(std_user_call(node));
         int pair = sw_sleep_pair(); /* spec 072: the background function's sleep ends at the stop */
         if (pair == -2) return;
+        int stop = pair < 0 ? stop_wake_fd() : -1; /* spec 120: so does a program's that asked stopping() */
+        if (stop >= 0) pair = stop;
         long until = deadline_ms && deadline_ms < target ? deadline_ms : target;
         long wait = until - now > 1000 ? 1000 : until - now;
         long ts[2] = {wait / 1000, wait % 1000 * 1000000};
         struct { int fd; short events, revents; } pfd = {pair, 1 /* POLLIN */, 0};
         vo_syscall5(SYS_ppoll, pair >= 0 ? (long)&pfd : 0, pair >= 0, (long)ts, 0, 8); /* a timeout, a signal, or the stop byte */
+        if (stop >= 0 && pfd.revents && stop_poll()) return;
         now = sys_clock_ms();
     }
 }

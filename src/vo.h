@@ -2842,6 +2842,7 @@ extern void worker_exit(long status) NORETURN;
 extern void worker_expect_failed(void) NORETURN; /* bug sweep 2, finding 19 */
 extern long workers_shutdown(long status);
 extern void workers_end(long raise);
+extern void workers_signal(int sig); /* spec 120: every live worker gets sig */
 extern void workers_forget(void);
 extern void task_encode(SB *sb, long value, Type *t, Node *call);
 extern long task_decode(char *p, long n, Type *t);
@@ -3095,6 +3096,13 @@ extern long sql_tx_mark(void);             /* bug sweep 2, finding 17: sqlite_rt
 extern void sql_rollback_since(long mark);
 extern void net_wake_set(long fd, int consume); /* net.c: the stop of a server holding a conversation */
 extern int net_stop_seen(void);
+extern long net_wake_fd;
+/* spec 120 (serve.c): the stop of a program that serves without an HTTP server */
+extern int stop_ask(void);         /* stopping() outside a server: arms the stop, says whether it began */
+extern int stop_poll(void);        /* begins the stop if a signal came; whether it has begun */
+extern int stop_wake_fd(void);     /* the signal descriptor a wait also watches, or -1 */
+extern void stop_end(void);        /* past the drain's end: ends the program with its signal */
+extern void stop_child_reset(void); /* a new std.workers worker: the stop is not armed in it */
 extern int net_wake_check(void);
 extern long tcp_adopt(long fd, char *label);
 extern Str *tcp_listener_label(long id, int *tls); /* spec 097 */

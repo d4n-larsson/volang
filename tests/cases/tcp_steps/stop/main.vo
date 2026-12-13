@@ -1,0 +1,83 @@
+# Spec 120: the stop of a program that asked http.stopping(): a sleep and a worker's wait end, the worker
+# asked too and sees it; a program that never asked ends at SIGTERM (143), one that ignores it at --drain
+# (143), and an explicit --timeout still limits a program that serves (R0009).
+import std.http;
+import std.tcp;
+import std.time;
+import std.workers;
+
+fn waiter(link: workers.Link[int, str]) uses serve {
+    let asked = http.stopping();
+    match workers.next_message(link, workers.Wait.forever) {
+        case ok(_) {
+        }
+        case err(_) {
+            match workers.emit(link, "worker: wait ended, stopping " + str(http.stopping()) + " (asked " + str(asked) + ")") {
+                case ok() {
+                }
+                case err(_) {
+                }
+            }
+        }
+    }
+}
+
+fn main() uses console, clock, serve("{vport}") {
+    let mode = args()[0];
+    match tcp.listen("{vport}") {
+        case ok(l) {
+            if mode == "never" {
+                print("ready");
+                time.sleep(60000);
+                print("after the sleep");
+                return;
+            }
+            print("ready, stopping " + str(http.stopping()));
+            if mode == "accept" {
+                match tcp.accept(l, 60000) {
+                    case ok(_) {
+                        print("accepted");
+                    }
+                    case err(e) {
+                        print("accept: " + tcp.tcp_error_text(e));
+                    }
+                }
+            } else if mode == "sleep" {
+                time.sleep(60000);
+                print("slept");
+            } else if mode == "worker" {
+                match workers.start_worker(waiter) {
+                    case ok(w) {
+                        match workers.receive(w, workers.Wait.forever) {
+                            case ok(t) {
+                                print(t);
+                            }
+                            case err(e) {
+                                print("receive: " + workers.worker_error_text(e));
+                            }
+                        }
+                        match workers.receive(w, workers.Wait.at_most(3000)) {
+                            case ok(t) {
+                                print(t);
+                            }
+                            case err(e) {
+                                print("receive: " + workers.worker_error_text(e));
+                            }
+                        }
+                    }
+                    case err(_) {
+                        print("no worker");
+                    }
+                }
+            } else if mode == "ignore" {
+                while true {
+                    time.sleep(100);
+                }
+            }
+            print("after the loop, stopping " + str(http.stopping()));
+        }
+        case err(e) {
+            print(tcp.tcp_error_text(e));
+        }
+    }
+}

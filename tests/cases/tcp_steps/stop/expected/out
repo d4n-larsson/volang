@@ -1,0 +1,31 @@
+$ signal TERM
+ready, stopping false
+slept
+after the loop, stopping true
+--- stderr
+--- exit 0
+$ signal TERM
+ready, stopping false
+receive: no message came within the time limit
+worker: wait ended, stopping true (asked false)
+after the loop, stopping true
+--- stderr
+--- exit 0
+$ signal TERM
+ready
+--- stderr
+--- exit -15
+$ signal TERM
+ready, stopping false
+--- stderr
+--- exit -15
+$ vo run --timeout 1 main.vo -- never
+ready
+--- stderr
+main.vo:31:17: runtime error[R0009]: Time limit of 1 s exceeded.
+  31 |                 time.sleep(60000);
+     |                 ^^^^^^^^^^^^^^^^^
+trace:
+  at sleep (main.vo:31:17)
+  at main (main.vo:31:17)
+--- exit 124

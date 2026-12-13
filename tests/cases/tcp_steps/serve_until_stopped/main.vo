@@ -1,0 +1,38 @@
+# Spec 120: a std.tcp server runs past vo run's default 10 s (main uses serve), and at SIGTERM its accept
+# ends, the loop sees stopping(), and the code after the loop runs: exit status 0.
+import std.bytes;
+import std.http;
+import std.tcp;
+
+fn answer(c: tcp.Conn[uses serve]) uses serve {
+    match tcp.read_until(c, bytes.from_text("\n"), 5000) {
+        case ok(line) {
+            match tcp.write_all(c, bytes.from_text("echo: ") + line, 5000) {
+                case ok() {
+                }
+                case err(_) {
+                }
+            }
+        }
+        case err(_) {
+        }
+    }
+    tcp.close_conn(c);
+}
+
+fn main() -> result[void] uses console, serve("{vport}") {
+    let l = try map_err(tcp.listen("{vport}"), tcp.tcp_error_text);
+    while not http.stopping() {
+        match tcp.accept(l, 60000) {
+            case ok(c) {
+                answer(c);
+            }
+            case err(_) {
+                # (timed_out at the stop, or after a minute with no connection: the loop's condition decides)
+            }
+        }
+    }
+    tcp.close_listener(l);
+    print("stopped cleanly");
+    return ok();
+}

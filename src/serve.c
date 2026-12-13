@@ -86,6 +86,75 @@ Variant *rt_serve_on(long fd)
     return make_result(0, fd);
 }
 
+/* ---- spec 120: the stop of a program that serves without an HTTP server ----
+ * The first stopping() call outside a server arms it (stop_ask): SIGINT and SIGTERM are blocked and read
+ * through st_sig, which every wait also watches (net_wake_fd, sleep, the workers' waits). The first
+ * signal begins the stop (stop_poll): stopping() is true from then on, the wait that saw it ends as at
+ * its limit, the program's std.workers workers get SIGTERM, and the mask goes back, so a second signal
+ * ends the program as signals do. --drain seconds later the deadline ends it with the first signal
+ * (stop_end, from rt_timeout). A program that never asks is ended by the first signal, as before. */
+static long st_sig = -1; /* the signalfd while armed and the stop has not begun */
+static int st_began, st_signo;
+static long st_drain_end;
+
+int stop_wake_fd(void)
+{
+    return (int)st_sig;
+}
+
+/* Begins the stop if a signal came (or has begun): 1 then. */
+int stop_poll(void)
+{
+    if (st_began) return 1;
+    if (st_sig < 0 || !sys_wait_fd(st_sig, POLLIN, 0)) return 0;
+    uint32_t info[32]; /* struct signalfd_siginfo: 128 bytes, the signal's number first */
+    if (sys_read((int)st_sig, (char *)info, sizeof info) != (long)sizeof info) return 0;
+    st_began = 1;
+    st_signo = (int)info[0];
+    if (net_wake_fd == st_sig) net_wake_set(-1, 0);
+    sys_close((int)st_sig);
+    st_sig = -1;
+    unsigned long mask = (1UL << (SIGINT - 1)) | (1UL << (SIGTERM - 1));
+    vo_syscall4(SYS_rt_sigprocmask, 1 /* SIG_UNBLOCK */, (long)&mask, 0, 8);
+    st_drain_end = sys_clock_ms() + opt_drain * 1000;
+    if (!deadline_ms || st_drain_end < deadline_ms) deadline_ms = st_drain_end;
+    workers_signal(SIGTERM);
+    return 1;
+}
+
+/* __serve_stopping outside a server and outside vo test: arms the stop on the first call. */
+int stop_ask(void)
+{
+    if (sv_sig >= 0) return 0; /* (an HTTP server in this process: its own stop, sv_drain_began) */
+    if (st_sig < 0 && !st_began && rcd_mode != 2) {
+        unsigned long mask = (1UL << (SIGINT - 1)) | (1UL << (SIGTERM - 1));
+        vo_syscall4(SYS_rt_sigprocmask, SIG_BLOCK, (long)&mask, 0, 8);
+        st_sig = vo_syscall4(SYS_signalfd4, -1, (long)&mask, 8, SOCK_NONBLOCK | SOCK_CLOEXEC);
+        if (st_sig >= 0 && net_wake_fd < 0) net_wake_set(st_sig, 0);
+    }
+    return stop_poll();
+}
+
+/* From rt_timeout: past the drain's end the program ends with its first signal (status 128 + it). */
+void stop_end(void)
+{
+    if (!st_began || sys_clock_ms() < st_drain_end) return;
+    out_flush();
+    vo_syscall2(SYS_kill, sys_getpid(), st_signo); /* (unblocked: it ends the process here) */
+    vo_syscall1(SYS_exit_group, 128 + st_signo);
+}
+
+/* In a std.workers worker just started: the program's stop is not its own (it asks for its own). */
+void stop_child_reset(void)
+{
+    if (st_sig < 0) return;
+    if (net_wake_fd == st_sig) net_wake_set(-1, 0);
+    sys_close((int)st_sig);
+    st_sig = -1;
+    unsigned long mask = (1UL << (SIGINT - 1)) | (1UL << (SIGTERM - 1));
+    vo_syscall4(SYS_rt_sigprocmask, 1 /* SIG_UNBLOCK */, (long)&mask, 0, 8);
+}
+
 /* While serving there is no deadline (each handler call has one, R5); after it, the program's
  * deadline starts again (on: 1). */
 void serve_deadline(long on)

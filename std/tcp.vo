@@ -5,6 +5,8 @@
 # effect it was opened under, and using it needs that effect: `fn ask[E: effects](c: Conn[E]) uses E`.
 # Everything is `bytes` (std.bytes.from_text, to_text). Every call that can wait takes a time limit in
 # milliseconds, 0 to 600000 (0 means 600000). One read returns at most 16 MiB; 256 connections and listeners can be open.
+# A program whose main uses serve runs until it is stopped (no default --timeout); to finish cleanly at
+# SIGTERM, loop while not std.http.stopping() (spec 120).
 # A recording (`vo run --record`) holds what was received, and `vo replay` opens no connection.
 # With concurrent_map, a connection or listener opened before it is open in every task: use each
 # connection from one task at a time.

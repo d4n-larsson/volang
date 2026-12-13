@@ -291,6 +291,7 @@ void rt_poll(void)
 
 void rt_timeout(Node *node)
 {
+    stop_end(); /* spec 120: the stop's drain ended: the program ends with its signal */
     deadline_ms = 0; /* one report: the polls inside it must not raise again */
     char *tmpl = opt_timeout_given ? "Time limit of $1 s exceeded." /* spec 093: the default names its way out */
                  : t_running ? "Time limit of $1 s exceeded: each test gets $1 s unless `vo test --timeout SEC` gives it more."
@@ -500,6 +501,9 @@ int run_main(Node *main_fn)
 {
     interp_init();
     gc_start();
+    EffSet *grant = main_fn->a.n && main_fn->a.n->b.fx ? main_fn->a.n->b.fx->declared : 0;
+    if (!opt_timeout_given && grant && ((grant->mask | grant->any) & EF_SERVE))
+        opt_timeout = 0; /* spec 120: a program that may serve runs until it is stopped */
     if (opt_timeout) {
         long ms = opt_timeout * 1000;
         deadline_ms = sys_clock_ms() + ms;

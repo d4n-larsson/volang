@@ -759,7 +759,8 @@ export fn with_teardown[S, F: effects, T: effects](
     };
 }
 
-# Whether the server this code runs in is stopping: true from the first SIGTERM or SIGINT on, in every worker, the background process and serve's handlers; false before, outside a server, and under vo test unless scripted_stopping(true) was called. A background function of a server given a teardown checks it between steps (its sleep ends at the stop). Recorded and replayed.
+# Whether the server this code runs in is stopping: true from the first SIGTERM or SIGINT on, in every worker, the background process and serve's handlers; false before, and under vo test unless scripted_stopping(true) was called. A background function of a server given a teardown checks it between steps (its sleep ends at the stop). Recorded and replayed.
+# In a program that serves without an HTTP server (std.tcp), the first call turns on a clean stop (spec 120): the first SIGTERM or SIGINT then makes it true instead of ending the program, ends the wait in progress (a tcp call, sleep, a std.workers wait) as at its time limit, and reaches the program's workers, where those that asked too see it. The program then ends itself, with its own exit status: check stopping() before each wait, as in `while not stopping() { ... tcp.accept(l, 1000) ... }`. A second signal, or --drain seconds (default 30), ends it as the signal would. A program that never asks ends at the first signal.
 #     stopping() is false
 export fn stopping() -> bool uses serve {
     return __serve_stopping(0);

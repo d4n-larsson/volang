@@ -1,0 +1,20 @@
+$ request-raw hello\n
+echo: hello
+
+--- end
+$ signal TERM
+stopped cleanly
+--- stderr
+--- exit 0
+$ request-raw again\n
+echo: again
+
+--- end
+$ signal TERM
+stopped cleanly
+--- stderr
+--- exit 0
+$ vo replay r.jsonl
+stopped cleanly
+--- stderr
+--- exit 0

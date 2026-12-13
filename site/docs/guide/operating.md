@@ -92,6 +92,47 @@ waits 30 s by default before it kills); `drain_s` shows the limit in force. Plai
 request at a time and checks the limit between requests, so a handler that never returns is not cut
 off. A second signal stops at once.
 
+### A server without HTTP
+
+A program that serves with `std.tcp` (`listen` and `accept`) runs until it is stopped: `vo run` gives a
+program whose `main` uses `serve` no default `--timeout`. To finish cleanly at SIGTERM, it asks
+`http.stopping()`, usually as its loop's condition:
+
+```vo
+import std.bytes;
+import std.http;
+import std.tcp;
+
+fn main() -> result[void] uses console, serve("7000") {
+    let l = try map_err(tcp.listen("7000"), tcp.tcp_error_text);
+    while not http.stopping() {
+        match tcp.accept(l, 1000) {
+            case ok(c) {
+                match tcp.write_all(c, bytes.from_text("hello\n"), 1000) {
+                    case ok() {
+                    }
+                    case err(_) {
+                    }
+                }
+                tcp.close_conn(c);
+            }
+            case err(_) {
+            }
+        }
+    }
+    # stopping: tell whoever needs to know, close what is open, then return
+    tcp.close_listener(l);
+    print("stopped");
+    return ok();
+}
+```
+
+Once it has asked, the first signal makes `stopping()` true instead of ending the program. The wait in
+progress (a tcp call, `time.sleep`, a `std.workers` wait) ends as at its time limit, and the program's
+workers get the signal (those that asked `stopping()` too see it; the others end). The program then ends
+with its own exit status. A second signal, or `--drain` seconds, ends it as the signal would (exit status
+143 for SIGTERM). A program that never asks ends at the first signal, as any program does.
+
 ### Cleaning up
 
 Code after the serve call runs once, in the main process. What each worker opened in `setup` is closed

@@ -915,7 +915,10 @@ int rt_serve_stopping(long op)
     if (rcd_mode == 2 && !held_in_test) { /* research R9: an input, replayed */
         yes = str_eq_cstr(rp_take(EVK_SERVE_STOPPING, name)->value.s, "true");
     } else {
-        yes = sw_in_worker() ? sw_stop_noticed() : sv_drain_began ? 1 : held_in_test ? held_stopping_scripted : 0;
+        yes = sw_in_worker()  ? sw_stop_noticed()
+              : sv_drain_began ? 1
+              : held_in_test   ? held_stopping_scripted
+                               : stop_ask(); /* spec 120: a program outside a server */
         if (rcd_mode == 1 && !held_in_test && !sw_i_am_bg) /* (the background function is not replayed) */
             rcd_event(EVK_SERVE_STOPPING, name, EVR_OK, str_from_cstr(yes ? "true" : "false"), 0);
     }

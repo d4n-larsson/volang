@@ -1,8 +1,8 @@
-std/tcp.vo:157:26: runtime error[R0010]: net("b.example:443") is not allowed: `talk` declares net("a.example:443").
- 157 |     let id = try map_err(__tcp(2, port, host), fail);
+std/tcp.vo:159:26: runtime error[R0010]: net("b.example:443") is not allowed: `talk` declares net("a.example:443").
+ 159 |     let id = try map_err(__tcp(2, port, host), fail);
      |                          ^^^^^^^^^^^^^^^^^^^^
 trace:
-  at connect_tls (std/tcp.vo:157:26)
+  at connect_tls (std/tcp.vo:159:26)
       host: str = "b.example", port: int = 443, timeout_ms: int = 1000
   at dial (std/websocket.vo:834:16)
       t: Target = new Target { tls: true, host: "b.example", port: 443, path: "/chat" }, wait: int = 1000

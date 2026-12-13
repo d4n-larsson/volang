@@ -1346,7 +1346,7 @@ vo lsp
 - `PATH` is a `.vo` file or a directory (every `*.vo` under it, recursively, in sorted order). Each file is checked as the entry of its own program.
 - `run` checks first and runs only without errors. Arguments after `--` reach the program through `args()`.
 - `build` checks like `check` (with the effects record) and writes one executable holding the program: `./app ARG...` runs as `vo run FILE -- ARG...`, with no source tree. Its `vo run` options are `--vo-NAME` (`--vo-seed 3`, `--vo-record FILE`); it has no default timeout; `--vo-effects` prints what `main` declares; `--vo-replay FILE` replays. `--base` takes another architecture's `vo`.
-- `--timeout SEC` is in whole seconds, default 10; `0` disables it. For `test` it applies to each test.
+- `--timeout SEC`: whole seconds, default 10 (none if `main` uses serve); `0` disables it. For `test`, each test.
 - Memory: unreachable values are reclaimed. The limit applies to live data (512 MiB by default; `--max-memory MiB`, 1 to 65536); holding more is R0006. `--mem-stats` reports the peak live size, the total allocated and the collections (on stderr; a `memory` record with `--json`).
 - `fmt` rewrites files in canonical form; `fmt --check` only lists the non-canonical files.
 - `mcp` serves the commands as Model Context Protocol tools (the same JSON; this document as `vo://reference`) and `lsp` the Language Server Protocol, on stdin/stdout.

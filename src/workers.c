@@ -280,8 +280,8 @@ static void w_free(WSlot *s)
  * --timeout's deadline is R0009, as everywhere. */
 static int w_wait(WSlot **slots, long count, long until, Node *call, int with_input)
 {
-    PollFd p[W_MAX + 2];
-    WSlot *owner[W_MAX + 2];
+    PollFd p[W_MAX + 3]; /* stdin, resizes, the stop (spec 120) and the workers */
+    WSlot *owner[W_MAX + 3];
     long np = 0, winch = with_input > 1 ? term_winch_fd() : -1; /* spec 082: keys also wait on resizes */
     if (with_input) {
         p[np] = (PollFd){0, POLLIN, 0};
@@ -296,6 +296,13 @@ static int w_wait(WSlot **slots, long count, long until, Node *call, int with_in
             p[np] = (PollFd){slots[i]->ctl, POLLIN, 0};
             owner[np++] = slots[i];
         }
+    long stop = stop_wake_fd(); /* spec 120: the program's stop ends the wait as its limit would */
+    PollFd *stop_p = 0;
+    if (stop >= 0) {
+        stop_p = &p[np];
+        p[np] = (PollFd){(int)stop, POLLIN, 0};
+        owner[np++] = 0;
+    }
     long now = sys_clock_ms(), wait = -1;
     if (until >= 0) {
         wait = until - now;
@@ -309,8 +316,9 @@ static int w_wait(WSlot **slots, long count, long until, Node *call, int with_in
     if (wait) out_flush(); /* what the program printed is seen before it waits */
     long r = vo_syscall5(SYS_ppoll, (long)p, np, wait < 0 ? 0 : (long)ts, 0, 8);
     if (r < 0 && r != -4) w_internal("cannot wait for a worker");
+    if (stop_p && stop_p->revents && stop_poll()) return 0;
     for (long i = 0; i < np && r > 0; i++)
-        if (p[i].revents) {
+        if (p[i].revents && &p[i] != stop_p) {
             if (owner[i]) w_fill(owner[i]);
             else if (p[i].fd == winch) term_winch_take();
             else stdin_more();
@@ -697,6 +705,13 @@ long workers_shutdown(long status)
     return status;
 }
 
+/* Spec 120: the program's stop reaches its workers: a worker that asked stopping() sees it, another ends. */
+void workers_signal(int sig)
+{
+    for (int i = 0; i < W_MAX; i++)
+        if (ws[i].pid > 0) vo_syscall2(SYS_kill, ws[i].pid, sig);
+}
+
 /* A test ends: its workers with it. raise: a failure the test did not receive is the test's own
  * runtime error, at the place in the worker where it happened. */
 void workers_end(long raise)
@@ -825,7 +840,16 @@ static Variant *w_next(Variant *wait, Node *call)
     self_check(call);
     out_flush(); /* what was printed so far goes up before the wait */
     tr_flush();
-    if (!sys_wait_fd(self_in, POLLIN, ms)) return w_err(WE_TIMEOUT, 0); /* (--timeout is the program's) */
+    long stop = stop_wake_fd(); /* spec 120: a worker that asked stopping(): its stop ends the wait */
+    if (stop >= 0) {
+        PollFd p[2] = {{self_in, POLLIN, 0}, {(int)stop, POLLIN, 0}};
+        long ts[2] = {ms / 1000, ms % 1000 * 1000000};
+        while (vo_syscall5(SYS_ppoll, (long)p, 2, ms < 0 ? 0 : (long)ts, 0, 8) == -4) { /* (EINTR: again) */
+        }
+        if ((p[1].revents && stop_poll()) || !p[0].revents) return w_err(WE_TIMEOUT, 0);
+    } else if (!sys_wait_fd(self_in, POLLIN, ms)) {
+        return w_err(WE_TIMEOUT, 0); /* (--timeout is the program's) */
+    }
     long len = 0;
     /* (a worker never sees the program end: it is ended with it, and a closed inbox is the same) */
     if (!read_full(self_in, (char *)&len, 8) || len < 0 || len > MSG_MAX) vo_syscall1(SYS_exit_group, 0);
@@ -869,6 +893,7 @@ static void worker_child(int *a, int *b, Closure *fn, Node *call, long parent, l
     workers_forget(); /* the other workers are the program's */
     term_forget(); /* spec 082: the terminal is the program's too */
     sw_child_forget(); /* spec 075: started by a server's background process, it is not part of the server */
+    stop_child_reset(); /* spec 120: the program's stop is not armed here; the worker asks for its own */
     task_depth = task_top_depth = 0; /* ... nor a task: its exit and its errors are a worker's */
     sys_close(a[1]);
     sys_close(b[0]);

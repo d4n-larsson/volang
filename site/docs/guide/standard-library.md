@@ -931,6 +931,9 @@ fn main() uses console, net(redis) {
   can listen on port `0` and run both ends as two tasks. Use each connection from one task at a time.
 - **Not there yet:** UDP, IPv6, TLS for accepted connections, and a pool of workers per connection.
 
+A server written with `listen` and `accept` runs until it is stopped, and can finish cleanly at SIGTERM
+by looping `while not http.stopping()` ([A server without HTTP](operating.md#a-server-without-http)).
+
 ## std.bits: the bits of an int
 
 Checksums, hashes, binary formats and flag sets work on the bits of an integer. vo has no operators
