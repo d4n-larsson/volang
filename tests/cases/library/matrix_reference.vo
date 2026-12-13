@@ -1,0 +1,367 @@
+# Spec 115, story 4: every std.matrix kernel against a plain-vo version of the same algorithm (plan R5), bit for bit,
+# on generated shapes (0 to 12 per side) and values that include 0.0, -0.0, NaN, the infinities, huge and tiny values.
+import std.math;
+import std.matrix;
+
+fn same(x: float, y: float) -> bool {
+    # the same bits, but for NaN payloads: equal text (every finite value prints so it reads back), the same sign of
+    # zero, and NaN against NaN
+    if x != x or y != y {
+        return x != x and y != y;
+    }
+    if x == 0.0 and y == 0.0 {
+        return str(1.0 / x) == str(1.0 / y);
+    }
+    return str(x) == str(y);
+}
+
+fn same_list(a: list[float], b: list[float]) -> bool {
+    if len(a) != len(b) {
+        return false;
+    }
+    for i in 0..len(a) {
+        if not same(a[i], b[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+fn value(n: int) -> float {
+    # a pool of values picked by n, special ones included
+    let zero = 0.0;
+    let k = abs(n % 13);
+    if k == 0 {
+        return 0.0;
+    }
+    if k == 1 {
+        return -1.0 * zero;
+    }
+    if k == 2 {
+        return zero / zero;
+    }
+    if k == 3 {
+        return 1.0 / zero;
+    }
+    if k == 4 {
+        return -1.0 / zero;
+    }
+    if k == 5 {
+        return 1.0e300 * 10.0;
+    }
+    if k == 6 {
+        return 1.0e-300 / 7.0;
+    }
+    return float(n % 97) / 8.0 - 3.0;
+}
+
+fn finite_value(n: int) -> float {
+    return float(n % 97) / 8.0 - 3.0 + float(abs(n % 5)) * 0.1;
+}
+
+fn matrix_of(rows: int, cols: int, seeds: list[int], pick: fn(int) -> float) -> matrix.Matrix {
+    let data = new list[float];
+    for i in 0..rows * cols {
+        var s = i * 31 + 7;
+        if len(seeds) > 0 {
+            set s = seeds[i % len(seeds)] % 100003 + i * 17;
+        }
+        push(data, pick(s));
+    }
+    return new matrix.Matrix { rows: rows, cols: cols, data: data };
+}
+
+fn size(n: int) -> int {
+    return abs(n % 13);
+}
+
+# ---- the plain-vo kernels, line for line as plan R5 ----
+
+fn ref_dot(x: list[float], y: list[float]) -> float {
+    var s = 0.0;
+    for k in 0..len(x) {
+        set s = s + x[k] * y[k];
+    }
+    return s;
+}
+
+fn row_of(m: matrix.Matrix, i: int) -> list[float] {
+    return slice(m.data, i * m.cols, (i + 1) * m.cols);
+}
+
+fn ref_matmul(a: matrix.Matrix, b: matrix.Matrix) -> list[float] {
+    let c = new list[float];
+    for _ in 0..a.rows * b.cols {
+        push(c, 0.0);
+    }
+    for i in 0..a.rows {
+        for k in 0..a.cols {
+            for j in 0..b.cols {
+                set c[i * b.cols + j] = c[i * b.cols + j] + a.data[i * a.cols + k] * b.data[k * b.cols + j];
+            }
+        }
+    }
+    return c;
+}
+
+fn ref_transpose(m: matrix.Matrix) -> list[float] {
+    let out = new list[float];
+    for j in 0..m.cols {
+        for i in 0..m.rows {
+            push(out, m.data[i * m.cols + j]);
+        }
+    }
+    return out;
+}
+
+fn ref_scores(m: matrix.Matrix, q: list[float]) -> list[float] {
+    let nq = math.sqrt(ref_dot(q, q));
+    let out = new list[float];
+    for i in 0..m.rows {
+        let r = row_of(m, i);
+        let d = ref_dot(r, q);
+        let nr = math.sqrt(ref_dot(r, r));
+        if nr == 0.0 or nq == 0.0 {
+            push(out, 0.0);
+        } else {
+            push(out, d / (nr * nq));
+        }
+    }
+    return out;
+}
+
+fn before(s: list[float], i: int, j: int) -> bool {
+    let ni = s[i] != s[i];
+    let nj = s[j] != s[j];
+    if ni != nj {
+        return nj;
+    }
+    if not ni and s[i] != s[j] {
+        return s[i] > s[j];
+    }
+    return i < j;
+}
+
+fn ref_top(s: list[float], k: int) -> list[int] {
+    # selection by the total order: the same rows in the same order as any correct algorithm gives
+    let used = new list[bool];
+    for _ in s {
+        push(used, false);
+    }
+    let out = new list[int];
+    for _ in 0..min(k, len(s)) {
+        var best = -1;
+        for i in 0..len(s) {
+            if not used[i] and (best < 0 or before(s, i, best)) {
+                set best = i;
+            }
+        }
+        set used[best] = true;
+        push(out, best);
+    }
+    return out;
+}
+
+fn finite(x: float) -> bool {
+    return x == x and x - x == 0.0;
+}
+
+fn ref_solve(m: matrix.Matrix, rhs: list[float]) -> result[list[float]] {
+    let n = m.rows;
+    let a = slice(m.data, 0, len(m.data));
+    let b = slice(rhs, 0, len(rhs));
+    for i in 0..n * n {
+        if not finite(a[i]) {
+            return err("not_finite: a holds NaN or an infinity at row " + str(i / n) + ", column " + str(i % n));
+        }
+    }
+    for i in 0..n {
+        if not finite(b[i]) {
+            return err("not_finite: b holds NaN or an infinity at index " + str(i));
+        }
+    }
+    for c in 0..n {
+        var p = c;
+        var big = abs(a[c * n + c]);
+        for r in c + 1..n {
+            if abs(a[r * n + c]) > big {
+                set big = abs(a[r * n + c]);
+                set p = r;
+            }
+        }
+        if a[p * n + c] == 0.0 {
+            return err("singular: column " + str(c) + " has no non-zero pivot");
+        }
+        if p != c {
+            for j in 0..n {
+                let t = a[p * n + j];
+                set a[p * n + j] = a[c * n + j];
+                set a[c * n + j] = t;
+            }
+            let t = b[p];
+            set b[p] = b[c];
+            set b[c] = t;
+        }
+        for r in c + 1..n {
+            let f = a[r * n + c] / a[c * n + c];
+            for j in c + 1..n {
+                set a[r * n + j] = a[r * n + j] - f * a[c * n + j];
+            }
+            set b[r] = b[r] - f * b[c];
+        }
+    }
+    return ok(back_substitution(a, n, b, n));
+}
+
+fn back_substitution(a: list[float], stride: int, b: list[float], n: int) -> list[float] {
+    let x = new list[float];
+    for _ in 0..n {
+        push(x, 0.0);
+    }
+    var i = n - 1;
+    while i >= 0 {
+        var s = b[i];
+        for j in i + 1..n {
+            set s = s - a[i * stride + j] * x[j];
+        }
+        set x[i] = s / a[i * stride + i];
+        set i = i - 1;
+    }
+    return x;
+}
+
+fn ref_lsq(mat: matrix.Matrix, rhs: list[float]) -> result[list[float]] {
+    let m = mat.rows;
+    let n = mat.cols;
+    let a = slice(mat.data, 0, len(mat.data));
+    let b = slice(rhs, 0, len(rhs));
+    for i in 0..m * n {
+        if not finite(a[i]) {
+            return err("not_finite: a holds NaN or an infinity at row " + str(i / n) + ", column " + str(i % n));
+        }
+    }
+    for i in 0..m {
+        if not finite(b[i]) {
+            return err("not_finite: b holds NaN or an infinity at index " + str(i));
+        }
+    }
+    for k in 0..n {
+        var s = 0.0;
+        for i in k..m {
+            set s = s + a[i * n + k] * a[i * n + k];
+        }
+        if s == 0.0 {
+            return err("rank_deficient: column " + str(k) + " is zero below the diagonal");
+        }
+        var alpha = math.sqrt(s);
+        if a[k * n + k] >= 0.0 {
+            set alpha = 0.0 - alpha;
+        }
+        let v = new list[float];
+        push(v, a[k * n + k] - alpha);
+        for i in 1..m - k {
+            push(v, a[(k + i) * n + k]);
+        }
+        var vv = 0.0;
+        for x in v {
+            set vv = vv + x * x;
+        }
+        for j in k + 1..n + 1 {
+            var t = 0.0;
+            for i in 0..m - k {
+                if j < n {
+                    set t = t + v[i] * a[(k + i) * n + j];
+                } else {
+                    set t = t + v[i] * b[k + i];
+                }
+            }
+            let f = (2.0 * t) / vv;
+            for i in 0..m - k {
+                if j < n {
+                    set a[(k + i) * n + j] = a[(k + i) * n + j] - f * v[i];
+                } else {
+                    set b[k + i] = b[k + i] - f * v[i];
+                }
+            }
+        }
+        set a[k * n + k] = alpha;
+    }
+    return ok(back_substitution(a, n, b, n));
+}
+
+fn same_result(x: result[list[float]], y: result[list[float]]) -> bool {
+    match x {
+        case ok(a) {
+            match y {
+                case ok(b) {
+                    return same_list(a, b);
+                }
+                case err(_) {
+                    return false;
+                }
+            }
+        }
+        case err(e) {
+            return y == err(e);
+        }
+    }
+}
+
+# ---- the properties ----
+
+prop "dot and norm" (seeds: list[int], n: int) {
+    let len_ = size(n);
+    let x = matrix_of(1, len_, seeds, value).data;
+    let y = matrix_of(1, len_, [n % 1000, n % 1000 + 3], value).data;
+    expect(same(matrix.dot(x, y), ref_dot(x, y)));
+    expect(same(matrix.norm(x), math.sqrt(ref_dot(x, x))));
+}
+
+prop "transpose, matmul and mat_vec" (seeds: list[int], p: int, q: int, r: int) {
+    let a = matrix_of(size(p), size(q), seeds, value);
+    let b = matrix_of(size(q), size(r), [p % 1000, q % 1000, r % 1000], value);
+    expect(same_list(matrix.transpose(a).data, ref_transpose(a)));
+    expect(same_list(matrix.matmul(a, b).data, ref_matmul(a, b)));
+    let x = matrix_of(1, size(q), [r % 1000], value).data;
+    let y = matrix.mat_vec(a, x);
+    for i in 0..a.rows {
+        expect(same(y[i], ref_dot(row_of(a, i), x)));
+    }
+}
+
+prop "nearest" (seeds: list[int], p: int, q: int, k: int) {
+    let m = matrix_of(size(p), size(q), seeds, value);
+    let query = matrix_of(1, size(q), [p % 1000 + q % 1000], value).data;
+    let kk = size(k);
+    let got = matrix.nearest(m, query, kk);
+    let scores = ref_scores(m, query);
+    let want = ref_top(scores, kk);
+    expect_eq(len(got), len(want));
+    for i in 0..len(got) {
+        expect_eq(got[i].row, want[i]);
+        expect(same(got[i].score, scores[want[i]]));
+    }
+}
+
+prop "solve" (seeds: list[int], n: int, special: bool) {
+    let size_ = size(n);
+    var pick: fn(int) -> float = finite_value;
+    if special {
+        set pick = value;
+    }
+    let a = matrix_of(size_, size_, seeds, pick);
+    let b = matrix_of(1, size_, [n % 1000], pick).data;
+    expect(same_result(matrix.solve(a, b), ref_solve(a, b)));
+}
+
+prop "least_squares" (seeds: list[int], p: int, q: int, special: bool) {
+    let cols = size(q);
+    let rows = cols + size(p) % 5;
+    var pick: fn(int) -> float = finite_value;
+    if special {
+        set pick = value;
+    }
+    let a = matrix_of(rows, cols, seeds, pick);
+    let b = matrix_of(1, rows, [p % 1000], pick).data;
+    expect(same_result(matrix.least_squares(a, b), ref_lsq(a, b)));
+}

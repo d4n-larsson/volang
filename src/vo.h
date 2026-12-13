@@ -476,7 +476,8 @@
 #define B_EMBED_BYTES (142) /* spec 111: embed_bytes(path) -> bytes */
 #define B_TEXT_CELLS (143) /* spec 114: __text_cells(s) -> list[str]: the cells display_width counts (src/text_width.c) */
 #define B_TEXT_LETTER (144) /* spec 114: __text_letter(c) -> bool: general category L */
-#define B_LAST (144) /* the last builtin id with a btab entry */
+#define B_MATRIX (145) /* spec 115: __matrix(op, a, b): std.matrix's kernels, typed loosely (src/matrix.c) */
+#define B_LAST (145) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -2057,6 +2058,7 @@ extern void proc_test_reset(void);
 extern long rt_text_width(Str *s); /* spec 088 */
 extern List *rt_text_cells(Str *s); /* spec 114 */
 extern long rt_text_letter(long c);
+extern long matrix_op(long op, long a, long b, Node *call); /* spec 115 */
 extern int es_pair_covered(EffSet *set, long bit, Str *str);
 extern int es_has_pair(EffSet *set, long bit, Str *str);
 extern int es_has_evar(EffSet *set, void *param);

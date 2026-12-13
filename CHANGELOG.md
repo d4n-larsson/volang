@@ -34,6 +34,11 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   `parse_duration` and `duration_text` (`"1h30m"`), `start_of` and `end_of` a day, week, month or year
   in a zone, and `add_business_days` and `business_days_between` in std.time.
 - Spec 114 (from `docs/feedback-std-sweep-2026-12-13.md`).
+- `std.matrix` (spec 115): `Matrix` (row-major `data`), `zeros`, `identity`, `from_rows`, `to_rows`,
+  `transpose`, `matmul`, `mat_vec`, `dot`, `norm`, `nearest(m, q, k)` (cosine ranking, for stored
+  embeddings), `solve` (LU with partial pivoting) and `least_squares` (Householder QR). The loops run in C;
+  every result is defined to the bit and equal on every platform. Ranking 10,000 embeddings of 1,536 floats
+  takes about 10 ms.
 
 ## 0.27.0
 

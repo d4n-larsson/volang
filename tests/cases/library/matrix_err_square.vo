@@ -1,0 +1,5 @@
+import std.matrix;
+
+fn main() uses console {
+    print(str(matrix.solve(matrix.zeros(2, 3), [1.0, 2.0]) == ok([1.0])));
+}

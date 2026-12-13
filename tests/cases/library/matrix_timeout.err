@@ -1,0 +1,6 @@
+std/matrix.vo:94:29: runtime error[R0009]: Time limit of 1 s exceeded.
+  94 |     let data: list[float] = __matrix(5, a, b);
+     |                             ^^^^^^^^^^^^^^^^^
+trace:
+  at matmul (std/matrix.vo:94:29)
+  at main (matrix_timeout.vo:6:15)

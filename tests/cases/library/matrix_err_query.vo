@@ -1,0 +1,5 @@
+import std.matrix;
+
+fn main() uses console {
+    print(str(len(matrix.nearest(matrix.identity(2), [1.0], 1))));
+}

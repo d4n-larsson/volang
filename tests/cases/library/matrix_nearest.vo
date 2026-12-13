@@ -1,0 +1,29 @@
+# Spec 115, story 1: ranking rows against a query by cosine similarity, one line per scenario.
+import std.matrix;
+
+fn ranked(ms: list[matrix.Neighbor]) -> str {
+    return "[" + join(map(ms, fn(x) => str(x.row) + ":" + str(x.score)), " ") + "]";
+}
+
+fn of(rows: list[list[float]]) -> matrix.Matrix {
+    return value_or(matrix.from_rows(rows), matrix.zeros(0, 0));
+}
+
+fn main() uses console {
+    let zero = 0.0;
+    let nan = zero / zero;
+    let m = of([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [-1.0, 0.0], [2.0, 0.0]]);
+    # 1: highest first, equal scores in row order
+    print("top 3: " + ranked(matrix.nearest(m, [1.0, 0.0], 3)));
+    # 2: a zero row and a zero query score 0.0; a NaN score comes last
+    let z = of([[0.0, 0.0], [nan, 1.0], [1.0, 0.0], [0.0, -1.0]]);
+    print("zero row and NaN: " + ranked(matrix.nearest(z, [1.0, 0.0], 4)));
+    print("zero query: " + ranked(matrix.nearest(m, [0.0, 0.0], 5)));
+    # 3: k above rows, k = 0, no rows
+    print("k above rows: " + ranked(matrix.nearest(m, [0.0, 1.0], 9)));
+    print("k = 0: " + ranked(matrix.nearest(m, [1.0, 0.0], 0)));
+    print("no rows: " + ranked(matrix.nearest(matrix.zeros(0, 2), [1.0, 0.0], 3)));
+    # 4: dot and norm
+    print("dot: " + str(matrix.dot([1.0, 2.0, 3.0], [4.0, 5.0, 6.0])) + " " + str(matrix.dot(new list[float], new list[float])));
+    print("norm: " + str(matrix.norm([3.0, 4.0])) + " " + str(matrix.norm(new list[float])));
+}

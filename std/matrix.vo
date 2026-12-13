@@ -1,0 +1,197 @@
+# std.matrix: Matrices of floats and the few kernels a service needs: products, cosine ranking, solving and fitting.
+# Part of the vo standard library (spec 115). Import the module, `import std.matrix;`, and write its items as `matrix.NAME`.
+# A Matrix holds its values row by row in `data`: the element at row i, column j is `m.data[i * m.cols + j]`; a vector
+# is a list[float]. The loops run in C, so ranking 10,000 embeddings of 1,536 floats takes milliseconds, and every
+# result is defined to the bit: each sum starts at 0.0 and adds its terms in index order, the same on every platform.
+# Data from outside (a JSON body, a file, an API) should arrive as list[list[float]] and become a Matrix through
+# from_rows, which checks it; a Matrix whose fields disagree, or arguments whose shapes do not fit, stop the program at
+# the call (R0012). An err is data the program must handle: ragged rows, a singular or rank-deficient system, NaN or an
+# infinity given to solve. Nothing here needs an effect.
+
+# A matrix: rows, cols, and rows * cols values row by row in data.
+#     new Matrix { rows: 1, cols: 2, data: [1.0, 2.0] }.cols is 2
+export record Matrix {
+    # The number of rows.
+    rows: int;
+    # The number of columns.
+    cols: int;
+    # The values, row after row: element (i, j) is data[i * cols + j].
+    data: list[float];
+    # (src/matrix.c reads these three fields by position: keep their order.)
+}
+
+# A row of a matrix and its cosine similarity to a query, as nearest gives them.
+#     new Neighbor { row: 3, score: 0.5 }.row is 3
+export record Neighbor {
+    # The row's index.
+    row: int;
+    # The cosine similarity, from -1.0 to 1.0 for finite values.
+    score: float;
+}
+
+# A rows x cols matrix of 0.0; sizes must not be negative and their product must fit an int (R0012).
+#     zeros(2, 3).data[5] is 0.0
+export fn zeros(rows: int, cols: int) -> Matrix
+    requires sizes_fit(rows, cols) {
+    # op 1: fill
+    let data: list[float] = __matrix(1, rows, cols);
+    return new Matrix { rows: rows, cols: cols, data: data };
+}
+
+# The n x n identity matrix; n must not be negative (R0012).
+#     identity(3).data[4] is 1.0
+export fn identity(n: int) -> Matrix
+    requires sizes_fit(n, n) {
+    # op 2: eye
+    let data: list[float] = __matrix(2, n, 0);
+    return new Matrix { rows: n, cols: n, data: data };
+}
+
+# The matrix of these rows; err("ragged: row R has N values, row 0 has M") when their lengths differ. No rows is a 0 x 0
+# matrix, and empty rows an n x 0 one.
+#     value_or(from_rows([[1.0, 2.0], [3.0, 4.0]]), zeros(0, 0)).data[2] is 3.0
+#     from_rows([[1.0, 2.0], [3.0]]) == err("ragged: row 1 has 1 values, row 0 has 2") is true
+export fn from_rows(rows: list[list[float]]) -> result[Matrix] {
+    # op 3: flatten
+    let flat: result[list[float]] = __matrix(3, rows, 0);
+    let data = try flat;
+    var cols = 0;
+    if len(rows) > 0 {
+        set cols = len(rows[0]);
+    }
+    return ok(new Matrix { rows: len(rows), cols: cols, data: data });
+}
+
+# m's rows, each a new list: to_rows(m) gives back what from_rows was given.
+#     len(to_rows(zeros(2, 3))[1]) is 3
+export fn to_rows(m: Matrix) -> list[list[float]]
+    requires valid(m) {
+    let out = new list[list[float]];
+    for i in 0..m.rows {
+        push(out, slice(m.data, i * m.cols, (i + 1) * m.cols));
+    }
+    return out;
+}
+
+# m with rows and columns swapped (a new matrix).
+#     transpose(value_or(from_rows([[1.0, 2.0, 3.0]]), zeros(0, 0))).rows is 3
+export fn transpose(m: Matrix) -> Matrix
+    requires valid(m) {
+    # op 4: transpose
+    let data: list[float] = __matrix(4, m, 0);
+    return new Matrix { rows: m.cols, cols: m.rows, data: data };
+}
+
+# The product a b, an a.rows x b.cols matrix: each element is the sum, from 0.0 in index order, of a row of a times a
+# column of b. a.cols must equal b.rows (R0012: inner_sizes_match).
+#     matmul(identity(2), identity(2)).data[3] is 1.0
+export fn matmul(a: Matrix, b: Matrix) -> Matrix
+    requires valid(a)
+    requires valid(b)
+    requires inner_sizes_match(a, b)
+    requires sizes_fit(a.rows, b.cols) {
+    # op 5: matmul
+    let data: list[float] = __matrix(5, a, b);
+    return new Matrix { rows: a.rows, cols: b.cols, data: data };
+}
+
+# The product m x, a list of m.rows values: each is dot(row, x). len(x) must equal m.cols (R0012).
+#     mat_vec(identity(2), [3.0, 4.0])[1] is 4.0
+export fn mat_vec(m: Matrix, x: list[float]) -> list[float]
+    requires valid(m)
+    requires vector_fits(m, x) {
+    # op 6: mat_vec
+    return __matrix(6, m, x);
+}
+
+# The sum of a[k] * b[k], from 0.0 in index order; a and b must have the same length (R0012).
+#     dot([1.0, 2.0, 3.0], [4.0, 5.0, 6.0]) is 32.0
+export fn dot(a: list[float], b: list[float]) -> float
+    requires same_length(a, b) {
+    # op 7: dot
+    return __matrix(7, a, b);
+}
+
+# The length of a: sqrt(dot(a, a)), unscaled, so values above about 1e154 overflow to inf.
+#     norm([3.0, 4.0]) is 5.0
+export fn norm(a: list[float]) -> float {
+    # op 8: norm
+    return __matrix(8, a, 0);
+}
+
+# The at most k rows of m most similar to q by cosine similarity, dot(r, q) / (norm(r) * norm(q)), highest first; equal
+# scores in row order. A zero row or a zero query scores 0.0, and a NaN score comes after every number. The score is
+# computed as written, unscaled: values above about 1e154 overflow, and below about 1e-150 a norm can underflow to 0.0
+# (scoring 0.0) or the product of two norms can (giving NaN or an infinity). len(q) must be m.cols and k not negative
+# (R0012). For ranking stored embeddings against a query.
+#     nearest(identity(3), [0.0, 1.0, 0.0], 1)[0].row is 1
+export fn nearest(m: Matrix, q: list[float], k: int) -> list[Neighbor]
+    requires valid(m)
+    requires vector_fits(m, q)
+    requires k >= 0 {
+    # op 9: scores
+    let scores: list[float] = __matrix(9, m, q);
+    # op 10: top
+    let rows: list[int] = __matrix(10, scores, k);
+    let out = new list[Neighbor];
+    for r in rows {
+        push(out, new Neighbor { row: r, score: scores[r] });
+    }
+    return out;
+}
+
+# x with a x = b, for a square a, by LU decomposition with partial pivoting. err("singular: ...") when a column has no
+# non-zero pivot (only an exact 0.0: a badly conditioned system gives a large, inaccurate x), err("not_finite: ...")
+# when a or b holds NaN or an infinity. a must be square and len(b) a.rows (R0012).
+#     solve(identity(2), [3.0, 4.0]) == ok([3.0, 4.0]) is true
+export fn solve(a: Matrix, b: list[float]) -> result[list[float]]
+    requires valid(a)
+    requires square(a)
+    requires rhs_fits(a, b) {
+    # op 11: solve
+    return __matrix(11, a, b);
+}
+
+# x minimizing |a x - b|, by Householder QR, for a with at least as many rows as columns (R0012 otherwise); for fitting
+# a line or a small linear model. err("rank_deficient: ...") when a column is zero below the diagonal, err
+# ("not_finite: ...") as for solve. len(b) must be a.rows (R0012).
+#     least_squares(identity(2), [3.0, 4.0]) == ok([3.0, 4.0]) is true
+export fn least_squares(a: Matrix, b: list[float]) -> result[list[float]]
+    requires valid(a)
+    requires tall(a)
+    requires rhs_fits(a, b) {
+    # op 12: least_squares
+    return __matrix(12, a, b);
+}
+
+fn sizes_fit(rows: int, cols: int) -> bool {
+    return rows >= 0 and cols >= 0 and (cols == 0 or rows <= 9223372036854775807 / cols);
+}
+
+fn valid(m: Matrix) -> bool {
+    return sizes_fit(m.rows, m.cols) and len(m.data) == m.rows * m.cols;
+}
+
+fn inner_sizes_match(a: Matrix, b: Matrix) -> bool {
+    return a.cols == b.rows;
+}
+
+fn vector_fits(m: Matrix, x: list[float]) -> bool {
+    return len(x) == m.cols;
+}
+
+fn same_length(a: list[float], b: list[float]) -> bool {
+    return len(a) == len(b);
+}
+
+fn square(a: Matrix) -> bool {
+    return a.rows == a.cols;
+}
+
+fn tall(a: Matrix) -> bool {
+    return a.rows >= a.cols;
+}
+
+fn rhs_fits(a: Matrix, b: list[float]) -> bool {
+    return len(b) == a.rows;
+}

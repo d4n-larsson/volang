@@ -1,0 +1,28 @@
+record Matrix { rows: int; cols: int; data: list[float]; }
+    A matrix: rows, cols, and rows * cols values row by row in data.
+record Neighbor { row: int; score: float; }
+    A row of a matrix and its cosine similarity to a query, as nearest gives them.
+fn zeros(rows: int, cols: int) -> Matrix
+    A rows x cols matrix of 0.0; sizes must not be negative and their product must fit an int (R0012).
+fn identity(n: int) -> Matrix
+    The n x n identity matrix; n must not be negative (R0012).
+fn from_rows(rows: list[list[float]]) -> result[Matrix]
+    The matrix of these rows; err("ragged: row R has N values, row 0 has M") when their lengths differ. No rows is a 0 x 0 matrix, and empty rows an n x 0 one.
+fn to_rows(m: Matrix) -> list[list[float]]
+    m's rows, each a new list: to_rows(m) gives back what from_rows was given.
+fn transpose(m: Matrix) -> Matrix
+    m with rows and columns swapped (a new matrix).
+fn matmul(a: Matrix, b: Matrix) -> Matrix
+    The product a b, an a.rows x b.cols matrix: each element is the sum, from 0.0 in index order, of a row of a times a column of b. a.cols must equal b.rows (R0012: inner_sizes_match).
+fn mat_vec(m: Matrix, x: list[float]) -> list[float]
+    The product m x, a list of m.rows values: each is dot(row, x). len(x) must equal m.cols (R0012).
+fn dot(a: list[float], b: list[float]) -> float
+    The sum of a[k] * b[k], from 0.0 in index order; a and b must have the same length (R0012).
+fn norm(a: list[float]) -> float
+    The length of a: sqrt(dot(a, a)), unscaled, so values above about 1e154 overflow to inf.
+fn nearest(m: Matrix, q: list[float], k: int) -> list[Neighbor]
+    The at most k rows of m most similar to q by cosine similarity, dot(r, q) / (norm(r) * norm(q)), highest first; equal scores in row order. A zero row or a zero query scores 0.0, and a NaN score comes after every number. The score is computed as written, unscaled: values above about 1e154 overflow, and below about 1e-150 a norm can underflow to 0.0 (scoring 0.0) or the product of two norms can (giving NaN or an infinity). len(q) must be m.cols and k not negative (R0012). For ranking stored embeddings against a query.
+fn solve(a: Matrix, b: list[float]) -> result[list[float]]
+    x with a x = b, for a square a, by LU decomposition with partial pivoting. err("singular: ...") when a column has no non-zero pivot (only an exact 0.0: a badly conditioned system gives a large, inaccurate x), err("not_finite: ...") when a or b holds NaN or an infinity. a must be square and len(b) a.rows (R0012).
+fn least_squares(a: Matrix, b: list[float]) -> result[list[float]]
+    x minimizing |a x - b|, by Householder QR, for a with at least as many rows as columns (R0012 otherwise); for fitting a line or a small linear model. err("rank_deficient: ...") when a column is zero below the diagonal, err ("not_finite: ...") as for solve. len(b) must be a.rows (R0012).

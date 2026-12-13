@@ -1,0 +1,6 @@
+PASS dot and norm (100 cases, 0ms)
+PASS transpose, matmul and mat_vec (100 cases, 0ms)
+PASS nearest (100 cases, 0ms)
+PASS solve (100 cases, 0ms)
+PASS least_squares (100 cases, 0ms)
+5 passed, 0 failed

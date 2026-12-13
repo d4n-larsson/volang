@@ -1,0 +1,5 @@
+matrix_err_rhs.vo:4:15: runtime error[R0012]: Precondition `rhs_fits(a, b)` of `solve` does not hold.
+   4 |     print(str(matrix.solve(matrix.identity(2), [1.0]) == ok([1.0])));
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (matrix_err_rhs.vo:4:15)

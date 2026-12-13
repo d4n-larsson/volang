@@ -1,0 +1,6 @@
+matrix_err_invalid.vo:5:15: runtime error[R0012]: Precondition `valid(m)` of `transpose` does not hold.
+   5 |     print(str(matrix.transpose(m).rows));
+     |               ^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (matrix_err_invalid.vo:5:15)
+      m: Matrix = new Matrix { rows: 2, cols: 2, data: [1.0, 2.0, 3.0] }

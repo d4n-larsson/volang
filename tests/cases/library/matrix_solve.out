@@ -1,0 +1,9 @@
+swap: [2.333333333333333 1.3333333333333333 2.3333333333333335]
+0x0: []
+singular: err singular: column 1 has no non-zero pivot
+NaN in a: err not_finite: a holds NaN or an infinity at row 0, column 0
+inf in b: err not_finite: b holds NaN or an infinity at index 1
+exact line: [1.0 2.0]
+noisy line: [1.0900000000000003 1.9399999999999997]
+rank deficient: err rank_deficient: column 1 is zero below the diagonal
+NaN in b: err not_finite: b holds NaN or an infinity at index 1

@@ -88,6 +88,8 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [081](../specs/081-stdin-with-workers/) | Waiting on standard input and workers at once: `receive_line_or_first`, a line or a worker's arrival, recorded and replayed | **Implemented** |
 | [082](../specs/082-terminal-input/) | Terminal input: `std.terminal`, keys as they are pressed (with workers), the window's size, the terminal given back however the program ends | **Implemented** |
 | [083](../specs/083-https-serving/) | Serving over HTTPS: `http.tls()` for every server form, terminators beside the server, renewal without restart | **Implemented** |
+| [114](../specs/114-std-first-batch/) | The first batch from the apps sweep: HTML escaping and column-aware text in `std.text`, form, query and URL helpers, `std.path`, atomic writes and tree operations in `std.fs`, `workers.retry`, intervals, durations and business days | **Implemented** ([results](../specs/114-std-first-batch/results.md)) |
+| [115](../specs/115-matrix/) | `std.matrix`: matrices of floats with kernels in C (`matmul`, `nearest` by cosine, `solve`, `least_squares`), defined to the bit and checked against plain vo | **Implemented** ([results](../specs/115-matrix/results.md)) |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code

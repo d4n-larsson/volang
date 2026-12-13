@@ -1,0 +1,5 @@
+import std.matrix;
+
+fn main() uses console {
+    print(str(matrix.zeros(-1, 2).rows));
+}

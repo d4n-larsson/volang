@@ -1,0 +1,6 @@
+import std.matrix;
+
+fn main() uses console {
+    let a = matrix.zeros(2, 3);
+    print(str(matrix.matmul(a, a).rows));
+}

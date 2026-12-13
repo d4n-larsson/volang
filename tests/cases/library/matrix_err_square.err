@@ -1,0 +1,5 @@
+matrix_err_square.vo:4:15: runtime error[R0012]: Precondition `square(a)` of `solve` does not hold.
+   4 |     print(str(matrix.solve(matrix.zeros(2, 3), [1.0, 2.0]) == ok([1.0])));
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (matrix_err_square.vo:4:15)

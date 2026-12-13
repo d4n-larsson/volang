@@ -1170,11 +1170,11 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.bits | `bit_and`, `shift_left`, `parse_hex`, ... on an `int`'s 64 bits |
 | std.math | `sqrt`, `pow`, `exp`, `log`, trigonometry; `floor`, `round` to `int` |
 | std.regex | `regex("...")` (checked), `parse_regex`, matching, `replace_matches` (`$1`), `split_on`: linear time |
-| std.sqlite | `open`, `open_readonly`, `open_memory` give a `Database[E]` (`E`: its file effects); `exec`, `query` with `sql("...")` (checked) and `?` parameters; `transaction`; `query_as`, `row_as`: rows as records (`bool` from 0 or 1); `migrate(db, migrations.named("SET"))` applies `migrations/SET/*.sql` once each |
+| std.sqlite | `open` (`_readonly`, `_memory`) gives a `Database[E]` (`E`: its file effects); `exec`, `query` with `sql("...")` (checked) and `?` parameters; `transaction`; `query_as`, `row_as`: rows as records (`bool` from 0 or 1); `migrate(db, migrations.named("SET"))` applies `migrations/SET/*.sql` once each |
 | std.crypto | `sha256`, `hmac_sha256`, `same_bytes` (constant time); `random_bytes(n)`, `hash_password` (entropy); `verify_password` |
 | std.tcp | TCP as `bytes`: `connect`, `connect_tls`, `start_tls` (net), `listen`, `accept` (serve); `write_all`, `read`, `read_until`, `close_conn` on a `Conn[E]`; `timeout_ms` per wait; `TcpError` |
 | std.option | `Option[T]` (`some`, `none`) for absence, `or_else`, `is_some`, `to_result` |
-| std.web | APIs over `serve_workers`: `web_app`, `on_get` (etc.), `on_upload`, `bytes_reply`, `serve_app` (`_background`, `_held` forms), steps (`request_logs`, `request_metrics`), `metrics_route`, `health_routes`, `load_settings` |
+| std.web | APIs over `serve_workers`: `web_app`, `on_get` (etc.), `on_upload`, `bytes_reply`, `serve_app`, steps (`request_logs`), `health_routes`, `load_settings` |
 | std.image | `image_info`, `fit(b, max_w, max_h, "jpeg")`: uploads made small, upright, metadata-free |
 | std.log | JSON log records (`log`): `log_info`, `log_warn`, `logged()` in tests; secret-like names redacted |
 | std.metrics | `counter`, `gauge`, `histogram`; `add_to`, `set_to`, `observe` (`log`); `metrics_text` |
@@ -1185,6 +1185,7 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.workers | processes beside the program: `start_worker(f)`, `tell`, `receive`, `receive_first`, `receive_line_or_first` (stdin too), `stop_worker`, `with_deadline(ms, f)`, `retry`; inside: `next_message`, `emit` |
 | std.terminal | `key_mode()`: keys at once, unechoed, restored at exit; `receive_key_or_first(ws, wait)`; `line_mode()`; `size()` (console) |
 | std.path | `base`, `dir`, `ext`, `join_path`, `clean`, `relative`, `glob_match`: no effects |
+| std.matrix | `Matrix` (row-major `data`), `matmul`, `solve`, `least_squares`, `nearest(m, q, k)` (cosine), pure |
 
 - A library function's effects work like a builtin's: the caller declares them, with any scope (E0501 otherwise), and the call runs with the caller's grant, so `uses net("localhost")` limits `std.http.get` to that host at run time (R0010). Library functions are not listed in `vo.effects`.
 - `https://` URLs are verified: the server's certificate must lead to an authority in the machine's trust store (or a file given with `--ca-file`), be valid and name the host, else an `err`. Nothing turns verification off. TLS 1.3 and 1.2 only.

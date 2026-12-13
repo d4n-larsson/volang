@@ -1,0 +1,6 @@
+matrix_err_shape.vo:5:15: runtime error[R0012]: Precondition `inner_sizes_match(a, b)` of `matmul` does not hold.
+   5 |     print(str(matrix.matmul(a, a).rows));
+     |               ^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (matrix_err_shape.vo:5:15)
+      a: Matrix = new Matrix { rows: 2, cols: 3, data: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }

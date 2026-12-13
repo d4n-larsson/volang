@@ -1,0 +1,6 @@
+import std.matrix;
+
+fn main() uses console {
+    let m = new matrix.Matrix { rows: 2, cols: 2, data: [1.0, 2.0, 3.0] };
+    print(str(matrix.transpose(m).rows));
+}

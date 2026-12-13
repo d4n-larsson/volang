@@ -1,0 +1,7 @@
+# Spec 115: a long kernel draws on the --timeout work budget, so R0009 stops a 4000 x 4000 matmul in the middle.
+import std.matrix;
+
+fn main() uses console {
+    let a = matrix.zeros(4000, 4000);
+    print(str(matrix.matmul(a, a).rows));
+}

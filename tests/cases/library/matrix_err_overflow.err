@@ -1,0 +1,5 @@
+matrix_err_overflow.vo:4:15: runtime error[R0012]: Precondition `sizes_fit(rows, cols)` of `zeros` does not hold.
+   4 |     print(str(matrix.zeros(4294967296, 4294967296).rows));
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (matrix_err_overflow.vo:4:15)

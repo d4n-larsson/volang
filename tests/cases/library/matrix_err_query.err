@@ -1,0 +1,5 @@
+matrix_err_query.vo:4:19: runtime error[R0012]: Precondition `vector_fits(m, q)` of `nearest` does not hold.
+   4 |     print(str(len(matrix.nearest(matrix.identity(2), [1.0], 1))));
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (matrix_err_query.vo:4:19)

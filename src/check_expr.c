@@ -25,7 +25,7 @@ static int is_ok_or_err(Node *n); /* spec 056 */
 #define B_MIN 34
 #define B_MAX 35
 #define B_SERVE_CALL 59 /* spec 011 */
-#define B_COUNT 144 /* names up to here (50, 51 and 83 are internal and unnamed) */
+#define B_COUNT 145 /* names up to here (50, 51 and 83 are internal and unnamed) */
 
 static const char *const builtin_names[B_COUNT + 1] = {
     0,          "print",       "write",     "eprint",  "read_line",    "read_all",     "read_file",
@@ -72,6 +72,7 @@ static const char *const builtin_names[B_COUNT + 1] = {
     "__advance", /* spec 105 */
     "embed", "embed_bytes", /* spec 111 */
     "__text_cells", "__text_letter", /* spec 114 */
+    "__matrix", /* spec 115 */
 };
 
 /* Fixed signatures: argument codes, '>', result code. i int, f float, b bool, s str, v void,
@@ -383,7 +384,7 @@ Type *check_builtin(Node *call, long id, Type *expected)
     }
     if (id == B_FORMAT) return check_format_call(call); /* spec 024: src/check_format.c */
     if (builtin_sigs[id]) return check_sig_builtin(call, (char *)builtin_sigs[id]);
-    if (id == B_COLL || id == B_WORKER || id == B_ROOM_STATE) { /* spec 047: __worker likewise (std.workers only); spec 014: __coll(OP, ...): OP an int literal; the result takes the expected type.
+    if (id == B_COLL || id == B_WORKER || id == B_ROOM_STATE || id == B_MATRIX) { /* spec 115: __matrix too (std.matrix only) */ /* spec 047: __worker likewise (std.workers only); spec 014: __coll(OP, ...): OP an int literal; the result takes the expected type.
                            ponytail: typed loosely (std.collections only, whose wrappers declare the
                            public types); typed primitives if the library grows */
         Vec *args = call->b.v;

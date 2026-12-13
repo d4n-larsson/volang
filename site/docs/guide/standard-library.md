@@ -56,7 +56,7 @@ fn pick[T](xs: list[T]) -> result[T] uses random
 With `--json`, each item is a `doc` record with `signature`, `params`, `returns`, `effects`,
 `description` and `example`. The same pages are on this site: [std.json](../std/json.md),
 [std.time](../std/time.md), [std.text](../std/text.md), [std.random](../std/random.md),
-[std.http](../std/http.md), [std.tcp](../std/tcp.md), [std.bits](../std/bits.md), [std.decimal](../std/decimal.md), [std.lists](../std/lists.md), [std.workers](../std/workers.md), [std.terminal](../std/terminal.md), [std.sse](../std/sse.md), [std.websocket](../std/websocket.md), [std.log](../std/log.md), [std.metrics](../std/metrics.md) and [std.collections](../std/collections.md). Event streams and WebSockets have their own chapter, [Events and WebSockets](events.md).
+[std.http](../std/http.md), [std.tcp](../std/tcp.md), [std.bits](../std/bits.md), [std.decimal](../std/decimal.md), [std.lists](../std/lists.md), [std.workers](../std/workers.md), [std.terminal](../std/terminal.md), [std.sse](../std/sse.md), [std.websocket](../std/websocket.md), [std.log](../std/log.md), [std.metrics](../std/metrics.md), [std.collections](../std/collections.md), [std.path](../std/path.md) and [std.matrix](../std/matrix.md). Event streams and WebSockets have their own chapter, [Events and WebSockets](events.md).
 
 ## Effects of library functions
 
@@ -1197,6 +1197,35 @@ The neighbor functions return an `Option` because there may be no such key. Deta
 Intervals are half-open ranges of ints, `[start, end)`, for bookings, opening hours and availability
 as ms: `overlaps`, `in_interval`, `merge_intervals` (overlapping and touching ones become one) and
 `subtract_intervals` (what is left of the free time once the bookings are taken out).
+
+## std.matrix: embeddings, products and fits
+
+A `Matrix` holds its values row by row in `data`, so the element at row i, column j is
+`m.data[i * m.cols + j]`; a vector is a `list[float]`. The loops run in C, and every sum is added in
+index order from 0.0, so the results are the same to the bit on every machine. The common service use
+is ranking stored embeddings, which an embedding API returned, against the embedding of a query:
+
+```vo
+import std.matrix;
+
+fn main() uses console {
+    let docs = value_or(matrix.from_rows([[0.9, 0.1, 0.0], [0.0, 1.0, 0.0], [0.7, 0.7, 0.1]]), matrix.zeros(0, 0));
+    for n in matrix.nearest(docs, [1.0, 0.2, 0.0], 2) {
+        print("document " + str(n.row) + ": " + format("{:.3f}", n.score));
+    }
+}
+```
+
+```output
+document 0: 0.996
+document 2: 0.828
+```
+
+`from_rows` checks rows that come from outside (an `err` for rows of different lengths); after that, a
+shape that does not fit is a mistake in the program and stops it at the call (R0012). `matmul`,
+`mat_vec`, `transpose`, `dot` and `norm` are the products; `solve` solves a square system and
+`least_squares` fits a line or a small model, both returning an `err` for a singular or rank-deficient
+system, or for NaN in the input. Details: [std.matrix](../std/matrix.md).
 
 ## std.regex
 

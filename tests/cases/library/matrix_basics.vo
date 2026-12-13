@@ -1,0 +1,49 @@
+# Spec 115, story 2: building, reading and reshaping matrices, one line per scenario.
+import std.matrix;
+
+fn shown(m: matrix.Matrix) -> str {
+    return str(m.rows) + "x" + str(m.cols) + " [" + join(map(m.data, fn(x) => str(x)), " ") + "]";
+}
+
+fn built(r: result[matrix.Matrix]) -> str {
+    match r {
+        case ok(m) {
+            return shown(m);
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn of(rows: list[list[float]]) -> matrix.Matrix {
+    return value_or(matrix.from_rows(rows), matrix.zeros(0, 0));
+}
+
+fn main() uses console {
+    # 1: from_rows, its shapes and the ragged err
+    print("2x3: " + built(matrix.from_rows([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])));
+    print("3x1: " + built(matrix.from_rows([[1.0], [2.0], [3.0]])));
+    print("no rows: " + built(matrix.from_rows(new list[list[float]])));
+    print("empty rows: " + built(matrix.from_rows([new list[float], new list[float]])));
+    print("ragged: " + built(matrix.from_rows([[1.0, 2.0], [3.0]])));
+    # 2: to_rows gives back the rows
+    let r = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]];
+    print("round trip: " + str(matrix.to_rows(of(r)) == r));
+    # 3: zeros and identity
+    print("zeros: " + shown(matrix.zeros(2, 3)));
+    print("identity: " + shown(matrix.identity(3)));
+    # 4: transpose, matmul, mat_vec; arguments unchanged
+    let a = of(r);
+    let b = of([[7.0, 8.0], [9.0, 10.0], [11.0, 12.0]]);
+    print("transpose: " + shown(matrix.transpose(a)));
+    print("transpose 0x2: " + shown(matrix.transpose(matrix.zeros(0, 2))));
+    print("matmul: " + shown(matrix.matmul(a, b)));
+    print("matmul 2x0 by 0x3: " + shown(matrix.matmul(matrix.zeros(2, 0), matrix.zeros(0, 3))));
+    let sq = of([[1.0, 2.0], [3.0, 4.0]]);
+    print("matmul(a, a): " + shown(matrix.matmul(sq, sq)));
+    print("mat_vec: " + join(map(matrix.mat_vec(a, [1.0, 0.0, -1.0]), fn(x) => str(x)), " "));
+    print("unchanged: " + shown(a) + " " + shown(b) + " " + shown(sq));
+    # 5: an element through data
+    print("element (1, 2): " + str(a.data[1 * a.cols + 2]));
+}

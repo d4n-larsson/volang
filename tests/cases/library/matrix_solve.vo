@@ -1,0 +1,37 @@
+# Spec 115, story 3: solving square systems and least-squares fits, one line per scenario.
+import std.matrix;
+
+fn of(rows: list[list[float]]) -> matrix.Matrix {
+    return value_or(matrix.from_rows(rows), matrix.zeros(0, 0));
+}
+
+fn shown(r: result[list[float]]) -> str {
+    match r {
+        case ok(x) {
+            return "[" + join(map(x, fn(v) => str(v)), " ") + "]";
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn main() uses console {
+    let zero = 0.0;
+    let nan = zero / zero;
+    let inf = 1.0 / zero;
+    # 1: a system that needs a row swap (exact answer 7/3, 4/3, 7/3)
+    print("swap: " + shown(matrix.solve(of([[0.0, 2.0, 1.0], [1.0, 1.0, 1.0], [2.0, 1.0, 3.0]]), [5.0, 6.0, 13.0])));
+    print("0x0: " + shown(matrix.solve(matrix.zeros(0, 0), new list[float])));
+    # 2: singular, and NaN or an infinity
+    print("singular: " + shown(matrix.solve(of([[1.0, 2.0], [2.0, 4.0]]), [1.0, 2.0])));
+    print("NaN in a: " + shown(matrix.solve(of([[nan, 1.0], [1.0, 1.0]]), [1.0, 2.0])));
+    print("inf in b: " + shown(matrix.solve(of([[1.0, 0.0], [0.0, 1.0]]), [1.0, inf])));
+    # 3, 5: least squares: an exact line, then a noisy one (y = c0 + c1 t)
+    let t = of([[1.0, 0.0], [1.0, 1.0], [1.0, 2.0], [1.0, 3.0]]);
+    print("exact line: " + shown(matrix.least_squares(t, [1.0, 3.0, 5.0, 7.0])));
+    print("noisy line: " + shown(matrix.least_squares(t, [1.1, 2.9, 5.2, 6.8])));
+    # 4: rank deficient, and not finite
+    print("rank deficient: " + shown(matrix.least_squares(of([[1.0, 0.0], [2.0, 0.0], [3.0, 0.0]]), [1.0, 2.0, 3.0])));
+    print("NaN in b: " + shown(matrix.least_squares(t, [1.0, nan, 5.0, 7.0])));
+}

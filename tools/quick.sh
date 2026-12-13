@@ -57,6 +57,7 @@ cases() {
     json) echo "json doc" ;;
     text) echo "text doc run library" ;;
     path) echo "library doc" ;; # spec 114
+    matrix) echo "library doc" ;; # spec 115
     time) echo "time sleep_steps doc library" ;; # spec 114: library/intervals_lists_durations
     spec) echo "spec hole query annotations fmt cli test" ;; # spec 064
     init) echo "init cli" ;; # spec 096
@@ -85,6 +86,7 @@ scripts() { # one per line, with arguments
     serve_workers) printf '%s\n' doc_conformance.py "serve_workers.py --quick" ;;
     web) printf '%s\n' doc_conformance.py "web_fuzz.py --quick" ;;
     path) printf '%s\n' ref_examples.py doc_conformance.py "std_batch.py --group paths --quick" ;; # spec 114
+    matrix) printf '%s\n' ref_examples.py doc_conformance.py matrix_seeds.py "matrix_speed.py --quick" ;; # spec 115
     text) printf '%s\n' doc_conformance.py catalog.py ref_examples.py strings.py "std_gaps.py --quick" text_width.py "../tools/unicode_width.py --check" "../tools/html_entities.py --check" "std_batch.py --group html,text --quick" ;; # spec 042, 088, 114
     effects) printf '%s\n' fmt_corpus.py catalog.py effect_sets_records.py apply_fixes.py "scope_paths.py --count 300 --seed 1" "scope_fuzz.py --iterations 300 --seed 1" "scope_calls.py --iterations 300 --seed 1" anchored_scopes.py ;; # spec 050, 062, 086
     const) printf '%s\n' apply_fixes.py catalog.py fmt_corpus.py ref_examples.py const_equiv.py ;; # spec 031
@@ -186,6 +188,7 @@ area_of() {
     src/inflate.c) echo packages bytes ;; # spec 085: vo package's reader is also std.bytes' from_gzip
     std/json.vo) echo json ;;
     std/path.vo) echo path ;; # spec 114
+    src/matrix.c|std/matrix.vo|tests/matrix_*.py) echo matrix ;; # spec 115
     tests/std_batch.py) echo "path text http time" ;; # spec 114
     std/text.vo|src/text.c|src/text_width.c|src/text_width_table.c|tools/unicode_width.py|tools/html_entities.py|tests/text_width.py|tests/std_gaps.py) echo text ;;
     std/time.vo|src/tz.c|tests/zones.py|third_party/tzdata/*|tools/vendor_tzdata.sh) echo zones ;; # spec 048
@@ -240,7 +243,7 @@ for a in $areas; do
     dir:*) dirs="$dirs ${a#dir:}"; continue ;;
     esac
     c=$(cases "$a")
-    if [ -z "$c" ]; then echo "quick: unknown area $a (known: path imports lambdas match math format regex sqlite structure serve_workers web effects const typed_errors map_keys build crypto image bytes float json text time random collections http fs front query testing tasks trace packages docs cli tcp stream bits decimal web_security iteration workers zones recorded spec)"; exit 2; fi
+    if [ -z "$c" ]; then echo "quick: unknown area $a (known: path matrix imports lambdas match math format regex sqlite structure serve_workers web effects const typed_errors map_keys build crypto image bytes float json text time random collections http fs front query testing tasks trace packages docs cli tcp stream bits decimal web_security iteration workers zones recorded spec)"; exit 2; fi
     dirs="$dirs $c"; scr="$scr
 $(scripts "$a")"; tgt="$tgt $(targets "$a")"
 done
