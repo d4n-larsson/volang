@@ -1,0 +1,5 @@
+csv_sep.vo:4:15: runtime error[R0012]: Precondition `one_character(sep)` of `write_csv` does not hold.
+   4 |     print(str(csv.write_csv([["a"]], ";;") == ""));
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (csv_sep.vo:4:15)

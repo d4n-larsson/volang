@@ -1,0 +1,41 @@
+# Spec 117, story 1: dates for HTTP, mail and people, one line per row.
+import std.time;
+
+fn parsed(s: str) -> str {
+    match time.parse_http_date(s) {
+        case ok(ms) {
+            return "ok " + str(ms);
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn main() uses console {
+    let t = 784111777000;
+    # http_date
+    print("http: " + time.http_date(t) + " | " + time.http_date(-1000) + " | " + time.http_date(t + 999));
+    # parse_http_date: the three forms, a wrong weekday, errs
+    print("imf: " + parsed("Sun, 06 Nov 1994 08:49:37 GMT"));
+    print("rfc 850: " + parsed("Sunday, 06-Nov-94 08:49:37 GMT"));
+    print("asctime: " + parsed("Sun Nov  6 08:49:37 1994"));
+    print("wrong weekday: " + parsed("Mon, 06 Nov 1994 08:49:37 GMT"));
+    print("empty: " + parsed(""));
+    print("no time: " + parsed("06 Nov 1994"));
+    print("day 32: " + parsed("Sun, 32 Nov 1994 08:49:37 GMT"));
+    # mail_date
+    print("mail: " + time.mail_date(t, time.offset_zone(time.hours(1))));
+    # names
+    print("names: " + time.weekday_name(1) + " " + time.weekday_name(7) + " " + time.month_name(1) + " " + time.month_name(12));
+    # ago
+    let minute = 60000;
+    print("ago: [" + time.ago(t, t) + "] [" + time.ago(t - 30000, t) + "] [" + time.ago(t - 5 * minute, t) + "] ["
+        + time.ago(t - 180 * minute, t) + "] [" + time.ago(t - time.days(1), t) + "] [" + time.ago(t - time.days(2), t)
+        + "] [" + time.ago(t - time.days(40), t) + "] [" + time.ago(t + 5 * minute, t) + "]");
+    # SC-001: vo-mail's date_of (UTC, +0000)
+    print("vo-mail date_of: " + time.mail_date(t, time.offset_zone(0)));
+    # SC-001: veamo's day label, "Monday 8 Dec"
+    let d = time.from_ms(t);
+    print("veamo day label: " + time.weekday_name(d.weekday) + " " + str(d.day) + " " + slice(time.month_name(d.month), 0, 3));
+}

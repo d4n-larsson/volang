@@ -24,6 +24,67 @@ Variant *bytes_to_text(Str *b)
 }
 
 /* from_ints: R0007 for an element outside 0 to 255, naming its index and value. */
+/* Spec 117: encodes code point c as UTF-8 at out + n (when out), returning the new length. */
+static long put_utf8(char *out, long n, unsigned c)
+{
+    char t[4];
+    int k;
+    if (c < 0x80) t[0] = (char)c, k = 1;
+    else if (c < 0x800) t[0] = (char)(0xC0 | c >> 6), t[1] = (char)(0x80 | (c & 0x3F)), k = 2;
+    else if (c < 0x10000) t[0] = (char)(0xE0 | c >> 12), t[1] = (char)(0x80 | (c >> 6 & 0x3F)), t[2] = (char)(0x80 | (c & 0x3F)), k = 3;
+    else t[0] = (char)(0xF0 | c >> 18), t[1] = (char)(0x80 | (c >> 12 & 0x3F)), t[2] = (char)(0x80 | (c >> 6 & 0x3F)), t[3] = (char)(0x80 | (c & 0x3F)), k = 4;
+    for (int i = 0; i < k; i++)
+        if (out) out[n + i] = t[i];
+    return n + k;
+}
+
+/* Spec 117: the WHATWG UTF-8 decoder over b, U+FFFD for each maximal invalid subpart (as Python's
+ * decode("utf-8", "replace")); writes into out when given, and returns the length either way. */
+static long lossy_pass(Str *b, char *out)
+{
+    long n = 0;
+    unsigned cp = 0, lower = 0x80, upper = 0xBF;
+    int needed = 0, seen = 0;
+    for (long i = 0; i < b->len; i++) {
+        unsigned c = (unsigned char)b->data[i];
+        if (!needed) {
+            if (c <= 0x7F) n = put_utf8(out, n, c);
+            else if (c >= 0xC2 && c <= 0xDF) needed = 1, cp = c & 0x1F;
+            else if (c >= 0xE0 && c <= 0xEF) {
+                if (c == 0xE0) lower = 0xA0;
+                if (c == 0xED) upper = 0x9F;
+                needed = 2, cp = c & 0x0F;
+            } else if (c >= 0xF0 && c <= 0xF4) {
+                if (c == 0xF0) lower = 0x90;
+                if (c == 0xF4) upper = 0x8F;
+                needed = 3, cp = c & 0x07;
+            } else n = put_utf8(out, n, 0xFFFD);
+            continue;
+        }
+        if (c < lower || c > upper) { /* the subpart ends here; this byte starts afresh */
+            needed = seen = 0, cp = 0, lower = 0x80, upper = 0xBF;
+            n = put_utf8(out, n, 0xFFFD);
+            i--;
+            continue;
+        }
+        lower = 0x80, upper = 0xBF;
+        cp = cp << 6 | (c & 0x3F);
+        if (++seen == needed) n = put_utf8(out, n, cp), needed = seen = 0, cp = 0;
+    }
+    if (needed) n = put_utf8(out, n, 0xFFFD);
+    return n;
+}
+
+/* Spec 117: __bytes_lossy(b), b as text with every invalid UTF-8 sequence as U+FFFD; one allocation. */
+Str *bytes_lossy(Str *b)
+{
+    GC_ROOT(&b);
+    Str *s = bytes_alloc(lossy_pass(b, 0));
+    GC_UNROOT(1);
+    lossy_pass(b, s->data);
+    return s;
+}
+
 Str *bytes_from_ints(List *xs, Node *node)
 {
     for (long i = 0; i < xs->len; i++) {

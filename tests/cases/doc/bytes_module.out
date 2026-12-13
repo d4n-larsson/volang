@@ -28,3 +28,9 @@ fn to_base32(b: bytes) -> str
     Base32 (RFC 4648 section 6, A-Z and 2-7) in upper case, without padding, as authenticator apps and otpauth:// URIs take a secret (spec 116).
 fn from_base32(s: str) -> result[bytes]
     Bytes from base32, upper or lower case, padded or not (spec 116); err("invalid base32: S; REASON") for a character outside the alphabet ("not base32 at position N"), padding in the wrong place or of the wrong length ("wrong padding"), a length no encoding has ("wrong length"), or unused bits set ("not canonical"). A secret shown in groups with spaces is cleaned first: from_base32(text.replace(s, " ", "")).
+fn to_text_lossy(b: bytes) -> str
+    b as text, with every invalid UTF-8 sequence as U+FFFD, one for each maximal invalid part, as the WHATWG decoder gives it (spec 117): for text from outside that may be cut or in another encoding.
+fn from_latin1(b: bytes) -> str
+    b read as Latin-1 (ISO 8859-1): each byte is the code point of its value (spec 117).
+fn without_bom(b: bytes) -> bytes
+    b without a leading UTF-8 byte order mark (EF BB BF), b itself when it has none (spec 117).

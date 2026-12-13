@@ -1276,3 +1276,48 @@ export fn safe_headers[C, E: effects](hsts_s: int) -> web.Step[C, uses E] {
         }
     };
 }
+
+# The signature of a webhook delivery (spec 117): "sha256=" and the lower-case hex HMAC-SHA256 under secret of the
+# timestamp in seconds, ".", and the body. Send the timestamp beside it, in a header of its own.
+#     sign_webhook("k", 0, bytes.from_text("")) is "sha256=6b4a4b8b3c40f1e8f53a3d36682e5f99f7ad2ac1df1c93dfe336f329167641e7"
+export fn sign_webhook(secret: str, timestamp_s: int, body: bytes) -> str {
+    let message = bytes.from_text(str(timestamp_s) + ".") + body;
+    return "sha256=" + bytes.to_hex(crypto.hmac_sha256(bytes.from_text(secret), message));
+}
+
+# ok() when signature is sign_webhook's for this body and timestamp, and the timestamp is within tolerance_s of now_s
+# either way (spec 117). Otherwise err("malformed: ...") for a signature that is not sha256= and 64 hex digits,
+# err("stale: ...") for a timestamp out of range, so an old delivery replayed is refused even when its signature is
+# right, and err("bad_signature: ..."), found in constant time. Hex in either case is accepted.
+#     check_webhook("k", sign_webhook("k", 100, bytes.from_text("b")), 100, bytes.from_text("b"), 150, 300) == ok() is true
+export fn check_webhook(secret: str, signature: str, timestamp_s: int, body: bytes, now_s: int, tolerance_s: int)
+    -> result[void] {
+    if not is_signature(signature) {
+        return err("malformed: a signature is sha256= and 64 hex digits");
+    }
+    var gap = now_s - timestamp_s;
+    if gap < 0 {
+        set gap = 0 - gap;
+    }
+    if gap > tolerance_s {
+        return err("stale: the timestamp is more than " + str(tolerance_s) + " s from now");
+    }
+    if not crypto.same_text(lower(signature), sign_webhook(secret, timestamp_s, body)) {
+        return err("bad_signature: the signature does not match the body");
+    }
+    return ok();
+}
+
+fn is_signature(s: str) -> bool {
+    if len(s) != 71 or slice(s, 0, 7) != "sha256=" {
+        return false;
+    }
+    for i in 7..71 {
+        let b = byte_at(s, i);
+        if not ((b >= 48 and b <= 57) or (b >= 97 and b <= 102) or (b >= 65 and b <= 70)) {
+            return false;
+        }
+    }
+    return true;
+}
+

@@ -390,3 +390,15 @@ fn array_covers(whole: Json, want: list[Json]) -> bool {
         }
     }
 }
+
+# s as a JSON string literal, quotes included (spec 117); it cannot fail.
+#     quote("a\"b") is "\"a\\\"b\""
+export fn quote(s: str) -> str {
+    return value_or(write_json(Json.text(s)), "");
+}
+
+# v as JSON text, write_json(to_json(v)) (spec 117); it cannot fail, as to_json writes NaN and the infinities as null.
+#     encode([1, 2]) is "[1,2]"
+export fn encode[T: json](v: T) -> str {
+    return value_or(write_json(to_json(v)), "null");
+}

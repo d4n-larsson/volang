@@ -1,0 +1,5 @@
+import std.time;
+
+fn main() uses console {
+    print(time.weekday_name(0));
+}

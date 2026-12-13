@@ -149,7 +149,7 @@ cm-noasm:
 $(BUILD)/vo_c.o: CFLAGS += -fno-tree-loop-distribute-patterns
 
 # Spec 008 research R8: the reference, the catalog and the standard library, embedded as C arrays.
-STD_FILES := std/json.vo std/time.vo std/text.vo std/random.vo std/http.vo std/collections.vo std/fs.vo std/process.vo std/math.vo std/bytes.vo std/regex.vo std/sqlite.vo std/web.vo std/option.vo std/crypto.vo std/tcp.vo std/bits.vo std/decimal.vo std/security.vo std/lists.vo std/workers.vo std/log.vo std/metrics.vo std/sse.vo std/websocket.vo std/image.vo std/migrations.vo std/terminal.vo std/path.vo std/matrix.vo
+STD_FILES := std/json.vo std/time.vo std/text.vo std/random.vo std/http.vo std/collections.vo std/fs.vo std/process.vo std/math.vo std/bytes.vo std/regex.vo std/sqlite.vo std/web.vo std/option.vo std/crypto.vo std/tcp.vo std/bits.vo std/decimal.vo std/security.vo std/lists.vo std/workers.vo std/log.vo std/metrics.vo std/sse.vo std/websocket.vo std/image.vo std/migrations.vo std/terminal.vo std/path.vo std/matrix.vo std/csv.vo
 TZ_BLOB := third_party/tzdata/zones.bin # spec 048: made by tools/vendor_tzdata.sh
 TEMPLATE_FILES := $(shell find templates -type f | LC_ALL=C sort) # spec 096: vo init
 $(BUILD)/embedded.c: docs/reference.md docs/errors.md $(STD_FILES) $(TZ_BLOB) $(TEMPLATE_FILES) tools/embed.py | $(BUILD)

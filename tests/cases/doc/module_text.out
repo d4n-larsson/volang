@@ -62,3 +62,5 @@ fn distance(a: str, b: str) -> int
     The edit distance between a and b in characters (spec 114): the fewest insertions, deletions, substitutions and swaps of two neighbours (optimal string alignment) that turn a into b.
 fn closest(s: str, options: list[str], max_distance: int) -> Option[str]
     The option nearest to s by distance, at most max_distance away, the first of them on a tie; none when no option is that near (spec 114). For "did you mean".
+fn fill_template(template: str, values: map[str, str]) -> result[str]
+    template with each {name} replaced by values[name] (spec 117); {{ and }} are literal braces, and a value is not filled again. err("fill: no value for {name}") names a placeholder values lacks, so a typo in a template is found; err("fill: an unclosed { at byte N").

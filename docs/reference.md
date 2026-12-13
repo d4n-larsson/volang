@@ -1161,7 +1161,7 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.time | calendar times in UTC and zones (`load_zone`, `in_zone`), ISO 8601 text, durations (ms), `sleep` (clock); `expiring(value, until)`: read by `.value_at(now)` |
 | std.text | `replace`, `contains`, `pad_left`, `lines`, ... |
 | std.random | `unit`, `pick`, `shuffled` (random) |
-| std.http | clients `get`, `post`, `send`, `send_stream` (net); servers `serve`, `serve_workers`, `with_teardown`, `stopping` (serve); `*_bytes` forms; `tls(address, cert, key)` (file.read) for HTTPS |
+| std.http | clients `get`, `post`, `send`, `send_stream` (net); servers `serve`, `serve_workers` (serve); `*_bytes` forms; `tls` (file.read) for HTTPS |
 | std.collections | neighbors and ranges of the ordered collections, set algebra, deque fronts, `_by(cmp)` orders, intervals |
 | std.fs | `info`, `modified`, `executable`, `mode`, `list_dir`, `walk`, `read_bytes`, `each_line` (file.read); `append_file`, `write_bytes`, `make_dir`, `set_executable`, `set_mode` (file.write); `delete`, `rename` (file.delete) |
 | std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms), `start_detached` (outlives vo) (process); `inherited(names)` (env) |
@@ -1170,7 +1170,7 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.bits | `bit_and`, `shift_left`, `parse_hex`, ... on an `int`'s 64 bits |
 | std.math | `sqrt`, `pow`, `exp`, `log`, trigonometry; `floor`, `round` to `int` |
 | std.regex | `regex("...")` (checked), `parse_regex`, matching, `replace_matches` (`$1`), `split_on`: linear time |
-| std.sqlite | `open` (`_readonly`, `_memory`) gives a `Database[E]` (`E`: its file effects); `exec`, `query` with `sql("...")` (checked) and `?` parameters; `transaction`; `query_as`, `row_as`: rows as records (`bool` from 0 or 1); `migrate(db, migrations.named("SET"))` applies `migrations/SET/*.sql` once each |
+| std.sqlite | `open` (`_readonly`, `_memory`) gives a `Database[E]` (`E`: its file effects); `exec`, `query` with `sql("...")` (checked) and `?` parameters; `transaction`; `query_as`, `row_as`: rows as records; `migrate(db, migrations.named("SET"))` applies `migrations/SET/*.sql` once each |
 | std.crypto | `sha256`, `hmac_sha256`, `same_bytes` (constant time); `random_bytes(n)`, `hash_password` (entropy); `verify_password` |
 | std.tcp | TCP as `bytes`: `connect`, `connect_tls`, `start_tls` (net), `listen`, `accept` (serve); `write_all`, `read`, `read_until`, `close_conn` on a `Conn[E]`; `timeout_ms` per wait; `TcpError` |
 | std.option | `Option[T]` (`some`, `none`) for absence, `or_else`, `is_some`, `to_result` |
@@ -1182,10 +1182,11 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.lists | `has_item`, `index_of`, `reversed`, `sum`, `group_by`, ... |
 | std.sse | event streams: `read_events` (net) calls `f` per event; `serve_events` answers with one (serve), `subscribe`: the server holds it; `publish(topic, e)` reaches a topic's streams |
 | std.websocket | `ws_connect` (net), `ws_accept` (serve); `send_text`, `receive_message`, `close_socket` on a `Socket[E]`; `ws_hold`: the server holds it, messages to `serve_held`'s function; rooms: state kept per room, a tick |
-| std.workers | processes beside the program: `start_worker(f)`, `tell`, `receive`, `receive_first`, `receive_line_or_first` (stdin too), `stop_worker`, `with_deadline(ms, f)`, `retry`; inside: `next_message`, `emit` |
+| std.workers | processes beside the program: `start_worker(f)`, `tell`, `receive`, `receive_first` (stdin too: `_line_or_first`), `stop_worker`, `with_deadline(ms, f)`, `retry`; inside: `next_message`, `emit` |
 | std.terminal | `key_mode()`: keys at once, unechoed, restored at exit; `receive_key_or_first(ws, wait)`; `line_mode()`; `size()` (console) |
 | std.path | `base`, `dir`, `ext`, `join_path`, `clean`, `relative`, `glob_match`: no effects |
 | std.matrix | `Matrix` (row-major `data`), `matmul`, `solve`, `least_squares`, `nearest(m, q, k)` (cosine), pure |
+| std.csv | `parse_csv(s, sep)`, `write_csv(rows, sep)`: RFC 4180 |
 
 - A library function's effects work like a builtin's: the caller declares them, with any scope (E0501 otherwise), and the call runs with the caller's grant, so `uses net("localhost")` limits `std.http.get` to that host at run time (R0010). Library functions are not listed in `vo.effects`.
 - `https://` URLs are verified: the server's certificate must lead to an authority in the machine's trust store (or a file given with `--ca-file`), be valid and name the host, else an `err`. Nothing turns verification off. TLS 1.3 and 1.2 only.

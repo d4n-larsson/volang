@@ -1,0 +1,5 @@
+token_size.vo:4:11: runtime error[R0012]: Precondition `token_size(n)` of `random_token` does not hold.
+   4 |     print(crypto.random_token(0));
+     |           ^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (token_size.vo:4:11)

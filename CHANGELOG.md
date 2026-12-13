@@ -13,6 +13,15 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - `vo edit rename` and `vo edit add-field` refused every edit of a program importing std.text or std.json
   (T0006, the modules' own builtins reported as undefined): the check of the edited program lost which
   files are the standard library's. Fixed.
+- std.time: `http_date`, `parse_http_date` (all three HTTP date forms), `mail_date`, `weekday_name`,
+  `month_name` and `ago` (spec 117).
+- Small helpers (spec 117): `crypto.sha256_hex`, `random_token` and `same_text`; `bytes.to_text_lossy`
+  (U+FFFD for bad UTF-8, as the WHATWG decoder), `from_latin1` and `without_bom`; `math.floor_div` and
+  `floor_mod`; `json.quote` and `json.encode`.
+- std.security: `sign_webhook` and `check_webhook`, HMAC-SHA256 webhook signatures with a timestamp
+  window against replays (spec 117).
+- std.csv, a new module: `parse_csv` and `write_csv` for RFC 4180 text with `,` or `;`; and
+  `text.fill_template` for `{name}` templates, whose err names a missing value (spec 117).
 
 ## 0.28.0
 

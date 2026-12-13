@@ -1,0 +1,57 @@
+# Spec 117, story 2: the small helpers in std.crypto, std.bytes, std.math and std.json, one line per row.
+import std.bytes;
+import std.crypto;
+import std.json;
+import std.math;
+
+record Item {
+    x: int;
+    y: str;
+}
+
+fn codes(s: str) -> str {
+    return join(map(chars(s), fn(c) => str(ord(c))), " ");
+}
+
+fn hexed(h: str) -> bytes {
+    return value_or(bytes.from_hex(h), bytes.from_text(""));
+}
+
+fn main() uses console, entropy {
+    # std.crypto
+    print("sha256_hex: " + crypto.sha256_hex("abc"));
+    let token = crypto.random_token(32);
+    let shape = len(token) == 43 and all(chars(token), fn(c) => find("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_", c) >= 0);
+    print("random_token: " + str(shape));
+    print("same_text: " + str(crypto.same_text("token", "token")) + " " + str(crypto.same_text("token", "tokem")));
+    # std.bytes
+    for h in ["61c3a9", "ff", "e282", "c0af", "eda080"] {
+        print("lossy " + h + ": " + codes(bytes.to_text_lossy(hexed(h))));
+    }
+    print("from_latin1: " + bytes.from_latin1(hexed("e5e4f6")));
+    print("without_bom: " + value_or(bytes.to_text(bytes.without_bom(hexed("efbbbf61"))), "?") + " "
+        + value_or(bytes.to_text(bytes.without_bom(hexed("61"))), "?"));
+    # std.math
+    print("floor: " + str(math.floor_div(-7, 2)) + " " + str(math.floor_mod(-1, 7)) + " " + str(math.floor_div(7, -2)) + " "
+        + str(math.floor_mod(7, -2)) + " " + str(math.floor_div(-7, -2)) + " " + str(math.floor_mod(-7, -2)));
+    # std.json
+    print("quote: " + json.quote("a\"b\n") + " " + json.quote("å"));
+    let zero = 0.0;
+    print("encode: " + json.encode(new Item { x: 1, y: "a" }) + " " + json.encode([1, 2]) + " " + json.encode(zero / zero));
+    # SC-001: kvitter's hash_of (hex SHA-256 of text)
+    print("kvitter hash_of: " + str(crypto.sha256_hex("pw") == bytes.to_hex(crypto.sha256(bytes.from_text("pw")))));
+    # SC-001: voke's text_of (bad bytes as U+FFFD)
+    print("voke text_of: " + codes(bytes.to_text_lossy(hexed("6f6bff"))));
+    # SC-001: voledger's decode: a BOM dropped, UTF-8, else Latin-1
+    let statement = hexed("efbbbf4bf6702c32");
+    let body = bytes.without_bom(statement);
+    var text = bytes.from_latin1(body);
+    match bytes.to_text(body) {
+        case ok(t) {
+            set text = t;
+        }
+        case err(_) {
+        }
+    }
+    print("voledger decode: " + text);
+}

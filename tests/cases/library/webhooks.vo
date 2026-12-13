@@ -1,0 +1,40 @@
+# Spec 117, story 3: security.sign_webhook and check_webhook, one line per row.
+import std.bytes;
+import std.crypto;
+import std.security;
+
+fn checked(r: result[void]) -> str {
+    match r {
+        case ok() {
+            return "ok";
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn vorelay_sign(secret: str, timestamp: str, body: bytes) -> str {
+    # vorelay's rules.vo sign, as written there
+    let message = bytes.from_text(timestamp + ".") + body;
+    return "sha256=" + bytes.to_hex(crypto.hmac_sha256(bytes.from_text(secret), message));
+}
+
+fn main() uses console {
+    let body = bytes.from_text("{\"a\":1}");
+    let t = 1700000000;
+    let sig = security.sign_webhook("whsec", t, body);
+    print("sign: " + sig);
+    print("ok: " + checked(security.check_webhook("whsec", sig, t, body, t + 100, 300)));
+    print("old: " + checked(security.check_webhook("whsec", sig, t, body, t + 301, 300)));
+    print("future: " + checked(security.check_webhook("whsec", sig, t, body, t - 301, 300)));
+    let changed = slice(sig, 0, len(sig) - 1) + "3";
+    print("changed: " + checked(security.check_webhook("whsec", changed, t, body, t, 300)));
+    print("other secret: " + checked(security.check_webhook("other", sig, t, body, t, 300)));
+    print("no prefix: " + checked(security.check_webhook("whsec", slice(sig, 7, len(sig)), t, body, t, 300)));
+    print("short: " + checked(security.check_webhook("whsec", "sha256=abc", t, body, t, 300)));
+    print("not hex: " + checked(security.check_webhook("whsec", "sha256=" + slice(sig, 7, len(sig) - 1) + "g", t, body, t, 300)));
+    print("upper case: " + checked(security.check_webhook("whsec", "sha256=" + upper(slice(sig, 7, len(sig))), t, body, t, 300)));
+    # SC-001: vorelay's sign gives the same value
+    print("vorelay sign: " + str(vorelay_sign("whsec", "1700000000", body) == sig));
+}

@@ -1,0 +1,11 @@
+sign: sha256=8ad37ba156048ae0e0a5533c75cdf26fee88b07f93cb57ee4c80adb053012032
+ok: ok
+old: err stale: the timestamp is more than 300 s from now
+future: err stale: the timestamp is more than 300 s from now
+changed: err bad_signature: the signature does not match the body
+other secret: err bad_signature: the signature does not match the body
+no prefix: err malformed: a signature is sha256= and 64 hex digits
+short: err malformed: a signature is sha256= and 64 hex digits
+not hex: err malformed: a signature is sha256= and 64 hex digits
+upper case: ok
+vorelay sign: true

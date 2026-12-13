@@ -580,16 +580,16 @@ Next: sha1, hmac_sha1 and base32 (10), then the spec for shared state.
 | 5 | std.fs: atomic write or replacing rename, delete_tree, copy, make_dir with parents and mode, walk options, working_dir | Medium | done (spec 114: `write_atomic`, `delete_tree`, `copy`, `copy_tree`, `walk_relative`, `real_path`, `set_mode` on directories; make_dir already made parents) |
 | 6 | `std.args` | Medium | open |
 | 7 | Backoff and supervise; `workers.retry` (18) | Small | done (spec 114) |
-| 8 | std.time: pattern format, HTTP and mail dates, ago | Small | open |
-| 9 | sha256_hex, random_token, same_text, to_text_lossy, floor_div/mod, json.encode/quote | Small | open |
+| 8 | std.time: pattern format, HTTP and mail dates, ago | Small | done in spec 117, except the pattern format |
+| 9 | sha256_hex, random_token, same_text, to_text_lossy, floor_div/mod, json.encode/quote | Small | done in spec 117 |
 | 10 | sha1, hmac_sha1, base32; then TOTP | Small | done (spec 116; TOTP not yet) |
 | 11 | `@trim`, error codes on `@size`/`@pattern` | Small | open |
-| 12 | Webhook sign and check | Small | open |
+| 12 | Webhook sign and check | Small | done in spec 117 |
 | 13 | Bounded fetch with redirects and a host check | Medium | open |
-| 14 | CSV, graph, keyset page, rate limit, list helpers, text.fill, terminal styling | Small each | open |
+| 14 | CSV, graph, keyset page, rate limit, list helpers, text.fill, terminal styling | Small each | CSV and text.fill (as `fill_template`) done in spec 117; the rest open |
 | 15 | Package work: vo-postgres, vo-e2e, vo-markdown, oauth2, jobs | — | open (in the packages) |
 | 16 | Hints toward existing std functions | Small | open |
-| 17 | vochat, vositegen and voledger's postgres copy out of date; rename notes in CHANGELOG | Small | open (programs); open (CHANGELOG) |
+| 17 | vochat, vositegen and voledger's postgres copy out of date; rename notes in CHANGELOG | Small | checked 2026-12-13: vochat migrates fully with `vo check`'s fixes (E0214, E0215, E0342); vositegen does not, because its own module `text` collides with `std.text` once E0215 rewrites its imports (a migration gap, open); voledger's copy is the program's own |
 | 18 | Pure functions: intervals, top_k_by, unique_by, partition, durations, period bounds, business days | Small | done (spec 114: `contains` is `in_interval`) |
 | 18 | Spec: state shared across workers (TTL/LRU store, get_or_compute, window counters) | Large | open |
 | 18 | `decimal.allocate` leftover rule | Small | done (decided 2026-12-13: largest remainder) |

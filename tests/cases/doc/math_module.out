@@ -28,3 +28,7 @@ fn ceil(x: float) -> int
     The smallest int not below x; R0007 for NaN, an infinity or a result outside the int range.
 fn round(x: float) -> int
     x rounded to the nearest int, halves away from zero (round(2.5) is 3, round(-2.5) is -3); R0007 for NaN, an infinity or a result outside the int range.
+fn floor_div(a: int, b: int) -> int
+    a divided by b rounded toward minus infinity, where `/` rounds toward 0: floor_div(-7, 2) is -4 (spec 117). b of 0 is R0002, as for `/`.
+fn floor_mod(a: int, b: int) -> int
+    The remainder of floor_div, with the sign of b: floor_mod(-1, 7) is 6, for calendar and ring arithmetic (spec 117).

@@ -181,6 +181,9 @@ fn main() -> result[void] uses console {
 error: messages[0].type: unknown field; _metadata: unknown field
 ```
 
+`json.quote(s)` writes one string literal, and `json.encode(v)` writes any value whose type derives
+json as text; neither can fail.
+
 ## std.time
 
 Times are `int` milliseconds since 1970-01-01 UTC, so arithmetic is plain addition, and `days`,
@@ -428,6 +431,11 @@ true
 begins and ends in a zone, through DST changes, and `add_business_days` and `business_days_between`
 count Monday to Friday with a list of holidays you give.
 
+`http_date` and `parse_http_date` write and read the dates of HTTP headers (`Last-Modified`,
+`If-Modified-Since`; all three forms HTTP allows are read), `mail_date(ms, zone)` writes a mail's `Date`
+header, `weekday_name` and `month_name` give the English names, and `ago(then, now)` gives "5 min ago"
+for a page.
+
 ## std.text
 
 Text helpers beyond the builtins: `starts_with`, `ends_with`, `contains`, `replace`, `repeat`,
@@ -481,6 +489,9 @@ gives "did you mean". For text you store or log: `has_control` finds control cha
 HTML a service sends, a mail body or an error page, `html_escape` makes text safe in an element and in
 a quoted attribute; `html_unescape` decodes the entities of a page or feed it fetched. Details:
 [std.text](../std/text.md).
+
+`fill_template("Hi {name}!", values)` fills a template from a map; its `err` names a placeholder the
+map lacks, so a typo in a mail template is found, and `{{` and `}}` are literal braces.
 
 ## std.random
 
@@ -756,6 +767,9 @@ not UTF-8 at byte 4
   with the same effects and scopes.
 - **Base32** (`to_base32`, `from_base32`) is how authenticator apps take a two-factor secret: upper case,
   without padding; reading accepts either case and padding.
+- **Text from outside**: `to_text_lossy` reads bytes that may be cut short or not UTF-8, with U+FFFD for
+  each bad sequence; `from_latin1` reads Latin-1 (an older bank export); `without_bom` drops a leading
+  byte order mark.
 
 ## std.crypto: hashes and secrets
 
@@ -822,6 +836,11 @@ true false
 `sha1` and `hmac_sha1` exist for the formats that require SHA-1: two-factor codes from authenticator apps
 (TOTP), older webhook signatures and OAuth 1.0a. Collisions can be found for SHA-1, so anything new uses
 `sha256` and `hmac_sha256`.
+
+`sha256_hex(s)` is the hex digest of a text, `random_token(32)` makes a session or reset token (it needs
+`entropy`), and `same_text` compares two secrets in a time that does not show where they differ.
+`std.security`'s `sign_webhook` and `check_webhook` sign and check webhook deliveries: an HMAC-SHA256
+of the timestamp and the body, so a delivery replayed later fails as `stale`.
 
 Details: [std.crypto](../std/crypto.md).
 
@@ -1145,6 +1164,8 @@ fn main() uses console {
   `floor`, `ceil` and `round` stop with R0007 for `nan`, an infinity, or a result outside the `int`
   range, like `int(f)`.
 - Angles are in radians; `atan2(y, x)` takes `y` first, as in C.
+- **Floor division**: `/` and `%` round toward 0; `floor_div` and `floor_mod` round toward minus
+  infinity, for calendar and ring arithmetic: `floor_mod(-1, 7)` is 6.
 
 `vo doc std.math` lists every function with its domain and an example.
 
@@ -1232,6 +1253,36 @@ shape that does not fit is a mistake in the program and stops it at the call (R0
 `mat_vec`, `transpose`, `dot` and `norm` are the products; `solve` solves a square system and
 `least_squares` fits a line or a small model, both returning an `err` for a singular or rank-deficient
 system, or for NaN in the input. Details: [std.matrix](../std/matrix.md).
+
+## std.csv: spreadsheet exports
+
+`parse_csv(s, sep)` reads RFC 4180 text with `","` or `";"` between fields: quoted fields may hold the
+separator, line breaks and doubled quotes. `write_csv(rows, sep)` writes rows that `parse_csv` reads
+back, quoting only the fields that need it and ending each record with CRLF, as spreadsheets expect.
+
+```vo
+import std.csv;
+
+fn main() uses console {
+    match csv.parse_csv("date;text;amount\n2026-01-05;\"Coffee; large\";-45,00\n", ";") {
+        case ok(rows) {
+            for row in rows {
+                print(row[1] + " | " + row[2]);
+            }
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}
+```
+
+```output
+text | amount
+Coffee; large | -45,00
+```
+
+A cut-off quote is `err("invalid CSV: line N: an unclosed quote")`. Details: [std.csv](../std/csv.md).
 
 ## std.regex
 

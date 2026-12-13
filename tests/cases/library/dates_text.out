@@ -1,0 +1,13 @@
+http: Sun, 06 Nov 1994 08:49:37 GMT | Wed, 31 Dec 1969 23:59:59 GMT | Sun, 06 Nov 1994 08:49:37 GMT
+imf: ok 784111777000
+rfc 850: ok 784111777000
+asctime: ok 784111777000
+wrong weekday: ok 784111777000
+empty: err invalid HTTP date: 
+no time: err invalid HTTP date: 06 Nov 1994
+day 32: err invalid HTTP date: Sun, 32 Nov 1994 08:49:37 GMT
+mail: Sun, 06 Nov 1994 09:49:37 +0100
+names: Monday Sunday January December
+ago: [just now] [just now] [5 min ago] [3 h ago] [1 day ago] [2 days ago] [27 Sep 1994] [in 5 min]
+vo-mail date_of: Sun, 06 Nov 1994 08:49:37 +0000
+veamo day label: Sunday 6 Nov

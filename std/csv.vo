@@ -1,0 +1,106 @@
+# std.csv: Comma- (or semicolon-) separated values, RFC 4180: reading a spreadsheet export and writing one.
+# Part of the vo standard library (spec 117). Import the module, `import std.csv;`, and write its items as `csv.NAME`.
+# sep is the one character between fields: "," or ";" (the European spreadsheet default). Rows may have different
+# lengths; checking them is the caller's. The names follow std.json's parse_json and write_json. Nothing here needs an effect.
+
+# The rows of s (spec 117): a quoted field may hold sep, line breaks and "" for a quote; CRLF and LF end a record, the
+# last line break optional; err("invalid CSV: line N: an unclosed quote") or ("...: a quote in an unquoted field").
+# sep must be one character (R0012).
+#     parse_csv("a,\"b,c\"\nd,e", ",") == ok([["a", "b,c"], ["d", "e"]]) is true
+#     parse_csv("", ",") == ok(new list[list[str]]) is true
+export fn parse_csv(s: str, sep: str) -> result[list[list[str]]]
+    requires one_character(sep) {
+    let cs = chars(s);
+    let out = new list[list[str]];
+    var row = new list[str];
+    var field = new list[str];
+    var quoted = false;
+    var closed = false;
+    var line = 1;
+    var quote_line = 1;
+    var i = 0;
+    while i < len(cs) {
+        let c = cs[i];
+        if quoted {
+            if c == "\"" {
+                if i + 1 < len(cs) and cs[i + 1] == "\"" {
+                    push(field, "\"");
+                    set i = i + 2;
+                } else {
+                    set quoted = false;
+                    set closed = true;
+                    set i = i + 1;
+                }
+                continue;
+            }
+            if c == "\n" {
+                set line = line + 1;
+            }
+            push(field, c);
+            set i = i + 1;
+            continue;
+        }
+        if c == sep {
+            push(row, join(field, ""));
+            set field = new list[str];
+            set closed = false;
+            set i = i + 1;
+        } else if c == "\n" or (c == "\r" and i + 1 < len(cs) and cs[i + 1] == "\n") {
+            push(row, join(field, ""));
+            push(out, row);
+            set row = new list[str];
+            set field = new list[str];
+            set closed = false;
+            set line = line + 1;
+            if c == "\r" {
+                set i = i + 2;
+            } else {
+                set i = i + 1;
+            }
+        } else if c == "\"" and len(field) == 0 and not closed {
+            set quoted = true;
+            set quote_line = line;
+            set i = i + 1;
+        } else if c == "\"" or closed {
+            return err("invalid CSV: line " + str(line) + ": a quote in an unquoted field");
+        } else {
+            push(field, c);
+            set i = i + 1;
+        }
+    }
+    if quoted {
+        return err("invalid CSV: line " + str(quote_line) + ": an unclosed quote");
+    }
+    if len(field) > 0 or closed or len(row) > 0 {
+        push(row, join(field, ""));
+        push(out, row);
+    }
+    return ok(out);
+}
+
+# The rows as CSV text (spec 117): a field is quoted when it holds sep, a quote, CR or LF (or is a row's only field and
+# empty), with its quotes doubled, and every record ends with CRLF. parse_csv reads it back. sep must be one character
+# (R0012).
+#     write_csv([["a", "b,c"], ["d"]], ",") == "a,\"b,c\"\r\nd\r\n" is true
+export fn write_csv(rows: list[list[str]], sep: str) -> str
+    requires one_character(sep) {
+    let lines = new list[str];
+    for row in rows {
+        let cells = new list[str];
+        for c in row {
+            let needs = find(c, sep) >= 0 or find(c, "\"") >= 0 or find(c, "\r") >= 0 or find(c, "\n") >= 0
+                or (c == "" and len(row) == 1);
+            if needs {
+                push(cells, "\"" + join(split(c, "\""), "\"\"") + "\"");
+            } else {
+                push(cells, c);
+            }
+        }
+        push(lines, join(cells, sep) + "\r\n");
+    }
+    return join(lines, "");
+}
+
+fn one_character(s: str) -> bool {
+    return len(chars(s)) == 1;
+}

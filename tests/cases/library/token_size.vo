@@ -1,0 +1,5 @@
+import std.crypto;
+
+fn main() uses console, entropy {
+    print(crypto.random_token(0));
+}

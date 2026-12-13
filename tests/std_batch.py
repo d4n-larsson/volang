@@ -397,7 +397,72 @@ fn main() -> result[void] uses console, file.read("./") {
 """
 
 
+HTTP_DATES = """import std.fs;
+import std.time;
+
+fn main() -> result[void] uses console, file.read("./") {
+    try fs.each_line("in.txt", fn(line) {
+        let p = split(line, "|");
+        let t = try parse_int(p[0]);
+        let z = time.offset_zone(time.minutes(try parse_int(p[1])));
+        let back = new list[str];
+        for form in [p[2], p[3], p[4]] {
+            push(back, str(value_or(time.parse_http_date(form), -1)));
+        }
+        print(time.http_date(t) + "|" + join(back, " ") + "|" + time.mail_date(t, z));
+        return ok(true);
+    });
+    return ok();
+}
+"""
+
+
+def http_forms(t):
+    import datetime
+    dt = datetime.datetime.fromtimestamp(t, datetime.timezone.utc)
+    days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    mon = dt.strftime("%b")
+    imf = f"{days[dt.weekday()][:3]}, {dt.day:02} {mon} {dt.year:04} {dt:%H:%M:%S} GMT"
+    rfc850 = f"{days[dt.weekday()]}, {dt.day:02}-{mon}-{dt.year % 100:02} {dt:%H:%M:%S} GMT"
+    asctime = f"{days[dt.weekday()][:3]} {mon} {dt.day:2} {dt:%H:%M:%S} {dt.year:04}"
+    return imf, rfc850, asctime
+
+
+def group_http_dates(d):
+    import datetime
+    import email.utils
+    rnd = random.Random(1171)
+    items = []
+    for _ in range(N):
+        t = rnd.randrange(-2208988800, 4102444800)  # 1900 to 2100, whole seconds
+        items.append((t, rnd.randrange(-12 * 60, 14 * 60 + 1)))
+    lines = []
+    for t, m in items:
+        imf, rfc850, asctime = http_forms(t)
+        lines.append(f"{t * 1000}|{m}|{imf}|{rfc850}|{asctime}")
+    code, out, err = run(d, HTTP_DATES, lines)
+    case("dates/http ran", code == 0, f"{code} {err[:300]}")
+
+    def want(x):
+        t, m = x
+        year = datetime.datetime.fromtimestamp(t, datetime.timezone.utc).year
+        # RFC 850's two-digit year reads back only within the pivot (1970-2069)
+        r850 = t * 1000 if 1970 <= year <= 2069 else "?"
+        tz = datetime.timezone(datetime.timedelta(minutes=m))
+        mail = email.utils.format_datetime(datetime.datetime.fromtimestamp(t, tz))
+        return f"{email.utils.formatdate(t, usegmt=True)}|{t * 1000} {r850} {t * 1000}|{mail}"
+    got = []
+    for x, line in zip(items, out):
+        if "?" in want(x):
+            parts = line.split("|")
+            mid = parts[1].split(" ")
+            line = f"{parts[0]}|{mid[0]} ? {mid[2]}|{parts[2]}"
+        got.append(line)
+    compare("dates/http_date, parse_http_date, mail_date as Python's email.utils", items, got, want)
+
+
 def group_dates(d):
+    group_http_dates(d)
     import datetime
     import zoneinfo
     rnd = random.Random(1147)
@@ -494,7 +559,137 @@ def group_crypto(d):
     compare("crypto/sha1, hmac_sha1, base32 as Python's", items, out, want)
 
 
-GROUPS = {"html": group_html, "text": group_text, "http": group_http, "paths": group_paths, "dates": group_dates, "crypto": group_crypto}
+HELPERS = """import std.bytes;
+import std.fs;
+import std.json;
+import std.math;
+
+fn main() -> result[void] uses console, file.read("./") {
+    try fs.each_line("in.txt", fn(line) {
+        let p = split(line, " ");
+        let b = value_or(bytes.from_hex(p[0]), bytes.from_text(""));
+        let x = try parse_int(p[1]);
+        let y = try parse_int(p[2]);
+        let t = try json.as_text(try json.parse_json(join(slice(p, 3, len(p)), " ")));
+        print(json.quote(bytes.to_text_lossy(b)) + " " + str(math.floor_div(x, y)) + " " + str(math.floor_mod(x, y)) + " "
+            + json.quote(t));
+        return ok(true);
+    });
+    return ok();
+}
+"""
+
+
+WEBHOOK = """import std.bytes;
+import std.fs;
+import std.json;
+import std.security;
+
+fn main() -> result[void] uses console, file.read("./") {
+    try fs.each_line("in.txt", fn(line) {
+        let p = split(line, " ");
+        let secret = try json.as_text(try json.parse_json(p[0]));
+        let body = value_or(bytes.from_hex(p[2]), bytes.from_text(""));
+        print(security.sign_webhook(secret, try parse_int(p[1]), body));
+        return ok(true);
+    });
+    return ok();
+}
+"""
+
+
+def group_webhooks(d):
+    import hashlib
+    import hmac
+    rnd = random.Random(1173)
+    items = [(text(rnd).replace(" ", "_"), rnd.randrange(0, 4102444800), rnd.randbytes(rnd.randrange(0, 200)))
+             for _ in range(N // 5)]
+    code, out, err = run(d, WEBHOOK, [f"{json.dumps(s)} {t} {b.hex() or '-'}" for s, t, b in items])
+    case("helpers/webhooks ran", code == 0, f"{code} {err[:300]}")
+    compare("helpers/sign_webhook as Python's hmac", items, out,
+            lambda x: "sha256=" + hmac.new(x[0].encode(), f"{x[1]}.".encode() + x[2], hashlib.sha256).hexdigest())
+
+
+def group_helpers(d):
+    group_webhooks(d)
+    rnd = random.Random(1172)
+    pool = [b"\xff", b"\xc0\xaf", b"\xe2\x82", b"\xed\xa0\x80", b"\xf4\x90\x80\x80", b"\xe2\x82\xac", b"a", b"\xc3\xa9",
+            b"\xf0\x9f\x98\x80", b"\xf0\x9f\x98", b"\x80", b"\xbf", b"\xe0\x80\xaf", b"\xf8\x88\x80\x80\x80"]
+    items = []
+    for _ in range(N):
+        b = b"".join(rnd.choice(pool) if rnd.random() < 0.6 else bytes([rnd.randrange(256)]) for _ in range(rnd.randrange(0, 12)))
+        x = rnd.choice([rnd.randrange(-1000, 1000), rnd.randrange(-2**62, 2**62)])
+        y = rnd.choice([rnd.randrange(1, 50), -rnd.randrange(1, 50), rnd.randrange(-2**40, 2**40) or 1])
+        t = text(rnd, "\"\\\n\t\x01\x7f")
+        items.append((b, x, y, t))
+    lines = [f"{b.hex() or '-'} {x} {y} {json.dumps(t)}" for b, x, y, t in items]
+    code, out, err = run(d, HELPERS, lines)
+    case("helpers/ran", code == 0, f"{code} {err[:300]}")
+
+    def want(it):
+        b, x, y, t = it
+        return [b.decode("utf-8", "replace"), str(x // y), str(x % y), t]
+
+    def got_of(line):
+        dec = json.JSONDecoder()
+        first, end = dec.raw_decode(line)
+        rest = line[end + 1:].split(" ", 2)
+        last, _ = dec.raw_decode(rest[2])
+        return [first, rest[0], rest[1], last]
+    compare("helpers/to_text_lossy, floor_div, floor_mod, quote as Python's", items,
+            [got_of(line) for line in out if line], want)
+
+
+CSV = """import std.csv;
+import std.fs;
+import std.json;
+
+fn main() -> result[void] uses console, file.read("./") {
+    try fs.each_line("in.txt", fn(line) {
+        let j = try json.parse_json(line);
+        let sep = try json.text_field(j, "sep");
+        let table = new list[list[str]];
+        for row in try json.as_array(try json.member(j, "rows")) {
+            let cells = new list[str];
+            for c in try json.as_array(row) {
+                push(cells, try json.as_text(c));
+            }
+            push(table, cells);
+        }
+        let written = csv.write_csv(table, sep);
+        print(json.quote(written) + " " + str(csv.parse_csv(written, sep) == ok(table)));
+        return ok(true);
+    });
+    return ok();
+}
+"""
+
+
+def group_csv(d):
+    import csv as pycsv
+    import io
+    rnd = random.Random(1174)
+    pool = ["a", "b c", "x,y", "x;y", 'say "hi"', "line\nbreak", "cr\rhere", "crlf\r\nx", "", " ", "åäö", "日本", '"', ",", ";"]
+    items = []
+    for _ in range(N // 2):
+        sep = rnd.choice([",", ";"])
+        rows = [[rnd.choice(pool) + rnd.choice(["", "1", "z"]) for _ in range(rnd.randrange(1, 5))]
+                for _ in range(rnd.randrange(0, 5))]
+        items.append((sep, rows))
+    code, out, err = run(d, CSV, [json.dumps({"sep": s, "rows": r}) for s, r in items])
+    case("csv/ran", code == 0, f"{code} {err[:300]}")
+
+    def want(x):
+        sep, rows = x
+        buf = io.StringIO()
+        w = pycsv.writer(buf, delimiter=sep, lineterminator="\r\n", quoting=pycsv.QUOTE_MINIMAL)
+        for r in rows:
+            w.writerow(r)
+        return [buf.getvalue(), "true"]
+    compare("csv/write as Python's csv, and parse reads it back", items, [decoded(line) for line in out if line], want)
+
+
+GROUPS = {"html": group_html, "text": group_text, "http": group_http, "paths": group_paths, "dates": group_dates, "crypto": group_crypto, "helpers": group_helpers, "csv": group_csv}
 
 
 def main():

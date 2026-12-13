@@ -84,4 +84,5 @@
 {"v":1,"kind":"doc","module":"std.terminal","name":"std.terminal","item":"module","signature":"std.terminal","description":"Keys as they are pressed, and the window's size, for consoles and clients in a terminal."}
 {"v":1,"kind":"doc","module":"std.path","name":"std.path","item":"module","signature":"std.path","description":"Paths taken apart and put together, as text: base name, directory, extension, clean, join, relative, glob."}
 {"v":1,"kind":"doc","module":"std.matrix","name":"std.matrix","item":"module","signature":"std.matrix","description":"Matrices of floats and the few kernels a service needs: products, cosine ranking, solving and fitting."}
+{"v":1,"kind":"doc","module":"std.csv","name":"std.csv","item":"module","signature":"std.csv","description":"Comma- (or semicolon-) separated values, RFC 4180: reading a spreadsheet export and writing one."}
 {"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":61}

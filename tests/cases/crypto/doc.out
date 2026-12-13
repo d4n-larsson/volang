@@ -18,3 +18,9 @@ fn sha1(b: bytes) -> bytes
     The SHA-1 hash of b: 20 bytes (spec 116). Only for HMAC and the formats that require SHA-1: TOTP two-factor codes, older webhook signatures, OAuth 1.0a, git, the WebSocket handshake. Collisions can be found for SHA-1, so use sha256 for anything new that must resist them.
 fn hmac_sha1(key: bytes, message: bytes) -> bytes
     The HMAC-SHA1 of message under key (RFC 2104): 20 bytes (spec 116). For TOTP codes (RFC 6238) and the services that still sign with it; hmac_sha256 for anything new. Compare a received signature with same_bytes.
+fn sha256_hex(s: str) -> str
+    The SHA-256 of the UTF-8 text s, as 64 lower-case hex digits (spec 117).
+fn random_token(n: int) -> str uses entropy
+    A secret token: n random bytes (1 to 1024, R0012 otherwise) as unpadded base64url, safe in a URL or a header (spec 117; needs entropy). 32 bytes, 43 characters, is a session token.
+fn same_text(a: str, b: str) -> bool
+    Whether the texts a and b are equal, in a time that does not show where they differ, as same_bytes (spec 117).

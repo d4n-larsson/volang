@@ -13,7 +13,7 @@ cd "$root" || exit 1
 # area: case directories (golden and step cases) | scripts (under tests/, with arguments)
 cases() {
     case $1 in
-    math) echo "math doc" ;;
+    math) echo "math doc library" ;; # spec 117
     format) echo "format check lex doc" ;;
     regex) echo "regex lex doc" ;;
     sqlite) echo "sqlite sqlite_steps generic fmt lex doc" ;;
@@ -34,7 +34,7 @@ cases() {
     stream) echo "fs fs_steps process process_steps http replay tcp doc" ;; # spec 040
     bits) echo "lex fmt run check const doc" ;; # spec 043
     decimal) echo "run check doc" ;; # spec 044
-    web_security) echo "web_security web doc crypto" ;; # spec 045
+    web_security) echo "web_security web doc crypto library" ;; # spec 045, 117
     recorded) echo "recorded_tests_steps replay test_steps test" ;; # spec 054
     ops) echo "log metrics web check effects effect_sets replay serve_workers_steps doc" ;; # spec 055
     consistency) echo "library check generic run fmt lex effects doc" ;; # spec 056
@@ -54,7 +54,7 @@ cases() {
     zones) echo "time sleep_steps run check effects replay cli doc" ;; # spec 048
     bytes) echo "bytes bytes_steps run doc library" ;; # spec 116: library/base32
     float) echo "math json run text doc" ;;
-    json) echo "json doc" ;;
+    json) echo "json doc library" ;; # spec 117
     text) echo "text doc run library" ;;
     path) echo "library doc" ;; # spec 114
     matrix) echo "library doc" ;; # spec 115
@@ -87,7 +87,7 @@ scripts() { # one per line, with arguments
     web) printf '%s\n' doc_conformance.py "web_fuzz.py --quick" ;;
     path) printf '%s\n' ref_examples.py doc_conformance.py "std_batch.py --group paths --quick" ;; # spec 114
     matrix) printf '%s\n' ref_examples.py doc_conformance.py matrix_seeds.py "matrix_speed.py --quick" ;; # spec 115
-    text) printf '%s\n' doc_conformance.py catalog.py ref_examples.py strings.py "std_gaps.py --quick" text_width.py "../tools/unicode_width.py --check" "../tools/html_entities.py --check" "std_batch.py --group html,text --quick" ;; # spec 042, 088, 114
+    text) printf '%s\n' doc_conformance.py catalog.py ref_examples.py strings.py "std_gaps.py --quick" text_width.py "../tools/unicode_width.py --check" "../tools/html_entities.py --check" "std_batch.py --group html,text,csv --quick" ;; # spec 042, 088, 114, 117
     effects) printf '%s\n' fmt_corpus.py catalog.py effect_sets_records.py apply_fixes.py "scope_paths.py --count 300 --seed 1" "scope_fuzz.py --iterations 300 --seed 1" "scope_calls.py --iterations 300 --seed 1" anchored_scopes.py ;; # spec 050, 062, 086
     const) printf '%s\n' apply_fixes.py catalog.py fmt_corpus.py ref_examples.py const_equiv.py ;; # spec 031
     typed_errors) printf '%s\n' catalog.py apply_fixes.py ref_examples.py doc_conformance.py ;; # spec 032
@@ -103,7 +103,7 @@ scripts() { # one per line, with arguments
     fs) printf '%s\n' "detached.py --quick" ;; # spec 087
     bits) printf '%s\n' catalog.py ref_examples.py doc_conformance.py bits.py ;; # spec 043
     decimal) printf '%s\n' ref_examples.py doc_conformance.py decimals.py ;; # spec 044
-    web_security) printf '%s\n' ref_examples.py doc_conformance.py web_security.py ;; # spec 045
+    web_security) printf '%s\n' ref_examples.py doc_conformance.py web_security.py "std_batch.py --group helpers --quick" ;; # spec 045, 117
     recorded) printf '%s\n' catalog.py ref_examples.py "recorded_tests.py --quick" ;; # spec 054
     ops) printf '%s\n' catalog.py apply_fixes.py doc_conformance.py "operations.py --quick" ;; # spec 055
     consistency) printf '%s\n' catalog.py apply_fixes.py std_names.py libchange_rows.py message_style.py "migrate_056.py --quick" ;; # spec 056
@@ -123,7 +123,7 @@ scripts() { # one per line, with arguments
     zones) printf '%s\n' ref_examples.py doc_conformance.py time_check.py zones.py ;; # spec 048
     bytes) printf '%s\n' doc_conformance.py "gzip_check.py --quick" "std_batch.py --group crypto --quick" ;; # spec 085, 116
     float) printf '%s\n' math_vectors.py json_corpus.py json_stream.py ref_examples.py doc_conformance.py ;;
-    json) printf '%s\n' json_corpus.py json_stream.py doc_conformance.py ;;
+    json) printf '%s\n' json_corpus.py json_stream.py doc_conformance.py "std_batch.py --group helpers --quick" ;; # spec 117
     time) printf '%s\n' time_check.py doc_conformance.py "std_batch.py --group dates --quick" ;; # spec 114
     spec) printf '%s\n' catalog.py message_style.py spec_identity.py ;; # spec 064
     init) printf '%s\n' init_templates.py catalog.py message_style.py ;; # spec 096
@@ -189,7 +189,7 @@ area_of() {
     std/json.vo) echo json ;;
     std/path.vo) echo path ;; # spec 114
     src/matrix.c|std/matrix.vo|tests/matrix_*.py) echo matrix ;; # spec 115
-    tests/std_batch.py) echo "path text http time" ;; # spec 114
+    tests/std_batch.py) echo "path text http time json" ;; # spec 114, 117
     std/text.vo|src/text.c|src/text_width.c|src/text_width_table.c|tools/unicode_width.py|tools/html_entities.py|tests/text_width.py|tests/std_gaps.py) echo text ;;
     std/time.vo|src/tz.c|tests/zones.py|third_party/tzdata/*|tools/vendor_tzdata.sh) echo zones ;; # spec 048
     tests/sleep_check.py) echo time ;;

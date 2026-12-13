@@ -1,0 +1,14 @@
+semicolons: [["a","b;c","d\"e"],["f","g\nh","i"]]
+no final newline: [["x","y"],["z"]]
+empty: [] [[""]]
+unclosed: err invalid CSV: line 2: an unclosed quote
+quote inside: err invalid CSV: line 1: a quote in an unquoted field
+write: "a,\"b,c\"\r\n\"d\"\"e\",\r\n\"x\ny\",plain\r\n"
+round trip: true
+fill: "Hej Ada, {koden} är 123."
+unknown: err fill: no value for {who}
+unclosed: err fill: an unclosed { at byte 2
+not refilled: "{b}!"
+no placeholders: "plain"
+voledger split_quoted: [["2026-01-05","Coffee, large","-45,00"]]
+kvitter letter: true

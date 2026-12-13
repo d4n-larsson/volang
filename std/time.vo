@@ -1313,3 +1313,213 @@ fn utc_midnight(t: int) -> bool {
 fn not_negative(n: int) -> bool {
     return n >= 0;
 }
+
+# The instant as an HTTP date (RFC 9110's IMF-fixdate, in GMT, without milliseconds), for Last-Modified, Expires and
+# Date headers (spec 117).
+#     http_date(784111777000) is "Sun, 06 Nov 1994 08:49:37 GMT"
+export fn http_date(ms: int) -> str {
+    let d = from_ms(ms);
+    return format("{}, {:02} {} {:04} {:02}:{:02}:{:02} GMT", short_weekday(d.weekday), d.day, short_month(d.month),
+        d.year, d.hour, d.minute, d.second);
+}
+
+# The instant an HTTP date gives, in ms, from any of RFC 9110's three forms (spec 117): IMF-fixdate ("Sun, 06 Nov 1994
+# 08:49:37 GMT"), the obsolete RFC 850 form ("Sunday, 06-Nov-94 08:49:37 GMT"; a two-digit year 70 to 99 is 19xx, 00 to
+# 69 20xx) and asctime ("Sun Nov  6 08:49:37 1994"). A weekday that does not fit the date is accepted, as RFC 9110 lets
+# a recipient; err("invalid HTTP date: S") otherwise. For If-Modified-Since and Retry-After.
+#     parse_http_date("Sun, 06 Nov 1994 08:49:37 GMT") == ok(784111777000) is true
+#     parse_http_date("Sun Nov  6 08:49:37 1994") == ok(784111777000) is true
+export fn parse_http_date(s: str) -> result[int] {
+    let bad: result[int] = err("invalid HTTP date: " + s);
+    let parts = filter(split(s, " "), fn(p) => p != "");
+    var day = "";
+    var month = "";
+    var year = "";
+    var clock = "";
+    if len(parts) == 6 and parts[5] == "GMT" and parts[0] == short_weekday_of(parts[0]) + "," {
+        set day = parts[1];
+        set month = parts[2];
+        set year = parts[3];
+        set clock = parts[4];
+    } else if len(parts) == 4 and parts[3] == "GMT" and long_weekday(parts[0]) {
+        let dmy = split(parts[1], "-");
+        if len(dmy) != 3 or len(dmy[2]) != 2 {
+            return bad;
+        }
+        set day = dmy[0];
+        set month = dmy[1];
+        let yy = value_or(parse_int(dmy[2]), -1);
+        if yy < 0 {
+            return bad;
+        }
+        if yy >= 70 {
+            set year = str(1900 + yy);
+        } else {
+            set year = str(2000 + yy);
+        }
+        set clock = parts[2];
+    } else if len(parts) == 5 and parts[0] + "," == short_weekday_of(parts[0]) + "," and len(parts[0]) == 3 {
+        set month = parts[1];
+        set day = parts[2];
+        set clock = parts[3];
+        set year = parts[4];
+    } else {
+        return bad;
+    }
+    let hms = split(clock, ":");
+    let m = month_number(month);
+    if len(hms) != 3 or m == 0 or len(year) != 4 or len(day) < 1 or len(day) > 2 {
+        return bad;
+    }
+    for p in hms {
+        if len(p) != 2 {
+            return bad;
+        }
+    }
+    let fields = new list[int];
+    for p in [year, day, hms[0], hms[1], hms[2]] {
+        match parse_int(p) {
+            case ok(n) {
+                push(fields, n);
+            }
+            case err(_) {
+                return bad;
+            }
+        }
+    }
+    let d = new DateTime {
+        year: fields[0],
+        month: m,
+        day: fields[1],
+        hour: fields[2],
+        minute: fields[3],
+        second: fields[4],
+        ms: 0,
+        weekday: 0
+    };
+    match to_ms(d) {
+        case ok(ms) {
+            return ok(ms);
+        }
+        case err(_) {
+            return bad;
+        }
+    }
+}
+
+# The instant as a mail date (RFC 5322) in zone z, with its offset as +HHMM, for a Date header (spec 117).
+#     mail_date(784111777000, offset_zone(hours(1))) is "Sun, 06 Nov 1994 09:49:37 +0100"
+export fn mail_date(ms: int, z: Zone) -> str {
+    let d = in_zone(z, ms);
+    let offset = offset_at(z, ms);
+    var sign = "+";
+    var a = offset;
+    if offset < 0 {
+        set sign = "-";
+        set a = 0 - offset;
+    }
+    let minutes_east = a / 60000;
+    return format("{}, {:02} {} {:04} {:02}:{:02}:{:02} {}{:02}{:02}", short_weekday(d.weekday), d.day, short_month(d.month),
+        d.year, d.hour, d.minute, d.second, sign, minutes_east / 60, minutes_east % 60);
+}
+
+# The English name of weekday n, 1 Monday to 7 Sunday (as DateTime.weekday counts); n must be 1 to 7 (R0012, spec 117).
+#     weekday_name(1) is "Monday"
+export fn weekday_name(n: int) -> str
+    requires weekday_number(n) {
+    return ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][n - 1];
+}
+
+# The English name of month n, 1 January to 12 December; n must be 1 to 12 (R0012, spec 117).
+#     month_name(12) is "December"
+export fn month_name(n: int) -> str
+    requires month_number_ok(n) {
+    return ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+        "November", "December"][n - 1];
+}
+
+# How long before at_ms then_ms was, in English (spec 117): "just now" under a minute, else the largest whole unit,
+# "5 min ago", "3 h ago", "1 day ago", "2 days ago"; past 30 days the date in UTC ("27 Sep 1994"); a then_ms in the
+# future reads "in 5 min".
+#     ago(0, 300000) is "5 min ago"
+#     ago(600000, 300000) is "in 5 min"
+export fn ago(then_ms: int, at_ms: int) -> str {
+    let d = at_ms - then_ms;
+    var a = d;
+    if d < 0 {
+        set a = 0 - d;
+    }
+    if a < 60000 {
+        return "just now";
+    }
+    var amount = "";
+    if a < 3600000 {
+        set amount = str(a / 60000) + " min";
+    } else if a < 86400000 {
+        set amount = str(a / 3600000) + " h";
+    } else if a <= 30 * 86400000 {
+        let n = a / 86400000;
+        if n == 1 {
+            set amount = "1 day";
+        } else {
+            set amount = str(n) + " days";
+        }
+    } else {
+        let t = from_ms(then_ms);
+        return str(t.day) + " " + short_month(t.month) + " " + str(t.year);
+    }
+    if d < 0 {
+        return "in " + amount;
+    }
+    return amount + " ago";
+}
+
+fn short_weekday(n: int) -> str {
+    return slice("MonTueWedThuFriSatSun", (n - 1) * 3, n * 3);
+}
+
+fn short_month(n: int) -> str {
+    return slice("JanFebMarAprMayJunJulAugSepOctNovDec", (n - 1) * 3, n * 3);
+}
+
+fn short_weekday_of(word: str) -> str {
+    # word's first three letters when they name a weekday, else ""
+    if len(word) < 3 {
+        return "";
+    }
+    let w = slice(word, 0, 3);
+    for n in 1..8 {
+        if short_weekday(n) == w {
+            return w;
+        }
+    }
+    return "";
+}
+
+fn long_weekday(word: str) -> bool {
+    # "Sunday," and the other full names followed by a comma
+    for n in 1..8 {
+        if word == weekday_name(n) + "," {
+            return true;
+        }
+    }
+    return false;
+}
+
+fn month_number(word: str) -> int {
+    for n in 1..13 {
+        if short_month(n) == word {
+            return n;
+        }
+    }
+    return 0;
+}
+
+fn weekday_number(n: int) -> bool {
+    return n >= 1 and n <= 7;
+}
+
+fn month_number_ok(n: int) -> bool {
+    return n >= 1 and n <= 12;
+}
+

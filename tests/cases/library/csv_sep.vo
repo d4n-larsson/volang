@@ -1,0 +1,5 @@
+import std.csv;
+
+fn main() uses console {
+    print(str(csv.write_csv([["a"]], ";;") == ""));
+}

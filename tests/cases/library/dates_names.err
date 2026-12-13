@@ -1,0 +1,5 @@
+dates_names.vo:4:11: runtime error[R0012]: Precondition `weekday_number(n)` of `weekday_name` does not hold.
+   4 |     print(time.weekday_name(0));
+     |           ^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (dates_names.vo:4:11)

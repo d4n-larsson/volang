@@ -1,0 +1,60 @@
+# Spec 117, story 4: std.csv and text.fill, one line per row.
+import std.csv;
+import std.json;
+import std.text;
+
+fn rows(r: result[list[list[str]]]) -> str {
+    match r {
+        case ok(x) {
+            return json.encode(x);
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn filled(r: result[str]) -> str {
+    match r {
+        case ok(x) {
+            return json.quote(x);
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn main() uses console {
+    # csv.parse
+    print("semicolons: " + rows(csv.parse_csv("a;\"b;c\";\"d\"\"e\"\r\nf;\"g\nh\";i\n", ";")));
+    print("no final newline: " + rows(csv.parse_csv("x,y\nz", ",")));
+    print("empty: " + rows(csv.parse_csv("", ",")) + " " + rows(csv.parse_csv("\n", ",")));
+    print("unclosed: " + rows(csv.parse_csv("a,b\nc,\"d\ne", ",")));
+    print("quote inside: " + rows(csv.parse_csv("a,b\"c\n", ",")));
+    # csv.write and the round trip
+    let table = [["a", "b,c"], ["d\"e", ""], ["x\ny", "plain"]];
+    let written = csv.write_csv(table, ",");
+    print("write: " + json.quote(written));
+    print("round trip: " + str(csv.parse_csv(written, ",") == ok(table)));
+    # text.fill
+    let values = new map[str, str];
+    set values["name"] = "Ada";
+    set values["code"] = "123";
+    set values["b"] = "{b}";
+    print("fill: " + filled(text.fill_template("Hej {name}, {{koden}} är {code}.", values)));
+    print("unknown: " + filled(text.fill_template("Hi {who}", values)));
+    print("unclosed: " + filled(text.fill_template("a {b", values)));
+    print("not refilled: " + filled(text.fill_template("{b}!", values)));
+    print("no placeholders: " + filled(text.fill_template("plain", values)));
+    # SC-001: voledger's split_quoted on one of its lines
+    print("voledger split_quoted: " + rows(csv.parse_csv("\"2026-01-05\",\"Coffee, large\",\"-45,00\"", ",")));
+    # SC-001: kvitter's English verify mail as a template
+    let template = "Hi {name},\n\nOpen this link to confirm that {to} is your email address on kvitter. With it, you can choose a new password if you forget yours.\n\n{link}\n\nThe link works for a day. If you did not ask for this, you can ignore this mail.\n";
+    let mail = new map[str, str];
+    set mail["name"] = "ada";
+    set mail["to"] = "ada@example.com";
+    set mail["link"] = "https://kvitter.example/verify/abc";
+    let kvitter = "Hi " + "ada" + ",\n\nOpen this link to confirm that " + "ada@example.com" + " is your email address on kvitter. With it, you can choose a new password if you forget yours.\n\n" + "https://kvitter.example/verify/abc" + "\n\nThe link works for a day. If you did not ask for this, you can ignore this mail.\n";
+    print("kvitter letter: " + str(text.fill_template(template, mail) == ok(kvitter)));
+}

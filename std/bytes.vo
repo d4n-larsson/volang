@@ -224,3 +224,25 @@ fn pow2(n: int) -> int {
 fn base32_err(s: str, reason: str) -> result[bytes] {
     return err("invalid base32: " + s + "; " + reason);
 }
+
+# b as text, with every invalid UTF-8 sequence as U+FFFD, one for each maximal invalid part, as the WHATWG decoder
+# gives it (spec 117): for text from outside that may be cut or in another encoding.
+#     ord(slice(to_text_lossy(from_ints([111, 107, 255])), 2, 5)) is 65533
+export fn to_text_lossy(b: bytes) -> str {
+    return __bytes_lossy(b);
+}
+
+# b read as Latin-1 (ISO 8859-1): each byte is the code point of its value (spec 117).
+#     from_latin1(from_ints([229, 228, 246])) is "åäö"
+export fn from_latin1(b: bytes) -> str {
+    return join(map(to_ints(b), fn(n) => chr(n)), "");
+}
+
+# b without a leading UTF-8 byte order mark (EF BB BF), b itself when it has none (spec 117).
+#     len(without_bom(from_ints([239, 187, 191, 97]))) is 1
+export fn without_bom(b: bytes) -> bytes {
+    if len(b) >= 3 and b[0] == 239 and b[1] == 187 and b[2] == 191 {
+        return from_ints(slice(to_ints(b), 3, len(b)));
+    }
+    return b;
+}

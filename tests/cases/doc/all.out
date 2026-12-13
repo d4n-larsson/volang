@@ -142,3 +142,4 @@ modules:
   std.terminal Keys as they are pressed, and the window's size, for consoles and clients in a terminal.
   std.path Paths taken apart and put together, as text: base name, directory, extension, clean, join, relative, glob.
   std.matrix Matrices of floats and the few kernels a service needs: products, cosine ranking, solving and fitting.
+  std.csv Comma- (or semicolon-) separated values, RFC 4180: reading a spreadsheet export and writing one.
