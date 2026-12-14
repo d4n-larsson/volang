@@ -41,8 +41,9 @@ makes that code cheaper to operate without asking anyone to change it.
   - the runtime's library code (maps, strings, collector), unless a profile shows that the VM's way of
     calling into it is the cost.
 - **D3. The techniques are chosen by measurement, not decided here.** The plan profiles the speed
-  programs first. `perf` is not permitted on this machine (`perf_event_paranoid` 4), so it uses the
-  ptrace sampler from the 2026-11-28 sweep, or instruction counts per opcode from an instrumented build.
+  programs first. `perf` is not permitted on this machine (`perf_event_paranoid` 4). The ptrace sampler
+  the 2026-11-28 sweep used was not kept in the repository, so the plan provides the profile: instruction
+  counts per opcode and per opcode pair from an instrumented build, and a sampler if those aren't enough.
   Candidates, in the order expected to pay:
   1. **Cheaper calls.** `fib` is almost all calls. Each call reserves a frame, checks the value
      stack, counts a step and sets up the frame's effect set. The candidates are a fast path for a
@@ -60,18 +61,24 @@ makes that code cheaper to operate without asking anyone to change it.
   A technique stays in only if it gains at least 5% on the geometric mean, or at least 10% on one
   program without costing another program more than 2%. Techniques that were tried and dropped are
   recorded in `results.md` with their numbers, as the sweep recorded "reused pages, not worth it".
-- **D4. Speed programs that measure the VM, not startup.** The six `tests/speed` programs now take 30 to
-  60 ms each, so startup and checking are a large part of what they measure. They are made larger, to
-  between 0.5 and 2 s each on `build/vo` today, with their `.out` and `.py` files updated to match. Two
-  are added:
+- **D4. Speed programs that measure the VM, not startup.** The six `tests/speed` programs take 67 to
+  183 ms each (`vo run`, 2026-12-14), so startup and checking are a large part of what they measure. They
+  also carry spec 004's and spec 008's targets, including the RISC-V check under qemu in `make gate`, so
+  they stay as they are. Larger copies go in `tests/speed/vm/`, taking between 0.5 and 2 s each on
+  `build/vo` today, with their own `.out` and `.py` files, and `tests/speed.py --vm` runs them. Two are
+  added there:
   - `records.vo`: building and reading records and their fields, as handlers do with requests;
   - `text_scan.vo`: a character loop over a string with `match` on characters, as a hand-written
     parser does.
 
   `fib.vo` runs `fib(35)`.
-- **D5. The baseline moves.** After this spec, `BASE_REV` in the Makefile becomes this spec's commit, so
-  the existing check that no program is more than 5% slower than the baseline (`tests/speed.py
-  --baseline`) protects the gain.
+- **D5. The baseline moves, and the gate checks it.** Today `make gate` compares speed only between the
+  RISC-V build and `build-asm/vo` under qemu (at most 10% slower on the geometric mean). The comparison
+  with `build-base/vo` (`BASE_REV`, still spec 006's commit) exists in `tests/speed.py --baseline` but no
+  target runs it. After this spec:
+  - `BASE_REV` becomes this spec's commit;
+  - `make gate` runs `tests/speed.py --baseline build-base/vo`, which fails when a speed program is more
+    than 5% slower than the baseline. This is what protects the gain.
 - **D6. Memory.** The code region must not grow. If D3.3 lands it shrinks, and `results.md` records the
   `--mem-stats` figures before and after for one large program (voke built with `vo build`).
 - **D7. All three platforms.** The changes are portable C with no architecture-specific paths. Speed
@@ -109,7 +116,7 @@ A later spec that slows the VM by more than 5% on any speed program fails `make 
 baseline is now this spec's binary (D5).
 
 **Independent Test**: build an intentionally slowed VM (an extra no-op step in dispatch) and confirm
-that `tests/speed.py --baseline` exits 1.
+that `tests/speed.py --baseline build-base/vo` exits 1, and so `make gate` fails.
 
 ### Edge Cases
 
@@ -130,14 +137,15 @@ that `tests/speed.py --baseline` exits 1.
 ### Functional Requirements
 
 - **FR-001**: Programs behave identically to the baseline (D1). Checked by the full suite, by
-  `tests/diff_engines.py` pointed at the baseline binary with at least 2,000 generated programs, and by
-  the GC stress suite at intervals 64 and 1.
+  `tests/diff_engines.py` against the baseline binary with at least 2,000 generated programs, and by
+  the GC stress suite at intervals 64 and 1. `diff_engines.py` always compares with `build-oracle/vo`
+  today; it gains `--oracle PATH` to name the binary.
 - **FR-002**: The changes stay inside the scope of D2.
 - **FR-003**: Each technique kept meets D3's bar. Each one tried, kept or dropped, is in `results.md`
   with its measured effect per speed program.
-- **FR-004**: The speed programs are enlarged and two are added (D4). `tests/speed.py` reports the
-  baseline against the new build for all eight.
-- **FR-005**: `BASE_REV` moves to this spec's commit (D5).
+- **FR-004**: The enlarged speed programs and the two new ones are in `tests/speed/vm/` (D4).
+  `tests/speed.py --vm` reports the baseline against the new build for all eight.
+- **FR-005**: `BASE_REV` moves to this spec's commit, and `make gate` runs the baseline comparison (D5).
 - **FR-006**: The code region doesn't grow (D6).
 - **FR-007**: x86-64, ARM64 and RISC-V pass the full quality gate (D7).
 - **FR-008**: CHANGELOG entry: "faster function calls and loops", with the measured speedups. No
@@ -145,12 +153,16 @@ that `tests/speed.py --baseline` exits 1.
 
 ## Success Criteria *(mandatory)*
 
-- **SC-001**: Across the eight speed programs, the geometric mean of baseline time over new time is at
-  least 1.5 on native x86-64 (median of 5 alternated runs, as `tests/speed.py` measures).
+- **SC-001**: Across the six speed programs that run mostly in the VM (`fib`, `int_loop`,
+  `closures_generics`, `list_work`, `records`, `text_scan`), the geometric mean of baseline time over new
+  time is at least 1.5 on native x86-64 (median of 5 alternated runs, as `tests/speed.py` measures).
+  `map_count` and `str_build` spend their time in the runtime's C, which D2 leaves out: for them the
+  target is only SC-003. The VM already dispatches through a handler pointer in each instruction, so the
+  gains must come from calls, fused instructions and instruction size, not from dispatch.
 - **SC-002**: `fib.vo` runs at least 2× faster, the target for call-heavy code.
 - **SC-003**: No speed program is slower than on the baseline, natively or under qemu.
 - **SC-004**: The full suite, `diff_engines.py` (2,000 programs against the baseline) and the GC stress
-  suites pass, and no expected output in `tests/` changes except the enlarged speed programs' `.out` files.
+  suites pass, and no expected output in `tests/` changes (the new `tests/speed/vm/` files are additions).
 - **SC-005**: `vo check` time on voke is unchanged within 5%, so extra compile-time work doesn't cost
   startup.
 - **SC-006**: `results.md` records `fib(38)` and the 6M-iteration word count against the Rust and Java
