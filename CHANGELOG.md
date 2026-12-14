@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.34.0
 
 - W0702 no longer counts tests and properties against a file's 400 code lines, so tests can sit next to
   their code, as W0705 asks, without pushing the file over. A file with its tests is held to 800 code
