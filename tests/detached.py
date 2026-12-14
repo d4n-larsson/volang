@@ -64,7 +64,7 @@ SURVIVE = """import std.process;
 
 fn main() -> result[void] uses console, input, process("./helper") {
     let a = args();
-    try process.start_detached("./helper", ["0.5", "done", a[1]], new list[str]);
+    try process.start_detached("./helper", [a[2], "done", a[1]], new list[str]);
     print("started");
     if a[0] == "error" {
         let xs = [1];
@@ -94,7 +94,9 @@ def group_survive(d):
         detail = ""
         for n in range(runs):
             out = os.path.join(d, f"out-{how}-{n}")
-            args = [VO, "run", "--timeout", "1", "s.vo", "--", how, out]
+            # The helper must outlive the kill, which comes 0.2 * SLOW s in.
+            delay = str(0.5 * SLOW) if how == "kill" else "0.5"
+            args = [VO, "run", "--timeout", "1", "s.vo", "--", how, out, delay]
             t = time.monotonic()
             if how == "kill":
                 p = subprocess.Popen(args, cwd=d, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -243,7 +245,7 @@ def group_replay(d):
     write(d, "s.vo", SURVIVE)
     out = os.path.join(d, "out")
     rec = os.path.join(d, "r.jsonl")
-    r = subprocess.run([VO, "run", "--record", rec, "s.vo", "--", "return", out], cwd=d, capture_output=True,
+    r = subprocess.run([VO, "run", "--record", rec, "s.vo", "--", "return", out, "0.5"], cwd=d, capture_output=True,
                        text=True, timeout=30 * SLOW)
     case("replay/recorded", r.returncode == 0 and wait_for(out, 3) == "done", f"{r.returncode} {r.stderr[:300]}")
     os.remove(out)
