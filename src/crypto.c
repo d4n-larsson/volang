@@ -1,6 +1,7 @@
 /* Spec 035: what std.crypto builds on SHA-256 (src/sha256.c): HMAC (RFC 2104), PBKDF2 (RFC 8018) and a
  * comparison whose time does not depend on where the inputs differ. */
 #include "vo.h"
+#include "monocypher-ed25519.h" /* spec 126: third_party/monocypher */
 
 /* Hashes the key's two pads once; every message for this key starts from them. */
 void hmac_key(Hmac *h, char *key, long klen)
@@ -156,4 +157,42 @@ Str *crypto_pbkdf2(Str *pw, Str *salt, long iterations, Node *call)
     pbkdf2_sha256(pw->data, pw->len, salt->data, salt->len, iterations, d);
     GC_UNROOT(2);
     return digest_str(d);
+}
+
+/* Spec 126: Ed25519 (RFC 8032) through Monocypher. The secret is the 32-byte seed; the 64-byte key
+ * Monocypher signs with is derived from it on each call and wiped. std.crypto checks lengths first;
+ * these only refuse to read past a short input. */
+static int ed25519_expand(Str *seed, uint8_t secret[64], uint8_t pub[32])
+{
+    uint8_t s[32];
+    if (seed->len != 32) return 0;
+    for (int i = 0; i < 32; i++) s[i] = (uint8_t)seed->data[i];
+    crypto_ed25519_key_pair(secret, pub, s); /* wipes s */
+    return 1;
+}
+
+Str *crypto_ed25519_public(Str *seed)
+{
+    uint8_t secret[64], pub[32];
+    if (!ed25519_expand(seed, secret, pub)) return str_new("", 0);
+    crypto_wipe(secret, 64);
+    return str_new((char *)pub, 32);
+}
+
+Str *crypto_ed25519_sign_msg(Str *seed, Str *msg)
+{
+    uint8_t secret[64], pub[32], sig[64];
+    if (!ed25519_expand(seed, secret, pub)) return str_new("", 0);
+    crypto_ed25519_sign(sig, secret, (const uint8_t *)msg->data, (size_t)msg->len);
+    crypto_wipe(secret, 64);
+    return str_new((char *)sig, 64);
+}
+
+/* False for a key or signature of the wrong length, a key that is not a curve point, or a signature
+ * that does not check (Monocypher rejects a non-canonical S). */
+int crypto_ed25519_verify(Str *pub, Str *msg, Str *sig)
+{
+    if (pub->len != 32 || sig->len != 64) return 0;
+    return crypto_ed25519_check((const uint8_t *)sig->data, (const uint8_t *)pub->data, (const uint8_t *)msg->data,
+                                (size_t)msg->len) == 0;
 }

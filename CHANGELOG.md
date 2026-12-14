@@ -4,6 +4,14 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- Ed25519 signatures (RFC 8032) in std.crypto: `ed25519_keypair()`, `ed25519_sign(secret, message)`,
+  `ed25519_verify(public, message, signature)` and `ed25519_public(secret)` (spec 126). Unlike an HMAC,
+  whoever checks a signature can't make one, so a program can publish signed updates to readers it
+  doesn't trust. The secret is the 32-byte seed; `verify` answers `false` for a malformed key or
+  signature. The signing code is Monocypher 4.0.2 (CC0), vendored under `third_party/monocypher`.
+
 ## 0.32.0
 
 - **What may change a program written for 0.31.0**: `http.Request` and `http.BytesRequest` have a new field,

@@ -1,0 +1,5 @@
+ed25519_short.vo:5:24: runtime error[R0012]: Precondition `len(secret) == 32` of `ed25519_sign` does not hold.
+   5 |     print(bytes.to_hex(crypto.ed25519_sign(bytes.from_text("too short"), bytes.from_text("hi"))));
+     |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (ed25519_short.vo:5:24)

@@ -483,7 +483,10 @@
 #define B_BYTES_BE (149) /* spec 118: __bytes_be(n, width) -> bytes: big-endian, R0007 unless it fits (src/bytes.c) */
 #define B_BYTES_UNBE (150) /* spec 118: __bytes_unbe(b, at, width) -> int */
 #define B_TCP_WAIT (151) /* spec 121: __tcp_wait(conn ids, listener ids) -> list[int]: the ready indexes, -1 between */
-#define B_LAST (151) /* the last builtin id with a btab entry */
+#define B_ED25519_PUBLIC (152) /* spec 126: __ed25519_public(seed) -> bytes (src/crypto.c over third_party/monocypher) */
+#define B_ED25519_SIGN (153) /* spec 126: __ed25519_sign(seed, message) -> bytes */
+#define B_ED25519_VERIFY (154) /* spec 126: __ed25519_verify(public, message, signature) -> bool */
+#define B_LAST (154) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -2069,6 +2072,9 @@ extern long rt_text_letter(long c);
 extern long matrix_op(long op, long a, long b, Node *call); /* spec 115 */
 extern Str *crypto_sha1(Str *b); /* spec 116 */
 extern Str *crypto_hmac_sha1(Str *key, Str *msg);
+extern Str *crypto_ed25519_public(Str *seed); /* spec 126 */
+extern Str *crypto_ed25519_sign_msg(Str *seed, Str *msg);
+extern int crypto_ed25519_verify(Str *pub, Str *msg, Str *sig);
 extern Str *bytes_lossy(Str *b); /* spec 117 */
 extern Str *bytes_be(long n, long width, Node *node); /* spec 118 */
 extern long bytes_unbe(Str *b, long at, long width, Node *node);

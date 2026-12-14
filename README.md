@@ -137,7 +137,7 @@ vo 0.15.0, schema 1, built through spec 072 ([`docs/roadmap.md`](docs/roadmap.md
 
 - **The language:** checked effects with directory, host and name scopes; generics with effect parameters; records, variants with fields, exhaustive and value `match`; typed errors; constants; closures whose types come from context; module imports; typed holes, contracts and property tests.
 - **The toolchain:** a checker whose diagnostics come with fixes, one formatter, a test runner (selection, explained failures, coverage, mutation testing, recorded tests), a bytecode VM with a deterministic garbage collector, `vo build` for single static executables, trace, record and replay, queries and structural edits, checked requirements (`vo.spec`), `vo lsp`, `vo mcp` and editor grammars. Native on Linux x86-64, ARM64 and RISC-V 64.
-- **The standard library:** JSON, time with the time zone database built in, text, regular expressions, math, bits, decimals, bytes, collections, files and processes (also streamed), crypto, SQLite, TCP, HTTP and HTTPS clients, HTTP servers with worker processes, `std.web` for APIs with `std.security` for access control, logs and metrics, event streams and WebSockets (thousands held per instance), image uploads, workers beside the program, and cleanup when a server stops.
+- **The standard library:** JSON, time with the time zone database built in, text, regular expressions, math, bits, decimals, bytes, collections, files and processes (also streamed), crypto with Ed25519 signatures, SQLite, TCP, HTTP and HTTPS clients, HTTP servers with worker processes, `std.web` for APIs with `std.security` for access control, logs and metrics, event streams and WebSockets (thousands held per instance), image uploads, workers beside the program, and cleanup when a server stops.
 - **Packages:** versioned from git repositories over HTTPS, pinned by content hash, their effects reviewed in `vo.effects`; a PostgreSQL client, [vo-postgres](https://github.com/d4n-larsson/vo-postgres), is one.
 
 Its security model is in [`docs/security.md`](docs/security.md), what a version promises in [`docs/stability.md`](docs/stability.md), changes per release in [`CHANGELOG.md`](CHANGELOG.md), and how to contribute in [`CONTRIBUTING.md`](CONTRIBUTING.md). The benchmark v2 agent run is still to be completed.
@@ -145,5 +145,5 @@ Its security model is in [`docs/security.md`](docs/security.md), what a version 
 ## License
 
 vo is released under the [MIT License](LICENSE). The libraries vendored under `third_party/` keep
-their own: Mbed TLS (Apache-2.0 or GPL-2.0-or-later), CORE-MATH (MIT) and SQLite (public domain); see each
-directory there.
+their own: Mbed TLS (Apache-2.0 or GPL-2.0-or-later), CORE-MATH (MIT), SQLite (public domain) and
+Monocypher (CC0 or BSD-2-Clause); see each directory there.

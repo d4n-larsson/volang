@@ -24,3 +24,13 @@ fn random_token(n: int) -> str uses entropy
     A secret token: n random bytes (1 to 1024, R0012 otherwise) as unpadded base64url, safe in a URL or a header (spec 117; needs entropy). 32 bytes, 43 characters, is a session token.
 fn same_text(a: str, b: str) -> bool
     Whether the texts a and b are equal, in a time that does not show where they differ, as same_bytes (spec 117).
+record KeyPair { public: bytes; secret: bytes; }
+    An Ed25519 key pair (spec 126): public, 32 bytes, for whoever checks signatures; secret, a 32-byte seed, for the signer alone.
+fn ed25519_keypair() -> KeyPair uses entropy
+    A new Ed25519 (RFC 8032) key pair, its secret 32 bytes of random_bytes. Store the secret only where the signer reads it; hand out the public key.
+fn ed25519_public(secret: bytes) -> bytes
+    The public key of a secret (a KeyPair's 32-byte seed; R0012 otherwise), for a program that stores only the secret.
+fn ed25519_sign(secret: bytes, message: bytes) -> bytes
+    The 64-byte Ed25519 signature of message under secret (a KeyPair's 32-byte seed; R0012 otherwise). The same secret and message always give the same signature.
+fn ed25519_verify(public: bytes, message: bytes, signature: bytes) -> bool
+    Whether signature is the signature of message under the secret that goes with public. False, never an error, for a key that is not 32 bytes or not a curve point, a signature that is not 64 bytes, or any change to the message.

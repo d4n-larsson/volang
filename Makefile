@@ -85,6 +85,12 @@ SQLITE_OPTS := -DSQLITE_OS_OTHER=1 -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_LOAD_EXTE
 	-DSQLITE_OMIT_LOCALTIME -DSQLITE_ENABLE_MATH_FUNCTIONS -DSQLITE_DEFAULT_FOREIGN_KEYS=1
 SQL_FLAGS  = -nostdinc -isystem $(shell $(CC) -print-file-name=include) -I third_party/shim $(SQLITE_OPTS)
 SQL_OBJS  := $(patsubst %.c,$(BUILD)/%.o,$(SQL_SRCS))
+# Spec 126: Monocypher's Ed25519 (CC0), vendored unmodified, built like SQLite: freestanding, the
+# compiler's own headers, upstream warnings, -ffp-contract=off (CFLAGS). src/crypto.c calls it.
+MONO      := third_party/monocypher
+MONO_SRCS := $(addprefix $(MONO)/,$(shell sed -n 's/^- `\(.*\.c\)` sha256 .*$$/\1/p' $(MONO)/VENDOR.md))
+MONO_FLAGS = -nostdinc -isystem $(shell $(CC) -print-file-name=include)
+MONO_OBJS := $(patsubst %.c,$(BUILD)/%.o,$(MONO_SRCS))
 # platform.o first: its vo_data_begin starts .data (the globals the collector scans).
 # Spec 068: Wuffs (the JPEG and PNG decoders) and stb_image_write (the encoders), vendored unmodified
 # and each compiled through one including file that sets its configuration (src/image_wuffs.c,
@@ -94,7 +100,7 @@ SQL_OBJS  := $(patsubst %.c,$(BUILD)/%.o,$(SQL_SRCS))
 # 068 SC-009: the executable grows by 212 KB).
 IMG_FLAGS  = -Os -nostdinc -isystem $(shell $(CC) -print-file-name=include) -I third_party/shim -I src
 OBJS := $(BUILD)/platform.o $(patsubst src/%.c,$(BUILD)/%.o,$(C_SRCS)) $(BUILD)/embedded.o \
-	$(if $(INSTRUMENTED),$(BUILD)/hosted.o) $(MBED_OBJS) $(CM_OBJS) $(SQL_OBJS)
+	$(if $(INSTRUMENTED),$(BUILD)/hosted.o) $(MBED_OBJS) $(CM_OBJS) $(SQL_OBJS) $(MONO_OBJS)
 
 PHONY_TLS := tls-selftest tls-deps
 .PHONY: $(PHONY_TLS) quick grammars cm-noasm math-selftest math-vectors site site-serve site-check all check-tools lint lint-c test gc-check oracle baseline asm ubtrap instrumented diff-asm gate-step gate speed speed-check prop-eval refactor-eval stdlib-eval security-check clean
@@ -131,6 +137,10 @@ $(BUILD)/third_party/%.o: third_party/%.c src/tls_config.h src/tls_crypto_config
 $(BUILD)/third_party/sqlite/%.o: third_party/sqlite/%.c third_party/sqlite/sqlite3.h Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -Wall -Wno-unused-variable $(SQL_FLAGS) -c -o $@ $<
+$(BUILD)/third_party/monocypher/%.o: third_party/monocypher/%.c $(MONO)/VENDOR.md Makefile
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -Wall $(MONO_FLAGS) -c -o $@ $<
+$(BUILD)/crypto.o: CFLAGS += -isystem $(MONO)
 $(BUILD)/image_wuffs.o: src/image_wuffs.c src/image.h third_party/wuffs/wuffs-v0.4.c Makefile | $(BUILD)
 	$(CC) $(filter-out -g,$(CFLAGS)) -Wall -Wno-unused-function $(IMG_FLAGS) -c -o $@ $<
 $(BUILD)/image_stbw.o: src/image_stbw.c src/image.h third_party/stb/stb_image_write.h Makefile | $(BUILD)
@@ -179,7 +189,8 @@ lint:
 	    if [ $$n -gt 300 ]; then echo "lint: $$f has $$n lines (at most 300)"; fail=1; fi; done; \
 	  tools/vendor_core_math.sh --verify >/dev/null || fail=1; \
 	  tools/vendor_sqlite.sh --verify >/dev/null || fail=1; \
-	  if [ $$fail = 0 ]; then echo "lint: clean (C for x86_64, aarch64 and riscv64; platform files; vendored CORE-MATH and SQLite)"; fi; \
+	  tools/vendor_monocypher.sh --verify >/dev/null || fail=1; \
+	  if [ $$fail = 0 ]; then echo "lint: clean (C for x86_64, aarch64 and riscv64; platform files; vendored CORE-MATH, SQLite and Monocypher)"; fi; \
 	  exit $$fail
 # Spec 019 (FR-012, FR-013, research R11): the vendored cryptography's self-tests and known-answer
 # vectors, built from the same sources and configuration as vo for each platform (a static test
@@ -205,7 +216,7 @@ tls-selftest: $(ST_ARCHS:%=build-selftest/out-%)
 	  || { echo "tls-selftest: outputs differ between platforms"; exit 1; }; \
 	  echo "tls-selftest: $$(grep -c ' ok$$' build-selftest/out-x86_64) checks passed, identical on x86_64, aarch64 and riscv64"
 lint-c:
-	@for f in $(C_SRCS); do $(CC) $(CFLAGS) $(CWARN) $(TLS_FLAGS) -isystem $(SQL) $(SQLITE_OPTS) -I src -fsyntax-only $$f || exit 1; done
+	@for f in $(C_SRCS); do $(CC) $(CFLAGS) $(CWARN) $(TLS_FLAGS) -isystem $(SQL) $(SQLITE_OPTS) -isystem $(MONO) -I src -fsyntax-only $$f || exit 1; done
 # Spec 020 (research R3): src/math_libm.c's software fma and rounding functions against the x86-64
 # instructions, bit for bit (a hosted program; it skips on a CPU without FMA). x86-64 hosts only.
 math-selftest:

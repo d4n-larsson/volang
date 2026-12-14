@@ -152,3 +152,47 @@ export fn same_text(a: str, b: str) -> bool {
 fn token_size(n: int) -> bool {
     return n >= 1 and n <= 1024;
 }
+
+# An Ed25519 key pair (spec 126): public, 32 bytes, for whoever checks signatures; secret, a 32-byte seed,
+# for the signer alone.
+#     len(new KeyPair { public: sha256(from_text("p")), secret: sha256(from_text("s")) }.secret) is 32
+export record KeyPair {
+    # The 32-byte public key: give it to whoever checks signatures.
+    public: bytes;
+    # The 32-byte seed that signs: keep it where only the signer reads it.
+    secret: bytes;
+}
+
+# A new Ed25519 (RFC 8032) key pair, its secret 32 bytes of random_bytes. Store the secret only where the
+# signer reads it; hand out the public key.
+#     len(ed25519_keypair().public) is 32
+export fn ed25519_keypair() -> KeyPair uses entropy {
+    let seed = random_bytes(32);
+    return new KeyPair { public: ed25519_public(seed), secret: seed };
+}
+
+# The public key of a secret (a KeyPair's 32-byte seed; R0012 otherwise), for a program that stores only
+# the secret.
+#     to_hex(ed25519_public(sha256(from_text("seed")))) is "f165e1e5f7c290e52f2edef3fbab60cbae74bfd3274f8e5ee1de3345c954a166"
+export fn ed25519_public(secret: bytes) -> bytes
+    requires len(secret) == 32 {
+    return __ed25519_public(secret);
+}
+
+# The 64-byte Ed25519 signature of message under secret (a KeyPair's 32-byte seed; R0012 otherwise). The
+# same secret and message always give the same signature.
+#     len(ed25519_sign(sha256(from_text("seed")), from_text("hi"))) is 64
+export fn ed25519_sign(secret: bytes, message: bytes) -> bytes
+    requires len(secret) == 32 {
+    return __ed25519_sign(secret, message);
+}
+
+# Whether signature is the signature of message under the secret that goes with public. False, never an
+# error, for a key that is not 32 bytes or not a curve point, a signature that is not 64 bytes, or any
+# change to the message.
+#     ed25519_verify(ed25519_public(sha256(from_text("seed"))), from_text("hi"), ed25519_sign(sha256(from_text("seed")), from_text("hi"))) is true
+#     ed25519_verify(ed25519_public(sha256(from_text("seed"))), from_text("ho"), ed25519_sign(sha256(from_text("seed")), from_text("hi"))) is false
+#     ed25519_verify(from_text("short"), from_text("hi"), from_text("sig")) is false
+export fn ed25519_verify(public: bytes, message: bytes, signature: bytes) -> bool {
+    return __ed25519_verify(public, message, signature);
+}

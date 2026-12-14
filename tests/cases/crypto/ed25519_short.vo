@@ -1,0 +1,6 @@
+import std.bytes;
+import std.crypto;
+
+fn main() uses console {
+    print(bytes.to_hex(crypto.ed25519_sign(bytes.from_text("too short"), bytes.from_text("hi"))));
+}

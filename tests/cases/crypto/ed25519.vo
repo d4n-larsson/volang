@@ -1,0 +1,22 @@
+# Spec 126: the Ed25519 vectors of RFC 8032 section 7.1 (TEST 1, 2 and 3): each secret's public key and
+# its signature of the message, which verifies; changed, it does not.
+import std.bytes;
+import std.crypto;
+
+fn show(secret_hex: str, message_hex: str) -> result[void] uses console {
+    let secret = try bytes.from_hex(secret_hex);
+    let message = try bytes.from_hex(message_hex);
+    let public = crypto.ed25519_public(secret);
+    let sig = crypto.ed25519_sign(secret, message);
+    print(bytes.to_hex(public));
+    print(bytes.to_hex(sig));
+    print(str(crypto.ed25519_verify(public, message, sig)) + " " + str(crypto.ed25519_verify(public, message + bytes.from_text("!"), sig)));
+    return ok();
+}
+
+fn main() -> result[void] uses console {
+    try show("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60", "");
+    try show("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb", "72");
+    try show("c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7", "af82");
+    return ok();
+}

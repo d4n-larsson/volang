@@ -846,6 +846,33 @@ true false
 (TOTP), older webhook signatures and OAuth 1.0a. Collisions can be found for SHA-1, so anything new uses
 `sha256` and `hmac_sha256`.
 
+When the readers of a message must not be able to sign one themselves, as with updates a program
+publishes to many peers, sign with Ed25519 (RFC 8032) instead of an HMAC. `ed25519_keypair()` (needs
+`entropy`) gives a `KeyPair`: the signer keeps `secret`, a 32-byte seed, and hands out `public`.
+`ed25519_sign` gives a 64-byte signature, the same every time for one message, and `ed25519_verify`
+answers `false`, never an error, for a malformed key or signature or a changed message.
+`ed25519_public(secret)` gives the public key again from a stored secret.
+
+```vo
+import std.bytes;
+import std.crypto;
+
+fn main() uses console, entropy {
+    let pair = crypto.ed25519_keypair();
+    let index = bytes.from_text(`{"version":7}`);
+    let sig = crypto.ed25519_sign(pair.secret, index);
+    print(str(len(pair.public)) + " " + str(len(sig)));
+    print(str(crypto.ed25519_verify(pair.public, index, sig)));
+    print(str(crypto.ed25519_verify(pair.public, bytes.from_text(`{"version":8}`), sig)));
+}
+```
+
+```output
+32 64
+true
+false
+```
+
 `sha256_hex(s)` is the hex digest of a text, `random_token(32)` makes a session or reset token (it needs
 `entropy`), and `same_text` compares two secrets in a time that does not show where they differ.
 `std.security`'s `sign_webhook` and `check_webhook` sign and check webhook deliveries: an HMAC-SHA256
