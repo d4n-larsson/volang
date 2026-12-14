@@ -143,10 +143,10 @@ build-base/vo` shows its gain.
   - Code compiled later (`call_fn` paths, tests, properties) still links, or keeps the declaration and a
     flag; check every caller of `compile_program` and of the function compiler.
   - Measure and record.
-- [ ] T014 [US1] Check each `Frame` field's readers (R3.2) and record them in `results.md`: `fn`,
+- [X] T014 [US1] Check each `Frame` field's readers (R3.2) and record them in `results.md`: `fn`,
   `code` and `targs` across `src/vm.c` (`frame_values`, `tr_call`, `tr_return`, `capture_trace`),
   `src/rt_effects.c`, `src/interp.c`, `src/gc.c` and `src/rt_call.c`.
-- [ ] T015 [US1] Trim the frame header in `src/vo.h` and `src/vm.c`, as far as T014 allows (R3.2).
+- [X] T015 [US1] Trim the frame header in `src/vo.h` and `src/vm.c`, as far as T014 allows (R3.2).
   - Candidates:
     - not storing `targs` on the fast path where it's provably 0 and nothing reads it there;
     - deriving `fn` from `code->decl`, or `code` from what the return path already has.
@@ -162,7 +162,7 @@ build-base/vo` shows its gain.
     some not yet assigned at the error, called after another call left other values in those slots.
     Its report must be identical on `build-base/vo`.
   - Measure and record, or record why it was skipped.
-- [ ] T017 [US1] Prototype keeping `vsp`, `cur_frame` and `steps` in locals of `vm_run` (R3.4), on a
+- [X] T017 [US1] Prototype keeping `vsp`, `cur_frame` and `steps` in locals of `vm_run` (R3.4), on a
   scratch branch, for `op_call_fast`, `inline_enter` and `op_ret` only, written back before every
   `goto` to a handler that calls out.
   - Measure `fib` and `int_loop`.
@@ -171,7 +171,7 @@ build-base/vo` shows its gain.
     handler that calls a C function, can raise, or allocates must write back first, and GC stress at
     interval 1 must pass. Enter it in plan.md's Complexity Tracking with its measured gain.
 
-- [ ] T017a [US1] A cheaper callback path from `map`, `fold`, `filter` and `sort_by` into the VM (found
+- [X] T017a [US1] A cheaper callback path from `map`, `fold`, `filter` and `sort_by` into the VM (found
   at T012): profile `closures_generics` with a count of `call_fn` entries per element. Look for work in
   `call_fn` (`src/rt_call.c`, `src/rt_func.c`) and `vm_push` that doesn't change between elements of one
   builtin call, such as resolving the closure's code and effects, and do it once per builtin call.

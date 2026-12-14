@@ -69,8 +69,15 @@ static void vm_generic_resolve(GenericSite *gs, EffSet *eff0, Frame *frame, Inst
  * R0005 at the call when it does not fit, zeroed slots, the arguments copied from vals, then the
  * rules for effects, type arguments and captured values. Sets cur_frame; FR_RPC 0 and FR_RDST -1
  * (the caller fills them in for a call inside the loop). */
+#ifdef VO_PROFILE
+static long prof_pushes, prof_pushes_generic; /* spec 125: frames made by vm_push, and of those with rt_targs */
+#endif
+
 void *vm_push(void *cf_, void *decl_, void *call_, long *vals, void *closure_)
 {
+#ifdef VO_PROFILE
+    prof_pushes++;
+#endif
     CompiledFn *cf = cf_;
     Node *decl = decl_, *call = call_;
     Closure *closure = closure_;
@@ -106,6 +113,9 @@ void *vm_push(void *cf_, void *decl_, void *call_, long *vals, void *closure_)
     }
     GC_ROOT(&closure);
     if (call && call->kind == N_CALL && call->e.v) { /* a generic call: its type arguments */
+#ifdef VO_PROFILE
+        prof_pushes_generic++;
+#endif
         f->targs = rt_targs(call->e.v, caller);
         f->effects = rt_es_grant(f->effects, caller ? caller->effects : 0); /* spec 013 (C3) */
     } else if (closure && closure->targs && decl->kind != N_TEST && decl->a.n->b.fx->declared) {
@@ -231,6 +241,10 @@ static void vm_profile_report(void)
     prof_num(prof_returns);
     prof_put(", \"slots_zeroed\": ");
     prof_num(prof_zeroed);
+    prof_put(", \"pushes\": ");
+    prof_num(prof_pushes);
+    prof_put(", \"pushes_generic\": ");
+    prof_num(prof_pushes_generic);
     prof_put("}\n");
     prof_buf[prof_len] = 0;
     out_cstr(2, prof_buf);

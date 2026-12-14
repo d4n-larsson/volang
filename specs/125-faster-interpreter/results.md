@@ -138,3 +138,22 @@ inside `vm_run`, not this change. The others are within the noise floor.
   - `log/worker_records_full` times out at interval 1 even alone, and **it does the same with the
     baseline's stress build**. So it predates this spec: its 10 s limit under stress 1 on this machine.
 - **`diff_engines.py --oracle build-base/vo --count 2000`:** 0 disagreements.
+
+### Tried and dropped in phase 3
+
+Each was measured as an upper bound first: a throwaway build doing the least that could show the gain,
+timed against T013 in 11 alternated pairs. A technique whose upper bound is under D3's bar isn't built
+properly.
+
+| Task | What | Upper bound | Decision |
+|---|---|---|---|
+| T015 | Not storing `Frame.fn` on the fast call (it is derivable from `code->decl`, but read in about 15 places) | `fib` 0.966 (3.4%) | dropped: under 10% on its only program, and 15 readers to change |
+| T016 | Zeroing only the slots that need it | not built: 2 slots per call in `fib` and `records` (T011 counts) | skipped at T012 |
+| T017 | `vsp`, `cur_frame` and `steps` in locals of `vm_run` | skipping the `cur_frame` stores on call and return: `fib` 0.999 | dropped: stores to these globals cost nothing measurable, so writing them back at about 60 call-outs would buy nothing |
+| T017a | An inline `vm_push` for a function value called back from `map`, `fold` and others, when there are no type arguments and no activations (`vm_push_value`), built in full | `closures_generics` 0.948 (5.2%) | dropped: under the bar. The rest of a callback's cost is the nested `vm_run`, its entry and return, about 18 ns per element, which an inline push doesn't touch |
+
+The profile build now also counts frames made by `vm_push` (`pushes`), and of those, frames with type
+arguments from the call (`pushes_generic`). `closures_generics` makes 12.8M, none generic.
+
+**Phase 3 checkpoint:** `fib` is 1.41× (T013). That meets the checkpoint's 1.3×, but not yet SC-002's
+1.5×. The fusions of phase 4 (`ret_add_int`, a fused "return if below k") are what's left for it.
