@@ -1,7 +1,7 @@
 # Files and processes
 
 `read_file` and `write_file` read and replace whole files. For everything else on the file system,
-`std.fs` lists directories, looks at paths, appends, creates directories, deletes, renames and sets
+`std.fs` lists directories, looks at paths, appends, creates directories, deletes, renames, replaces and sets
 the executable bit, and `std.process` runs other programs. Each needs an effect with a scope, so a
 reviewer reads in `main`'s `uses` clause where a program may change files and which programs it may
 start.
@@ -71,6 +71,7 @@ before it hashes the content.
 | `make_dir(path)` | `file.write` | `"not a directory"` (a file in the way), `"already exists"` (a file there) |
 | `delete(path)` | `file.delete` | `"not found"`, `"not empty"` (only empty directories) |
 | `rename(from, to)` | `file.delete` for `from`, `file.write` for `to` | `"already exists"` (nothing is overwritten), `"not found"` |
+| `replace_file(from, to)` | `file.delete` for `from`, `file.write` for `to` | `"not found"`, `"is a directory"` (at `to`), `"not a regular file: FROM"`; moves the file over `to` in one step, with `from`'s permission bits |
 | `set_executable(path, on)` | `file.write` | `"not found"`, `"not a regular file"`; `true` lets whoever may read the file run it, `false` no one |
 | `set_mode(path, bits)` | `file.write` | `"not found"`, `"invalid mode: X"`; a file or a directory; bits are three octal digits as `chmod` takes them, such as `"600"` |
 | `write_atomic(path, b)` | `file.write` | `"not found"` (no such directory), `"is a directory"`; a reader sees the old file or the new one whole |
@@ -88,7 +89,8 @@ before anything is deleted.
 
 `write_file` and `write_bytes` replace a file in place, so a program that stops halfway, or one reading at
 the same time, can see half of it. `write_atomic` writes the bytes beside the file and renames them over
-it: a state file or a cache entry written with it is always whole. To make a private directory, `make_dir`
+it: a state file or a cache entry written with it is always whole. A file too big to hold in memory is written beside its target (by appends, say) and moved over it with
+`replace_file`, which syncs it first: a reader of the target never finds it missing or half written. To make a private directory, `make_dir`
 then `set_mode(dir, "700")`. `real_path(p)` is `p` absolute with its links resolved (`real_path(".")` is the
 directory the program runs in), and `walk_relative(dir, skip)` lists the files under `dir` relative to it,
 not entering the directories `skip` names. Paths themselves (the directory, extension, joining, globs) are

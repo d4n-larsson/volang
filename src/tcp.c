@@ -792,3 +792,94 @@ Variant *rt_tcp_io(long op, long id, Str *data)
     GC_UNROOT(1);
     return r;
 }
+
+/* ---- waiting on several (spec 121) ---- */
+
+/* Ready without waiting: bytes in the buffer or decrypted in the TLS session, the peer gone, or no such
+ * connection (a read returns err(closed) at once). */
+static int ready_now(Entry *e)
+{
+    return !e || e->eof || e->pos < e->len || (e->tls && tls_pending(e->tls) > 0);
+}
+
+/* Adds "i," for each set flag of ready[from..from + n) to sb. */
+static void ready_text(SB *sb, const char *ready, long from, long n)
+{
+    for (long i = 0; i < n; i++)
+        if (ready[from + i]) {
+            sb_str(sb, int_to_str(i));
+            sb_byte(sb, ',');
+        }
+}
+
+/* __tcp_wait(conn ids, listener ids) -> list[int]: the indexes of the connections a read would not wait
+ * on, then -1, then those of the listeners an accept would not wait on. Waits for the first within the
+ * call's limit (std/tcp.vo checked it and the count): one ppoll, with the wake (the stop ends it with
+ * nothing ready). Each connection's effect is checked, as a read does; listeners need none to be looked
+ * at. Recorded as the text "0,2,;1," and replayed from it. */
+List *rt_tcp_wait(List *conns, List *listeners)
+{
+    long ms = net_timeout_next ? net_timeout_next : MS_MAX;
+    net_timeout_next = 0;
+    long n = conns->len, m = listeners->len;
+    if (n + m > TCP_MAX) n = m = 0; /* (std/tcp.vo refused more) */
+    char ready[TCP_MAX] = {0};
+    for (long i = 0; i < n; i++) {
+        Entry *e = entry_of(conns->data[i].i, K_CONN);
+        if (e) rt_check_effect(e->effect);
+    }
+    GC_ROOT(&conns);
+    GC_ROOT(&listeners);
+    Str *text = str_from_cstr("");
+    GC_ROOT(&text);
+    if (rcd_mode == 2) {
+        Event *ev = rp_take(EVK_TCP_WAIT, text);
+        text = ev->value.s;
+        long at = 0, part = 0;
+        for (long i = 0; i < text->len; i++) {
+            char c = text->data[i];
+            if (c == ';') part = n;
+            else if (c == ',') {
+                if (part + at < TCP_MAX) ready[part + at] = 1;
+                at = 0;
+            } else at = at * 10 + (c - '0');
+        }
+    } else {
+        int any = 0;
+        for (long i = 0; i < n; i++)
+            if (ready_now(entry_of(conns->data[i].i, K_CONN))) ready[i] = any = 1;
+        for (long i = 0; i < m; i++)
+            if (!entry_of(listeners->data[i].i, K_LISTEN)) ready[n + i] = any = 1;
+        if (!any) {
+            NetPoll p[TCP_MAX + 1];
+            long at[TCP_MAX], k = 0;
+            for (long i = 0; i < n + m; i++) {
+                Entry *e = i < n ? entry_of(conns->data[i].i, K_CONN) : entry_of(listeners->data[i - n].i, K_LISTEN);
+                if (!e || e->fd < 0) continue;
+                p[k] = (NetPoll){(int)e->fd, POLLIN, 0};
+                at[k++] = i;
+            }
+            out_flush(); /* what the program printed is seen before it waits (as accept) */
+            if (net_wait_many(p, k, ms) > 0)
+                for (long j = 0; j < k; j++)
+                    if (p[j].revents) ready[at[j]] = 1;
+        }
+        if (rcd_mode == 1) {
+            SB *sb = sb_new();
+            ready_text(sb, ready, 0, n);
+            sb_byte(sb, ';');
+            ready_text(sb, ready, n, m);
+            text = sb_finish(sb);
+            rcd_event(EVK_TCP_WAIT, str_from_cstr(""), EVR_OK, text, 0);
+        }
+    }
+    List *out = list_new(4);
+    GC_ROOT(&out);
+    for (long i = 0; i < n + m; i++) {
+        if (i == n) list_push(out, -1);
+        if (ready[i]) list_push(out, i < n ? i : i - n);
+    }
+    if (n == n + m) list_push(out, -1);
+    GC_UNROOT(4);
+    return out;
+}

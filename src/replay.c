@@ -50,7 +50,8 @@ static const char *const ev_names[] = {0,         "read_line", "read_all",    "r
                                        "detach", /* spec 087 */
                                        "set_executable", /* spec 110 */
                                        "set_mode", /* spec 112 */
-                                       "write_atomic", "real_path"}; /* spec 114 */
+                                       "write_atomic", "real_path", /* spec 114 */
+                                       "tcp_wait"}; /* spec 121 */
 static const char *const ev_results[] = {"ok", "err", "denied"};
 static Str *run_desc(Str *program, Str *joined, Str *dir);
 static Str *rt_id;     /* spec 054: the replayed test's FILE::NAME (0 outside tests) */
@@ -113,7 +114,8 @@ static const char *const d_table[] = {0,
                                       "starts `$1` without waiting", /* spec 087 */
                                       "sets the executable bit of `$1`", /* spec 110 */
                                       "sets the mode of `$1`", /* spec 112 */
-                                      "writes `$1` atomically", "finds the real path of `$1`"}; /* spec 114 */
+                                      "writes `$1` atomically", "finds the real path of `$1`", /* spec 114 */
+                                      "waits on connections"}; /* spec 121 */
 static const char *const n_table[] = {0,
                                       "a line of stdin",
                                       "the rest of stdin",
@@ -166,7 +168,8 @@ static const char *const n_table[] = {0,
                                       "a detached start of `$1`", /* spec 087 */
                                       "a change to the executable bit of `$1`", /* spec 110 */
                                       "a change to the mode of `$1`", /* spec 112 */
-                                      "an atomic write of `$1`", "the real path of `$1`"}; /* spec 114 */
+                                      "an atomic write of `$1`", "the real path of `$1`", /* spec 114 */
+                                      "a wait on connections"}; /* spec 121 */
 /* spec 082: every kind has its words (kinds 42 to 45 had none, and a mismatch on one read past the end) */
 _Static_assert(sizeof d_table / sizeof *d_table == EVK_LAST + 1, "d_table covers every event kind");
 _Static_assert(sizeof n_table / sizeof *n_table == EVK_LAST + 1, "n_table covers every event kind");

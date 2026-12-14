@@ -717,7 +717,7 @@ file system, so they need no effect.
 ## std.fs and std.process
 
 `std.fs` lists directories and looks at paths (`file.read`), appends, writes atomically, copies and
-creates directories (`file.write`), and deletes, deletes trees and renames (`file.delete`);
+creates directories (`file.write`), and deletes, deletes trees, renames and replaces (`file.delete`);
 `std.process` runs other programs to their end with no shell (`process`). Both are described in
 [Files and processes](files-and-processes.md).
 
@@ -915,10 +915,16 @@ fn main() uses console, net(redis) {
   port, which the listener's `port` field then holds.
 - **A connection carries its effect.** `connect` returns a `Conn[uses net]` and `accept` a
   `Conn[uses serve]`; a function that takes any connection is generic, `fn ask[E: effects](c: Conn[E])
-  uses E`, like `command` above.
+  uses E`, like `command` above. A `Conn[uses net]` and a `Conn[uses serve]` both fit a `Conn[uses net,
+  serve]`, so one list can hold dialed and accepted connections.
 - **Every wait has a time limit**, in milliseconds (0 to 600000; 0 is the longest, 600000), given at the
   call. After a read that timed out the connection is still usable and no byte is lost; after a
   `write_all` that timed out, close it.
+- **Waiting on several.** `wait(conns, listeners, timeout_ms)` sleeps until a connection has something to
+  read or a listener has a connection waiting, and returns their indexes as a `Ready`
+  (`ready.conns`, `ready.listeners`). Both lists are empty when the limit passed or the program is stopping.
+  A program with many connections waits in one place this way, using no CPU while they are idle. Reading
+  each connection in turn with a short limit would cost that limit per connection on every round.
 - **Errors are a variant**, `TcpError`: `refused`, `timed_out`, `closed`, `not_found`, `unreachable`,
   `tls(reason)`, `in_use`, `too_large`, `too_many`, `invalid(what)` and `other(reason)`.
   `tcp_error_text` turns one into a sentence. Using a closed connection is `closed`, never a stopped program.

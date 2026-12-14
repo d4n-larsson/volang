@@ -1,0 +1,34 @@
+# Spec 122: only std.tcp's Conn widens to more effects, and only at the top of a value: the reverse, a list
+# of them, user records (with or without a field using the parameter) and a missing effect are errors.
+import std.tcp;
+
+record Box[E: effects] {
+    f: fn() uses E;
+}
+
+fn narrow(c: tcp.Conn[uses net, serve]) -> tcp.Conn[uses net] {
+    return c;
+}
+
+fn lists(xs: list[tcp.Conn[uses net]]) -> list[tcp.Conn[uses net, serve]] {
+    return xs;
+}
+
+record Handle[E: effects] {
+    id: int;
+}
+
+fn boxed(b: Box[uses console]) -> Box[uses console, net] {
+    return b;
+}
+
+fn handle(h: Handle[uses console]) -> Handle[uses console, net] {
+    return h;
+}
+
+fn reads(c: tcp.Conn[uses net, serve]) -> result[bytes, tcp.TcpError] uses net {
+    return tcp.read(c, 10, 100);
+}
+
+fn main() {
+}

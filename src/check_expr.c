@@ -25,7 +25,7 @@ static int is_ok_or_err(Node *n); /* spec 056 */
 #define B_MIN 34
 #define B_MAX 35
 #define B_SERVE_CALL 59 /* spec 011 */
-#define B_COUNT 150 /* names up to here (50, 51 and 83 are internal and unnamed) */
+#define B_COUNT 151 /* names up to here (50, 51 and 83 are internal and unnamed) */
 
 static const char *const builtin_names[B_COUNT + 1] = {
     0,          "print",       "write",     "eprint",  "read_line",    "read_all",     "read_file",
@@ -76,6 +76,7 @@ static const char *const builtin_names[B_COUNT + 1] = {
     "__sha1", "__hmac_sha1", /* spec 116 */
     "__bytes_lossy", /* spec 117 */
     "__bytes_be", "__bytes_unbe", /* spec 118 */
+    "__tcp_wait", /* spec 121 */
 };
 
 /* Fixed signatures: argument codes, '>', result code. i int, f float, b bool, s str, v void,
@@ -111,6 +112,7 @@ static const char *const builtin_sigs[B_COUNT + 1] = {
     [146] = "y>y", [147] = "yy>y", /* spec 116: __sha1, __hmac_sha1 */
     [148] = "y>s", /* spec 117: __bytes_lossy */
     [149] = "ii>y", [150] = "yii>i", /* spec 118: __bytes_be, __bytes_unbe */
+    [151] = "II>I", /* spec 121: __tcp_wait */
     [140] = "i>v", /* spec 105: __advance */
     [123] = "iss>r", /* spec 070 */
     [127] = "i>b", /* spec 072 */
@@ -1252,7 +1254,9 @@ Type *check_list(Node *node, Type *expected)
         return t_error;
     }
     Type *et = check_expr(vec_get(node->a.v, 0), elem); /* element type */
-    if (elem && !ty_bad(elem) && ty_is(elem, TY_FUNC)) { /* spec 059: each function element against the expected type */
+    /* spec 059: each function element against the expected type; spec 122: and an element whose effect argument
+       is narrower than the expected type's (after it, the rest is checked against et == elem) */
+    if (elem && !ty_bad(elem) && !ty_bad(et) && (ty_is(elem, TY_FUNC) || (et != elem && ty_effect_widens(et, elem)))) {
         for (long i = 0; i < node->a.v->n; i++) {
             Node *item = vec_get(node->a.v, i);
             expect_type(item, elem, i ? check_expr(item, elem) : et);

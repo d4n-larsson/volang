@@ -168,10 +168,20 @@ export fn delete(path: str) -> result[void] uses file.delete {
     return ok();
 }
 
-# Renames (moves) from to to (needs file.delete for from, file.write for to); an existing to is an error and nothing changes.
+# Renames (moves) from to to (needs file.delete for from, file.write for to); an existing to is an error and nothing changes
+# (replace_file replaces it).
 #     rename("no-such-file.vo-doc", "other.vo-doc") == err("not found") is true
 export fn rename(from: str, to: str) -> result[void] uses file.write, file.delete {
     let _ = try __fs(6, from, to);
+    return ok();
+}
+
+# Moves the file from over to in one step (spec 123; needs file.delete for from, file.write for to): a reader of to sees
+# the old file or the new one whole, never none. from's data is synced first, and to gets from's permission bits. from
+# is a file or a link, never a directory; a directory at to is an error, as are two file systems.
+#     replace_file("no-such-file.vo-doc", "other.vo-doc") == err("not found") is true
+export fn replace_file(from: str, to: str) -> result[void] uses file.write, file.delete {
+    let _ = try __fs(10, from, to);
     return ok();
 }
 

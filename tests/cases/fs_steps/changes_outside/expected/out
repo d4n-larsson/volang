@@ -39,11 +39,11 @@ trace:
 --- exit 70
 $ vo run main.vo -- rename_from
 --- stderr
-std/fs.vo:174:17: runtime error[R0010]: file.delete("work/../keep.txt") is not allowed: `try_it` declares console, file.write("work/"), file.delete("work/").
- 174 |     let _ = try __fs(6, from, to);
+std/fs.vo:175:17: runtime error[R0010]: file.delete("work/../keep.txt") is not allowed: `try_it` declares console, file.write("work/"), file.delete("work/").
+ 175 |     let _ = try __fs(6, from, to);
      |                 ^^^^^^^^^^^^^^^^^
 trace:
-  at rename (std/fs.vo:174:17)
+  at rename (std/fs.vo:175:17)
       from: str = "work/../keep.txt", to: str = "work/stolen.txt"
   at try_it (main.vo:27:20)
       what: str = "rename_from", up: str = "work/../"
@@ -52,11 +52,11 @@ trace:
 --- exit 70
 $ vo run main.vo -- rename_to
 --- stderr
-std/fs.vo:174:17: runtime error[R0010]: file.write("work/../escaped.txt") is not allowed: `try_it` declares console, file.write("work/"), file.delete("work/").
- 174 |     let _ = try __fs(6, from, to);
+std/fs.vo:175:17: runtime error[R0010]: file.write("work/../escaped.txt") is not allowed: `try_it` declares console, file.write("work/"), file.delete("work/").
+ 175 |     let _ = try __fs(6, from, to);
      |                 ^^^^^^^^^^^^^^^^^
 trace:
-  at rename (std/fs.vo:174:17)
+  at rename (std/fs.vo:175:17)
       from: str = "work/a.txt", to: str = "work/../escaped.txt"
   at try_it (main.vo:30:20)
       what: str = "rename_to", up: str = "work/../"

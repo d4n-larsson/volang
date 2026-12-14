@@ -1,0 +1,7 @@
+start vo run main.vo -- serve
+request-raw hello\n
+request-raw again\n
+wait 200
+signal TERM
+vo run --record rec.jsonl main.vo -- self
+vo replay rec.jsonl

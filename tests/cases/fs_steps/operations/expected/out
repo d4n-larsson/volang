@@ -58,7 +58,7 @@ std/fs.vo:167:17: runtime error[R0010]: file.delete("work") is not allowed: `mai
 trace:
   at delete (std/fs.vo:167:17)
       path: str = "work"
-  at delete_tree (std/fs.vo:326:11)
+  at delete_tree (std/fs.vo:336:11)
       path: str = "work"
   at main (scope.vo:5:9)
 --- exit 70

@@ -1,0 +1,8 @@
+write work/new.txt new
+write work/old.txt old
+write work/b.txt bee
+write work/dir/x.txt x
+vo run --record r.jsonl main.vo
+keep work/old.txt work/c.txt
+rm work
+vo replay r.jsonl

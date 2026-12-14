@@ -571,6 +571,7 @@ Sym *new_local(Node *name_node, Type *type, int mutable_)
 int expect_type(Node *node, Type *expected, Type *found)
 {
     if (expected == found || ty_bad(expected) || ty_bad(found)) return 1;
+    if (ty_effect_widens(found, expected)) return 1; /* spec 122 */
     int fits = ty_func_fits(found, expected); /* a function value: wider effects is E0502 */
     if (!fits) return 1;
     if (fits == 2) {

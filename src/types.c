@@ -94,6 +94,21 @@ int ty_func_fits(Type *value, Type *expected)
     return es_covers(expected->decl.es, value->decl.es) ? 0 : 2;
 }
 
+/* Spec 122: a `tcp.Conn[uses A]` fits `tcp.Conn[uses B]` when B covers A, so dialed (net) and accepted
+ * (serve) connections share a `list[Conn[uses net, serve]]`. Only Conn: its effect says how it was opened,
+ * and every use checks that again. sqlite's `Database[uses file.read]` must stay apart from a writable one
+ * (spec 026). Only at the top: `list[Conn[uses net]]` is not `list[Conn[uses net, serve]]` (a list is
+ * mutable). ponytail: one std type by name; an opt-in for user types when a program needs one. */
+int ty_effect_widens(Type *value, Type *expected)
+{
+    if (value->kind != TY_RECORD || expected->kind != TY_RECORD || value->decl.n != expected->decl.n) return 0;
+    Node *d = value->decl.n;
+    FileRec *f = file_get((int)d->file);
+    if (!f->std || !str_eq_cstr(f->path, "std/tcp.vo") || !d->a.n || !str_eq_cstr(d->a.n->a.s, "Conn")) return 0;
+    Type *a = vec_get(value->b.v, 0), *b = vec_get(expected->b.v, 0);
+    return a && b && a->kind == TY_EFFSET && b->kind == TY_EFFSET && es_covers(b->decl.es, a->decl.es);
+}
+
 /* `fn(int, str) -> bool uses console` (no `-> void`, no clause when pure). */
 void ty_func_name_into(SB *sb, Type *t)
 {

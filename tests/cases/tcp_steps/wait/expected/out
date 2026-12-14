@@ -1,0 +1,25 @@
+$ request-raw hello\n
+echo: hello
+
+--- end
+$ request-raw again\n
+echo: again
+
+--- end
+$ signal TERM
+ready
+stopped after more than 2 rounds: true
+--- stderr
+--- exit 0
+$ vo run --record rec.jsonl main.vo -- self
+listeners ready: 1
+conns ready: 1, the accepted one: true
+70696e67
+--- stderr
+--- exit 0
+$ vo replay rec.jsonl
+listeners ready: 1
+conns ready: 1, the accepted one: true
+70696e67
+--- stderr
+--- exit 0

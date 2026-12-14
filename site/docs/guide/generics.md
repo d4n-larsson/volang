@@ -468,6 +468,13 @@ fn main() uses console {
 }
 ```
 
+One type is an exception. `std.tcp` gives a dialed connection the type `Conn[uses net]` and an accepted
+one `Conn[uses serve]`, and both fit a `Conn[uses net, serve]`, so one list can hold both. A function
+that reads from that list needs both effects. Other types stay exact. A read-only
+`sqlite.Database[uses file.read]` must not reach a function that writes, so it doesn't fit
+`Database[uses file.read, file.write]`. A list never widens either: a `list[Conn[uses net]]` is not a
+`list[Conn[uses net, serve]]`, because then a `Conn[uses serve]` could be pushed into it.
+
 ```output
 charged
 ```

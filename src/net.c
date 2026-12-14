@@ -79,6 +79,22 @@ int net_stop_seen(void)
     return r;
 }
 
+/* The wake came: spec 120's stop (stopping() is now true), or a worker's pair or serve's signal (spec 063). */
+static void net_wake_seen(void)
+{
+    if (net_wake_fd == stop_wake_fd()) {
+        net_woken = 1;
+        stop_poll();
+        return;
+    }
+    net_woken = net_stopped = 1;
+    if (net_wake_consume) {
+        char b;
+        sys_read(net_wake_fd, &b, 1);
+        sw_stop_consumed(); /* spec 072 */
+    }
+}
+
 static long net_wait_both(long fd, int events, long ms)
 {
     struct {
@@ -87,21 +103,39 @@ static long net_wait_both(long fd, int events, long ms)
     } p[2] = {{(int)fd, (short)events, 0}, {(int)net_wake_fd, 1 /* POLLIN */, 0}};
     long ts[2] = {ms / 1000, ms % 1000 * 1000000};
     long r = vo_syscall5(SYS_ppoll, (long)p, 2, ms < 0 ? 0 : (long)ts, 0, 8);
-    if (r > 0 && p[1].revents && net_wake_fd == stop_wake_fd()) { /* spec 120: the program's stop */
-        net_woken = 1;
-        stop_poll();
+    if (r > 0 && p[1].revents) {
+        net_wake_seen();
         return -1; /* as at the wait's limit: timed_out */
     }
-    if (r > 0 && p[1].revents) {
-        net_woken = net_stopped = 1;
-        if (net_wake_consume) {
-            char b;
-            sys_read(net_wake_fd, &b, 1);
-            sw_stop_consumed(); /* spec 072 */
-        }
-        return -1;
-    }
     return r > 0;
+}
+
+/* Spec 121 (std.tcp's wait): one ppoll on the n sockets in p (the caller's array has room for one more,
+ * the wake), within cap_ms and the run's deadline (R0009 past it). The number ready, 0 at the limit
+ * (an interrupted wait goes on), -1 at the wake (as net_wait: the wait ends as at its limit). */
+long net_wait_many(NetPoll *p, long n, long cap_ms)
+{
+    long end = sys_clock_ms() + cap_ms;
+    long k = n;
+    if (net_wake_fd >= 0 && !net_woken) p[k++] = (NetPoll){(int)net_wake_fd, 1 /* POLLIN */, 0};
+    for (;;) {
+        long wait = end - sys_clock_ms();
+        if (deadline_ms) {
+            long left = deadline_ms - sys_clock_ms();
+            if (left <= 0) net_timeout();
+            if (left < wait) wait = left;
+        }
+        if (wait < 0) wait = 0;
+        long ts[2] = {wait / 1000, wait % 1000 * 1000000};
+        long r = vo_syscall5(SYS_ppoll, (long)p, k, (long)ts, 0, 8);
+        if (r > 0 && k > n && p[n].revents) {
+            net_wake_seen();
+            return -1;
+        }
+        if (r > 0) return r;
+        if (deadline_ms && sys_clock_ms() >= deadline_ms) net_timeout();
+        if (r == 0 || sys_clock_ms() >= end) return 0;
+    }
 }
 
 int net_wait(long fd, int events, long cap_ms)

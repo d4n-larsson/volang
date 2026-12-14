@@ -581,7 +581,7 @@ fn each[T, E: effects](xs: list[T], f: fn(T) uses E) uses E { ... }
 - Generic types are written with their arguments: `Pair[int, str]` (E0312).
 - Type arguments are never written at calls, and may be left out of `new` and of cases: they come from the arguments or field values, then from the expected type (a parameter, a return type, an annotated variable): `insert(Tree.leaf, 5)`, `new Pair { first: 1, second: "a" }`. Effect arguments come from the expected type first when it has them, so values with fewer effects fit a declared `list[Route[uses file.read]]`; a type's effects allow any scope. When they cannot be inferred, annotate the variable (E0310).
 - Generic code is checked once, where it is written.
-- Records and variants can take an effect parameter, `record Database[E: effects] { ... }`. In a type, effects come last, after `uses`: `Database[uses file.read, file.write]`; without them the type has no effects (`Database`). A function using such a value declares `uses E`, as for a function value; `fn save[D: effects](db: Database[D]) uses D` takes any database. Types carry no scopes (E0327).
+- Records and variants can take an effect parameter: `record Database[E: effects]`. In a type, effects come last, after `uses`: `Database[uses file.read, file.write]`; without them, none (`Database`). Using one needs its effects: `fn save[D: effects](db: Database[D]) uses D`. Types carry no scopes (E0327). `tcp.Conn[uses net]` fits `tcp.Conn[uses net, serve]`, not in a list.
 
 ```vo
 record Pair[A, B] {

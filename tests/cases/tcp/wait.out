@@ -1,0 +1,12 @@
+idle: conns [], listeners []
+waited 50 ms: true
+sent on 1: conns [1], listeners []
+read_exact: the time limit passed
+kept bytes: conns [1], listeners []
+6869
+read them: conns [], listeners []
+2 closed: conns [2], listeners []
+connecting: conns [], listeners [0]
+mixed: conns [1], listeners []
+too long: invalid: the time limit must be 0 to 600000 ms
+listener closed: conns [], listeners [0]

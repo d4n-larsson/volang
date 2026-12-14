@@ -5,6 +5,7 @@
 # effect it was opened under, and using it needs that effect: `fn ask[E: effects](c: Conn[E]) uses E`.
 # Everything is `bytes` (std.bytes.from_text, to_text). Every call that can wait takes a time limit in
 # milliseconds, 0 to 600000 (0 means 600000). One read returns at most 16 MiB; 256 connections and listeners can be open.
+# A program holding several connections sleeps in wait until one has something to read (spec 121).
 # A program whose main uses serve runs until it is stopped (no default --timeout); to finish cleanly at
 # SIGTERM, loop while not std.http.stopping() (spec 120).
 # A recording (`vo run --record`) holds what was received, and `vo replay` opens no connection.
@@ -38,8 +39,8 @@ export variant TcpError {
     other(str);
 }
 
-# An open connection: from connect, connect_tls (Conn[uses net]) or accept (Conn[uses serve]); close it
-# with close.
+# An open connection: from connect, connect_tls (Conn[uses net]) or accept (Conn[uses serve]). Both fit a
+# Conn[uses net, serve], so one list can hold them (spec 122). Close it with close_conn.
 #     new Conn { id: 0, peer: "example.com:80" }.peer is "example.com:80"
 export record Conn[E: effects] {
     # The connection's number (a Conn built by hand is closed).
@@ -141,7 +142,8 @@ fn no_bytes() -> bytes {
     return __bytes_of_text("");
 }
 
-# Connects to host (a name or an IPv4 address) on port within timeout_ms (needs net with that host).
+# Connects to host (a name or an IPv4 address) on port within timeout_ms (0 means 600000; needs net with
+# that host).
 #     connect("example.com", 0, 1000) == err(TcpError.invalid("the port must be 1 to 65535")) is true
 export fn connect(host: str, port: int, timeout_ms: int) -> result[Conn[uses net], TcpError]
     uses net {
@@ -160,7 +162,8 @@ export fn connect_tls(host: str, port: int, timeout_ms: int) -> result[Conn[uses
     return ok(new Conn[uses net] { id: id, peer: host + ":" + str(port) });
 }
 
-# Turns an open plain connection into a TLS one (STARTTLS), verifying the server for host. Refused
+# Turns an open plain connection into a TLS one (STARTTLS), verifying the server for host within timeout_ms
+# (0 means 600000). Refused
 # with invalid when received bytes are waiting unread, on a TLS connection and on an accepted one.
 #     start_tls(new Conn[uses net] { id: 0, peer: "" }, "example.com", 1000) == err(TcpError.closed) is true
 export fn start_tls(c: Conn[uses net], host: str, timeout_ms: int) -> result[void, TcpError]
@@ -170,7 +173,7 @@ export fn start_tls(c: Conn[uses net], host: str, timeout_ms: int) -> result[voi
     return ok();
 }
 
-# 1 to limit bytes (limit: 1 to 16777216), as soon as any have arrived or within timeout_ms. After the
+# 1 to limit bytes (limit: 1 to 16777216), as soon as any have arrived, within timeout_ms (0 means 600000). After the
 # peer closed and everything was read: err(closed).
 #     read(new Conn { id: 0, peer: "" }, 100, 1000) == err(TcpError.closed) is true
 export fn read[E: effects](c: Conn[uses E], limit: int, timeout_ms: int) -> result[bytes, TcpError]
@@ -182,7 +185,8 @@ export fn read[E: effects](c: Conn[uses E], limit: int, timeout_ms: int) -> resu
     return map_err(__tcp_io(1 + 8 * limit, c.id, no_bytes()), fail);
 }
 
-# Exactly n bytes (1 to 16777216), or an error; on timed_out the bytes that came stay for the next read.
+# Exactly n bytes (1 to 16777216) within timeout_ms (0 means 600000), or an error; on timed_out the bytes
+# that came stay for the next read.
 #     read_exact(new Conn { id: 0, peer: "" }, 0, 1000) == err(TcpError.invalid("the size must be 1 to 16777216 bytes")) is true
 export fn read_exact[E: effects](c: Conn[uses E], n: int, timeout_ms: int) -> result[bytes, TcpError]
     uses E {
@@ -193,7 +197,8 @@ export fn read_exact[E: effects](c: Conn[uses E], n: int, timeout_ms: int) -> re
     return map_err(__tcp_io(2 + 8 * n, c.id, no_bytes()), fail);
 }
 
-# The bytes through the first delimiter (included), e.g. a line with from_text("\n"). too_large when
+# The bytes through the first delimiter (included), e.g. a line with from_text("\n"), within timeout_ms (0
+# means 600000). too_large when
 # 16 MiB hold none; the bytes stay readable.
 #     read_until(new Conn { id: 0, peer: "" }, from_text("\n"), 1000) == err(TcpError.closed) is true
 export fn read_until[E: effects](
@@ -205,7 +210,7 @@ export fn read_until[E: effects](
     return map_err(__tcp_io(3, c.id, delimiter), fail);
 }
 
-# Sends all of data within timeout_ms, or returns an error (after timed_out, part may have been sent:
+# Sends all of data within timeout_ms (0 means 600000), or returns an error (after timed_out, part may have been sent:
 # close the connection).
 #     write_all(new Conn { id: 0, peer: "" }, from_text("PING\n"), 1000) == err(TcpError.closed) is true
 export fn write_all[E: effects](c: Conn[uses E], data: bytes, timeout_ms: int) -> result[void, TcpError]
@@ -235,7 +240,7 @@ export fn listen(address: str) -> result[Listener, TcpError] uses serve {
     return ok(new Listener { id: id, port: port });
 }
 
-# The next connection to the listener, within timeout_ms; its peer is the client's "a.b.c.d:port".
+# The next connection to the listener, within timeout_ms (0 means 600000); its peer is the client's "a.b.c.d:port".
 #     accept(new Listener { id: 0, port: 0 }, 1000) == err(TcpError.closed) is true
 export fn accept(l: Listener, timeout_ms: int) -> result[Conn[uses serve], TcpError] uses serve {
     __http_timeout(timeout_ms);
@@ -266,4 +271,46 @@ export fn close_listener(l: Listener) {
 #     serve_address(new Listener { id: 1, port: 0 }) != serve_address(new Listener { id: 2, port: 0 }) is true
 export fn serve_address(l: Listener) -> str {
     return "listener:" + str(l.id);
+}
+
+# What wait found ready: indexes into the lists it was given, in order.
+#     len(new Ready { conns: [1], listeners: [] }.conns) is 1
+export record Ready {
+    # The connections a read would not wait on: bytes have come, the peer closed, or it is closed.
+    conns: list[int];
+    # The listeners with a connection waiting for accept.
+    listeners: list[int];
+}
+
+# Waits until a connection in conns has something to read or a listener in listeners has a connection
+# waiting, within timeout_ms (0 means 600000), in one wait with no CPU used meanwhile (spec 121). Both lists
+# empty: the limit passed, or the program is stopping (after http.stopping(), at SIGTERM). Ready means the
+# next read returns without waiting, not that read_exact has all its bytes: read with a short limit, which
+# keeps a part. 256 entries at most. Dialed and accepted connections share a list[Conn[uses net, serve]].
+#     wait([new Conn { id: 0, peer: "" }], new list[Listener], 1000) == ok(new Ready { conns: [0], listeners: [] }) is true
+export fn wait[E: effects](
+    conns: list[Conn[uses E]],
+    listeners: list[Listener],
+    timeout_ms: int
+) -> result[Ready, TcpError] uses E {
+    if timeout_ms < 0 or timeout_ms > 600000 {
+        return err(TcpError.invalid("the time limit must be 0 to 600000 ms"));
+    }
+    if len(conns) + len(listeners) > 256 {
+        return err(TcpError.invalid("wait takes 256 connections and listeners at most"));
+    }
+    __http_timeout(timeout_ms);
+    let found = __tcp_wait(map(conns, fn(c) => c.id), map(listeners, fn(l) => l.id));
+    let ready = new Ready { conns: new list[int], listeners: new list[int] };
+    var into_listeners = false;
+    for i in found {
+        if i < 0 {
+            set into_listeners = true;
+        } else if into_listeners {
+            push(ready.listeners, i);
+        } else {
+            push(ready.conns, i);
+        }
+    }
+    return ok(ready);
 }

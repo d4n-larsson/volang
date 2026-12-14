@@ -1,0 +1,31 @@
+# Spec 123: replace moves a file over an existing one (its bytes and permission bits), or to a new name;
+# a directory on either side and a missing source are errors; a file onto itself changes nothing. The
+# replay touches no file.
+import std.fs;
+
+fn said(what: str, r: result[void]) uses console {
+    match r {
+        case ok() {
+            print(what + ": ok");
+        }
+        case err(e) {
+            print(what + ": err " + e);
+        }
+    }
+}
+
+fn main() -> result[void]
+    uses console, file.read("work/"), file.write("work/"), file.delete("work/") {
+    try fs.set_mode("work/new.txt", "600");
+    said("over an existing file", fs.replace_file("work/new.txt", "work/old.txt"));
+    print("old.txt: " + try read_file("work/old.txt") + ", mode " + try fs.mode("work/old.txt"));
+    print("new.txt is gone: " + str(try fs.info("work/new.txt") == fs.Info.missing));
+    said("to a new name", fs.replace_file("work/b.txt", "work/c.txt"));
+    print("c.txt: " + try read_file("work/c.txt"));
+    said("over a directory", fs.replace_file("work/c.txt", "work/dir"));
+    said("a directory", fs.replace_file("work/dir", "work/d"));
+    said("a missing file", fs.replace_file("work/nothing.txt", "work/e.txt"));
+    said("onto itself", fs.replace_file("work/c.txt", "work/c.txt"));
+    print("c.txt: " + try read_file("work/c.txt"));
+    return ok();
+}

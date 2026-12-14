@@ -1,0 +1,65 @@
+# Spec 121: tcp.wait reports which connections a read would not wait on and which listeners have a
+# connection waiting: nothing within the limit, bytes that came, bytes a timed-out read_exact kept, a peer
+# that closed, a new connection, and dialed and accepted connections in one list.
+import std.bytes;
+import std.tcp;
+
+fn ints(xs: list[int]) -> str {
+    return join(map(xs, fn(i) => str(i)), " ");
+}
+
+fn show(label: str, r: result[tcp.Ready, tcp.TcpError]) uses console {
+    match r {
+        case ok(ready) {
+            print(
+                label + ": conns [" + ints(ready.conns) + "], listeners [" + ints(ready.listeners) + "]"
+            );
+        }
+        case err(e) {
+            print(label + ": " + tcp.tcp_error_text(e));
+        }
+    }
+}
+
+fn run() -> result[void, tcp.TcpError] uses console, net, clock, serve {
+    let l = try tcp.listen("0");
+    let ls = [l];
+    let dialed = new list[tcp.Conn[uses net]];
+    let accepted = new list[tcp.Conn[uses serve]];
+    for _ in 0..3 {
+        push(dialed, try tcp.connect("127.0.0.1", l.port, 1000));
+        push(accepted, try tcp.accept(l, 1000));
+    }
+    let t = now_ms();
+    show("idle", tcp.wait(accepted, ls, 50));
+    print("waited 50 ms: " + str(now_ms() - t >= 45));
+    try tcp.write_all(dialed[1], bytes.from_text("hi"), 1000);
+    show("sent on 1", tcp.wait(accepted, ls, 1000));
+    match tcp.read_exact(accepted[1], 5, 10) {
+        case ok(_) {
+            print("read 5?");
+        }
+        case err(e) {
+            print("read_exact: " + tcp.tcp_error_text(e));
+        }
+    }
+    show("kept bytes", tcp.wait(accepted, ls, 0));
+    print(bytes.to_hex(try tcp.read(accepted[1], 100, 10)));
+    show("read them", tcp.wait(accepted, ls, 20));
+    tcp.close_conn(dialed[2]);
+    show("2 closed", tcp.wait(accepted, ls, 1000));
+    let late = try tcp.connect("127.0.0.1", l.port, 1000);
+    show("connecting", tcp.wait(new list[tcp.Conn[uses serve]], ls, 1000));
+    tcp.close_conn(late);
+    let both: list[tcp.Conn[uses net, serve]] = [accepted[0], dialed[0]];
+    try tcp.write_all(accepted[0], bytes.from_text("yo"), 1000);
+    show("mixed", tcp.wait(both, new list[tcp.Listener], 1000));
+    show("too long", tcp.wait(both, ls, 600001));
+    tcp.close_listener(l);
+    show("listener closed", tcp.wait(new list[tcp.Conn[uses serve]], ls, 1000));
+    return ok();
+}
+
+fn main() -> result[void] uses console, net("127.0.0.1"), clock, serve("0") {
+    return map_err(run(), tcp.tcp_error_text);
+}

@@ -277,8 +277,10 @@ static Variant *fs_delete(Str *path)
     return r < 0 ? fs_err(r) : make_result(0, 0);
 }
 
-/* Renames from (file.delete) to to (file.write), never onto an existing name or a scope directory. */
-static Variant *fs_rename(Str *from, Str *to)
+/* Renames from (file.delete) to to (file.write), never onto an existing name or a scope directory.
+ * Spec 123, replace: from (a file or a link, never a directory) goes over an existing to in one step, its
+ * data synced first, as write_atomic does; a directory at to is never replaced. */
+static Variant *fs_rename(Str *from, Str *to, int replace)
 {
     Str *n1 = 0, *n2 = 0;
     GC_ROOT(&from);
@@ -294,12 +296,27 @@ static Variant *fs_rename(Str *from, Str *to)
     GC_ROOT(&r1);
     Str *r2 = rt_resolve(to);
     int into = r1 && r2 && r2->len > r1->len && path_under(r2, r1); /* a directory into itself */
-    if (p1 >= 0 && p2 >= 0 && !into)
+    Str *refused = 0;
+    if (replace && p1 >= 0 && p2 >= 0) {
+        long err = 0, terr = 0;
+        long kind = fs_stat(p1, n1->data, 0, 0, &err, 0);
+        long tkind = fs_stat(p2, n2->data, 0, 0, &terr, 0);
+        if (err) r = err;
+        else if (kind != S_IFREG && kind != S_IFLNK) refused = msg("not a regular file: $1", from, 0, 0);
+        else if (!terr && tkind == S_IFDIR) refused = str_from_cstr("is a directory");
+        else if (kind == S_IFREG) {
+            long fd = vo_syscall4(SYS_openat, p1, (long)n1->data, O_CLOEXEC | O_NOFOLLOW, 0);
+            r = fd < 0 ? fd : vo_syscall1(SYS_fsync, fd);
+            if (fd >= 0) sys_close((int)fd);
+        }
+        if (!refused && r >= 0) r = vo_syscall5(SYS_renameat2, p1, (long)n1->data, p2, (long)n2->data, 0);
+    } else if (p1 >= 0 && p2 >= 0 && !into)
         r = vo_syscall5(SYS_renameat2, p1, (long)n1->data, p2, (long)n2->data, RENAME_NOREPLACE);
     if (p1 >= 0) sys_close((int)p1);
     if (p2 >= 0 && p1 >= 0) sys_close((int)p2);
     GC_UNROOT(5);
-    if (into && r >= 0) return make_result(1, (long)str_from_cstr("cannot move a directory into itself"));
+    if (refused) return make_result(1, (long)refused);
+    if (into && r >= 0 && !replace) return make_result(1, (long)str_from_cstr("cannot move a directory into itself"));
     if (r == -E_INVAL) return make_result(1, (long)str_from_cstr("not supported on this file system"));
     if (r == -E_NOTEMPTY) r = -E_EXIST;
     return r < 0 ? fs_err(r) : make_result(0, 0);
@@ -509,25 +526,26 @@ static Variant *io_fs_atomic(Str *path, Str *data, int private_mode)
 
 Variant *io_fs(long op, Str *a, Str *b)
 {
-    static const long kinds[] = {0, EVK_INFO, EVK_LIST_DIR, EVK_APPEND_FILE, EVK_MAKE_DIR, EVK_DELETE, EVK_RENAME, EVK_SET_EXECUTABLE, EVK_SET_MODE, EVK_REAL_PATH};
-    static const long bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FDELETE, EF_FWRITE, EF_FWRITE, EF_FREAD};
-    if (op < 1 || op > 9) return make_result(1, (long)str_from_cstr("not supported"));
+    static const long kinds[] = {0, EVK_INFO, EVK_LIST_DIR, EVK_APPEND_FILE, EVK_MAKE_DIR, EVK_DELETE, EVK_RENAME, EVK_SET_EXECUTABLE, EVK_SET_MODE, EVK_REAL_PATH, EVK_RENAME};
+    static const long bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FDELETE, EF_FWRITE, EF_FWRITE, EF_FREAD, EF_FDELETE};
+    int two = op == 6 || op == 10; /* rename and replace (spec 123, recorded as a rename) take two paths */
+    if (op < 1 || op > 10) return make_result(1, (long)str_from_cstr("not supported"));
     GC_ROOT(&a);
     GC_ROOT(&b);
     fs_check_text(a);
-    if (op == 6) fs_check_text(b);
+    if (two) fs_check_text(b);
     long kind = kinds[op], bit = bits[op];
     rt_check_effect(bit);
-    if (op == 6) rt_check_effect(EF_FWRITE);
+    if (two) rt_check_effect(EF_FWRITE);
     Variant *r;
     if (rcd_mode == 2) {
         rt_check_path(bit, a);
-        if (op == 6) rt_check_path(EF_FWRITE, b);
-        r = io_replay(kind, a, op == 6 ? b : 0, 0);
+        if (two) rt_check_path(EF_FWRITE, b);
+        r = io_replay(kind, a, two ? b : 0, 0);
     } else {
         io_pend(kind, a);
         int link = rt_check_path(bit, a); /* spec 112: a link out of the scope is an err */
-        if (op == 6) link |= rt_check_path(EF_FWRITE, b);
+        if (two) link |= rt_check_path(EF_FWRITE, b);
         if (link) r = make_err(RT_LINK_OUTSIDE);
         else switch (op) {
         case 1: r = fs_info(EF_FREAD, a, b->len > 0); break;
@@ -538,9 +556,9 @@ Variant *io_fs(long op, Str *a, Str *b)
         case 7: r = fs_chmod(a, b->len == 1 && b->data[0] == '1' ? -1 : -2, 0); break;
         case 8: r = fs_mode_of(b) < 0 ? make_result(1, (long)msg("invalid mode: $1", b, 0, 0)) : fs_chmod(a, fs_mode_of(b), 1); break;
         case 9: r = fs_real_path(a); break;
-        default: r = fs_rename(a, b); break;
+        default: r = fs_rename(a, b, op == 10); break;
         }
-        io_record(kind, a, op == 6 ? b : 0, 0, r);
+        io_record(kind, a, two ? b : 0, 0, r);
     }
     GC_UNROOT(2);
     return r;

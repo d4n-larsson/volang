@@ -1,0 +1,31 @@
+# Spec 122: a dialed connection (uses net) and an accepted one (uses serve) share one list typed with
+# both effects, by push and in a list literal, and std.tcp's functions take them from it directly.
+import std.bytes;
+import std.tcp;
+
+fn keep(conns: list[tcp.Conn[uses net, serve]], c: tcp.Conn[uses net]) {
+    push(conns, c);
+}
+
+fn echo() -> result[void, tcp.TcpError] uses console, net, serve {
+    let l = try tcp.listen("0");
+    let dialed = try tcp.connect("127.0.0.1", l.port, 1000);
+    let accepted = try tcp.accept(l, 1000);
+    let pushed = new list[tcp.Conn[uses net, serve]];
+    keep(pushed, dialed);
+    push(pushed, accepted);
+    let literal: list[tcp.Conn[uses net, serve]] = [accepted, dialed];
+    try tcp.write_all(pushed[0], bytes.from_text("ping"), 1000);
+    let got = try tcp.read_exact(literal[0], 4, 1000);
+    try tcp.write_all(literal[0], got, 1000);
+    print(bytes.to_hex(try tcp.read_exact(pushed[0], 4, 1000)));
+    for c in literal {
+        tcp.close_conn(c);
+    }
+    tcp.close_listener(l);
+    return ok();
+}
+
+fn main() -> result[void] uses console, net("127.0.0.1"), serve("0") {
+    return map_err(echo(), tcp.tcp_error_text);
+}

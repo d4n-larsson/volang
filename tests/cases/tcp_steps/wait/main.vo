@@ -1,0 +1,65 @@
+# Spec 121: an echo server that sleeps in tcp.wait between clients, until SIGTERM ends the wait (after
+# http.stopping() was asked); and a self-connected exchange recorded and replayed without the network.
+import std.bytes;
+import std.http;
+import std.tcp;
+
+fn serve(l: tcp.Listener) -> result[int, tcp.TcpError] uses serve {
+    var conns = new list[tcp.Conn[uses serve]];
+    var rounds = 0;
+    while not http.stopping() {
+        let ready = try tcp.wait(conns, [l], 60000);
+        set rounds = rounds + 1;
+        if len(ready.listeners) > 0 {
+            push(conns, try tcp.accept(l, 1000));
+        }
+        # each client sends one line: a ready connection is answered and closed, the others stay
+        for i in ready.conns {
+            let c = conns[i];
+            match tcp.read_until(c, bytes.from_text("\n"), 1000) {
+                case ok(line) {
+                    try tcp.write_all(c, bytes.from_text("echo: "), 1000);
+                    try tcp.write_all(c, line, 1000);
+                }
+                case err(_) {
+                }
+            }
+            tcp.close_conn(c);
+        }
+        let open = new list[tcp.Conn[uses serve]];
+        var next = 0;
+        for i in 0..len(conns) {
+            if next < len(ready.conns) and ready.conns[next] == i {
+                set next = next + 1;
+            } else {
+                push(open, conns[i]);
+            }
+        }
+        set conns = open;
+    }
+    return ok(rounds);
+}
+
+fn self_exchange(l: tcp.Listener) -> result[void, tcp.TcpError] uses console, net, serve {
+    let dialed = try tcp.connect("127.0.0.1", l.port, 1000);
+    let ready = try tcp.wait(new list[tcp.Conn[uses serve]], [l], 1000);
+    print("listeners ready: " + str(len(ready.listeners)));
+    let accepted = try tcp.accept(l, 1000);
+    try tcp.write_all(dialed, bytes.from_text("ping"), 1000);
+    let both: list[tcp.Conn[uses net, serve]] = [dialed, accepted];
+    let r = try tcp.wait(both, new list[tcp.Listener], 1000);
+    print("conns ready: " + str(len(r.conns)) + ", the accepted one: " + str(r.conns[0] == 1));
+    print(bytes.to_hex(try tcp.read(accepted, 10, 1000)));
+    return ok();
+}
+
+fn main() -> result[void] uses console, net("127.0.0.1"), serve("{vport}") {
+    let l = try map_err(tcp.listen("{vport}"), tcp.tcp_error_text);
+    if args()[0] == "self" {
+        return map_err(self_exchange(l), tcp.tcp_error_text);
+    }
+    print("ready");
+    let rounds = try map_err(serve(l), tcp.tcp_error_text);
+    print("stopped after more than 2 rounds: " + str(rounds > 2));
+    return ok();
+}

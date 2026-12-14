@@ -482,7 +482,8 @@
 #define B_BYTES_LOSSY (148) /* spec 117: __bytes_lossy(b) -> str: invalid UTF-8 as U+FFFD (src/bytes.c) */
 #define B_BYTES_BE (149) /* spec 118: __bytes_be(n, width) -> bytes: big-endian, R0007 unless it fits (src/bytes.c) */
 #define B_BYTES_UNBE (150) /* spec 118: __bytes_unbe(b, at, width) -> int */
-#define B_LAST (150) /* the last builtin id with a btab entry */
+#define B_TCP_WAIT (151) /* spec 121: __tcp_wait(conn ids, listener ids) -> list[int]: the ready indexes, -1 between */
+#define B_LAST (151) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -863,7 +864,8 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_SET_MODE (51) /* spec 112: std.fs.set_mode (path, result) */
 #define EVK_WRITE_ATOMIC (52) /* spec 114: std.fs.write_atomic and copy (path, result) */
 #define EVK_REAL_PATH (53) /* spec 114: std.fs.real_path (path, result: the resolved path) */
-#define EVK_LAST (53)
+#define EVK_TCP_WAIT (54) /* spec 121: what std.tcp's wait answered (value: the ready indexes, as __tcp_wait gives them) */
+#define EVK_LAST (54)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)
@@ -3097,6 +3099,9 @@ extern void sql_rollback_since(long mark);
 extern void net_wake_set(long fd, int consume); /* net.c: the stop of a server holding a conversation */
 extern int net_stop_seen(void);
 extern long net_wake_fd;
+typedef struct NetPoll { int fd; short events, revents; } NetPoll; /* a pollfd */
+extern long net_wait_many(NetPoll *p, long n, long cap_ms);
+extern List *rt_tcp_wait(List *conns, List *listeners);
 /* spec 120 (serve.c): the stop of a program that serves without an HTTP server */
 extern int stop_ask(void);         /* stopping() outside a server: arms the stop, says whether it began */
 extern int stop_poll(void);        /* begins the stop if a signal came; whether it has begun */
@@ -3185,6 +3190,7 @@ extern Node * ck_exp_tnode;
 extern Type *ty_func(Vec *params, Type *ret, EffSet *effects);
 extern Type *ty_func_of(Node *fn);
 extern int ty_func_fits(Type *value, Type *expected);
+extern int ty_effect_widens(Type *value, Type *expected);
 extern void ty_func_name_into(SB *sb, Type *t);
 extern void ty_effects_error(Node *node, Type *expected, Type *found);
 extern Vec *ty_tparams_of(Node *decl);

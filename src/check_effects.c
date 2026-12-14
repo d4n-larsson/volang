@@ -375,8 +375,8 @@ void fx_builtin(long id)
  * set_mode), or 0. */
 long fs_op_effects(long op)
 {
-    static const unsigned short bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FWRITE | EF_FDELETE, EF_FWRITE, EF_FWRITE, EF_FREAD};
-    return op >= 1 && op <= 9 ? bits[op] : 0; /* spec 114: 9 real_path */
+    static const unsigned short bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FWRITE | EF_FDELETE, EF_FWRITE, EF_FWRITE, EF_FREAD, EF_FWRITE | EF_FDELETE};
+    return op >= 1 && op <= 10 ? bits[op] : 0; /* spec 114: 9 real_path; spec 123: 10 replace_file */
 }
 
 /* Spec 017: __fs(OP, ...) in std/fs.vo needs the effect of its literal operation, in some scope. */
@@ -485,6 +485,8 @@ static const struct {
     {"std/fs.vo", "delete", 0, EF_FDELETE, TG_FILE},
     {"std/fs.vo", "rename", 0, EF_FDELETE, TG_FILE},
     {"std/fs.vo", "rename", 1, EF_FWRITE, TG_FILE},
+    {"std/fs.vo", "replace_file", 0, EF_FDELETE, TG_FILE}, /* spec 123 */
+    {"std/fs.vo", "replace_file", 1, EF_FWRITE, TG_FILE},
     {"std/fs.vo", "modified", 0, EF_FREAD, TG_FILE},       /* spec 110 */
     {"std/fs.vo", "executable", 0, EF_FREAD, TG_FILE},     /* spec 110 */
     {"std/fs.vo", "set_executable", 0, EF_FWRITE, TG_FILE}, /* spec 110 */

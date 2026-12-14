@@ -1,8 +1,8 @@
-std/tcp.vo:149:26: runtime error[R0010]: net("127.0.0.1:2") is not allowed: `sync` declares net("127.0.0.1:1").
- 149 |     let id = try map_err(__tcp(1, port, host), fail);
+std/tcp.vo:151:26: runtime error[R0010]: net("127.0.0.1:2") is not allowed: `sync` declares net("127.0.0.1:1").
+ 151 |     let id = try map_err(__tcp(1, port, host), fail);
      |                          ^^^^^^^^^^^^^^^^^^^^
 trace:
-  at connect (std/tcp.vo:149:26)
+  at connect (std/tcp.vo:151:26)
       host: str = "127.0.0.1", port: int = 2, timeout_ms: int = 1000
   at dial (path_scope_middle.vo:6:12)
       host: str = "127.0.0.1", port: int = 2

@@ -1,0 +1,26 @@
+$ vo run --record r.jsonl main.vo
+over an existing file: ok
+old.txt: new, mode 600
+new.txt is gone: true
+to a new name: ok
+c.txt: bee
+over a directory: err is a directory
+a directory: err not a regular file: work/dir
+a missing file: err not found
+onto itself: ok
+c.txt: bee
+--- stderr
+--- exit 0
+$ vo replay r.jsonl
+over an existing file: ok
+old.txt: new, mode 600
+new.txt is gone: true
+to a new name: ok
+c.txt: bee
+over a directory: err is a directory
+a directory: err not a regular file: work/dir
+a missing file: err not found
+onto itself: ok
+c.txt: bee
+--- stderr
+--- exit 0
