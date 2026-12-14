@@ -63,6 +63,12 @@ ADDED = {
     "Url.user": ('import std.http;\n\nfn main() uses console {\n'
                  '    let u = new http.Url { tls: true, host: "a.example", port: 443, target: "/" };\n'
                  '    print(u.host);\n}\n'),
+    "Request.peer": ('import std.http;\n\nfn main() uses console {\n'
+                     '    let r = new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "" };\n'
+                     '    print(r.path);\n}\n'),
+    "BytesRequest.peer": ('import std.bytes;\nimport std.http;\n\nfn main() uses console {\n'
+                          '    let r = new http.BytesRequest { method: "GET", path: "/", query: "", headers: new list[http.Header], body: bytes.from_text("") };\n'
+                          '    print(r.path);\n}\n'),
 }
 
 # A lookup row: (imports, the parameter, the call's arguments, the element type).

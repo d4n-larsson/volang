@@ -1,0 +1,45 @@
+$ request-raw GET /first HTTP/1.1\r\nHost: x\r\n\r\nGET /second HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n
+HTTP/1.1 200 OK
+Content-Length: 23
+
+127.0.0.1, a port: trueHTTP/1.1 200 OK
+Content-Length: 23
+Connection: close
+
+127.0.0.1, a port: true
+--- end
+$ signal TERM
+/first from 127.0.0.1, a port: true
+/second from 127.0.0.1, a port: true
+--- stderr
+{"time":"{time}","level":"info","message":"stopped","drain_s":30,"drained":0,"cut_off":0}
+--- exit 0
+$ vo replay r.jsonl
+/first from 127.0.0.1, a port: true
+/second from 127.0.0.1, a port: true
+--- stderr
+--- exit 0
+$ request-raw GET /worker HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n
+HTTP/1.1 200 OK
+Content-Length: 23
+Connection: close
+
+127.0.0.1, a port: true
+--- end
+$ signal TERM
+/worker from 127.0.0.1, a port: true
+--- stderr
+{"time":"{time}","level":"info","message":"stopped","drain_s":30,"drained":0,"cut_off":0}
+--- exit 0
+$ request-raw GET /routed HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n
+HTTP/1.1 200 OK
+Content-Length: 23
+Connection: close
+
+127.0.0.1, a port: true
+--- end
+$ signal TERM
+/routed from 127.0.0.1, a port: true
+--- stderr
+{"time":"{time}","level":"info","message":"stopped","drain_s":30,"drained":0,"cut_off":0}
+--- exit 0

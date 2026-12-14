@@ -190,23 +190,30 @@ static void sw_send_fd(int pair, char what, long fd)
 }
 
 /* spec 083: one descriptor over a datagram or stream Unix socket (the terminators hand the server its
- * connections), and receiving one: the descriptor (close-on-exec), or -1 when none is waiting. */
-void fd_send(int sock, long fd)
+ * connections), and receiving one: the descriptor (close-on-exec), or -1 when none is waiting. Spec 124:
+ * with the client's address (a sockaddr_in, 8 bytes) after the byte. */
+void fd_send(int sock, long fd, const char *addr)
 {
-    sw_send_fd(sock, 1, fd);
+    char what[9] = {1};
+    mem_copy(what + 1, (char *)addr, 8);
+    IoVec v = {what, sizeof what};
+    FdControl c = {sizeof(long) + 2 * sizeof(int) + sizeof(int), SOL_SOCKET, SCM_RIGHTS, (int)fd, 0};
+    MsgHdr m = {0, 0, 0, &v, 1, &c, (long)sizeof c, 0, 0};
+    vo_syscall3(SYS_sendmsg, sock, (long)&m, 0x4000 /* MSG_NOSIGNAL */);
 }
 
-long fd_receive(int sock)
+long fd_receive(int sock, char *addr)
 {
-    char what = 0;
-    IoVec v = {&what, 1};
+    char what[9] = {0};
+    IoVec v = {what, sizeof what};
     FdControl c = {0};
     MsgHdr m = {0, 0, 0, &v, 1, &c, sizeof c, 0, 0};
     long n;
     do n = vo_syscall3(SYS_recvmsg, sock, (long)&m, 0x40000000 /* MSG_CMSG_CLOEXEC */ | 0x40 /* MSG_DONTWAIT */);
     while (n == -4);
-    if (n == 1 && what == 1 && c.level == SOL_SOCKET && c.type == SCM_RIGHTS) return c.fd;
-    return -1;
+    if (n != sizeof what || what[0] != 1 || c.level != SOL_SOCKET || c.type != SCM_RIGHTS) return -1;
+    mem_copy(addr, what + 1, 8);
+    return c.fd;
 }
 
 /* In a worker: asks the server for the connection of the request being handled; its descriptor, or -1

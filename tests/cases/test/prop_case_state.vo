@@ -70,7 +70,7 @@ prop "each case starts with nothing published" (n: int) uses serve {
 }
 
 prop "each case starts with nothing subscribed" (n: int) uses serve {
-    let r = new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "" };
+    let r = new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "", peer: "" };
     let options = new sse.HeldOptions { headers: new list[http.Header], max_held: 0 };
     expect_eq(len(sse.subscribed()), 0);
     expect_eq(sse.subscribe(r, options, ["a"], new list[sse.StreamEvent]).status, 200);

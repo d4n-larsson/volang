@@ -39,7 +39,8 @@ fn form(path: str, body: str, content_type: str) -> http.Request {
         path: r.path,
         query: r.query,
         headers: [new http.Header { name: "Content-Type", value: content_type }],
-        body: body
+        body: body,
+        peer: ""
     };
 }
 

@@ -535,7 +535,7 @@ export fn test_users[C, E: effects]() -> Way[C, uses E] {
 }
 
 # The request as made by user, for an application whose policy accepts test_users().
-#     len(as_user(new Request { method: "GET", path: "/", query: "", headers: new list[Header], body: "" }, new User { name: "ada", roles: ["admin"] }).headers) is 1
+#     len(as_user(new Request { method: "GET", path: "/", query: "", headers: new list[Header], body: "", peer: "" }, new User { name: "ada", roles: ["admin"] }).headers) is 1
 export fn as_user(r: http.Request, user: User) -> http.Request {
     return web.with_header(r, test_header, user_json(user));
 }

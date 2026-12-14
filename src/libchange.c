@@ -86,6 +86,9 @@ static const LibChange rows[] = {
     /* spec 114: a field added to a std record (added: the field in `new_`, the value that keeps the old
        meaning in `call`, the version in `value`) */
     {"http", "Url.user", LC_ADDED, "user", "\"\"", "0.28.0", 0},
+    /* spec 124: the client's address on a served request */
+    {"http", "Request.peer", LC_ADDED, "peer", "\"\"", "0.32.0", 0},
+    {"http", "BytesRequest.peer", LC_ADDED, "peer", "\"\"", "0.32.0", 0},
     {0, 0, 0, 0, 0, 0, 0},
 };
 

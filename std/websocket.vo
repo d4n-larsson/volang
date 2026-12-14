@@ -1133,7 +1133,7 @@ fn ended(s: Socket[uses serve], done: result[void]) -> str {
 # log see (status 101 and a Vo-End header saying why it ended). A request that is not a WebSocket gets
 # 400 or 426, one from an origin not in options.origins 403, and one beyond `max_open` open
 # conversations (or to a server with fewer than two workers) 503: f does not run.
-#     let options = new AcceptOptions { origins: new list[str], protocols: new list[str], max_message: 0, max_open: 0 }; let r = new http.Request { method: "POST", path: "/", query: "", headers: new list[http.Header], body: "" }; ws_accept(r, options, fn(s) => ok()).status is 400
+#     let options = new AcceptOptions { origins: new list[str], protocols: new list[str], max_message: 0, max_open: 0 }; let r = new http.Request { method: "POST", path: "/", query: "", headers: new list[http.Header], body: "", peer: "" }; ws_accept(r, options, fn(s) => ok()).status is 400
 export fn ws_accept[E: effects](
     r: http.Request,
     options: AcceptOptions,
@@ -1445,7 +1445,7 @@ fn request_id(r: http.Request) -> str {
 # A request that is not a WebSocket gets 400 or 426, one from an origin not allowed 403, one beyond
 # `max_held` held conversations 503; invalid options, topics or text 500. Under `vo test`, outside a
 # server, the conversation is registered for held_accepted.
-#     let r = new http.Request { method: "POST", path: "/", query: "", headers: new list[http.Header], body: "" }; ws_hold(r, new HoldOptions { origins: new list[str], protocols: new list[str], max_message: 0, max_held: 0 }, ["room"], "ann", new list[Message]).status is 400
+#     let r = new http.Request { method: "POST", path: "/", query: "", headers: new list[http.Header], body: "", peer: "" }; ws_hold(r, new HoldOptions { origins: new list[str], protocols: new list[str], max_message: 0, max_held: 0 }, ["room"], "ann", new list[Message]).status is 400
 export fn ws_hold(
     r: http.Request,
     options: HoldOptions,
@@ -1773,7 +1773,7 @@ fn text_answer[S, E: effects](state: S, r: http.BytesRequest, handle: fn(S, http
     # A text handler over the bytes server: a body that is not UTF-8 gets 400, as serve_workers answers it.
     match bytes.to_text(r.body) {
         case ok(body) {
-            let resp = handle(state, new http.Request { method: r.method, path: r.path, query: r.query, headers: r.headers, body: body });
+            let resp = handle(state, new http.Request { method: r.method, path: r.path, query: r.query, headers: r.headers, body: body, peer: r.peer });
             return new http.BytesResponse { status: resp.status, headers: resp.headers, body: bytes.from_text(resp.body) };
         }
         case err(_) {

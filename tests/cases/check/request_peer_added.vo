@@ -1,0 +1,13 @@
+# Spec 124: a Request built as before 0.32.0 is E0214 naming the added field, with the fix `peer: ""`.
+import std.http;
+
+fn main() uses console {
+    let r = new http.Request {
+        method: "GET",
+        path: "/",
+        query: "",
+        headers: new list[http.Header],
+        body: ""
+    };
+    print(r.path);
+}

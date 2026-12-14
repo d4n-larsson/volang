@@ -27,7 +27,7 @@ fn stop_admin() -> web.Step[int] {
 }
 
 fn name_it() -> web.Step[int] {
-    return new web.Step { prefix: "/", run: fn(n, r, next) => next(new http.Request { method: r.method, path: r.path, query: r.query, headers: [new http.Header { name: "X-Who", value: "ada" }], body: r.body }) };
+    return new web.Step { prefix: "/", run: fn(n, r, next) => next(new http.Request { method: r.method, path: r.path, query: r.query, headers: [new http.Header { name: "X-Who", value: "ada" }], body: r.body, peer: "" }) };
 }
 
 fn crash() -> web.Step[int] {

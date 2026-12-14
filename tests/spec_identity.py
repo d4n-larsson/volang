@@ -69,7 +69,8 @@ def main():
         with tempfile.TemporaryDirectory() as tmp:
             work = os.path.join(tmp, "p")
             shutil.copytree(d, work, ignore=shutil.ignore_patterns("vo.spec", "expected", "recordings"))
-            if b"has no item" in b"".join(run(OLD, work, ["check", name])[1:]):  # (a std item added after spec 064)
+            old_check = b"".join(run(OLD, work, ["check", name])[1:])
+            if b"has no item" in old_check or b"has no field" in old_check:  # (a std item or field added after spec 064)
                 skipped += 1
                 continue
             for args in COMMANDS:

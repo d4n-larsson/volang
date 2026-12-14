@@ -2,7 +2,7 @@ import std.http;
 import std.sse;
 
 fn request() -> http.Request {
-    return new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "" };
+    return new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "", peer: "" };
 }
 
 fn sub(options: sse.HeldOptions, topics: list[str], first: list[sse.StreamEvent]) uses console, serve {

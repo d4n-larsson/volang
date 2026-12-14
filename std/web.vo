@@ -285,7 +285,7 @@ export fn handle_bytes[C, E: effects](app: App[C, uses E], ctx: C, r: http.Bytes
     if not text and not upload_at(app.routes, r.method, path) {
         return new http.BytesResponse { status: 400, headers: new list[http.Header], body: bytes.from_text("") };
     }
-    let req = new http.Request { method: r.method, path: path, query: r.query, headers: r.headers, body: body };
+    let req = new http.Request { method: r.method, path: path, query: r.query, headers: r.headers, body: body, peer: r.peer };
     let is_text = text;
     let whole: fn(http.Request) -> http.Response uses E = fn(q) => chain(app, ctx, 0, q, r.body, is_text);
     match __serve_call(whole, without_header(without_header(req, "X-Identity"), "Vo-Body")) {
@@ -424,7 +424,14 @@ fn dispatch[C, E: effects](app: App[C, uses E], ctx: C, r: http.Request, upload:
         }
         # (the bytes in base64, for on_upload's wrapper, which decodes them: a str is valid UTF-8, and a
         # Route built by hand with a max_body gets that text, never the raw bytes; bug sweep 2, finding 14)
-        set given = new http.Request { method: r.method, path: r.path, query: r.query, headers: r.headers, body: __bytes_b64(upload) };
+        set given = new http.Request {
+            method: r.method,
+            path: r.path,
+            query: r.query,
+            headers: r.headers,
+            body: __bytes_b64(upload),
+            peer: r.peer
+        };
     } else if not text {
         # a step moved the request to a route whose body is text
         return new http.Response { status: 400, headers: new list[http.Header], body: "" };
@@ -1515,7 +1522,8 @@ fn without_header(r: http.Request, name: str) -> http.Request {
         path: r.path,
         query: r.query,
         headers: headers,
-        body: r.body
+        body: r.body,
+        peer: r.peer
     };
 }
 
@@ -1535,13 +1543,20 @@ export fn request(method: str, path: str, body: str) -> http.Request {
     if body != "" {
         push(headers, new http.Header { name: "Content-Type", value: "application/json" });
     }
-    return new http.Request { method: method, path: p, query: q, headers: headers, body: body };
+    return new http.Request { method: method, path: p, query: q, headers: headers, body: body, peer: "" };
 }
 
 # The request r with these bytes as its body, for handle_bytes: a file sent to an on_upload route.
 #     bytes_request(request("PUT", "/users/7/avatar", ""), bytes.from_ints([255, 216])).body[0] is 255
 export fn bytes_request(r: http.Request, body: bytes) -> http.BytesRequest {
-    return new http.BytesRequest { method: r.method, path: r.path, query: r.query, headers: r.headers, body: body };
+    return new http.BytesRequest {
+        method: r.method,
+        path: r.path,
+        query: r.query,
+        headers: r.headers,
+        body: body,
+        peer: r.peer
+    };
 }
 
 # The request with one more header.
@@ -1557,7 +1572,8 @@ export fn with_header(r: http.Request, name: str, value: str) -> http.Request {
         path: r.path,
         query: r.query,
         headers: headers,
-        body: r.body
+        body: r.body,
+        peer: r.peer
     };
 }
 
@@ -1595,7 +1611,7 @@ export fn on_upload[C, E: effects](
             case ok(body) {
                 return op(
                     ctx,
-                    new http.BytesRequest { method: r.method, path: r.path, query: r.query, headers: r.headers, body: body },
+                    new http.BytesRequest { method: r.method, path: r.path, query: r.query, headers: r.headers, body: body, peer: r.peer },
                     vars
                 );
             }

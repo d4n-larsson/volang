@@ -691,7 +691,7 @@ fn end_of[E: effects](s: EventStream[uses E], done: result[void]) -> str {
 # server's steps and request log see (status 200 and a Vo-End header saying why it ended); the client
 # got the stream instead. When the server already holds `max_open` conversations of this route, or
 # has fewer than two workers, the client gets 503 with Retry-After instead, and f does not run.
-#     let options = new StreamOptions { headers: new list[http.Header], max_open: 0 }; let r = new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "" }; serve_events(r, options, fn(s) => ok()).status is 500
+#     let options = new StreamOptions { headers: new list[http.Header], max_open: 0 }; let r = new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "", peer: "" }; serve_events(r, options, fn(s) => ok()).status is 500
 export fn serve_events[E: effects](
     r: http.Request,
     options: StreamOptions,
@@ -821,7 +821,7 @@ fn once(names: list[str]) -> list[str] {
 # When it already holds `max_held` streams the client gets 503 with Retry-After. Nothing is kept for a
 # topic: a client that connects again gets `first`, not what it missed. Under `vo test`, outside a
 # server, the subscribe is remembered for subscribed.
-#     let options = new HeldOptions { headers: new list[http.Header], max_held: 0 }; let r = new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "" }; subscribe(r, options, new list[str], new list[StreamEvent]).status is 500
+#     let options = new HeldOptions { headers: new list[http.Header], max_held: 0 }; let r = new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "", peer: "" }; subscribe(r, options, new list[str], new list[StreamEvent]).status is 500
 export fn subscribe(
     r: http.Request,
     options: HeldOptions,

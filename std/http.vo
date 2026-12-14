@@ -408,7 +408,7 @@ export fn response_header(r: Response, name: str) -> option.Option[str] {
 }
 
 # A request a server received: method, path, query (after `?`), headers in their order, and body.
-#     new Request { method: "GET", path: "/", query: "", headers: new list[Header], body: "" }.path is "/"
+#     new Request { method: "GET", path: "/", query: "", headers: new list[Header], body: "", peer: "" }.path is "/"
 export record Request {
     # The method, such as GET or POST.
     method: str;
@@ -420,10 +420,13 @@ export record Request {
     headers: list[Header];
     # The body as text (UTF-8; serve answers 400 otherwise).
     body: str;
+    # The client's "a.b.c.d:port": the TCP connection's other end, never a header such as X-Forwarded-For
+    # (spec 124). "" for a request built by hand, as web.request's.
+    peer: str;
 }
 
 # The value of the first request header with this name, compared without case; `none` when there is none.
-#     request_header(new Request { method: "GET", path: "/", query: "", headers: [new Header { name: "Host", value: "x" }], body: "" }, "host") == Option.some("x") is true
+#     request_header(new Request { method: "GET", path: "/", query: "", headers: [new Header { name: "Host", value: "x" }], body: "", peer: "" }, "host") == Option.some("x") is true
 export fn request_header(r: Request, name: str) -> option.Option[str] {
     for h in r.headers {
         if lower(h.name) == lower(name) {
@@ -447,7 +450,8 @@ export fn serve[E: effects](address: str, handle: fn(Request) -> Response uses E
                             path: req.path,
                             query: req.query,
                             headers: req.headers,
-                            body: body
+                            body: body,
+                            peer: req.peer
                         };
                         return response_text(req.method, handle(r));
                     }
@@ -464,8 +468,8 @@ export fn serve[E: effects](address: str, handle: fn(Request) -> Response uses E
     return serve_loop(address, answer);
 }
 
-# A request whose body is bytes: method, path, query, headers in their order, and body.
-#     new BytesRequest { method: "GET", path: "/", query: "", headers: new list[Header], body: from_text("") }.path is "/"
+# A request whose body is bytes: method, path, query, headers in their order, body, and the client's address.
+#     new BytesRequest { method: "GET", path: "/", query: "", headers: new list[Header], body: from_text(""), peer: "" }.path is "/"
 export record BytesRequest {
     # The method, such as GET or POST.
     method: str;
@@ -477,6 +481,8 @@ export record BytesRequest {
     headers: list[Header];
     # The body, whatever its bytes.
     body: bytes;
+    # The client's "a.b.c.d:port", as Request's (spec 124).
+    peer: str;
 }
 
 # Answers HTTP requests like serve, with request and response bodies as bytes, whatever they are (needs serve); serve needs UTF-8 bodies.
@@ -493,7 +499,8 @@ export fn serve_bytes[E: effects](
                     path: req.path,
                     query: req.query,
                     headers: req.headers,
-                    body: __bytes_of_text(__http_part(raw, 1))
+                    body: __bytes_of_text(__http_part(raw, 1)),
+                    peer: req.peer
                 };
                 let out = handle(r);
                 return response_text(req.method, new Response {
@@ -539,8 +546,14 @@ fn serve_loop[E: effects](address: str, answer: fn(str) -> str uses E) -> result
 
 fn parse_request(raw: str) -> result[Request] {
     # raw: the request framed by the runtime (spec 013): a head, then the decoded body (any bytes; the
-    # caller takes it as text or bytes). The body field is left empty here.
-    let head = split(try head_text(raw), crlf());
+    # caller takes it as text or bytes). The body field is left empty here. Spec 124: the head's first line
+    # is `@a.b.c.d:port`, the client, when the runtime knows it (a recording from before has none).
+    var head = split(try head_text(raw), crlf());
+    var peer = "";
+    if len(head) > 1 and slice(head[0], 0, 1) == "@" {
+        set peer = slice(head[0], 1, len(head[0]));
+        set head = slice(head, 1, len(head));
+    }
     let parts = split(head[0], " ");
     if len(parts) != 3 or parts[0] == "" or parts[1] == "" or len(parts[2]) < 5 or slice(parts[2], 0, 5) != "HTTP/" {
         return err("bad request line");
@@ -558,7 +571,8 @@ fn parse_request(raw: str) -> result[Request] {
         path: path,
         query: query,
         headers: headers,
-        body: ""
+        body: "",
+        peer: peer
     });
 }
 
@@ -701,7 +715,8 @@ fn answer_text[E: effects](raw: str, handle: fn(Request) -> Response uses E) -> 
                         path: req.path,
                         query: req.query,
                         headers: req.headers,
-                        body: body
+                        body: body,
+                        peer: req.peer
                     };
                     return response_text(req.method, handle(r));
                 }
@@ -785,7 +800,8 @@ fn answer_bytes[E: effects](raw: str, handle: fn(BytesRequest) -> BytesResponse 
                 path: req.path,
                 query: req.query,
                 headers: req.headers,
-                body: __bytes_of_text(__http_part(raw, 1))
+                body: __bytes_of_text(__http_part(raw, 1)),
+                peer: req.peer
             };
             let out = handle(r);
             return response_text(req.method, new Response {

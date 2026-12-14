@@ -27,16 +27,16 @@ trace:
   at tell (main.vo:8:11)
       topic: str = "a"
   at handle (main.vo:23:22)
-      r: Request = new Request { method: "GET", path: "/tell", query: "", headers: [new Header { name: "Host", value: "localhost" }], body: "" }
+      r: Request = new Request { method: "GET", path: "/tell", query: "", headers: [new Header { name: "Host", value: "localhost" }], body: "", peer: "127.0.0.1:{client}" }
   at anonymous function (main.vo:37:62)
-      n: int = 0, r: Request = new Request { method: "GET", path: "/tell", query: "", headers: [new Header { name: "Host", value: "localhost" }], body: "" }
-  at anonymous function (std/http.vo:689:91)
-      r: Request = new Request { method: "GET", path: "/tell", query: "", headers: [new Header { name: "Host", value: "localhost" }], body: "" }, handle: fn(int, Request) -> Response uses serve = <fn(int, Request) -> Response uses serve>, state: int = 0
-  at answer_text (std/http.vo:706:54)
-      raw: str = "GET /tell HTTP/1.1\r\nHost: localhost\r\n\r\n", handle: fn(Request) -> Response uses serve = <fn(Request) -> Response uses serve>, req: Request = new Request { method: "GET", path: "/tell", query: "", headers: [new Header { name: "Host", value: "localhost" }], body: "" }, body: str = "", r: Request = new Request { method: "GET", path: "/tell", query: "", headers: [new Header { name: "Host", value: "localhost" }], body: "" }
-  at anonymous function (std/http.vo:689:65)
-      state: int = 0, raw: str = "GET /tell HTTP/1.1\r\nHost: localhost\r\n\r\n", handle: fn(int, Request) -> Response uses serve = <fn(int, Request) -> Response uses serve>
-  at serve_workers (std/http.vo:690:12)
+      n: int = 0, r: Request = new Request { method: "GET", path: "/tell", query: "", headers: [new Header { name: "Host", value: "localhost" }], body: "", peer: "127.0.0.1:{client}" }
+  at anonymous function (std/http.vo:703:91)
+      r: Request = new Request { method: "GET", path: "/tell", query: "", headers: [new Header { name: "Host", value: "localhost" }], body: "", peer: "127.0.0.1:{client}" }, handle: fn(int, Request) -> Response uses serve = <fn(int, Request) -> Response uses serve>, state: int = 0
+  at answer_text (std/http.vo:721:54)
+      raw: str = "@127.0.0.1:{client}\r\nGET /tell HTTP/1.1\r\nHost: localhost\r\n\r\n", handle: fn(Request) -> Response uses serve = <fn(Request) -> Response uses serve>, req: Request = new Request { method: "GET", path: "/tell", query: "", headers: [new Header { name: "Host", value: "localhost" }], body: "", peer: "127.0.0.1:{client}" }, body: str = "", r: Request = new Request { method: "GET", path: "/tell", query: "", headers: [new Header { name: "Host", value: "localhost" }], body: "", peer: "127.0.0.1:{client}" }
+  at anonymous function (std/http.vo:703:65)
+      state: int = 0, raw: str = "@127.0.0.1:{client}\r\nGET /tell HTTP/1.1\r\nHost: localhost\r\n\r\n", handle: fn(int, Request) -> Response uses serve = <fn(int, Request) -> Response uses serve>
+  at serve_workers (std/http.vo:704:12)
       address: str = "{vport}", workers: int = 2, setup: fn() -> result[int] = <fn() -> result[int]>, handle: fn(int, Request) -> Response uses serve = <fn(int, Request) -> Response uses serve>, serve_one: fn(int, str) -> str uses serve = <fn(int, str) -> str uses serve>
   at main (main.vo:37:12)
 {"time":"{time}","level":"info","message":"stopped","drain_s":30,"drained":0,"cut_off":0}

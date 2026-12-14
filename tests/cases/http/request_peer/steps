@@ -1,0 +1,10 @@
+start vo run --record r.jsonl main.vo -- serve
+request-raw GET /first HTTP/1.1\r\nHost: x\r\n\r\nGET /second HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n
+signal TERM
+vo replay r.jsonl
+start vo run main.vo -- workers
+request-raw GET /worker HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n
+signal TERM
+start vo run main.vo -- app
+request-raw GET /routed HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n
+signal TERM

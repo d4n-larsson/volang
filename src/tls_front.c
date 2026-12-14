@@ -241,6 +241,7 @@ typedef struct Conn {
     long deadline;
     long tp_off, tp_len, pt_off, pt_len;
     char *tp, *pt;  /* TLS-to-plain and plain-to-TLS pieces */
+    char addr[16];  /* spec 124: the client's sockaddr_in, sent with the plain end */
 } Conn;
 
 static Conn conns[CONNS];
@@ -339,7 +340,7 @@ static int conn_shake(Conn *c, int dgram)
     }
     int sv[2];
     if (vo_syscall4(SYS_socketpair, AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0, (long)sv) < 0) return 0;
-    fd_send(dgram, sv[1]);
+    fd_send(dgram, sv[1], c->addr);
     sys_close(sv[1]);
     c->plain = sv[0];
     c->open = 1;
@@ -451,8 +452,11 @@ static void front_main(long tcp, int dgram, Pair *p, int first)
             for (int i = 0; i < CONNS; i++) {
                 Conn *c = &conns[i];
                 if (c->tcp >= 0) continue;
-                long fd = vo_syscall4(SYS_accept4, tcp, 0, 0, SOCK_NONBLOCK | SOCK_CLOEXEC);
+                char addr[16] = {0};
+                int alen = sizeof addr;
+                long fd = vo_syscall4(SYS_accept4, tcp, (long)addr, (long)&alen, SOCK_NONBLOCK | SOCK_CLOEXEC);
                 if (fd < 0) break;
+                mem_copy(c->addr, addr, sizeof addr);
                 int one = 1;
                 vo_syscall6(SYS_setsockopt, fd, 6 /* IPPROTO_TCP */, 1 /* TCP_NODELAY */, (long)&one, sizeof one, 0);
                 c->s = tls_server_open(fd, cur_pair, 1, 1);

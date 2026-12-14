@@ -2,7 +2,7 @@ import std.http;
 import std.sse;
 
 fn hold(topics: list[str]) -> int uses serve {
-    let r = new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "" };
+    let r = new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "", peer: "" };
     let options = new sse.HeldOptions { headers: new list[http.Header], max_held: 0 };
     return sse.subscribe(r, options, topics, new list[sse.StreamEvent]).status;
 }

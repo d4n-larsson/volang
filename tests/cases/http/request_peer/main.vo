@@ -1,0 +1,49 @@
+# Spec 124: a served request's peer is the client's "a.b.c.d:port", in http.serve (recorded, then replayed
+# with the same peer), serve_workers and a std.web app, for each request of a kept connection.
+import std.http;
+import std.web;
+
+# "127.0.0.1, a port" for a client on this machine (its port changes from run to run).
+fn described(peer: str) -> str {
+    let parts = split(peer, ":");
+    if len(parts) != 2 {
+        return "no peer: `" + peer + "`";
+    }
+    match parse_int(parts[1]) {
+        case ok(port) {
+            return parts[0] + ", a port: " + str(port > 0 and port < 65536);
+        }
+        case err(_) {
+            return "a bad port: `" + peer + "`";
+        }
+    }
+}
+
+fn answer(r: http.Request) -> http.Response uses console {
+    print(r.path + " from " + described(r.peer));
+    return new http.Response {
+        status: 200,
+        headers: new list[http.Header],
+        body: described(r.peer)
+    };
+}
+
+fn setup() -> result[int] {
+    return ok(0);
+}
+
+fn routed(n: int, r: http.Request, vars: map[str, str]) -> result[http.Response] uses console {
+    return ok(answer(r));
+}
+
+fn main() -> result[void] uses console, serve("{vport}") {
+    let mode = args()[0];
+    if mode == "serve" {
+        return http.serve("{vport}", answer);
+    }
+    if mode == "workers" {
+        return http.serve_workers("{vport}", 2, setup, fn(n, r) => answer(r));
+    }
+    let app = web.web_app([web.on_request("GET", "/{page}", routed)]);
+    return web.serve_app("{vport}", 2, setup, app);
+}

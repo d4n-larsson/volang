@@ -18,7 +18,7 @@ fn handshake() -> http.Request {
         new http.Header { name: "Sec-WebSocket-Key", value: "dGhlIHNhbXBsZSBub25jZQ==" },
         new http.Header { name: "Sec-WebSocket-Protocol", value: "chat" }
     ];
-    return new http.Request { method: "GET", path: "/room/a", query: "", headers: headers, body: "" };
+    return new http.Request { method: "GET", path: "/room/a", query: "", headers: headers, body: "", peer: "" };
 }
 
 test "a held conversation is registered with its topics, text and first messages" uses serve {
@@ -43,7 +43,7 @@ test "two holds are two, in order, with their own ids" uses serve {
 }
 
 test "a request that is not a handshake gets what ws_accept gives, and nothing is held" uses serve {
-    let r = new http.Request { method: "GET", path: "/room/a", query: "", headers: new list[http.Header], body: "" };
+    let r = new http.Request { method: "GET", path: "/room/a", query: "", headers: new list[http.Header], body: "", peer: "" };
     expect_eq(chat(r).status, 426);
     expect_eq(len(websocket.held_accepted()), 0);
 }

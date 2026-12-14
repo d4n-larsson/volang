@@ -648,6 +648,12 @@ main.vo:main uses serve("8000")
 The handler here is pure, so it can only compute a response from the request. A handler that stops with a
 runtime error answers 500 and the server goes on; `--timeout` limits each handler call, not the server.
 
+A `Request` has `method`, `path` (without the query), `query`, `headers` in the order they were sent,
+`body`, and `peer`: the client's `"a.b.c.d:port"`, the other end of its TCP connection, over TLS too.
+`peer` is never taken from a header. Behind a proxy it is the proxy's address, and the program decides
+whether to trust `X-Forwarded-For`. A request built in a test (`web.request`) has `peer` `""`, and the test
+can set one with `set r.peer = "10.0.0.2:6881"`.
+
 A client that speaks HTTP/1.1 and does not send `Connection: close` keeps its connection for the next
 request, for up to 10 seconds between requests. The server holds 64 connections; when a new one
 arrives and all are taken, the one that has waited longest for its next request is closed. A

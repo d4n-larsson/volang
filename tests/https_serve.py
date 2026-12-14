@@ -141,11 +141,11 @@ fn main() uses console, file.read, serve {
                 print(str(http.serve_workers(addr, 4, setup, fn(n, r) => route(r)) == ok()));
             }
             if a[0] == "app" {
-                let op: fn(int, web.NoInput) -> result[http.Response] = fn(n, input) => ok(hello(new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "" }));
+                let op: fn(int, web.NoInput) -> result[http.Response] = fn(n, input) => ok(hello(new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "", peer: "" }));
                 print(str(web.serve_app(addr, 2, setup, web.web_app([web.on_get("/", op)])) == ok()));
             }
             if a[0] == "background" {
-                let op: fn(int, web.NoInput) -> result[http.Response] = fn(n, input) => ok(hello(new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "" }));
+                let op: fn(int, web.NoInput) -> result[http.Response] = fn(n, input) => ok(hello(new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "", peer: "" }));
                 print(str(web.serve_app_background(addr, 2, setup, web.web_app([web.on_get("/", op)]), fn(n) => ok()) == ok()));
             }
         }

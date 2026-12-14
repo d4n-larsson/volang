@@ -4,6 +4,16 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **What may change a program written for 0.31.0**: `http.Request` and `http.BytesRequest` have a new field,
+  `peer`, so a request built by hand with `new http.Request { ... }` needs it. The error (E0214) names the
+  field and its fix adds `peer: ""`, which keeps the old meaning (spec 124).
+- A served request's `peer` is the client's `"a.b.c.d:port"`: the other end of the TCP connection, the same
+  as `tcp.Conn.peer`, over TLS too. It is never taken from `X-Forwarded-For`. `web.request` gives `""`, and a
+  test sets an address with `set r.peer = ...`. Recordings keep it, and a recording made before 0.32.0
+  replays with `""`.
+
 ## 0.31.0
 
 - `fs.replace_file(from, to)`: moves a file over another in one step, syncing its data first, so a reader of `to`

@@ -10,7 +10,7 @@ fn main() uses console, serve {
         new http.Header { name: "Sec-WebSocket-Version", value: "13" },
         new http.Header { name: "Sec-WebSocket-Key", value: "dGhlIHNhbXBsZSBub25jZQ==" }
     ];
-    let r = new http.Request { method: "GET", path: "/", query: "", headers: headers, body: "" };
+    let r = new http.Request { method: "GET", path: "/", query: "", headers: headers, body: "", peer: "" };
     let options = new websocket.HoldOptions { origins: new list[str], protocols: new list[str], max_message: 0, max_held: 0 };
     let resp = websocket.ws_hold(r, options, ["a"], "", new list[websocket.Message]);
     print(str(resp.status) + " " + trim(resp.body));

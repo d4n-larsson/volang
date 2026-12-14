@@ -27,7 +27,7 @@ fn main() uses console {
     print(show(collections.first(s)) + " " + show(collections.after(s, 3)));
     let q = new priority_queue[int];
     print(show(collections.peek(q)));
-    let r = new http.Request { method: "GET", path: "/", query: "", headers: [new http.Header { name: "Host", value: "x" }], body: "" };
+    let r = new http.Request { method: "GET", path: "/", query: "", headers: [new http.Header { name: "Host", value: "x" }], body: "", peer: "" };
     print(str(http.request_header(r, "host") == option.Option.some("x")) + " " + str(http.request_header(r, "Cookie") == option.Option.none));
     print(str(regex.first_match("aaa", regex.regex("b+")) == option.Option.none));
 }

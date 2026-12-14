@@ -367,6 +367,7 @@ typedef struct Conn {
     long keep;     /* the request allows another on this connection (HTTP/1.1 without Connection: close) */
     long cut;      /* writing: where the response's `Connection: close` line is left out, or -1 */
     long idle;     /* a kept connection that has sent nothing of its next request yet */
+    Str *peer;     /* spec 124: the client's "a.b.c.d:port" (0: unknown), the first line of each framed request */
 } Conn;
 
 static Conn sv_conns[CONN_MAX]; /* (globals are collector roots) */
@@ -402,7 +403,7 @@ static void conn_write(Conn *c)
     }
     long deadline = c->deadline; /* (set when the response was queued: no second clock read) */
     SB *rest = c->in;            /* what came after the request answered */
-    *c = (Conn){.fd = c->fd, .state = C_READING, .deadline = deadline, .idle = 1};
+    *c = (Conn){.fd = c->fd, .state = C_READING, .deadline = deadline, .idle = 1, .peer = c->peer}; /* (spec 124: the same client) */
     c->in = rest ? rest : sb_new();
     if (c->in->len) conn_read(c, 1);
 }
@@ -602,8 +603,16 @@ long sv_take_ready(Str **req)
             sb_bytes(rest, best->in->ptr + used, best->extra);
         }
     }
-    GC_UNROOT(1);
     *req = best->f.out;
+    if (best->peer) { /* spec 124: `@a.b.c.d:port` first, a line no client can write (std/http.vo reads it) */
+        SB *sb = sb_new();
+        sb_byte(sb, '@');
+        sb_str(sb, best->peer);
+        sb_cstr(sb, "\r\n");
+        sb_str(sb, best->f.out);
+        *req = sb_finish(sb);
+    }
+    GC_UNROOT(1);
     best->in = rest; /* the request is the handler's now */
     best->f.out = 0;
     best->f.body = 0;
@@ -698,11 +707,14 @@ int sv_round(long listener, int accepting, SvPoll *extra, long nextra)
                 }
                 if (!f) f = kept;
                 if (!f) break;
-                long fd = tls_front_is(listener) ? fd_receive((int)listener) /* spec 083: a terminator's plain end */
-                                                 : vo_syscall4(SYS_accept4, listener, 0, 0, SOCK_NONBLOCK | SOCK_CLOEXEC);
+                char addr[16] = {0};
+                int alen = sizeof addr;
+                long fd = tls_front_is(listener) ? fd_receive((int)listener, addr) /* spec 083: a terminator's plain end */
+                                                 : vo_syscall4(SYS_accept4, listener, (long)addr, (long)&alen, SOCK_NONBLOCK | SOCK_CLOEXEC);
                 if (fd < 0) break;
                 conn_close(f); /* (a kept one makes room) */
                 f->fd = fd;
+                f->peer = addr[0] == 2 /* AF_INET */ ? peer_text(addr) : 0;
                 f->state = C_READING;
                 f->deadline = sys_clock_ms() + READ_MS;
                 f->in = sb_new();

@@ -557,12 +557,16 @@ static Str *http_desc(Str *host, long port, Str *request, long tls)
 /* Spec 009: the request line without the protocol ("GET /status?x=1"): what replay compares. */
 static Str *request_line(Str *request)
 {
-    long end = 0;
+    long start = 0; /* spec 124: a served request's first line is `@peer`, not the request line */
+    if (request->len && request->data[0] == '@')
+        while (start < request->len && request->data[start++] != '\n') {
+        }
+    long end = start;
     while (end < request->len && request->data[end] != '\r' && request->data[end] != '\n') end++;
     long cut = end; /* drop a final " HTTP/..." */
-    while (cut > 0 && request->data[cut - 1] != ' ') cut--;
-    if (cut > 0 && end - cut >= 5 && mem_eq(request->data + cut, "HTTP/", 5)) end = cut - 1;
-    return str_new(request->data, end);
+    while (cut > start && request->data[cut - 1] != ' ') cut--;
+    if (cut > start && end - cut >= 5 && mem_eq(request->data + cut, "HTTP/", 5)) end = cut - 1;
+    return str_new(request->data + start, end - start);
 }
 
 /* ---- spec 054: redaction in test recordings (research R4) ---- */

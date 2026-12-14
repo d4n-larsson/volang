@@ -59,6 +59,20 @@ typedef struct SockAddr {
 
 static Entry *tab;
 
+/* Spec 124: "a.b.c.d:port" of a sockaddr_in (as tcp_accept's peer; the server's request peer too). */
+Str *peer_text(const char *addr)
+{
+    const SockAddr *sa = (const SockAddr *)addr;
+    SB *sb = sb_new();
+    for (int i = 0; i < 4; i++) {
+        if (i) sb_byte(sb, '.');
+        int_to_dec(sb, sa->addr[i]);
+    }
+    sb_byte(sb, ':');
+    int_to_dec(sb, (long)sa->port[0] << 8 | sa->port[1]);
+    return sb_finish(sb);
+}
+
 static char *pages(long n)
 {
     long p = vo_syscall6(SYS_mmap, 0, n, 3 /* read, write */, 0x4022 /* private, anonymous, no reserve */, -1, 0);
@@ -702,16 +716,7 @@ static Variant *tcp_accept(long id)
                 }
             }
         }
-        if (fd >= 0) {
-            SB *sb = sb_new();
-            for (int i = 0; i < 4; i++) {
-                if (i) sb_byte(sb, '.');
-                int_to_dec(sb, sa.addr[i]);
-            }
-            sb_byte(sb, ':');
-            int_to_dec(sb, (long)sa.port[0] << 8 | sa.port[1]);
-            peer = sb_finish(sb);
-        }
+        if (fd >= 0) peer = peer_text((char *)&sa);
     }
     net_cap_ms = 0;
     if (!r) {

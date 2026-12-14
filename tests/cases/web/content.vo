@@ -29,8 +29,8 @@ fn main() uses console {
     show(app, web.request("POST", "/ping", ""));
     show(app, web.request("POST", "/ping", "{}"));
     show(app, web.request("POST", "/echo", "\"hi\""));
-    show(app, new http.Request { method: "POST", path: "/echo", query: "", headers: [new http.Header { name: "Content-Type", value: "text/plain" }], body: "hi" });
-    show(app, new http.Request { method: "POST", path: "/echo", query: "", headers: [new http.Header { name: "content-type", value: "application/json; charset=utf-8" }], body: "\"hi\"" });
+    show(app, new http.Request { method: "POST", path: "/echo", query: "", headers: [new http.Header { name: "Content-Type", value: "text/plain" }], body: "hi", peer: "" });
+    show(app, new http.Request { method: "POST", path: "/echo", query: "", headers: [new http.Header { name: "content-type", value: "application/json; charset=utf-8" }], body: "\"hi\"", peer: "" });
     match ping(0, new web.NoInput {}) {
         case ok(r) {
             print("direct: " + r.body);

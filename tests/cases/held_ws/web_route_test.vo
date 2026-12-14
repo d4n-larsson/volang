@@ -20,7 +20,7 @@ fn handshake() -> list[http.Header] {
 
 test "a route holds the conversation" uses serve {
     let app = web.web_app([web.on_request("GET", "/play/{name}", play)]);
-    let r = new http.Request { method: "GET", path: "/play/ann", query: "", headers: handshake(), body: "" };
+    let r = new http.Request { method: "GET", path: "/play/ann", query: "", headers: handshake(), body: "", peer: "" };
     let resp = web.handle_request(app, 0, r);
     expect(resp.status == 101);
     let held = websocket.held_accepted();

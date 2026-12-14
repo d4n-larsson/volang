@@ -539,7 +539,7 @@ fn bell(r: http.Request, user: str) -> http.Response uses serve {
 }
 
 test "a mention reaches the user's bell" uses serve {
-    let r = new http.Request { method: "GET", path: "/bell/7", query: "", headers: new list[http.Header], body: "" };
+    let r = new http.Request { method: "GET", path: "/bell/7", query: "", headers: new list[http.Header], body: "", peer: "" };
     expect(bell(r, "7").status == 200);
     expect(sse.subscribed()[0].topics == ["user:7"]);
     expect(sse.publish("user:7", new sse.StreamEvent { name: "unread", data: "4", id: "" }) == ok(1));

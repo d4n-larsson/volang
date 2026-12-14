@@ -1,0 +1,18 @@
+# Spec 124: a test request has no peer until the test gives it one, and handlers see what was set.
+import std.http;
+import std.web;
+
+fn whose(r: http.Request) -> str {
+    if r.peer == "" {
+        return "no peer";
+    }
+    return "from " + split(r.peer, ":")[0];
+}
+
+fn main() uses console {
+    let r = web.request("POST", "/announce", "");
+    print(whose(r));
+    set r.peer = "10.0.0.2:6881";
+    print(whose(r));
+    print(whose(web.with_header(r, "X-Forwarded-For", "203.0.113.9")));
+}

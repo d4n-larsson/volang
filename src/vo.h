@@ -2933,8 +2933,9 @@ extern int tls_timed_out(void *session);
 extern long tls_read_some(void *session, char *buf, long n);
 extern long tls_write_some(void *session, char *buf, long n);
 extern long tls_pending(void *session);
-extern void fd_send(int sock, long fd);   /* spec 083 (src/serve_workers.c) */
-extern long fd_receive(int sock);
+extern void fd_send(int sock, long fd, const char *addr); /* spec 083 (src/serve_workers.c); spec 124: the client's sockaddr_in */
+extern long fd_receive(int sock, char *addr);
+extern Str *peer_text(const char *addr); /* spec 124: "a.b.c.d:port" of a sockaddr_in (src/tcp.c) */
 extern Variant *rt_tls_load(Str *address, Str *cert, Str *key, Node *call); /* spec 083 (src/tls_front.c) */
 extern int tls_address(Str *address, long *n, Str **plain);
 extern long tls_front_listener(long listener, long count);

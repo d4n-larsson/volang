@@ -40,7 +40,7 @@ fn main() uses console, serve {
     print(did(sse.send_event(s, new sse.StreamEvent { name: "", data: "", id: "x" + chr(0) })));
     print(did(sse.send_event(s, new sse.StreamEvent { name: "", data: "line\nbreaks\r\nare fine", id: "" })));
     print(str(len(sse.sent_events(s))));
-    let r = new http.Request { method: "GET", path: "/events", query: "", headers: new list[http.Header], body: "" };
+    let r = new http.Request { method: "GET", path: "/events", query: "", headers: new list[http.Header], body: "", peer: "" };
     let called = new list[int];
     let answer = sse.serve_events(r, new sse.StreamOptions { headers: new list[http.Header], max_open: 0 }, fn(stream) {
         push(called, 1);

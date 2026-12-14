@@ -26,5 +26,5 @@ fn main() uses console {
     print(str(collections.first(s) == ok(3)));
     let m = new ordered_map[int, str];
     print(str(next_key(m, 1) == err("none")));
-    print(str(host(new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "" }) == err("none")));
+    print(str(host(new http.Request { method: "GET", path: "/", query: "", headers: new list[http.Header], body: "", peer: "" }) == err("none")));
 }

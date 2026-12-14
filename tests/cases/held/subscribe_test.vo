@@ -13,7 +13,7 @@ fn live(r: http.Request) -> http.Response uses serve {
 }
 
 fn request() -> http.Request {
-    return new http.Request { method: "GET", path: "/live", query: "", headers: new list[http.Header], body: "" };
+    return new http.Request { method: "GET", path: "/live", query: "", headers: new list[http.Header], body: "", peer: "" };
 }
 
 test "a subscribe is remembered with its topics and first events" uses serve {
