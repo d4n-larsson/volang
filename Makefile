@@ -299,9 +299,10 @@ build-oracle/vo:
 	mkdir -p build-oracle
 	cp build-oracle/src/build/vo build-oracle/vo
 
-# The previous spec's binary (spec 006 FR-016): programs must stay within 5% of it, checked with
-# `python3 tests/speed.py --baseline build-base/vo`. Built once; `clean` keeps it.
-BASE_REV := 1ff166a
+# The speed baseline (spec 006 FR-016; spec 125: the commit before its engine changes): programs must stay
+# within 5% of it, checked with
+# `python3 tests/speed.py --vm --baseline build-base/vo`. Rebuilt when BASE_REV moves; `clean` keeps it.
+BASE_REV := 3fffbbe6
 
 baseline: build-base/vo
 

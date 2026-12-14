@@ -1,0 +1,98 @@
+# Results: a faster interpreter
+
+Measured on x86-64. The baseline is `build-base/vo` at `BASE_REV` `3fffbbe6`, which is phase 1, with no
+engine change.
+
+## How to read the times
+
+- The CPU governor on this machine is `powersave`: 0.4–1 GHz while measuring, and other sessions keep
+  the load average at 2–4.
+  - Absolute times move by 1.5–2× between runs hours apart. `fib(38)` measured 2.55 s now, against the
+    spec's 1.46 s from the morning.
+  - What counts is the ratio of alternated runs of the two binaries (`speed.py --vm --baseline`), which
+    load and frequency affect equally.
+- **The noise floor:** two identical binaries measured 0.992 overall and 0.996 on the six VM-bound
+  programs, with single programs between 0.944 and 1.027. A single program's difference under about 5%
+  is noise. D3's "no other program more than 2% slower" can't be judged with 5 pairs: a technique near
+  that line is re-measured with 15 pairs.
+- **One harness bug was fixed first.** With the baseline always run first in a pair, identical binaries
+  measured 2% apart (0.982), in favour of whichever ran second. `speed.py` now alternates the order.
+
+## Starting figures (T011)
+
+### The eight programs, `speed.py --vm --baseline build-base/vo` (median of 5 alternated pairs)
+
+| Program | Baseline ms | Dispatches | ns per dispatch | Calls / returns per dispatch |
+|---|---|---|---|---|
+| `closures_generics` | 452 | 97.4 M | 4.6 | 0% / 13.2% (callbacks from `map` and `fold`) |
+| `fib` | 617 | 134.4 M | 4.6 | 22.2% / 22.2% |
+| `int_loop` | 603 | 360.0 M | 1.7 | 0 / 0 |
+| `list_work` | 629 | 96.0 M | 6.6 (incl. `sort` in C) | 0 / 0 |
+| `map_count` | 584 | 57.6 M | 10 (maps and strings in C) | 0 / 0 |
+| `records` | 576 | 269.5 M | 2.1 | 2.6% / 2.6% |
+| `str_build` | 592 | 48.5 M | 12 (strings in C) | 0 / 0 |
+| `text_scan` | 868 | 257.5 M | 3.4 | 0 / 0 |
+
+Calls counted here are those made inside the loop (`call_fast`, `call_generic`, `call`). A lambda that
+`map` or `fold` calls back enters through `call_fn` and `vm_push` and isn't counted as a call, only as a
+return. Slots zeroed per call: `fib` 2, `records` 2, callbacks 8.
+
+### Against Rust and Java (SC-006)
+
+| | vo now | The spec's figures |
+|---|---|---|
+| `fib(38)` | 2,545 ms | vo 1.46 s, Rust 0.10 s, Java 0.17 s |
+| word count, 6M iterations | 941 ms | vo 0.53 s, Rust 0.33–0.40 s, Java 0.32 s |
+
+The two sets were measured under different CPU frequencies (above). T030 measures vo, Rust and Java
+side by side, in one sitting.
+
+### Other starting figures
+
+- `vo check src` on voke: 87 ms (median of 5), for SC-005.
+- The code region for D6: measured at T028 with the same command.
+
+## What the profile shows (T011)
+
+The top pairs per program, from `tests/vm_profile.py`:
+
+| Program | Where the dispatches go |
+|---|---|
+| `fib` | About 4.5 dispatches per call: `call_fast`, `jge_k`, then `ret`, or `sub_int_k` … `add_int`, `ret`. Calls and returns are 44% of dispatches, and each costs far more than an arithmetic dispatch. |
+| `int_loop` | Exactly 3 per iteration: `rem_int_k`, `add_int`, `for_step`. Already lean, at 1.7 ns each. |
+| `text_scan` | `c == "x"` compiles to `loadk`, a generic `eq`, then `jf` or `jt`: 70% of all dispatches are these three. There is no fused string-constant compare and branch. |
+| `records` | Building the record is `new_record` then one `set_field` per field. Reading is `get_field` then arithmetic: `get_field` and `set_field` are 36% of dispatches. |
+| `closures_generics` | The loop body is lean, but every element of `map` and `fold` is a call from C into the VM: `call_fn`, `vm_push` and a nested `vm_run` per element. That path isn't in the dispatch counts, and is likely most of the time. |
+| `list_work` | Arithmetic and `index_list`/`set_index_list`, plus `sort` in C, whose share isn't in the counts. |
+
+## Stop point (T012): are SC-001 and SC-002 reachable within D2?
+
+Estimates per program, from the counts and the cost per dispatch. These are judgement, not
+measurement.
+
+| Program | Main lever | Estimate |
+|---|---|---|
+| `fib` | the call path (R3) plus `ret_add_int` and a fused "return if below k" | 1.4–1.8× |
+| `int_loop` | fusing `rem_int_k` with `add_int` (3 dispatches to 2) | 1.2–1.4× |
+| `text_scan` | a fused compare with a string constant and branch (3 dispatches to 1, with a byte compare for one-character constants) | 1.8–2.5× |
+| `records` | building a record in one instruction, and `get_field` fused with arithmetic | 1.3–1.5× |
+| `closures_generics` | a cheaper callback path from `map` and `fold` into the VM (`call_fn` and `vm_push`, in D2's scope) | 1.2–1.5× |
+| `list_work` | `index_list` fused with arithmetic; `sort` stays as it is | 1.1–1.3× |
+| **Geometric mean of the six** | | **1.3–1.6×** |
+
+**Conclusion:**
+- **SC-001 (1.5×) is inside the estimated range but not assured.** The range's middle is about 1.45×.
+- **SC-002 (2× on `fib`) is above the estimate's top (1.8×).** It needs the call path to give more than
+  the code reading suggests, for example from R3.4 (the VM's globals in registers).
+
+**What the profile changes in the plan:**
+- **Fusions matter more than the spec assumed.** Phase 4 is where most of the gain is for four of the
+  six programs.
+- **Three fusions not in R4's list:**
+  - compare with a string constant and branch;
+  - building a record;
+  - remainder by a constant fused with an add.
+- **The callback path from `map` and `fold` is a lever of its own**, not listed in R3. It is within D2
+  (`src/rt_call.c` and `src/rt_func.c`'s call path).
+- **T016 (zeroing only some slots) is skipped.** 2 slots per call in `fib` and `records` isn't a visible
+  share.

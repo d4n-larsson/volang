@@ -108,14 +108,14 @@ targets are reachable.
 
 ⚠️ No engine change starts before this phase is done.
 
-- [ ] T010 Set `BASE_REV` in `Makefile` to the commit that contains Phase 1, the last one before any
+- [X] T010 Set `BASE_REV` in `Makefile` to the commit that contains Phase 1, the last one before any
   engine change, and run `make baseline`.
-- [ ] T011 Create `specs/125-faster-interpreter/results.md` with the starting figures:
+- [X] T011 Create `specs/125-faster-interpreter/results.md` with the starting figures:
   - the eight programs on `build-base/vo` (median of 5 alternated runs);
   - `fib(38)` and the 6M-iteration word count, against the spec's Rust and Java figures (SC-006);
   - voke's `vo check` time (SC-005), and voke's `--mem-stats` code region (D6);
   - the `vm_profile.py` output for all eight.
-- [ ] T012 Write the stop-point analysis in `results.md`:
+- [X] T012 Write the stop-point analysis in `results.md`:
   - from the counts, estimate the share of time in calls and returns, and in the most frequent
     unfused pairs, for the six VM-bound programs;
   - say whether SC-001 (1.5×) and SC-002 (2× on `fib`) look reachable within D2.
