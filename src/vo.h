@@ -486,7 +486,8 @@
 #define B_ED25519_PUBLIC (152) /* spec 126: __ed25519_public(seed) -> bytes (src/crypto.c over third_party/monocypher) */
 #define B_ED25519_SIGN (153) /* spec 126: __ed25519_sign(seed, message) -> bytes */
 #define B_ED25519_VERIFY (154) /* spec 126: __ed25519_verify(public, message, signature) -> bool */
-#define B_LAST (154) /* the last builtin id with a btab entry */
+#define B_SELF_SIGNED (155) /* spec 128: __self_signed(name, seed) -> list[str]: [certificate PEM, key PEM] or ["", reason] (src/tls.c) */
+#define B_LAST (155) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -2950,7 +2951,9 @@ extern void tls_front_stop(void);
 extern void tls_front_note(long tcp, long n);
 extern void tls_front_forget(void);
 extern void *tls_pair_of(long n);
-extern void *tls_open(long fd, Str *host, long port, int http, Variant **err, int *full);
+extern void *tls_open(long fd, Str *host, long port, int http, const char *pin, Variant **err, int *full);
+extern List *tls_self_signed(Str *name, Str *seed); /* spec 128 */
+extern void tls_server_blocking(void *session); /* spec 129 */
 extern long tls_read(void *session, char *buf, long n);
 extern long tls_write(void *session, char *buf, long n);
 extern void tls_close(void *session, int notify);

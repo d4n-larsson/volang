@@ -1,0 +1,21 @@
+# Spec 128: under vo test, random_bytes repeat, and self_signed is deterministic (RFC 6979, fixed dates):
+# the same certificate, key and pin on every run and every platform. The pin is the certificate's
+# fingerprint, and a name with a space is refused.
+import std.tcp;
+
+test "the same identity every run" uses entropy {
+    match tcp.self_signed("peer-1") {
+        case ok(id) {
+            expect_eq(id.pin, "cd33d1b1006d06dae316987a0a27288c1e4ac642f6bb92089d177c3f18b87e76");
+            expect_eq(tcp.fingerprint(id.certificate), ok(id.pin));
+            expect(find(id.key, "-----BEGIN EC PRIVATE KEY-----") == 0);
+        }
+        case err(e) {
+            expect_eq(tcp.tcp_error_text(e), "");
+        }
+    }
+}
+
+test "a name with a space" uses entropy {
+    expect(tcp.self_signed("peer 1") == err(tcp.TcpError.invalid("the name is 1 to 64 letters, digits, dots, dashes and underscores")));
+}

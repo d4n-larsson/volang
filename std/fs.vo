@@ -365,6 +365,14 @@ export fn delete_tree(path: str) -> result[void] uses file.read, file.delete {
     return delete(path);
 }
 
+# Writes b to path atomically, as write_atomic, as a file only its owner can read and write (600) from the start
+# (spec 128; needs file.write): for keys, tokens and other secrets. A file it replaces becomes 600 too.
+#     write_private("no-such-dir.vo-doc/key.pem", from_text("x")) == err("not found") is true
+export fn write_private(path: str, b: bytes) -> result[void] uses file.write {
+    let _ = try __fsb(5, path, b);
+    return ok();
+}
+
 # Copies the file from to to (spec 114; needs file.read and file.write): its bytes and permission bits, replacing a
 # file at to atomically. A private source is never written readable: the copy is 600 until its bits are set.
 #     copy("no-such-file.vo-doc", "copy.vo-doc") == err("cannot read no-such-file.vo-doc") is true

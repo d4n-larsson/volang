@@ -885,7 +885,8 @@ Details: [std.crypto](../std/crypto.md).
 `std.tcp` gives a program the connection itself, for protocols that are not HTTP: a database, a cache,
 mail, a queue. `connect` opens one, `write_all` writes `bytes`, and three reads take them back: `read` (what
 has arrived, up to a size), `read_exact` (exactly so many) and `read_until` (through a delimiter, such
-as a line end). `connect_tls` does the same over TLS, verified exactly as an `https://` URL is, and
+as a line end). `connect_tls` does the same over TLS, verified exactly as an `https://` URL is, `connect_pinned` trusts
+one certificate by its fingerprint instead, and
 `start_tls` upgrades an open connection, as SMTP and PostgreSQL ask for. `listen` and `accept` are the
 server side.
 
@@ -977,6 +978,33 @@ fn main() uses console, net(redis) {
       }
   }
   ```
+- **Peers with their own certificates.** Between instances of one program, such as the peers of a
+  file-sharing swarm, no certificate authority vouches for anyone. Each peer serves TLS with a self-signed
+  certificate, and another dials it with `connect_pinned(host, port, pin, timeout_ms)`, where `pin` is
+  the SHA-256 of that certificate. The handshake succeeds only for that certificate, which must be
+  self-signed with the CA bit and current, and its key; the trust store and the host name aren't
+  consulted. `fingerprint(pem)` gives a certificate's
+  pin, so a peer publishes its own (through a tracker, an invitation, a signed index), and whoever
+  hands it out vouches for the peer. A peer makes its certificate once with `self_signed(name)` (needs
+  `entropy`): an `Identity` with the certificate and key as PEM texts and the pin. It stores the key with
+  `fs.write_private`, readable by its owner only, and keeps both files, because a new certificate is a new
+  identity. It serves them with `listen(try http.tls(address, "cert.pem", "key.pem"))`. Only the dialing
+  side checks the other: a peer that accepts a
+  connection learns who dialed from what it says over the encrypted connection, for example a
+  message signed with `crypto.ed25519_sign`.
+
+  ```vo
+  import std.bytes;
+  import std.tcp;
+
+  fn hello(host: str, port: int, pin: str) -> result[str, tcp.TcpError] uses net {
+      let c = try tcp.connect_pinned(host, port, pin, 5000);
+      try tcp.write_all(c, bytes.from_text("hello\n"), 5000);
+      let line = try tcp.read_until(c, bytes.from_text("\n"), 5000);
+      tcp.close_conn(c);
+      return ok(trim(bytes.to_text_lossy(line)));
+  }
+  ```
 - **Errors are a variant**, `TcpError`: `refused`, `timed_out`, `closed`, `not_found`, `unreachable`,
   `tls(reason)`, `in_use`, `too_large`, `too_many`, `invalid(what)` and `other(reason)`.
   `tcp_error_text` turns one into a sentence. Using a closed connection is `closed`, never a stopped program.
@@ -987,7 +1015,12 @@ fn main() uses console, net(redis) {
   private as the conversation.
 - **Tasks.** A listener or connection opened before `concurrent_map` is open in every task, so a test
   can listen on port `0` and run both ends as two tasks. Use each connection from one task at a time.
-- **Not there yet:** UDP, IPv6, TLS for accepted connections, and a pool of workers per connection.
+- **TLS servers.** `listen` takes an `http.tls(address, cert_file, key_file)` address, and every
+  connection it accepts is TLS. `accept` returns as soon as a client connects, and the handshake happens
+  in that connection's first reads and writes, within their limits. So a client that connects and sends
+  nothing can't hold up a server that waits on many connections. A read before the handshake is done is
+  `timed_out`, and a failed handshake is `tls(...)` on that read.
+- **Not there yet:** UDP, IPv6, client certificates, and a pool of workers per connection.
 
 A server written with `listen` and `accept` runs until it is stopped, and can finish cleanly at SIGTERM
 by looping `while not http.stopping()` ([A server without HTTP](operating.md#a-server-without-http)).

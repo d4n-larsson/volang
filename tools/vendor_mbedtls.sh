@@ -33,8 +33,11 @@ library/ssl_tls13_generic.c
 library/ssl_tls13_keys.c
 library/ssl_tls13_server.c
 library/x509.c
+library/x509_create.c
 library/x509_crt.c
 library/x509_oid.c
+library/x509write.c
+library/x509write_crt.c
 tf-psa-crypto/core/psa_crypto.c
 tf-psa-crypto/core/psa_crypto_client.c
 tf-psa-crypto/core/psa_crypto_driver_wrappers_no_static.c
@@ -54,6 +57,7 @@ tf-psa-crypto/drivers/builtin/src/ecp_curves.c
 tf-psa-crypto/drivers/builtin/src/entropy.c
 tf-psa-crypto/drivers/builtin/src/entropy_poll.c
 tf-psa-crypto/drivers/builtin/src/gcm.c
+tf-psa-crypto/drivers/builtin/src/hmac_drbg.c
 tf-psa-crypto/drivers/builtin/src/poly1305.c
 tf-psa-crypto/drivers/builtin/src/psa_crypto_aead.c
 tf-psa-crypto/drivers/builtin/src/psa_crypto_cipher.c
@@ -73,6 +77,7 @@ tf-psa-crypto/extras/pk_ecc.c
 tf-psa-crypto/extras/pk_rsa.c
 tf-psa-crypto/extras/pk_wrap.c
 tf-psa-crypto/extras/pkparse.c
+tf-psa-crypto/extras/pkwrite.c
 tf-psa-crypto/platform/memory_buffer_alloc.c
 tf-psa-crypto/platform/platform.c
 tf-psa-crypto/platform/platform_util.c

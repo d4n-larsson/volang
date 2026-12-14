@@ -11,6 +11,8 @@
 # A recording (`vo run --record`) holds what was received, and `vo replay` opens no connection.
 # With concurrent_map, a connection or listener opened before it is open in every task: use each
 # connection from one task at a time.
+import std.bytes;
+import std.crypto;
 
 # Why a call failed. `tcp_error_text` gives a sentence for a person. To test for one case, compare
 # with `==` instead of a match that lists every case: `if e == TcpError.timed_out { ... }`.
@@ -165,6 +167,96 @@ export fn connect_tls(host: str, port: int, timeout_ms: int) -> result[Conn[uses
     return ok(new Conn[uses net] { id: id, peer: host + ":" + str(port) });
 }
 
+# Like connect_tls, but the server is known by its certificate rather than by an authority (spec 128): the
+# handshake succeeds only when the SHA-256 of the server's own certificate is pin (64 hex digits, either case,
+# colons allowed as openssl prints them). That certificate is then the only trusted root, so it must be
+# self-signed with the CA bit (as self_signed and openssl req -x509 make it) and current, and the server must
+# hold its key. The trust store and the host name are not consulted; whoever hands out the pin vouches for the
+# server. fingerprint(pem) gives a certificate's pin.
+#     connect_pinned("127.0.0.1", 443, "ab", 1000) == err(TcpError.invalid("the fingerprint is 64 hex digits")) is true
+export fn connect_pinned(host: str, port: int, pin: str, timeout_ms: int) -> result[Conn[uses net], TcpError]
+    uses net {
+    let hex = lower(join(split(pin, ":"), ""));
+    if len(hex) != 64 or not is_hex(hex) {
+        return err(TcpError.invalid("the fingerprint is 64 hex digits"));
+    }
+    __http_timeout(timeout_ms);
+    let id = try map_err(__tcp(9, port, host + " " + hex), fail);
+    return ok(new Conn[uses net] { id: id, peer: host + ":" + str(port) });
+}
+
+fn is_hex(s: str) -> bool {
+    for c in chars(s) {
+        if find("0123456789abcdef", c) < 0 {
+            return false;
+        }
+    }
+    return true;
+}
+
+# The SHA-256 fingerprint of the first certificate in a PEM text (the certificate file of http.tls), as 64
+# lower-case hex digits: what connect_pinned takes, and what `openssl x509 -noout -fingerprint -sha256`
+# prints. Err invalid when the text holds no certificate.
+#     fingerprint("no certificate") == err(TcpError.invalid("no certificate in the text")) is true
+export fn fingerprint(cert_pem: str) -> result[str, TcpError] {
+    let begin = "-----BEGIN CERTIFICATE-----";
+    let at = find(cert_pem, begin);
+    if at < 0 {
+        return err(TcpError.invalid("no certificate in the text"));
+    }
+    let rest = slice(cert_pem, at + len(begin), len(cert_pem));
+    let end = find(rest, "-----END CERTIFICATE-----");
+    if end < 0 {
+        return err(TcpError.invalid("no certificate in the text"));
+    }
+    let body = join(split(join(split(join(split(slice(rest, 0, end), "\n"), ""), "\r"), ""), " "), "");
+    match bytes.from_base64(body) {
+        case ok(der) {
+            return ok(bytes.to_hex(crypto.sha256(der)));
+        }
+        case err(_) {
+            return err(TcpError.invalid("no certificate in the text"));
+        }
+    }
+}
+
+# A self-signed certificate with its key (spec 128): what a peer serves with http.tls and is known by.
+#     len(new Identity { certificate: "", key: "", pin: "ab" }.pin) is 2
+export record Identity {
+    # The certificate, PEM: the certificate file http.tls serves.
+    certificate: str;
+    # The private key, PEM: store it with std.fs's write_private, so only its owner can read it.
+    key: str;
+    # The certificate's fingerprint, what connect_pinned takes: hand it to the peers that dial this one.
+    pin: str;
+}
+
+# A new self-signed certificate naming name (1 to 64 letters, digits, dots, dashes and underscores), with a new
+# P-256 key from random_bytes and no expiry. Make it once and keep both files: its pin is the peer's
+# identity, and a new certificate is a new identity. Under vo test it is the same every run, as
+# random_bytes is.
+#     self_signed("a b") == err(TcpError.invalid("the name is 1 to 64 letters, digits, dots, dashes and underscores")) is true
+export fn self_signed(name: str) -> result[Identity, TcpError] uses entropy {
+    if len(name) < 1 or len(name) > 64 or not cert_name(name) {
+        return err(TcpError.invalid("the name is 1 to 64 letters, digits, dots, dashes and underscores"));
+    }
+    let made = __self_signed(name, crypto.random_bytes(48));
+    if made[0] == "" {
+        return err(TcpError.other(made[1]));
+    }
+    let pin = try fingerprint(made[0]);
+    return ok(new Identity { certificate: made[0], key: made[1], pin: pin });
+}
+
+fn cert_name(name: str) -> bool {
+    for c in chars(lower(name)) {
+        if find("abcdefghijklmnopqrstuvwxyz0123456789.-_", c) < 0 {
+            return false;
+        }
+    }
+    return true;
+}
+
 # Turns an open plain connection into a TLS one (STARTTLS), verifying the server for host within timeout_ms
 # (0 means 600000). Refused
 # with invalid when received bytes are waiting unread, on a TLS connection and on an accepted one.
@@ -244,6 +336,10 @@ export fn listen(address: str) -> result[Listener, TcpError] uses serve {
 }
 
 # The next connection to the listener, within timeout_ms (0 means 600000); its peer is the client's "a.b.c.d:port".
+# On a TLS listener (http.tls) it returns as soon as the client connects, and the handshake happens in the
+# connection's first reads and writes, within their limits (spec 129): a client that sends nothing holds up no
+# one else. Until it is done a read is timed_out, and a failed handshake is tls on that read; wait reports the
+# connection when the client has sent something.
 #     accept(new Listener { id: 0, port: 0 }, 1000) == err(TcpError.closed) is true
 export fn accept(l: Listener, timeout_ms: int) -> result[Conn[uses serve], TcpError] uses serve {
     __http_timeout(timeout_ms);

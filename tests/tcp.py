@@ -2,7 +2,7 @@
 """Spec 039: std.tcp against local peers (tests/tcp_server.py).
 
   tcp.py                 every group (part of `make test`)
-  tcp.py --group NAME    one group: client, limits, scopes, tls, server, tasks, replay, docs
+  tcp.py --group NAME    one group: client, limits, scopes, tls, pinned, identity, accept_tls, server, tasks, replay, docs
   tcp.py --time          SC-005: a 100-byte round trip and 16 MiB on loopback (timing; not a pass/fail)
 
 Each case writes a small vo program with the peer's port in its `net` or `serve` scope, runs it with
@@ -514,6 +514,279 @@ def group_tls(d):
         lines("tls/handshake time limit", (code, out), (0, ["connect: the time limit passed"]))
 
 
+def pin_of(cert):
+    import hashlib
+    import ssl
+    pem = open(os.path.join(ROOT, "tests", "tls", "certs", cert + ".pem")).read()
+    first = pem[pem.index(ssl.PEM_HEADER):pem.index(ssl.PEM_FOOTER) + len(ssl.PEM_FOOTER)]  # a chain's first
+    return hashlib.sha256(ssl.PEM_cert_to_DER_cert(first)).hexdigest()
+
+
+FINGERPRINTS = PRELUDE + """
+fn main() uses console, file.read {
+{BODY}
+}
+"""
+
+
+class TlsPeer:
+    """An echo server over TLS with the certificate and key files given, in a thread; .port, .stop()."""
+
+    def __init__(self, cert, key):
+        import ssl
+        import threading
+        self.ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self.ctx.load_cert_chain(cert, key)
+        self.srv = socket.socket()
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(8)
+        self.port = self.srv.getsockname()[1]
+        threading.Thread(target=self.loop, daemon=True).start()
+
+    def loop(self):
+        while True:
+            try:
+                c, _ = self.srv.accept()
+            except OSError:
+                return
+            try:
+                t = self.ctx.wrap_socket(c, server_side=True)
+                while True:
+                    b = t.recv(1000)
+                    if not b:
+                        break
+                    t.sendall(b)
+                t.close()
+            except OSError:
+                c.close()
+
+    def stop(self):
+        self.srv.close()
+
+
+def make_identity(d, sub):
+    """A certificate and key made by tcp.self_signed in d/sub; its pin."""
+    os.makedirs(os.path.join(d, sub), exist_ok=True)
+    code, out, err = run(os.path.join(d, sub), MAKE_ID)
+    return out[0] if code == 0 and out else f"failed: {err}"
+
+
+def group_pinned(d):
+    """Spec 128: connect_pinned trusts a self-signed certificate with the CA bit by its SHA-256 alone, with
+    no --ca-file; verification stays required (spec 019 FR-006), so it must be current and self-signed."""
+    def pinned(port, pin, ms=5000):
+        return client(TLS_TALK, port, ms=ms * SLOW).replace(
+            f'connect("127.0.0.1", {port}, {ms * SLOW})', f'connect_pinned("127.0.0.1", {port}, "{pin}", {ms * SLOW})')
+    a, b = make_identity(d, "a"), make_identity(d, "b")
+    t = TlsPeer(os.path.join(d, "a", "cert.pem"), os.path.join(d, "a", "key.pem"))
+    code, out, err = run(d, pinned(t.port, a))
+    lines("pinned/a certificate from self_signed", (code, out), (0, TLS_OUT))
+    openssl_style = ":".join(a[i:i + 2] for i in range(0, 64, 2)).upper()
+    code, out, err = run(d, pinned(t.port, openssl_style))
+    lines("pinned/as openssl prints it", (code, out), (0, TLS_OUT))
+    code, out, err = run(d, pinned(t.port, b))
+    lines("pinned/another certificate", (code, out),
+          (0, [f"connect: TLS failed: the certificate of 127.0.0.1:{t.port} does not have the pinned fingerprint"]))
+    code, out, err = run(d, client("    close_conn(c);", t.port, "connect_tls", 5000 * SLOW))
+    lines("pinned/connect_tls still refuses it", (code, out),
+          (0, [f"connect: TLS failed: the certificate of 127.0.0.1:{t.port} is self-signed and not trusted"]))
+    replayed(d, "pinned", pinned(t.port, a), None, TLS_OUT, file="pinned.vo")
+    t.stop()
+    ca_bit = "is not self-signed with the CA bit (as tcp.self_signed and openssl req -x509 make it)"
+    for cert in ("self-signed", "a.test", "expired"):  # no CA bit; issued by the test CA; and expired
+        with Peer("tls", cert) as p:
+            code, out, err = run(d, pinned(p.port, pin_of(cert)))
+            lines(f"pinned/{cert} is refused", (code, out), (0, [f"connect: TLS failed: the pinned certificate of 127.0.0.1:{p.port} {ca_bit}"]))
+    with Peer("silent") as p:
+        code, out, err = run(d, pinned(p.port, a, 300))
+        lines("pinned/handshake time limit", (code, out), (0, ["connect: the time limit passed"]))
+    certs = sorted(f[:-4] for f in os.listdir(os.path.join(ROOT, "tests", "tls", "certs")) if f.endswith(".pem"))
+    for c in certs:
+        import shutil
+        shutil.copy(os.path.join(ROOT, "tests", "tls", "certs", c + ".pem"), d)
+    body = "\n".join(f'    print(show_fp(read_file("{c}.pem")));' for c in certs)
+    src = FINGERPRINTS.replace("{BODY}", body) + """
+fn show_fp(r: result[str]) -> str {
+    match r {
+        case ok(pem) {
+            match fingerprint(pem) {
+                case ok(f) {
+                    return f;
+                }
+                case err(e) {
+                    return tcp_error_text(e);
+                }
+            }
+        }
+        case err(e) {
+            return e;
+        }
+    }
+}
+"""
+    code, out, err = run(d, src)
+    lines("pinned/fingerprint of every test certificate", (code, out), (0, [pin_of(c) for c in certs]))
+
+
+MAKE_ID = """import std.bytes;
+import std.fs;
+import std.tcp;
+
+fn main() -> result[void] uses console, entropy, file.write {
+    let id = try map_err(tcp.self_signed("peer-1"), tcp.tcp_error_text);
+    try fs.write_bytes("cert.pem", bytes.from_text(id.certificate));
+    try fs.write_private("key.pem", bytes.from_text(id.key));
+    print(id.pin);
+    return ok();
+}
+"""
+
+TLS_ECHO_VO = PRELUDE + """import std.http;
+
+fn main() -> result[void] uses console, file.read, serve("{P}") {
+    let l = try map_err(listen(try http.tls("{P}", "cert.pem", "key.pem")), tcp_error_text);
+    print("listening");
+    let c = try map_err(accept(l, 20000), tcp_error_text);
+    let line = try map_err(read_until(c, from_text("\\n"), 20000), tcp_error_text);
+    try map_err(write_all(c, line, 20000), tcp_error_text);
+    close_conn(c);
+    return ok();
+}
+"""
+
+SAME_ID = """import std.tcp;
+
+test "a certificate" uses console, entropy {
+    match tcp.self_signed("peer-1") {
+        case ok(id) {
+            print(id.pin);
+            expect_eq(len(id.pin), 64);
+        }
+        case err(_) {
+            print("err");
+        }
+    }
+}
+"""
+
+
+def group_identity(d):
+    """Spec 128: self_signed makes a certificate and key that OpenSSL serves and a vo server presents."""
+    import hashlib
+    import json
+    import ssl
+    import threading
+    code, out, err = run(d, MAKE_ID)
+    pin = out[0] if out else ""
+    der = ssl.PEM_cert_to_DER_cert(open(os.path.join(d, "cert.pem")).read()) if code == 0 else b""
+    case("identity/the pin is the certificate's SHA-256", code == 0 and pin == hashlib.sha256(der).hexdigest(), f"{code} {out} {err}")
+    case("identity/the key file is 600", oct(os.stat(os.path.join(d, "key.pem")).st_mode & 0o777) == "0o600")
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(os.path.join(d, "cert.pem"), os.path.join(d, "key.pem"))
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    port = srv.getsockname()[1]
+
+    def serve_one():
+        c, _ = srv.accept()
+        try:
+            t = ctx.wrap_socket(c, server_side=True)
+            t.sendall(t.recv(100))
+            t.close()
+        except (OSError, ssl.SSLError):
+            c.close()
+    th = threading.Thread(target=serve_one, daemon=True)
+    th.start()
+    src = client("""    print(did(write_all(c, from_text("over pinned TLS\\n"), 5000)));
+    print(show(read_until(c, from_text("\\n"), 5000)));
+    close_conn(c);""", port, ms=5000 * SLOW).replace(
+        f'connect("127.0.0.1", {port}, {5000 * SLOW})', f'connect_pinned("127.0.0.1", {port}, "{pin}", {5000 * SLOW})')
+    code, out, err = run(d, src)
+    lines("identity/OpenSSL serves it, vo pins it", (code, out), (0, ["ok", "ok 16 over pinned TLS"]))
+    th.join(10)
+    srv.close()
+    p = free_port()
+    with open(os.path.join(d, "server.vo"), "w") as f:
+        f.write(module_form(TLS_ECHO_VO.replace("{P}", str(p))))
+    vo_srv = subprocess.Popen([VO, "run", "--timeout", str(60 * SLOW), "server.vo"], cwd=d, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, text=True)
+    vo_srv.stdout.readline()
+    cctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    cctx.check_hostname = False
+    cctx.verify_mode = ssl.CERT_NONE
+    got = None
+    for _ in range(100 * SLOW):
+        try:
+            with socket.create_connection(("127.0.0.1", p), timeout=10 * SLOW) as raw:
+                with cctx.wrap_socket(raw) as t:
+                    seen = hashlib.sha256(t.getpeercert(binary_form=True)).hexdigest()
+                    t.sendall(b"hi\n")
+                    got = (seen, t.recv(100))
+            break
+        except ConnectionRefusedError:
+            time.sleep(0.1)
+    vo_srv.communicate(timeout=60 * SLOW)
+    lines("identity/a vo TLS server presents it", got, (pin, b"hi\n"))
+    with open(os.path.join(d, "same_test.vo"), "w") as f:
+        f.write(SAME_ID)
+    pins = []
+    for _ in range(2):
+        code, out, err = vo(d, ["test", "--json", "same_test.vo"])
+        recs = [json.loads(x) for x in out if x.startswith("{")]
+        pins += [r.get("output", "").strip() for r in recs if r.get("kind") == "test"]
+    case("identity/the same under vo test, run after run", len(pins) == 2 and pins[0] == pins[1] and len(pins[0]) == 64, str(pins))
+
+
+ACCEPT_TLS_VO = PRELUDE + """import std.http;
+
+fn main() -> result[void] uses console, file.read, serve("{P}") {
+    let l = try map_err(listen(try http.tls("{P}", "cert.pem", "key.pem")), tcp_error_text);
+    print("listening");
+    let silent = try map_err(accept(l, 20000), tcp_error_text);
+    let honest = try map_err(accept(l, 20000), tcp_error_text);
+    let bad = try map_err(accept(l, 20000), tcp_error_text);
+    print(show(read_until(honest, from_text("\\n"), 20000)));
+    print(did(write_all(honest, from_text("back\\n"), 20000)));
+    print(show(read(silent, 10, 300)));
+    print(show(read(bad, 10, 5000)));
+    print(show(read(bad, 10, 5000)));
+    return ok();
+}
+"""
+
+
+def group_accept_tls(d):
+    """Spec 129: accept on a TLS listener returns at once; the handshake is the connection's first reads'."""
+    import ssl
+    pin = make_identity(d, ".")
+    p = free_port()
+    with open(os.path.join(d, "server.vo"), "w") as f:
+        f.write(module_form(ACCEPT_TLS_VO.replace("{P}", str(p))))
+    srv = subprocess.Popen([VO, "run", "--timeout", str(60 * SLOW), "server.vo"], cwd=d, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, text=True)
+    srv.stdout.readline()
+    silent = socket.create_connection(("127.0.0.1", p))
+    cctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    cctx.check_hostname = False
+    cctx.verify_mode = ssl.CERT_NONE
+    t = time.time()
+    raw = socket.create_connection(("127.0.0.1", p), timeout=20 * SLOW)
+    bad = socket.create_connection(("127.0.0.1", p))
+    bad.sendall(b"GET / HTTP/1.1\r\n\r\n")
+    tls = cctx.wrap_socket(raw)
+    tls.sendall(b"hello\n")
+    back = tls.recv(100)
+    took = time.time() - t
+    out, err = srv.communicate(timeout=60 * SLOW)
+    for c in (tls, silent, bad):
+        c.close()
+    case("accept_tls/a silent client holds up no one", back == b"back\n" and took < 1.5 * SLOW, f"{back!r} in {took:.2f} s")
+    lines("accept_tls/each connection's own reads", (srv.returncode, out.splitlines()),
+          (0, ["ok 6 hello", "ok", "err the time limit passed", "err TLS failed: the TLS handshake with the client failed",
+               "err the connection is closed"]))
+
+
 def converse(port, words):
     """Connects to a vo server (retrying until it listens) and returns what came back per line."""
     for _ in range(200 * SLOW):
@@ -694,7 +967,7 @@ def timing(d):
         print(f"tcp: 16 MiB received in {out[-1] if out else err} ms")
 
 
-GROUPS = {"client": group_client, "limits": group_limits, "scopes": group_scopes, "tls": group_tls,
+GROUPS = {"client": group_client, "limits": group_limits, "scopes": group_scopes, "tls": group_tls, "pinned": group_pinned, "identity": group_identity, "accept_tls": group_accept_tls,
           "server": group_server, "tasks": group_tasks, "replay": group_replay, "docs": group_docs}
 
 

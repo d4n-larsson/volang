@@ -437,13 +437,13 @@ void fx_builtin_run(Node *call)
     if (!dir || !start_dir_literal(dir)) own_other(EF_FREAD);
 }
 
-/* spec 039: __tcp(op, a, text): connecting and starting TLS (1, 2, 5) need net; listening, accepting
+/* spec 039: __tcp(op, a, text): connecting and starting TLS (1, 2, 5; spec 128: 9, pinned) need net; listening, accepting
  * (3, 4) serve; closing (6, 8) needs none (spec 056); using a connection: the effects of its type. */
 void fx_builtin_tcp(Node *call)
 {
     if (!ck_fx || !ck_fx->direct || call->b.v->n < 1) return;
     Node *op = vec_get(call->b.v, 0);
-    if (op->kind == N_INT) ck_fx->direct->any |= op->a.i <= 2 || op->a.i == 5 ? EF_NET : op->a.i <= 4 ? EF_SERVE : 0;
+    if (op->kind == N_INT) ck_fx->direct->any |= op->a.i <= 2 || op->a.i == 5 || op->a.i == 9 ? EF_NET : op->a.i <= 4 ? EF_SERVE : 0;
 }
 
 /* Spec 013 (L1): a string literal as the target (path, name, address) of an effect: checked against
@@ -493,6 +493,7 @@ static const struct {
     {"std/fs.vo", "mode", 0, EF_FREAD, TG_FILE},           /* spec 112 */
     {"std/fs.vo", "set_mode", 0, EF_FWRITE, TG_FILE},      /* spec 112 */
     {"std/fs.vo", "write_atomic", 0, EF_FWRITE, TG_FILE},  /* spec 114 */
+    {"std/fs.vo", "write_private", 0, EF_FWRITE, TG_FILE}, /* spec 128 */
     {"std/fs.vo", "delete_tree", 0, EF_FDELETE, TG_DIR},
     {"std/fs.vo", "delete_tree", 0, EF_FREAD, TG_DIR},
     {"std/fs.vo", "copy", 0, EF_FREAD, TG_FILE},

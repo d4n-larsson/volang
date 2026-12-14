@@ -180,8 +180,8 @@ fn main() uses console, file.read, serve {
                                             }
                                         }
                                     }
-                                    case err(_) {
-                                        print("read failed");
+                                    case err(e) {
+                                        print("read failed " + tcp.tcp_error_text(e));
                                     }
                                 }
                                 tcp.close_conn(c);
@@ -622,7 +622,8 @@ def group_tcp():
         c.close()
         s.proc.wait(timeout=30 * SLOW)
         out = s.out.decode()
-        case("tcp/echo", got == [b"echo one", b"echo two"] and "accept err" in out and "TLS" in out, f"{got} {out!r} {s.err[-300:]!r}")
+        # spec 129: accept returns at once; the plain client's handshake fails in its first read
+        case("tcp/echo", got == [b"echo one", b"echo two"] and "read failed TLS failed" in out, f"{got} {out!r} {s.err[-300:]!r}")
 
 
 GROUPS = {"serve": group_serve, "refuse": group_refuse, "renew": group_renew, "warn": group_warn,

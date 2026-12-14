@@ -654,7 +654,7 @@ Variant *net_exchange(Str *host, long port, Str *request, int tls)
         int reused = keep && !again && kept_take(host, port, tls, get, &fd, &session), stale = 0;
         if (!reused) {
             fd = net_open(host, port, &result);
-            if (fd >= 0 && tls && !(session = tls_open(fd, host, port, 1, &result, 0))) {
+            if (fd >= 0 && tls && !(session = tls_open(fd, host, port, 1, 0, &result, 0))) {
                 sys_close((int)fd);
                 fd = -1;
             }

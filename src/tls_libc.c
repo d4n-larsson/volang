@@ -6,6 +6,7 @@ size_t strlen(const char *s);
 int strcmp(const char *a, const char *b);
 char *strchr(const char *s, int c);
 char *strstr(const char *h, const char *n);
+char *strncpy(char *dst, const char *src, size_t n);
 int getpid(void);
 void exit(int code);
 int printf(const char *fmt, ...);
@@ -41,6 +42,15 @@ char *strstr(const char *h, const char *n)
     for (; *h; h++)
         if (*h == *n && mem_eq((char *)h, (char *)n, (long)m)) return (char *)h;
     return 0;
+}
+
+/* Spec 128: the certificate writer copies names with it. */
+char *strncpy(char *dst, const char *src, size_t n)
+{
+    size_t i = 0;
+    for (; i < n && src[i]; i++) dst[i] = src[i];
+    for (; i < n; i++) dst[i] = 0;
+    return dst;
 }
 
 /* The random generator reseeds when the process id changes: vo forks tasks and mutant children. */

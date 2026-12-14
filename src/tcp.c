@@ -26,7 +26,7 @@
 #define SOCK_FLAGS 0x80800 /* SOCK_NONBLOCK | SOCK_CLOEXEC */
 
 enum { K_FREE, K_CONN, K_LISTEN };
-enum { OP_CONNECT = 1, OP_CONNECT_TLS, OP_LISTEN, OP_ACCEPT, OP_START_TLS, OP_CLOSE, OP_PORT, OP_CLOSE_LISTENER };
+enum { OP_CONNECT = 1, OP_CONNECT_TLS, OP_LISTEN, OP_ACCEPT, OP_START_TLS, OP_CLOSE, OP_PORT, OP_CLOSE_LISTENER, OP_CONNECT_PINNED };
 enum { IO_READ = 1, IO_EXACT, IO_UNTIL, IO_WRITE, IO_PEER, IO_SEND_LIVE };
 
 typedef struct Entry {
@@ -40,6 +40,7 @@ typedef struct Entry {
     int taken;    /* spec 063: a connection a serving handler took: every send's outcome is recorded */
     int eof;      /* the peer closed; buffered bytes may remain */
     int starved;  /* spec 121: a read failed with these unread bytes, and none came since: wait waits for more */
+    int handshaking; /* spec 129: accepted on a TLS listener, its handshake not finished yet */
     long port;    /* a listener's port; the port a connection was made to */
     void *tls;    /* the session (0 in a replay) */
     char *buf;    /* mapped; unread bytes are buf[pos..len) */
@@ -279,6 +280,30 @@ static int room(Entry *e, long need)
     return 1;
 }
 
+/* Spec 129: a connection accepted on a TLS listener finishes its handshake in its first reads and writes,
+ * within their limits, so a client that connects and sends nothing holds up no one else. 0 when it is done;
+ * else the err (timed out, the handshake failed: then the connection is closed, the stop). */
+static Variant *finish_handshake(Entry *e)
+{
+    for (;;) {
+        int ok = tls_server_step(e->tls);
+        if (ok == 1) {
+            tls_server_blocking(e->tls);
+            e->handshaking = 0;
+            return 0;
+        }
+        if (ok < 0) {
+            tls_close(e->tls, 0);
+            e->tls = 0;
+            e->eof = 1;
+            return fail("tls", "the TLS handshake with the client failed");
+        }
+        if (!net_wait(e->fd, tls_server_wants_write(e->tls) ? POLLOUT : POLLIN, -1) && net_capped)
+            return net_stop_seen() ? fail("other", "the server is stopping")
+                                   : fail("timed_out", "the TLS handshake did not finish within the time limit");
+    }
+}
+
 /* Waits for the peer once and appends what came to the buffer: 0, or the err result (timed out,
  * closed, other). The call's time limit is running. */
 static Variant *receive(Entry *e)
@@ -308,6 +333,11 @@ static Variant *receive(Entry *e)
         return fail("other", "out of memory for the connection's buffer");
     }
     long got;
+    if (e->handshaking && (r = finish_handshake(e))) {
+        r = note(EVK_TCP_RECV, name, r, 0);
+        GC_UNROOT(1);
+        return r;
+    }
     for (;;) {
         if (e->tls) {
             got = tls_read(e->tls, e->buf + e->len, PIECE);
@@ -430,6 +460,8 @@ static Variant *send_all(Entry *e, Str *data)
         r = fail("other", "the server is stopping");
     } else if (e->eof) {
         r = fail("closed", "the peer closed the connection");
+    } else if (e->handshaking && (r = finish_handshake(e))) {
+        /* (the err is the send's) */
     } else if (e->tls) {
         long w = tls_write(e->tls, data->data, data->len);
         if (w == TLS_DEADLINE) rt_timeout((Node *)cur_node);
@@ -505,7 +537,14 @@ static Variant *tls_fail(Variant *err, int full)
     return fail_s(net_capped ? "timed_out" : full ? "too_many" : "tls", err->pay.s);
 }
 
-static Variant *tcp_connect(Str *host, long port, int tls)
+static int hex_digit(char c)
+{
+    return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+}
+
+/* spec 128: pin, when given, is the SHA-256 (32 bytes) the server's certificate must have, instead of the
+ * trust store's verification. */
+static Variant *tcp_connect(Str *host, long port, int tls, const char *pin)
 {
     if (host->len < 1 || host->len > 253) return fail("invalid", "the host is empty or longer than 253 bytes");
     for (long i = 0; i < host->len; i++)
@@ -533,7 +572,7 @@ static Variant *tcp_connect(Str *host, long port, int tls)
             r = fail_s(kinds[net_kind], r->pay.s);
         } else if (tls) {
             int full = 0;
-            session = tls_open(fd, host, port, 0, &r, &full);
+            session = tls_open(fd, host, port, 0, pin, &r, &full);
             if (!session) {
                 r = tls_fail(r, full);
                 sys_close((int)fd);
@@ -587,7 +626,7 @@ static Variant *tcp_start_tls(long id, Str *host)
         int full = 0;
         long fd = e->fd; /* tls_open closes it when --timeout passes (R0009): the entry must not keep */
         e->fd = -1;      /* the number, or a later close would close whatever took it */
-        e->tls = tls_open(fd, host, e->port, 0, &r, &full);
+        e->tls = tls_open(fd, host, e->port, 0, 0, &r, &full);
         e->fd = fd;
         if (!e->tls) r = tls_fail(r, full);
     }
@@ -701,18 +740,12 @@ static Variant *tcp_accept(long id)
         } else {
             int one = 1;
             vo_syscall6(SYS_setsockopt, fd, 6 /* IPPROTO_TCP */, 1 /* TCP_NODELAY */, (long)&one, sizeof one, 0);
-            if (l->tls_pair) { /* spec 083 (research R6): the server handshake, within the accept's limit */
-                accepted_tls = tls_server_open(fd, tls_pair_of(l->tls_pair - 1), 0, 0);
-                int ok = accepted_tls ? tls_server_step(accepted_tls) : -1;
-                if (ok != 1) {
-                    int deadline = deadline_ms && sys_clock_ms() >= deadline_ms; /* (not a reset socket) */
-                    if (accepted_tls) tls_close(accepted_tls, 0);
-                    accepted_tls = 0;
+            if (l->tls_pair) { /* spec 083; spec 129: the handshake is the connection's first reads' and writes' */
+                accepted_tls = tls_server_open(fd, tls_pair_of(l->tls_pair - 1), 0, 1);
+                if (!accepted_tls) {
                     sys_close((int)fd);
                     fd = -1;
-                    if (deadline) rt_timeout((Node *)cur_node);
-                    r = net_capped ? fail("timed_out", "no connection arrived within the time limit")
-                                   : fail("tls", "the TLS handshake with the client failed");
+                    r = fail("too_many", "too many TLS connections are open");
                 }
             }
         }
@@ -725,6 +758,7 @@ static Variant *tcp_accept(long id)
             e->accepted = 1;
             e->tls = accepted_tls;
             e->is_tls = accepted_tls != 0;
+            e->handshaking = accepted_tls != 0;
             accepted_tls = 0;
             note(EVK_TCP_ACCEPT, name, 0, peer);
             r = make_result(0, id_of(e));
@@ -747,8 +781,18 @@ Variant *rt_tcp(long op, long a, Str *text)
     tcp_ms = net_timeout_next ? net_timeout_next : MS_MAX; /* spec 056: 0 is the longest limit, as everywhere */
     net_timeout_next = 0;
     switch (op) {
-    case OP_CONNECT: return tcp_connect(text, a, 0);
-    case OP_CONNECT_TLS: return tcp_connect(text, a, 1);
+    case OP_CONNECT: return tcp_connect(text, a, 0, 0);
+    case OP_CONNECT_TLS: return tcp_connect(text, a, 1, 0);
+    case OP_CONNECT_PINNED: { /* spec 128: "HOST HEX", the 64 hex digits checked by std/tcp.vo */
+        char pin[32];
+        if (text->len < 66 || text->data[text->len - 65] != ' ') return fail("invalid", "the fingerprint is 64 hex digits");
+        for (int i = 0; i < 32; i++) {
+            int hi = hex_digit(text->data[text->len - 64 + 2 * i]), lo = hex_digit(text->data[text->len - 63 + 2 * i]);
+            if (hi < 0 || lo < 0) return fail("invalid", "the fingerprint is 64 hex digits");
+            pin[i] = (char)(hi << 4 | lo);
+        }
+        return tcp_connect(str_new(text->data, text->len - 65), a, 1, pin);
+    }
     case OP_LISTEN: return tcp_listen(text);
     case OP_ACCEPT: return tcp_accept(a);
     case OP_START_TLS: return tcp_start_tls(a, text);

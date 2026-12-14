@@ -175,7 +175,31 @@ typedef struct TlsIo {
     uint8_t ip[4];
     int nonblock;    /* spec 083: a terminator's session: would-block is the library's WANT_READ/WRITE */
     int want_write;  /* spec 083: its last would-block was a send */
+    const char *pin; /* spec 128: the SHA-256 the server's certificate must have (32 bytes), or 0 */
+    int pin_ok;      /* spec 128: it had */
 } TlsIo;
+
+/* Spec 128: the trust anchors of a pinned connection, asked for each certificate of the chain: a certificate
+ * whose SHA-256 is the pin is its own trusted root, and nothing else is trusted. Verification stays required:
+ * the pinned certificate must be self-signed, its signature good and its dates current. */
+static int tls_pin_ca(void *ctx, mbedtls_x509_crt const *child, mbedtls_x509_crt **candidates)
+{
+    TlsIo *io = ctx;
+    char h[32];
+    *candidates = 0;
+    sha256((char *)child->raw.p, (long)child->raw.len, h);
+    if (!mem_eq(h, (char *)io->pin, 32)) return 0;
+    mbedtls_x509_crt *c = mbedtls_calloc(1, sizeof *c); /* freed by the library */
+    if (!c) return -1;
+    mbedtls_x509_crt_init(c);
+    if (mbedtls_x509_crt_parse_der(c, child->raw.p, child->raw.len)) {
+        mbedtls_x509_crt_free(c);
+        mbedtls_free(c);
+        return -1;
+    }
+    *candidates = c;
+    return 0;
+}
 
 /* Called for each certificate of the chain being verified (the flags are left as they are): notes
  * whether the server sent a single certificate that issued itself. */
@@ -183,6 +207,14 @@ static int tls_verify_note(void *ctx, mbedtls_x509_crt *crt, int depth, uint32_t
 {
     (void)flags;
     TlsIo *io = ctx;
+    if (io->pin) { /* spec 128: only the server's own certificate counts, by its hash */
+        if (depth == 0) {
+            char h[32];
+            sha256((char *)crt->raw.p, (long)crt->raw.len, h);
+            io->pin_ok = mem_eq(h, (char *)io->pin, 32);
+        }
+        return 0;
+    }
     if (depth > io->depth) io->depth = depth;
     if (depth == 0)
         io->self_signed = crt->issuer_raw.len == crt->subject_raw.len &&
@@ -298,13 +330,13 @@ static void tls_free(TlsSession *s)
  * HTTP/1.1 (ALPN). No application byte is sent before the server's certificate is verified. A handshake
  * that ran into the request's own timeout gives the timeout err; one that ran into --timeout stops
  * the run with R0009 after freeing. The socket stays the caller's. */
-void *tls_open(long fd, Str *host, long port, int http, Variant **err, int *full)
+void *tls_open(long fd, Str *host, long port, int http, const char *pin, Variant **err, int *full)
 {
     GC_ROOT(&host);
     *err = 0;
     if (full) *full = 0;
     tls_init();
-    if (!anchors_ready()) {
+    if (!pin && !anchors_ready()) {
         *err = make_err("no trusted certificate authorities found (looked in /etc/ssl/certs/ca-certificates.crt, "
                         "/etc/pki/tls/certs/ca-bundle.crt, /etc/ssl/cert.pem)");
         GC_UNROOT(1);
@@ -325,6 +357,7 @@ void *tls_open(long fd, Str *host, long port, int http, Variant **err, int *full
     mem_copy(name, host->data, n);
     name[n] = 0;
     s->io.fd = fd;
+    s->io.pin = pin;
     s->io.is_ip = parse_ipv4(host->data, host->len, s->io.ip);
     mbedtls_ssl_config_init(&s->conf);
     mbedtls_ssl_init(&s->ssl);
@@ -342,7 +375,10 @@ void *tls_open(long fd, Str *host, long port, int http, Variant **err, int *full
                                           MBEDTLS_SSL_PRESET_DEFAULT);
     if (!ret) {
         mbedtls_ssl_conf_authmode(&s->conf, MBEDTLS_SSL_VERIFY_REQUIRED); /* always (FR-006) */
-        mbedtls_ssl_conf_ca_chain(&s->conf, &anchors, 0);
+        if (pin) /* spec 128: trusted by its hash instead of an authority (tls_pin_ca), and no host name */
+            mbedtls_ssl_conf_ca_cb(&s->conf, tls_pin_ca, &s->io);
+        else
+            mbedtls_ssl_conf_ca_chain(&s->conf, &anchors, 0);
         mbedtls_ssl_conf_verify(&s->conf, tls_verify_note, &s->io);
         mbedtls_ssl_conf_min_tls_version(&s->conf, MBEDTLS_SSL_VERSION_TLS1_2);
         mbedtls_ssl_conf_max_tls_version(&s->conf, MBEDTLS_SSL_VERSION_TLS1_3);
@@ -351,7 +387,7 @@ void *tls_open(long fd, Str *host, long port, int http, Variant **err, int *full
         if (http) ret = mbedtls_ssl_conf_alpn_protocols(&s->conf, alpn);
     }
     if (!ret) ret = mbedtls_ssl_setup(&s->ssl, &s->conf);
-    if (!ret) ret = mbedtls_ssl_set_hostname(&s->ssl, s->io.is_ip ? 0 : name); /* SNI and name check, or the IP check above */
+    if (!ret) ret = mbedtls_ssl_set_hostname(&s->ssl, s->io.is_ip || pin ? 0 : name); /* SNI and name check, or the IP check above */
     if (ret == MBEDTLS_ERR_SSL_ALLOC_FAILED && full) *full = 1;
     if (!ret) {
         mbedtls_ssl_set_bio(&s->ssl, &s->io, tls_send, tls_recv, 0);
@@ -359,12 +395,24 @@ void *tls_open(long fd, Str *host, long port, int http, Variant **err, int *full
         while (ret == MBEDTLS_ERR_SSL_WANT_READ || ret == MBEDTLS_ERR_SSL_WANT_WRITE);
     }
     if (!ret && mbedtls_ssl_get_verify_result(&s->ssl) != 0) ret = MBEDTLS_ERR_X509_CERT_VERIFY_FAILED; /* (never: required) */
+    s->io.pin = 0; /* (the caller's; only the handshake reads it) */
+    if (pin && !s->io.pin_ok && !s->io.timed_out && !net_capped &&
+        (!ret || ret == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED)) { /* spec 128: the leaf, not a certificate above it */
+        *err = net_err("the certificate of $1 does not have the pinned fingerprint", host, port);
+        tls_free(s);
+        GC_UNROOT(1);
+        return 0;
+    }
     if (!ret) {
         GC_UNROOT(1);
         return s;
     }
     int timed_out = s->io.timed_out;
     if (!timed_out) *err = net_capped ? net_timed_out(host, port) : tls_failure(&s->ssl, &s->io, ret, host, port);
+    if (!timed_out && !net_capped && pin && ret == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED &&
+        (mbedtls_ssl_get_verify_result(&s->ssl) & MBEDTLS_X509_BADCERT_NOT_TRUSTED)) /* spec 128: the pin matched */
+        *err = net_err("the pinned certificate of $1 is not self-signed with the CA bit (as tcp.self_signed and "
+                       "openssl req -x509 make it)", host, port);
     tls_free(s);
     GC_UNROOT(1);
     if (timed_out) {
@@ -626,6 +674,14 @@ int tls_server_step(void *session)
     return -1;
 }
 
+/* Spec 129: a session whose non-blocking handshake finished reads and writes as a client's does, waiting
+ * under the call's limit. */
+void tls_server_blocking(void *session)
+{
+    TlsSession *s = session;
+    s->io.nonblock = 0;
+}
+
 int tls_server_wants_write(void *session)
 {
     TlsSession *s = session;
@@ -664,4 +720,82 @@ long tls_pending(void *session)
 {
     TlsSession *s = session;
     return (long)mbedtls_ssl_get_bytes_avail(&s->ssl);
+}
+
+/* ---- spec 128: a self-signed certificate (tcp.self_signed) ---- */
+
+#include "mbedtls/pk.h"
+
+/* [certificate PEM, key PEM] for a new self-signed certificate naming name (CN=name, std/tcp.vo checked its
+ * characters), with the P-256 key whose secret is seed[0, 32) and the serial seed[32, 48); or ["", reason].
+ * The same seed gives the same certificate: the signature is deterministic (RFC 6979) and the dates are fixed
+ * (2000-01-01 to 9999-12-31, RFC 5280's "no well-defined expiration"), so vo test and replays repeat it. */
+List *tls_self_signed(Str *name, Str *seed)
+{
+    List *out = list_new(2);
+    GC_ROOT(&out);
+    GC_ROOT(&name);
+    tls_init();
+    char err[96] = "the key could not be made";
+    unsigned char secret[32], cert[2048], key[1024], serial[16];
+    char subject[80];
+    cert[0] = key[0] = 0;
+    if (seed->len != 48 || name->len < 1 || name->len > 64) goto done;
+    for (int i = 0; i < 32; i++) secret[i] = (unsigned char)seed->data[i];
+    for (int i = 0; i < 16; i++) serial[i] = (unsigned char)seed->data[32 + i];
+    serial[0] = (unsigned char)((serial[0] & 0x7f) | 0x40); /* positive, always 16 bytes */
+    mem_copy(subject, "CN=", 3);
+    mem_copy(subject + 3, name->data, name->len);
+    subject[3 + name->len] = 0;
+    psa_key_attributes_t a = PSA_KEY_ATTRIBUTES_INIT;
+    psa_set_key_type(&a, PSA_KEY_TYPE_ECC_KEY_PAIR(PSA_ECC_FAMILY_SECP_R1));
+    psa_set_key_bits(&a, 256);
+    psa_set_key_usage_flags(&a, PSA_KEY_USAGE_SIGN_HASH | PSA_KEY_USAGE_EXPORT);
+    psa_set_key_algorithm(&a, PSA_ALG_DETERMINISTIC_ECDSA(PSA_ALG_SHA_256));
+    mbedtls_svc_key_id_t id = MBEDTLS_SVC_KEY_ID_INIT;
+    /* A secret of 0 or past the group order is not a key (about 1 in 2^32): its hash is tried instead. */
+    for (int tries = 0; psa_import_key(&a, secret, 32, &id) != PSA_SUCCESS; tries++) {
+        if (tries == 3) goto done;
+        sha256((char *)secret, 32, (char *)secret);
+    }
+    mbedtls_pk_context pk;
+    mbedtls_pk_init(&pk);
+    mbedtls_x509write_cert w;
+    mbedtls_x509write_crt_init(&w);
+    int ret = mbedtls_pk_copy_from_psa(id, &pk);
+    if (!ret) {
+        mbedtls_x509write_crt_set_version(&w, MBEDTLS_X509_CRT_VERSION_3);
+        mbedtls_x509write_crt_set_md_alg(&w, MBEDTLS_MD_SHA256);
+        mbedtls_x509write_crt_set_subject_key(&w, &pk);
+        mbedtls_x509write_crt_set_issuer_key(&w, &pk);
+        ret = mbedtls_x509write_crt_set_serial_raw(&w, serial, 16);
+    }
+    if (!ret) ret = mbedtls_x509write_crt_set_validity(&w, "20000101000000", "99991231235959");
+    if (!ret) ret = mbedtls_x509write_crt_set_subject_name(&w, subject);
+    if (!ret) ret = mbedtls_x509write_crt_set_issuer_name(&w, subject);
+    if (!ret) ret = mbedtls_x509write_crt_set_basic_constraints(&w, 1, 0); /* its own authority: a pinned root (tls_pin_ca) */
+    if (!ret) ret = mbedtls_x509write_crt_pem(&w, cert, sizeof cert);
+    if (!ret) ret = mbedtls_pk_write_key_pem(&pk, key, sizeof key);
+    if (ret) {
+        mem_copy(err, "the certificate could not be written", 37);
+        cert[0] = key[0] = 0;
+    }
+    mbedtls_x509write_crt_free(&w);
+    mbedtls_pk_free(&pk);
+    psa_destroy_key(id);
+done:
+    mbedtls_platform_zeroize(secret, sizeof secret);
+    {
+        long n = 0;
+        while (cert[0] && cert[n]) n++;
+        Str *c = cert[0] ? str_new((char *)cert, n) : str_from_cstr("");
+        list_push(out, (long)c);
+        n = 0;
+        while (key[0] && key[n]) n++;
+        Str *k = key[0] ? str_new((char *)key, n) : str_from_cstr(err);
+        list_push(out, (long)k);
+    }
+    mbedtls_platform_zeroize(key, sizeof key);
+    GC_UNROOT(2);
+    return out;
 }

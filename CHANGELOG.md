@@ -4,6 +4,25 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **What may change a program written for 0.34.0**: on a TLS listener, `tcp.accept` now returns as soon as
+  a client connects. The handshake happens in that connection's first reads and writes, within their
+  limits (spec 129). A client that connects and sends nothing used to hold `accept` for its whole limit,
+  so one cheap connection could stall a server's loop. A failed handshake, such as a plain-text client,
+  is now `tls(...)` on the first read instead of on `accept`.
+- `tcp.connect_pinned(host, port, pin, timeout_ms)`: TLS to a peer known by its certificate's SHA-256 rather
+  than by a certificate authority (spec 128). The peer's own certificate must have that hash and must be
+  self-signed with the CA bit, as `tcp.self_signed` and `openssl req -x509` make it, and current. The
+  server must hold its key. The trust store and the host name aren't consulted, and no `--ca-file` is
+  needed. Verification stays as strict as `connect_tls`'s, with the pinned certificate as the only root.
+  `tcp.fingerprint(pem)` gives a certificate's pin, as `openssl x509 -fingerprint -sha256` does.
+- `tcp.self_signed(name)` makes a peer's identity: a P-256 key and a self-signed certificate with no expiry,
+  as PEM texts for `http.tls`, and its pin. It needs `entropy`, and under `vo test` it gives the same result
+  every run. `fs.write_private(path, b)` writes a file atomically with mode 600 from the start, for keys
+  and other secrets. Five more files of the vendored Mbed TLS 4.1.2, unmodified, are now built in, for
+  certificate writing.
+
 ## 0.34.0
 
 - W0702 no longer counts tests and properties against a file's 400 code lines, so tests can sit next to

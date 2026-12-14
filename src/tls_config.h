@@ -18,3 +18,6 @@
 #define MBEDTLS_X509_USE_C
 #define MBEDTLS_X509_RSASSA_PSS_SUPPORT
 #define MBEDTLS_X509_REMOVE_INFO
+#define MBEDTLS_X509_CREATE_C /* spec 128: tcp.self_signed */
+#define MBEDTLS_X509_CRT_WRITE_C
+#define MBEDTLS_X509_TRUSTED_CERTIFICATE_CALLBACK /* spec 128: a pinned connection's trust anchor */
