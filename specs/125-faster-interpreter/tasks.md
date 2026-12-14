@@ -135,7 +135,7 @@ on a "go".
 **Independent Test**: each kept step passes the conventions' checks, and `speed.py --vm --baseline
 build-base/vo` shows its gain.
 
-- [ ] T013 [US1] Link each call's callee code into its instruction (R3.1) in `src/compile.c` and
+- [X] T013 [US1] Link each call's callee code into its instruction (R3.1) in `src/compile.c` and
   `src/vm.c`.
   - After `compile_program` has compiled every function, a pass over every `CompiledFn` rewrites each
     `OPC_CALL_FAST` instruction's `c` from the callee's declaration to its `CompiledFn *`.

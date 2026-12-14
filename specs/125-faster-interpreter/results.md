@@ -96,3 +96,45 @@ measurement.
   (`src/rt_call.c` and `src/rt_func.c`'s call path).
 - **T016 (zeroing only some slots) is skipped.** 2 slots per call in `fib` and `records` isn't a visible
   share.
+
+## Techniques
+
+Each row is measured against the previous kept state, with `speed.py --vm --baseline` (median of 5
+alternated pairs). Ratios are new over old: below 1 is faster.
+
+### T013, kept: the callee's code linked into each direct call (R3.1)
+
+`compile_program` ends with a link pass. Each `CALL_FAST` instruction's `c` becomes the callee's
+`CompiledFn` instead of its declaration, and a callee left without code becomes an `OPC_CALL`.
+`CompiledFn` gains:
+- `declared`, the callee's declared effect set, copied at compile time. Declared sets are only written
+  before then, by the checker and by `std_runtime_grants`, which `compile_program` runs first.
+- `next`, which chains the compiled functions for the pass. This adds 16 bytes per function to the code
+  region.
+
+The call reads `cf`, `cf->decl` and `cf->declared` instead of following `decl → a.n → b.fx → code`.
+
+| Program | Ratio |
+|---|---|
+| `closures_generics` | 1.021 |
+| `fib` | **0.711** |
+| `int_loop` | 1.012 |
+| `list_work` | 0.971 |
+| `map_count` | 1.031 |
+| `records` | 0.953 |
+| `str_build` | 0.977 |
+| `text_scan` | 0.911 |
+| geometric mean, all 8 | 0.943 (1.06×) |
+| geometric mean, VM-bound 6 | 0.923 (1.08×) |
+
+`fib` alone is 1.41× faster. `text_scan` makes no calls, so its 0.911 is most likely code placement
+inside `vm_run`, not this change. The others are within the noise floor.
+
+**Checks:**
+- **`make test`:** two scripts failed under load and passed when rerun alone: `https_serve.py`'s
+  certificate renewal, and `held_ws.py`'s memory group.
+- **GC stress at interval 1:** two cases timed out under load and passed alone (`run/oom_small`,
+  `tasks/props_equal_map`).
+  - `log/worker_records_full` times out at interval 1 even alone, and **it does the same with the
+    baseline's stress build**. So it predates this spec: its 10 s limit under stress 1 on this machine.
+- **`diff_engines.py --oracle build-base/vo --count 2000`:** 0 disagreements.

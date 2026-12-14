@@ -554,6 +554,7 @@ op_cover_done: /* a coverage point already reached */
        and runs in this loop; one not compiled (yet) runs through call_fn. */
 op_call:
     decl = pc->c.n;
+call_decl: /* decl: the callee */
     cf = decl->a.n->b.fx->code;
     if (!cf) STORE(call_fn(decl, pc->node, 0, &SL(pc->b), 0));
     nf = vm_push(cf, decl, pc->node, &SL(pc->b), 0);
@@ -800,16 +801,15 @@ op_for_list_step:
     SL(pc->a) = ((List *)SL(pc->b))->data[SL(pc->b + 8)].i;
     JUMP;
 
-    /* CALL of a named, non-generic function (spec 004 US1): the frame of vm_push, set up inline. A
-       callee without code, or a frame that does not fit (R0005), takes op_call's path. */
+    /* CALL of a named, non-generic function (spec 004 US1): the frame of vm_push, set up inline. c is
+       the callee's compiled code (spec 125: linked by compile_program; a callee without code is an
+       OPC_CALL). A frame that does not fit (R0005) takes op_call's path. */
 op_call_fast: {
-    decl = pc->c.n;
-    fx = decl->a.n->b.fx;
-    cf = fx->code;
-    if (!cf) goto op_call;
+    cf = pc->c.p;
+    decl = cf->decl;
     nf = (Frame *)vsp;
     long *end = (long *)nf->slots + cf->slots;
-    if ((unsigned long)end >= (unsigned long)vstack_end) goto op_call;
+    if ((unsigned long)end >= (unsigned long)vstack_end) goto call_decl;
     vsp = (long)end;
     long *dst = (long *)nf->slots, *src = &SL(pc->b);
     for (long n = cf->nparams; n; n--) *dst++ = *src++; /* the parameters, then zeros */
@@ -822,7 +822,7 @@ op_call_fast: {
     nf->code = cf;
     nf->rpc = pc;
     nf->rdst = pc->a;
-    nf->effects = fx->declared ? fx->declared : frame->effects; /* or (none declared) the caller's */
+    nf->effects = cf->declared ? cf->declared : frame->effects; /* or (none declared) the caller's */
     goto inline_enter;
 }
 

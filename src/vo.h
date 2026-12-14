@@ -677,7 +677,9 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define CF_SLOTS (16) /* frame size in slots: locals + temporaries */
 #define CF_NPARAMS (24)
 #define CF_DECL (32) /* N_FN, N_LAMBDA or N_TEST node */
-#define CF_HDR (40)
+#define CF_DECLARED (40) /* spec 125: a named function's declared effect set (FX_DECLARED), or 0 */
+#define CF_NEXT (48) /* spec 125: the function compiled before it (the link pass walks them) */
+#define CF_HDR (56)
 /* opcodes: indexes into vm_ops (src/vm.c). Slot operands are byte offsets (slot * 8) from FR_SLOTS. */
 /* OPC_ADD_INT .. OPC_GE_STR are OP_ADD_INT .. OP_GE_STR + 1, in the same order. */
 #define OPC_MOV (0) /* a = b */
@@ -1308,12 +1310,16 @@ struct CompiledFn {
     long slots;
     long nparams;
     Node *decl;
+    EffSet *declared;
+    CompiledFn *next;
 };
 CHECK_OFFSET(CompiledFn, code, CF_CODE);
 CHECK_OFFSET(CompiledFn, n, CF_N);
 CHECK_OFFSET(CompiledFn, slots, CF_SLOTS);
 CHECK_OFFSET(CompiledFn, nparams, CF_NPARAMS);
 CHECK_OFFSET(CompiledFn, decl, CF_DECL);
+CHECK_OFFSET(CompiledFn, declared, CF_DECLARED);
+CHECK_OFFSET(CompiledFn, next, CF_NEXT);
 CHECK_SIZE(CompiledFn, CF_HDR);
 
 typedef struct GenericSite {

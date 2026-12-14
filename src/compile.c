@@ -25,6 +25,7 @@ static long c_fail;       /* 1: a construct this compiler does not handle (T0003
 static Vec *c_brk;        /* `break` jumps of the innermost loop */
 static Vec *c_cont;       /* `continue` jumps of the innermost loop */
 static long c_done;       /* compile_program ran */
+static CompiledFn *c_fns; /* spec 125: every function compiled, the last first (CF_NEXT) */
 static char *c_code_ptr;  /* next free byte of the code region (0: not mapped yet) */
 static Vec *c_lams;       /* lambdas reached, compiled after their enclosing body */
 static Vec *c_ens;        /* spec 005: jumps to the `ensures` epilogue, or 0 (none) */
@@ -94,6 +95,21 @@ static void c_cover(Node *node, int kind)
 }
 static void c_fn_end(Node *decl);
 
+/* Spec 125 (research R3.1): each direct call gets its callee's compiled code in I_C instead of the
+ * declaration, so a call reads it from the instruction rather than through the declaration's FX
+ * record. A callee left without code (c_fail) is called through OPC_CALL, which takes the declaration. */
+static void c_link_calls(void)
+{
+    void *fast = ((void **)c_ops)[OPC_CALL_FAST];
+    for (CompiledFn *f = c_fns; f; f = f->next)
+        for (Instr *ins = f->code; ins < f->code + f->n; ins++)
+            if (ins->handler == fast) {
+                CompiledFn *callee = ins->c.n->a.n->b.fx->code;
+                if (callee) ins->c.p = callee;
+                else ins->handler = ((void **)c_ops)[OPC_CALL];
+            }
+}
+
 /* Compiles every function and test of every loaded file (once). */
 void compile_program(void)
 {
@@ -105,6 +121,7 @@ void compile_program(void)
     c_cap = 65536;
     c_fix = vec_new();
     c_lams = vec_new();
+    c_fns = 0;
     for (long f = 0; f < file_count; f++) {
         Node *ast = file_get((int)f)->ast;
         if (!ast) continue; /* not a source file (vo.packages, vo.effects) */
@@ -124,6 +141,7 @@ void compile_program(void)
             c_owner = 0;
         }
     }
+    c_link_calls();
 }
 
 /* Memory in the code region: compiled functions, their scratch buffer and generic call-site
@@ -184,6 +202,9 @@ void compile_fn(Node *decl)
     cf->slots = c_max >> 3;
     cf->nparams = nparams;
     cf->decl = decl;
+    cf->declared = decl->kind == N_FN && decl->a.n && decl->a.n->b.fx ? decl->a.n->b.fx->declared : 0;
+    cf->next = c_fns;
+    c_fns = cf;
     for (long i = 0; i < c_fix->n; i++) { /* code offsets in I_C become addresses */
         Instr *ins = (Instr *)((char *)code + c_fix->data[i].i);
         ins->c.i += (long)code;
