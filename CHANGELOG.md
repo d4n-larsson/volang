@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.33.0
 
 - Ed25519 signatures (RFC 8032) in std.crypto: `ed25519_keypair()`, `ed25519_sign(secret, message)`,
   `ed25519_verify(public, message, signature)` and `ed25519_public(secret)` (spec 126). Unlike an HMAC,
