@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.35.0
 
 - **What may change a program written for 0.34.0**: on a TLS listener, `tcp.accept` now returns as soon as
   a client connects. The handshake happens in that connection's first reads and writes, within their
