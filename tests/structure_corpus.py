@@ -71,7 +71,7 @@ def seeds():
          "parts.vo": "export fn p1() -> int {\n    return 1;\n}\n"},
         {"main.vo": main1.replace("s1(0)", "big(1)") + "\nfn big(x: int) -> int {\n    var t = x;\n"
          + "".join(f"    set t = s{i}(t);\n" for i in range(1, 136)) + "    return t;\n}\n\n" + helpers(140)},
-        {"main.vo": helpers(132) + main1 + "\ntest \"one\" {\n    expect_eq(s1(1), 2);\n}\n"},
+        {"main.vo": helpers(134) + main1 + "\ntest \"one\" {\n    expect_eq(s1(1), 2);\n}\n"},
     ]
 
     def long_body(n, start=1):

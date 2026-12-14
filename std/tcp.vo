@@ -12,8 +12,11 @@
 # With concurrent_map, a connection or listener opened before it is open in every task: use each
 # connection from one task at a time.
 
-# Why a call failed. `tcp_error_text` gives a sentence for a person.
+# Why a call failed. `tcp_error_text` gives a sentence for a person. To test for one case, compare
+# with `==` instead of a match that lists every case: `if e == TcpError.timed_out { ... }`.
 #     tcp_error_text(TcpError.refused) is "the connection was refused"
+#     TcpError.timed_out == TcpError.timed_out is true
+#     TcpError.closed == TcpError.timed_out is false
 export variant TcpError {
     # Nothing listens on that port.
     refused;

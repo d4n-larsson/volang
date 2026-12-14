@@ -4,6 +4,17 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- W0702 no longer counts tests and properties against a file's 400 code lines, so tests can sit next to
+  their code, as W0705 asks, without pushing the file over. A file with its tests is held to 800 code
+  lines, the limit of a file in `tests/` (spec 127). An `@allow("W0702", ...)` that the new count makes
+  unnecessary is reported as unused (W0706).
+- Docs:
+  - `tcp.TcpError` shows how to test for one case with `==`.
+  - The determinism guide explains that the test clock moves on every reading.
+  - `vo fmt`'s page says `--check FILE` doesn't follow imports.
+
 ## 0.33.0
 
 - Ed25519 signatures (RFC 8032) in std.crypto: `ed25519_keypair()`, `ed25519_sign(secret, message)`,

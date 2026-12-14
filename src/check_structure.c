@@ -278,27 +278,50 @@ static void rule_effectful_logic(Node *fn, Count *c)
     }
 }
 
+/* 1 when offset at of file lies in a top-level test or property (from its keyword to its closing brace). */
+static int in_test(Vec *items, long at)
+{
+    for (long i = 0; i < items->n; i++) {
+        Node *it = vec_get(items, i);
+        if (it->kind == N_TEST && at >= it->start && at < (it->b.n ? (long)it->b.n->end : (long)it->end)) return 1;
+    }
+    return 0;
+}
+
 /* W0702 (User Story 2): a file with more than F code lines (not blank, not only a comment), at line 1;
- * an `@allow` on the file's first declaration accepts it. */
+ * an `@allow` on the file's first declaration accepts it. Spec 127: outside tests/, lines in tests and
+ * properties don't count against F (W0705 wants them next to their code), but the whole file is held to
+ * F_TEST_LINES. */
 static void rule_file_size(int file)
 {
     FileRec *f = file_get(file);
-    long n = 0, state = 0; /* this line: 0 nothing yet, 1 code, 2 a comment (its first character decides) */
+    Vec *items = f->ast->a.v;
+    long n = 0, tests = 0, state = 0, first = 0; /* state: 0 nothing yet, 1 code, 2 a comment (its first character decides) */
     for (long i = 0; i <= f->len; i++) {
         if (i == f->len || f->text[i] == '\n') {
-            n += state == 1;
+            if (state == 1) n++, tests += in_test(items, first);
             state = 0;
         } else if (!state && f->text[i] != ' ' && f->text[i] != '\t' && f->text[i] != '\r') {
             state = f->text[i] == '#' ? 2 : 1;
+            first = i;
         }
     }
-    long limit = file_in_tests(file) ? F_TEST_LINES : F_CODE_LINES;
-    if (n <= limit) return;
-    st_report("W0702", first_decl(file), file, 0, 0,
-              msg("This file has $1 code lines, more than $2: split it into modules, one concept each, and import "
-                  "what `main.vo` needs. A file that must stay whole (a route table): `@allow(\"W0702\", \"reason\")` on "
-                  "its first function.",
-                  int_to_str(n), int_to_str(limit), 0));
+    if (file_in_tests(file) ? n > F_TEST_LINES : n - tests > F_CODE_LINES)
+        st_report("W0702", first_decl(file), file, 0, 0,
+                  msg(file_in_tests(file) ? "This file has $1 code lines, more than $2: split it into modules, one concept "
+                                            "each, and import what `main.vo` needs. A file that must stay whole (a route "
+                                            "table): `@allow(\"W0702\", \"reason\")` on its first function."
+                                          : "This file has $1 code lines besides its tests, more than $2: split it into "
+                                            "modules, one concept each, and import what `main.vo` needs. A file that must "
+                                            "stay whole (a route table): `@allow(\"W0702\", \"reason\")` on its first "
+                                            "function.",
+                      int_to_str(file_in_tests(file) ? n : n - tests),
+                      int_to_str(file_in_tests(file) ? F_TEST_LINES : F_CODE_LINES), 0));
+    else if (n > F_TEST_LINES)
+        st_report("W0702", first_decl(file), file, 0, 0,
+                  msg("This file has $1 code lines with its tests, more than $2: split it into modules, one concept "
+                      "each, every module with its own tests.",
+                      int_to_str(n), int_to_str(F_TEST_LINES), 0));
 }
 
 /* W0703 (User Story 2): a function, test or property with more than S statements. */

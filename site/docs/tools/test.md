@@ -56,7 +56,7 @@ file order.
 | `--max-mutants N` | With `--mutate`: try at most `N` changes (1 to 100000, default 500). |
 | `--timeout SEC` | The time limit of **each** test, in whole seconds (default 10, `0`: none). A property's limit covers all its cases. |
 | `--seed N` | The seed of `random_int` in every test, and of the inputs a `prop` generates. Default 1. |
-| `--clock-ms N` | `now_ms` returns `N`, `N+1`, ... in every test. Default 0. |
+| `--clock-ms N` | `now_ms` returns `N`, `N+1`, ... in every test, one more on each reading. Default 0. |
 | `--max-memory MiB` | The live-data limit of each test, 1 to 65536 MiB (default 512); more is [R0006](../errors/R0006.md). |
 | `--mem-stats` | After each test, report its peak live size, total allocated and collections (a line on stdout, or a `memory` record after the `test` record with `--json`). |
 | `--ca-file FILE` | Trust the certificate authorities in `FILE` (PEM) for HTTPS, in addition to the machine's trust store, for this run; repeatable. Read before the program starts: unreadable is [T0002](../errors/T0002.md), no certificate is [T0013](../errors/T0013.md). Nothing turns certificate verification off. |

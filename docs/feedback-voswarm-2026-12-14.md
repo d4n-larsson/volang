@@ -8,25 +8,26 @@ then 0.30.0, and wrote a retrospective at the end. Each item below is checked ag
 - [x] Long-running TCP programs, and a clean stop at SIGTERM: spec 120 (0.30.0).
 - [x] Reading part of a file: spec 119, `fs.read_at` (0.30.0).
 - [x] Big-endian integer helpers: spec 118 (0.30.0).
-- [x] Waiting on many connections at once: spec 121, `tcp.wait` (implemented, not released).
-- [x] Dialed and accepted connections in one list: spec 122 (implemented, not released; `tcp.Conn` only). voswarm's `Sock` variant and its wrappers
+- [x] Waiting on many connections at once: spec 121, `tcp.wait` (0.31.0).
+- [x] Dialed and accepted connections in one list: spec 122 (0.31.0; `tcp.Conn` only). voswarm's `Sock` variant and its wrappers
       (about 30 lines) go away with it.
-- [x] Replacing a file from a file on disk: spec 123, `fs.replace_file` (implemented, not released).
+- [x] Replacing a file from a file on disk: spec 123, `fs.replace_file` (0.31.0).
 
-## Todo
+## Done after the retrospective (not released yet)
 
-- [ ] **W0702 counts tests.** `rule_file_size` (`src/check_structure.c`) counts every code line, `test`
-      and `prop` blocks included, so tests next to their code (which W0705 asks for) push a file over 400.
-      Proposal: only code outside tests and properties counts against 400, and the whole file is capped at
-      800, the limit for tests/. Needs a small spec.
-- [ ] **`==` on a variant isn't shown in the docs.** voswarm listed all 11 `TcpError` cases to tell a
-      timeout apart. `e == tcp.TcpError.timed_out` already works. Add an example line to `TcpError`'s
-      doc comment, and one to the reference's `match` or variant section if the budget allows.
-- [ ] **The test clock moves on every read.** Under `vo test`, `now_ms()` returns 0, 1, 2, ... so timing
-      edges depend on how often code reads the clock. Only one line of the reference says so. Add it to
-      `now_ms`'s doc and to the site's testing guide.
-- [ ] **`vo fmt --check FILE` checks only that file**, while `vo check FILE` follows imports. Say this in
-      the `fmt` docs, and recommend `vo fmt --check src`.
+- [x] **W0702 counted tests.** Tests next to their code, which W0705 asks for, pushed a file over 400 lines.
+      Spec 127: only code outside tests and properties counts against 400, and the whole file is capped at
+      800, the limit for `tests/`.
+- [x] **`==` on a variant wasn't shown in the docs.** voswarm listed all 11 `TcpError` cases to tell a
+      timeout apart, though `e == tcp.TcpError.timed_out` already worked. `TcpError`'s doc now says so, with
+      two examples. The reference already says variants compare with `==` and has no budget left for an
+      example.
+- [x] **The test clock moves on every read.** Under `vo test`, `now_ms()` returns 0, 1, 2, ..., so timing
+      edges depend on how often code reads the clock. The site's determinism guide now says to cross an edge
+      with `time.advance` and compare with `>=`. The `--clock-ms` row of `vo test` says "one more on each
+      reading". The reference already said so.
+- [x] **`vo fmt --check FILE` checks only that file**, while `vo check FILE` follows imports. The site's
+      `vo fmt` page now says so and recommends `vo fmt --check .` or `src`.
 
 ## Decided against (deliberate behaviour)
 

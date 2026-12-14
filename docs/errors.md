@@ -5211,11 +5211,11 @@ test "summarize" {
 
 ## W0702 file_too_long
 
-A file has more than 400 code lines: split it into modules, one concept each.
+A file has more than 400 code lines besides its tests, or 800 with them: split it into modules, one concept each.
 
 Fixable: no
 
-A module (a file) holds one concept: the money arithmetic, the parser, the report. Code lines are lines that are neither blank nor only a comment. A file past 400 of them does several jobs; split it and import what each part needs (`import money;`, then `money.cents`). When a file must stay whole (one module per import path), `@allow("W0702", "reason")` on its first function, test or property accepts it. A file in the program's `tests/` folder may have 800 code lines: end-to-end tests are long and linear.
+A module (a file) holds one concept: the money arithmetic, the parser, the report. Code lines are lines that are neither blank nor only a comment. A file past 400 of them, not counting its tests and properties, does several jobs; split it and import what each part needs (`import money;`, then `money.cents`). Tests belong next to their code (W0705), so they don't count against 400, but a file with its tests is held to 800 code lines. When a file must stay whole (one module per import path), `@allow("W0702", "reason")` on its first function, test or property accepts it. A file in the program's `tests/` folder may have 800 code lines: end-to-end tests are long and linear.
 
 ### Example
 

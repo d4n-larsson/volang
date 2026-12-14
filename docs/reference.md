@@ -1149,7 +1149,7 @@ fn main() uses console {
 
 ### Structure
 
-A program is a thin shell over a pure core: `main` and the other functions with effects gather input, call functions without `uses` and act on the result, so decisions are tested with no grant. Write one concept per file, tests next to their code, and one function instead of copies. `vo check` warns about a function with effects and 15 or more statements using none (W0701), a file over 400 code lines (W0702), a function over 50 statements (W0703; tests 800 and 100), repeated statements (W0704) and a test far from its code (W0705). `@allow("W0703", "reason")` above a `fn`, `test` or `prop` accepts one of these (or W0506) there; an unused one is W0706.
+A program is a thin shell over a pure core: `main` and the other functions with effects gather input, call functions without `uses` and act on the result, so decisions are tested with no grant. Write one concept per file, tests next to their code, and one function instead of copies. `vo check` warns about a function with effects and 15 or more statements using none (W0701), a file over 400 code lines besides tests (W0702), a function over 50 statements (W0703; tests 800 and 100), repeated statements (W0704) and a test far from its code (W0705). `@allow("W0703", "reason")` above a `fn`, `test` or `prop` accepts one of these (or W0506) there; an unused one is W0706.
 
 ## Standard library and packages
 

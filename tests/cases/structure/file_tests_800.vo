@@ -1,0 +1,810 @@
+# Spec 127: with its tests the file is held to 800 code lines (807 here, 204 outside tests): W0702.
+
+fn s1(x: int) -> int { return x + 1; }
+test "s1" {
+    expect_eq(s1(0), 1);
+}
+fn s2(x: int) -> int { return x + 2; }
+test "s2" {
+    expect_eq(s2(0), 2);
+}
+fn s3(x: int) -> int { return x + 3; }
+test "s3" {
+    expect_eq(s3(0), 3);
+}
+fn s4(x: int) -> int { return x + 4; }
+test "s4" {
+    expect_eq(s4(0), 4);
+}
+fn s5(x: int) -> int { return x + 5; }
+test "s5" {
+    expect_eq(s5(0), 5);
+}
+fn s6(x: int) -> int { return x + 6; }
+test "s6" {
+    expect_eq(s6(0), 6);
+}
+fn s7(x: int) -> int { return x + 7; }
+test "s7" {
+    expect_eq(s7(0), 7);
+}
+fn s8(x: int) -> int { return x + 8; }
+test "s8" {
+    expect_eq(s8(0), 8);
+}
+fn s9(x: int) -> int { return x + 9; }
+test "s9" {
+    expect_eq(s9(0), 9);
+}
+fn s10(x: int) -> int { return x + 10; }
+test "s10" {
+    expect_eq(s10(0), 10);
+}
+fn s11(x: int) -> int { return x + 11; }
+test "s11" {
+    expect_eq(s11(0), 11);
+}
+fn s12(x: int) -> int { return x + 12; }
+test "s12" {
+    expect_eq(s12(0), 12);
+}
+fn s13(x: int) -> int { return x + 13; }
+test "s13" {
+    expect_eq(s13(0), 13);
+}
+fn s14(x: int) -> int { return x + 14; }
+test "s14" {
+    expect_eq(s14(0), 14);
+}
+fn s15(x: int) -> int { return x + 15; }
+test "s15" {
+    expect_eq(s15(0), 15);
+}
+fn s16(x: int) -> int { return x + 16; }
+test "s16" {
+    expect_eq(s16(0), 16);
+}
+fn s17(x: int) -> int { return x + 17; }
+test "s17" {
+    expect_eq(s17(0), 17);
+}
+fn s18(x: int) -> int { return x + 18; }
+test "s18" {
+    expect_eq(s18(0), 18);
+}
+fn s19(x: int) -> int { return x + 19; }
+test "s19" {
+    expect_eq(s19(0), 19);
+}
+fn s20(x: int) -> int { return x + 20; }
+test "s20" {
+    expect_eq(s20(0), 20);
+}
+fn s21(x: int) -> int { return x + 21; }
+test "s21" {
+    expect_eq(s21(0), 21);
+}
+fn s22(x: int) -> int { return x + 22; }
+test "s22" {
+    expect_eq(s22(0), 22);
+}
+fn s23(x: int) -> int { return x + 23; }
+test "s23" {
+    expect_eq(s23(0), 23);
+}
+fn s24(x: int) -> int { return x + 24; }
+test "s24" {
+    expect_eq(s24(0), 24);
+}
+fn s25(x: int) -> int { return x + 25; }
+test "s25" {
+    expect_eq(s25(0), 25);
+}
+fn s26(x: int) -> int { return x + 26; }
+test "s26" {
+    expect_eq(s26(0), 26);
+}
+fn s27(x: int) -> int { return x + 27; }
+test "s27" {
+    expect_eq(s27(0), 27);
+}
+fn s28(x: int) -> int { return x + 28; }
+test "s28" {
+    expect_eq(s28(0), 28);
+}
+fn s29(x: int) -> int { return x + 29; }
+test "s29" {
+    expect_eq(s29(0), 29);
+}
+fn s30(x: int) -> int { return x + 30; }
+test "s30" {
+    expect_eq(s30(0), 30);
+}
+fn s31(x: int) -> int { return x + 31; }
+test "s31" {
+    expect_eq(s31(0), 31);
+}
+fn s32(x: int) -> int { return x + 32; }
+test "s32" {
+    expect_eq(s32(0), 32);
+}
+fn s33(x: int) -> int { return x + 33; }
+test "s33" {
+    expect_eq(s33(0), 33);
+}
+fn s34(x: int) -> int { return x + 34; }
+test "s34" {
+    expect_eq(s34(0), 34);
+}
+fn s35(x: int) -> int { return x + 35; }
+test "s35" {
+    expect_eq(s35(0), 35);
+}
+fn s36(x: int) -> int { return x + 36; }
+test "s36" {
+    expect_eq(s36(0), 36);
+}
+fn s37(x: int) -> int { return x + 37; }
+test "s37" {
+    expect_eq(s37(0), 37);
+}
+fn s38(x: int) -> int { return x + 38; }
+test "s38" {
+    expect_eq(s38(0), 38);
+}
+fn s39(x: int) -> int { return x + 39; }
+test "s39" {
+    expect_eq(s39(0), 39);
+}
+fn s40(x: int) -> int { return x + 40; }
+test "s40" {
+    expect_eq(s40(0), 40);
+}
+fn s41(x: int) -> int { return x + 41; }
+test "s41" {
+    expect_eq(s41(0), 41);
+}
+fn s42(x: int) -> int { return x + 42; }
+test "s42" {
+    expect_eq(s42(0), 42);
+}
+fn s43(x: int) -> int { return x + 43; }
+test "s43" {
+    expect_eq(s43(0), 43);
+}
+fn s44(x: int) -> int { return x + 44; }
+test "s44" {
+    expect_eq(s44(0), 44);
+}
+fn s45(x: int) -> int { return x + 45; }
+test "s45" {
+    expect_eq(s45(0), 45);
+}
+fn s46(x: int) -> int { return x + 46; }
+test "s46" {
+    expect_eq(s46(0), 46);
+}
+fn s47(x: int) -> int { return x + 47; }
+test "s47" {
+    expect_eq(s47(0), 47);
+}
+fn s48(x: int) -> int { return x + 48; }
+test "s48" {
+    expect_eq(s48(0), 48);
+}
+fn s49(x: int) -> int { return x + 49; }
+test "s49" {
+    expect_eq(s49(0), 49);
+}
+fn s50(x: int) -> int { return x + 50; }
+test "s50" {
+    expect_eq(s50(0), 50);
+}
+fn s51(x: int) -> int { return x + 51; }
+test "s51" {
+    expect_eq(s51(0), 51);
+}
+fn s52(x: int) -> int { return x + 52; }
+test "s52" {
+    expect_eq(s52(0), 52);
+}
+fn s53(x: int) -> int { return x + 53; }
+test "s53" {
+    expect_eq(s53(0), 53);
+}
+fn s54(x: int) -> int { return x + 54; }
+test "s54" {
+    expect_eq(s54(0), 54);
+}
+fn s55(x: int) -> int { return x + 55; }
+test "s55" {
+    expect_eq(s55(0), 55);
+}
+fn s56(x: int) -> int { return x + 56; }
+test "s56" {
+    expect_eq(s56(0), 56);
+}
+fn s57(x: int) -> int { return x + 57; }
+test "s57" {
+    expect_eq(s57(0), 57);
+}
+fn s58(x: int) -> int { return x + 58; }
+test "s58" {
+    expect_eq(s58(0), 58);
+}
+fn s59(x: int) -> int { return x + 59; }
+test "s59" {
+    expect_eq(s59(0), 59);
+}
+fn s60(x: int) -> int { return x + 60; }
+test "s60" {
+    expect_eq(s60(0), 60);
+}
+fn s61(x: int) -> int { return x + 61; }
+test "s61" {
+    expect_eq(s61(0), 61);
+}
+fn s62(x: int) -> int { return x + 62; }
+test "s62" {
+    expect_eq(s62(0), 62);
+}
+fn s63(x: int) -> int { return x + 63; }
+test "s63" {
+    expect_eq(s63(0), 63);
+}
+fn s64(x: int) -> int { return x + 64; }
+test "s64" {
+    expect_eq(s64(0), 64);
+}
+fn s65(x: int) -> int { return x + 65; }
+test "s65" {
+    expect_eq(s65(0), 65);
+}
+fn s66(x: int) -> int { return x + 66; }
+test "s66" {
+    expect_eq(s66(0), 66);
+}
+fn s67(x: int) -> int { return x + 67; }
+test "s67" {
+    expect_eq(s67(0), 67);
+}
+fn s68(x: int) -> int { return x + 68; }
+test "s68" {
+    expect_eq(s68(0), 68);
+}
+fn s69(x: int) -> int { return x + 69; }
+test "s69" {
+    expect_eq(s69(0), 69);
+}
+fn s70(x: int) -> int { return x + 70; }
+test "s70" {
+    expect_eq(s70(0), 70);
+}
+fn s71(x: int) -> int { return x + 71; }
+test "s71" {
+    expect_eq(s71(0), 71);
+}
+fn s72(x: int) -> int { return x + 72; }
+test "s72" {
+    expect_eq(s72(0), 72);
+}
+fn s73(x: int) -> int { return x + 73; }
+test "s73" {
+    expect_eq(s73(0), 73);
+}
+fn s74(x: int) -> int { return x + 74; }
+test "s74" {
+    expect_eq(s74(0), 74);
+}
+fn s75(x: int) -> int { return x + 75; }
+test "s75" {
+    expect_eq(s75(0), 75);
+}
+fn s76(x: int) -> int { return x + 76; }
+test "s76" {
+    expect_eq(s76(0), 76);
+}
+fn s77(x: int) -> int { return x + 77; }
+test "s77" {
+    expect_eq(s77(0), 77);
+}
+fn s78(x: int) -> int { return x + 78; }
+test "s78" {
+    expect_eq(s78(0), 78);
+}
+fn s79(x: int) -> int { return x + 79; }
+test "s79" {
+    expect_eq(s79(0), 79);
+}
+fn s80(x: int) -> int { return x + 80; }
+test "s80" {
+    expect_eq(s80(0), 80);
+}
+fn s81(x: int) -> int { return x + 81; }
+test "s81" {
+    expect_eq(s81(0), 81);
+}
+fn s82(x: int) -> int { return x + 82; }
+test "s82" {
+    expect_eq(s82(0), 82);
+}
+fn s83(x: int) -> int { return x + 83; }
+test "s83" {
+    expect_eq(s83(0), 83);
+}
+fn s84(x: int) -> int { return x + 84; }
+test "s84" {
+    expect_eq(s84(0), 84);
+}
+fn s85(x: int) -> int { return x + 85; }
+test "s85" {
+    expect_eq(s85(0), 85);
+}
+fn s86(x: int) -> int { return x + 86; }
+test "s86" {
+    expect_eq(s86(0), 86);
+}
+fn s87(x: int) -> int { return x + 87; }
+test "s87" {
+    expect_eq(s87(0), 87);
+}
+fn s88(x: int) -> int { return x + 88; }
+test "s88" {
+    expect_eq(s88(0), 88);
+}
+fn s89(x: int) -> int { return x + 89; }
+test "s89" {
+    expect_eq(s89(0), 89);
+}
+fn s90(x: int) -> int { return x + 90; }
+test "s90" {
+    expect_eq(s90(0), 90);
+}
+fn s91(x: int) -> int { return x + 91; }
+test "s91" {
+    expect_eq(s91(0), 91);
+}
+fn s92(x: int) -> int { return x + 92; }
+test "s92" {
+    expect_eq(s92(0), 92);
+}
+fn s93(x: int) -> int { return x + 93; }
+test "s93" {
+    expect_eq(s93(0), 93);
+}
+fn s94(x: int) -> int { return x + 94; }
+test "s94" {
+    expect_eq(s94(0), 94);
+}
+fn s95(x: int) -> int { return x + 95; }
+test "s95" {
+    expect_eq(s95(0), 95);
+}
+fn s96(x: int) -> int { return x + 96; }
+test "s96" {
+    expect_eq(s96(0), 96);
+}
+fn s97(x: int) -> int { return x + 97; }
+test "s97" {
+    expect_eq(s97(0), 97);
+}
+fn s98(x: int) -> int { return x + 98; }
+test "s98" {
+    expect_eq(s98(0), 98);
+}
+fn s99(x: int) -> int { return x + 99; }
+test "s99" {
+    expect_eq(s99(0), 99);
+}
+fn s100(x: int) -> int { return x + 100; }
+test "s100" {
+    expect_eq(s100(0), 100);
+}
+fn s101(x: int) -> int { return x + 101; }
+test "s101" {
+    expect_eq(s101(0), 101);
+}
+fn s102(x: int) -> int { return x + 102; }
+test "s102" {
+    expect_eq(s102(0), 102);
+}
+fn s103(x: int) -> int { return x + 103; }
+test "s103" {
+    expect_eq(s103(0), 103);
+}
+fn s104(x: int) -> int { return x + 104; }
+test "s104" {
+    expect_eq(s104(0), 104);
+}
+fn s105(x: int) -> int { return x + 105; }
+test "s105" {
+    expect_eq(s105(0), 105);
+}
+fn s106(x: int) -> int { return x + 106; }
+test "s106" {
+    expect_eq(s106(0), 106);
+}
+fn s107(x: int) -> int { return x + 107; }
+test "s107" {
+    expect_eq(s107(0), 107);
+}
+fn s108(x: int) -> int { return x + 108; }
+test "s108" {
+    expect_eq(s108(0), 108);
+}
+fn s109(x: int) -> int { return x + 109; }
+test "s109" {
+    expect_eq(s109(0), 109);
+}
+fn s110(x: int) -> int { return x + 110; }
+test "s110" {
+    expect_eq(s110(0), 110);
+}
+fn s111(x: int) -> int { return x + 111; }
+test "s111" {
+    expect_eq(s111(0), 111);
+}
+fn s112(x: int) -> int { return x + 112; }
+test "s112" {
+    expect_eq(s112(0), 112);
+}
+fn s113(x: int) -> int { return x + 113; }
+test "s113" {
+    expect_eq(s113(0), 113);
+}
+fn s114(x: int) -> int { return x + 114; }
+test "s114" {
+    expect_eq(s114(0), 114);
+}
+fn s115(x: int) -> int { return x + 115; }
+test "s115" {
+    expect_eq(s115(0), 115);
+}
+fn s116(x: int) -> int { return x + 116; }
+test "s116" {
+    expect_eq(s116(0), 116);
+}
+fn s117(x: int) -> int { return x + 117; }
+test "s117" {
+    expect_eq(s117(0), 117);
+}
+fn s118(x: int) -> int { return x + 118; }
+test "s118" {
+    expect_eq(s118(0), 118);
+}
+fn s119(x: int) -> int { return x + 119; }
+test "s119" {
+    expect_eq(s119(0), 119);
+}
+fn s120(x: int) -> int { return x + 120; }
+test "s120" {
+    expect_eq(s120(0), 120);
+}
+fn s121(x: int) -> int { return x + 121; }
+test "s121" {
+    expect_eq(s121(0), 121);
+}
+fn s122(x: int) -> int { return x + 122; }
+test "s122" {
+    expect_eq(s122(0), 122);
+}
+fn s123(x: int) -> int { return x + 123; }
+test "s123" {
+    expect_eq(s123(0), 123);
+}
+fn s124(x: int) -> int { return x + 124; }
+test "s124" {
+    expect_eq(s124(0), 124);
+}
+fn s125(x: int) -> int { return x + 125; }
+test "s125" {
+    expect_eq(s125(0), 125);
+}
+fn s126(x: int) -> int { return x + 126; }
+test "s126" {
+    expect_eq(s126(0), 126);
+}
+fn s127(x: int) -> int { return x + 127; }
+test "s127" {
+    expect_eq(s127(0), 127);
+}
+fn s128(x: int) -> int { return x + 128; }
+test "s128" {
+    expect_eq(s128(0), 128);
+}
+fn s129(x: int) -> int { return x + 129; }
+test "s129" {
+    expect_eq(s129(0), 129);
+}
+fn s130(x: int) -> int { return x + 130; }
+test "s130" {
+    expect_eq(s130(0), 130);
+}
+fn s131(x: int) -> int { return x + 131; }
+test "s131" {
+    expect_eq(s131(0), 131);
+}
+fn s132(x: int) -> int { return x + 132; }
+test "s132" {
+    expect_eq(s132(0), 132);
+}
+fn s133(x: int) -> int { return x + 133; }
+test "s133" {
+    expect_eq(s133(0), 133);
+}
+fn s134(x: int) -> int { return x + 134; }
+test "s134" {
+    expect_eq(s134(0), 134);
+}
+fn s135(x: int) -> int { return x + 135; }
+test "s135" {
+    expect_eq(s135(0), 135);
+}
+fn s136(x: int) -> int { return x + 136; }
+test "s136" {
+    expect_eq(s136(0), 136);
+}
+fn s137(x: int) -> int { return x + 137; }
+test "s137" {
+    expect_eq(s137(0), 137);
+}
+fn s138(x: int) -> int { return x + 138; }
+test "s138" {
+    expect_eq(s138(0), 138);
+}
+fn s139(x: int) -> int { return x + 139; }
+test "s139" {
+    expect_eq(s139(0), 139);
+}
+fn s140(x: int) -> int { return x + 140; }
+test "s140" {
+    expect_eq(s140(0), 140);
+}
+fn s141(x: int) -> int { return x + 141; }
+test "s141" {
+    expect_eq(s141(0), 141);
+}
+fn s142(x: int) -> int { return x + 142; }
+test "s142" {
+    expect_eq(s142(0), 142);
+}
+fn s143(x: int) -> int { return x + 143; }
+test "s143" {
+    expect_eq(s143(0), 143);
+}
+fn s144(x: int) -> int { return x + 144; }
+test "s144" {
+    expect_eq(s144(0), 144);
+}
+fn s145(x: int) -> int { return x + 145; }
+test "s145" {
+    expect_eq(s145(0), 145);
+}
+fn s146(x: int) -> int { return x + 146; }
+test "s146" {
+    expect_eq(s146(0), 146);
+}
+fn s147(x: int) -> int { return x + 147; }
+test "s147" {
+    expect_eq(s147(0), 147);
+}
+fn s148(x: int) -> int { return x + 148; }
+test "s148" {
+    expect_eq(s148(0), 148);
+}
+fn s149(x: int) -> int { return x + 149; }
+test "s149" {
+    expect_eq(s149(0), 149);
+}
+fn s150(x: int) -> int { return x + 150; }
+test "s150" {
+    expect_eq(s150(0), 150);
+}
+fn s151(x: int) -> int { return x + 151; }
+test "s151" {
+    expect_eq(s151(0), 151);
+}
+fn s152(x: int) -> int { return x + 152; }
+test "s152" {
+    expect_eq(s152(0), 152);
+}
+fn s153(x: int) -> int { return x + 153; }
+test "s153" {
+    expect_eq(s153(0), 153);
+}
+fn s154(x: int) -> int { return x + 154; }
+test "s154" {
+    expect_eq(s154(0), 154);
+}
+fn s155(x: int) -> int { return x + 155; }
+test "s155" {
+    expect_eq(s155(0), 155);
+}
+fn s156(x: int) -> int { return x + 156; }
+test "s156" {
+    expect_eq(s156(0), 156);
+}
+fn s157(x: int) -> int { return x + 157; }
+test "s157" {
+    expect_eq(s157(0), 157);
+}
+fn s158(x: int) -> int { return x + 158; }
+test "s158" {
+    expect_eq(s158(0), 158);
+}
+fn s159(x: int) -> int { return x + 159; }
+test "s159" {
+    expect_eq(s159(0), 159);
+}
+fn s160(x: int) -> int { return x + 160; }
+test "s160" {
+    expect_eq(s160(0), 160);
+}
+fn s161(x: int) -> int { return x + 161; }
+test "s161" {
+    expect_eq(s161(0), 161);
+}
+fn s162(x: int) -> int { return x + 162; }
+test "s162" {
+    expect_eq(s162(0), 162);
+}
+fn s163(x: int) -> int { return x + 163; }
+test "s163" {
+    expect_eq(s163(0), 163);
+}
+fn s164(x: int) -> int { return x + 164; }
+test "s164" {
+    expect_eq(s164(0), 164);
+}
+fn s165(x: int) -> int { return x + 165; }
+test "s165" {
+    expect_eq(s165(0), 165);
+}
+fn s166(x: int) -> int { return x + 166; }
+test "s166" {
+    expect_eq(s166(0), 166);
+}
+fn s167(x: int) -> int { return x + 167; }
+test "s167" {
+    expect_eq(s167(0), 167);
+}
+fn s168(x: int) -> int { return x + 168; }
+test "s168" {
+    expect_eq(s168(0), 168);
+}
+fn s169(x: int) -> int { return x + 169; }
+test "s169" {
+    expect_eq(s169(0), 169);
+}
+fn s170(x: int) -> int { return x + 170; }
+test "s170" {
+    expect_eq(s170(0), 170);
+}
+fn s171(x: int) -> int { return x + 171; }
+test "s171" {
+    expect_eq(s171(0), 171);
+}
+fn s172(x: int) -> int { return x + 172; }
+test "s172" {
+    expect_eq(s172(0), 172);
+}
+fn s173(x: int) -> int { return x + 173; }
+test "s173" {
+    expect_eq(s173(0), 173);
+}
+fn s174(x: int) -> int { return x + 174; }
+test "s174" {
+    expect_eq(s174(0), 174);
+}
+fn s175(x: int) -> int { return x + 175; }
+test "s175" {
+    expect_eq(s175(0), 175);
+}
+fn s176(x: int) -> int { return x + 176; }
+test "s176" {
+    expect_eq(s176(0), 176);
+}
+fn s177(x: int) -> int { return x + 177; }
+test "s177" {
+    expect_eq(s177(0), 177);
+}
+fn s178(x: int) -> int { return x + 178; }
+test "s178" {
+    expect_eq(s178(0), 178);
+}
+fn s179(x: int) -> int { return x + 179; }
+test "s179" {
+    expect_eq(s179(0), 179);
+}
+fn s180(x: int) -> int { return x + 180; }
+test "s180" {
+    expect_eq(s180(0), 180);
+}
+fn s181(x: int) -> int { return x + 181; }
+test "s181" {
+    expect_eq(s181(0), 181);
+}
+fn s182(x: int) -> int { return x + 182; }
+test "s182" {
+    expect_eq(s182(0), 182);
+}
+fn s183(x: int) -> int { return x + 183; }
+test "s183" {
+    expect_eq(s183(0), 183);
+}
+fn s184(x: int) -> int { return x + 184; }
+test "s184" {
+    expect_eq(s184(0), 184);
+}
+fn s185(x: int) -> int { return x + 185; }
+test "s185" {
+    expect_eq(s185(0), 185);
+}
+fn s186(x: int) -> int { return x + 186; }
+test "s186" {
+    expect_eq(s186(0), 186);
+}
+fn s187(x: int) -> int { return x + 187; }
+test "s187" {
+    expect_eq(s187(0), 187);
+}
+fn s188(x: int) -> int { return x + 188; }
+test "s188" {
+    expect_eq(s188(0), 188);
+}
+fn s189(x: int) -> int { return x + 189; }
+test "s189" {
+    expect_eq(s189(0), 189);
+}
+fn s190(x: int) -> int { return x + 190; }
+test "s190" {
+    expect_eq(s190(0), 190);
+}
+fn s191(x: int) -> int { return x + 191; }
+test "s191" {
+    expect_eq(s191(0), 191);
+}
+fn s192(x: int) -> int { return x + 192; }
+test "s192" {
+    expect_eq(s192(0), 192);
+}
+fn s193(x: int) -> int { return x + 193; }
+test "s193" {
+    expect_eq(s193(0), 193);
+}
+fn s194(x: int) -> int { return x + 194; }
+test "s194" {
+    expect_eq(s194(0), 194);
+}
+fn s195(x: int) -> int { return x + 195; }
+test "s195" {
+    expect_eq(s195(0), 195);
+}
+fn s196(x: int) -> int { return x + 196; }
+test "s196" {
+    expect_eq(s196(0), 196);
+}
+fn s197(x: int) -> int { return x + 197; }
+test "s197" {
+    expect_eq(s197(0), 197);
+}
+fn s198(x: int) -> int { return x + 198; }
+test "s198" {
+    expect_eq(s198(0), 198);
+}
+fn s199(x: int) -> int { return x + 199; }
+test "s199" {
+    expect_eq(s199(0), 199);
+}
+fn s200(x: int) -> int { return x + 200; }
+test "s200" {
+    expect_eq(s200(0), 200);
+}
+fn s201(x: int) -> int { return x + 201; }
+test "s201" {
+    expect_eq(s201(0), 201);
+}
+
+fn main() uses console {
+    print(str(s1(1)));
+}

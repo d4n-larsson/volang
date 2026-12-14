@@ -12,11 +12,11 @@ main.vo:1:1: warning[W0504]: This program has no effects record: create vo.effec
 $ vo run main.vo
 the connection was refused
 --- stderr
-std/tcp.vo:151:26: runtime error[R0010]: net("127.0.0.1:2") is not allowed: `main` declares console, net("127.0.0.1:1"), entropy.
- 151 |     let id = try map_err(__tcp(1, port, host), fail);
+std/tcp.vo:154:26: runtime error[R0010]: net("127.0.0.1:2") is not allowed: `main` declares console, net("127.0.0.1:1"), entropy.
+ 154 |     let id = try map_err(__tcp(1, port, host), fail);
      |                          ^^^^^^^^^^^^^^^^^^^^
 trace:
-  at connect (std/tcp.vo:151:26)
+  at connect (std/tcp.vo:154:26)
       host: str = "127.0.0.1", port: int = 2, timeout_ms: int = 1000
   at open (shared/pg/client.vo:12:12)
       o: Options = new Options { host: "127.0.0.1", port: 2 }

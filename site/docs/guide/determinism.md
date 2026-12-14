@@ -75,6 +75,11 @@ at 0, so tests that use time or randomness are repeatable without any setup. `vo
 `--clock-ms N` change the starting values; for a property, `--seed` also picks the generated inputs
 (see [Properties](properties.md)).
 
+In a test the clock still moves by 1 on every reading, so code that reads it more often sees more time
+pass. A timeout or an expiry that a test checks to the millisecond then depends on how many times the
+code reads the clock, which changes when the code does. To test a time edge, move the clock past it
+with `std.time.advance(ms)` and compare with `>=` or `<`, never with an exact count of readings.
+
 ## Recording and replaying a run
 
 The seed and the clock cover two effects. The rest (what a user typed, which files and variables were

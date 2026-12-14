@@ -30,7 +30,7 @@ taste alone.
 | Code | `vo check` warns when | What to do |
 |---|---|---|
 | [W0701](../errors/W0701.md) | a function with effects has 15 or more statements that use no effect | move that logic into pure functions |
-| [W0702](../errors/W0702.md) | a file has more than 400 code lines (800 in `tests/`) | split it into modules, one concept each |
+| [W0702](../errors/W0702.md) | a file has more than 400 code lines besides its tests (800 with them, and in `tests/`) | split it into modules, one concept each |
 | [W0703](../errors/W0703.md) | a function has more than 50 statements (a test, a property or a function in `tests/`: 100) | split it into functions that each do one thing |
 | [W0704](../errors/W0704.md) | 6 or more statements repeat earlier ones, up to names and literals | make one function; an effect parameter when copies differ only in effects |
 | [W0705](../errors/W0705.md) | a test calls only functions of one other file | move it into that file |

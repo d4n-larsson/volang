@@ -9,7 +9,9 @@ vo fmt [--json] [--check] PATH...
 ```
 
 `PATH` is a `.vo` file or a directory (every `*.vo` file under it, recursively, in sorted order). Only
-the files given are formatted, not the files they import.
+the files given are formatted, not the files they import, unlike `vo check FILE`, which follows the
+imports. So `vo fmt --check main.vo` can pass while a module it imports is not formatted. Check a whole
+program by its directory: `vo fmt --check .` or `vo fmt --check src`.
 
 The canonical form (summed up in the reference's [Command line](../reference/command-line.md) section):
 4-space indent, `{` on the same line, one statement per line, no blank lines inside blocks, one blank line
