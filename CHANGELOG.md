@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.32.0
 
 - **What may change a program written for 0.31.0**: `http.Request` and `http.BytesRequest` have a new field,
   `peer`, so a request built by hand with `new http.Request { ... }` needs it. The error (E0214) names the
