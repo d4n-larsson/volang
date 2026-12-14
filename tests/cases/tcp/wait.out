@@ -2,8 +2,9 @@ idle: conns [], listeners []
 waited 50 ms: true
 sent on 1: conns [1], listeners []
 read_exact: the time limit passed
-kept bytes: conns [1], listeners []
-6869
+only part of a frame: conns [], listeners []
+the rest came: conns [1], listeners []
+6869212121
 read them: conns [], listeners []
 2 closed: conns [2], listeners []
 connecting: conns [], listeners [0]

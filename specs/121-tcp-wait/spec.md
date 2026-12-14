@@ -122,3 +122,18 @@ while all are idle.
     (scenario 7).
 - Scenario 5, checked by hand: a 2 s `wait` on 30 idle connections used 0.00 s user and 0.00 s sys.
 - Not covered by a case: TLS connections with decrypted bytes waiting (`tls_pending`).
+
+### Follow-up: partial frames (2026-12-14)
+
+svorm (voswarm) used `wait` and found a flaw in D2: bytes left by a `read_exact` that timed out counted
+as ready. A peer that sent 2 bytes of a header and then nothing made every `wait` return at once, and the
+loop spun on 1 ms reads at 4.4% CPU for as long as that connection stayed open.
+
+- Now a read that fails with unread bytes marks the connection (`Entry.starved` in `src/tcp.c`). `wait`
+  ignores those bytes and polls the socket. New bytes clear the mark, and so does a read that succeeds.
+- `tests/cases/tcp/wait`: the part of a frame isn't ready, and the rest makes it ready.
+- By hand: a loop of `wait(100)` then `read_exact(5, 1)` on a connection holding 2 bytes ran 21 rounds in
+  2 s and used 0.00 s of CPU.
+- Docs: wait's comment and the site's std.tcp section say that ready means bytes came, not a whole frame,
+  and that a loop should do its timed work first and wait last. (svorm's first version waited at the top of
+  the loop, so its first announce came a whole limit late.)

@@ -1,6 +1,7 @@
 # Spec 121: tcp.wait reports which connections a read would not wait on and which listeners have a
-# connection waiting: nothing within the limit, bytes that came, bytes a timed-out read_exact kept, a peer
-# that closed, a new connection, and dialed and accepted connections in one list.
+# connection waiting: nothing within the limit, bytes that came, not the part of a frame a timed-out
+# read_exact kept (until more comes), a peer that closed, a new connection, and dialed and accepted
+# connections in one list.
 import std.bytes;
 import std.tcp;
 
@@ -43,8 +44,10 @@ fn run() -> result[void, tcp.TcpError] uses console, net, clock, serve {
             print("read_exact: " + tcp.tcp_error_text(e));
         }
     }
-    show("kept bytes", tcp.wait(accepted, ls, 0));
-    print(bytes.to_hex(try tcp.read(accepted[1], 100, 10)));
+    show("only part of a frame", tcp.wait(accepted, ls, 50));
+    try tcp.write_all(dialed[1], bytes.from_text("!!!"), 1000);
+    show("the rest came", tcp.wait(accepted, ls, 1000));
+    print(bytes.to_hex(try tcp.read_exact(accepted[1], 5, 10)));
     show("read them", tcp.wait(accepted, ls, 20));
     tcp.close_conn(dialed[2]);
     show("2 closed", tcp.wait(accepted, ls, 1000));

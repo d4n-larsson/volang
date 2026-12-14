@@ -284,9 +284,10 @@ export record Ready {
 
 # Waits until a connection in conns has something to read or a listener in listeners has a connection
 # waiting, within timeout_ms (0 means 600000), in one wait with no CPU used meanwhile (spec 121). Both lists
-# empty: the limit passed, or the program is stopping (after http.stopping(), at SIGTERM). Ready means the
-# next read returns without waiting, not that read_exact has all its bytes: read with a short limit, which
-# keeps a part. 256 entries at most. Dialed and accepted connections share a list[Conn[uses net, serve]].
+# empty: the limit passed, or the program is stopping (after http.stopping(), at SIGTERM). Ready means bytes
+# came, not that read_exact has all it needs: read with a short limit, which keeps a part; that part is not
+# ready again until more comes. In a loop, do timed work (a heartbeat) first and wait last, so it is never
+# late by the limit. 256 entries at most. Dialed and accepted connections share a list[Conn[uses net, serve]].
 #     wait([new Conn { id: 0, peer: "" }], new list[Listener], 1000) == ok(new Ready { conns: [0], listeners: [] }) is true
 export fn wait[E: effects](
     conns: list[Conn[uses E]],

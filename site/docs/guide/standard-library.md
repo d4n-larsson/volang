@@ -924,7 +924,26 @@ fn main() uses console, net(redis) {
   read or a listener has a connection waiting, and returns their indexes as a `Ready`
   (`ready.conns`, `ready.listeners`). Both lists are empty when the limit passed or the program is stopping.
   A program with many connections waits in one place this way, using no CPU while they are idle. Reading
-  each connection in turn with a short limit would cost that limit per connection on every round.
+  each connection in turn with a short limit would cost that limit per connection on every round. Ready
+  means bytes came, not that a whole frame did. Read frames with a short limit: `read_exact` keeps a
+  partial frame, which is not ready again until more bytes arrive. Put the wait last in the loop, after
+  the timed work, so a program with nothing connected still does that work on time:
+
+  ```vo
+  while not http.stopping() {
+      try heartbeat_if_due(state);
+      let ready = try tcp.wait(conns, [l], 100);
+      for i in ready.conns {
+          match tcp.read_exact(conns[i], 4, 1) {
+              case ok(header) {
+                  try handle(state, conns[i], header);
+              }
+              case err(_) {
+              }
+          }
+      }
+  }
+  ```
 - **Errors are a variant**, `TcpError`: `refused`, `timed_out`, `closed`, `not_found`, `unreachable`,
   `tls(reason)`, `in_use`, `too_large`, `too_many`, `invalid(what)` and `other(reason)`.
   `tcp_error_text` turns one into a sentence. Using a closed connection is `closed`, never a stopped program.

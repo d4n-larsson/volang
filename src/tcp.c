@@ -39,6 +39,7 @@ typedef struct Entry {
     int is_tls;
     int taken;    /* spec 063: a connection a serving handler took: every send's outcome is recorded */
     int eof;      /* the peer closed; buffered bytes may remain */
+    int starved;  /* spec 121: a read failed with these unread bytes, and none came since: wait waits for more */
     long port;    /* a listener's port; the port a connection was made to */
     void *tls;    /* the session (0 in a replay) */
     char *buf;    /* mapped; unread bytes are buf[pos..len) */
@@ -283,6 +284,7 @@ static Variant *receive(Entry *e)
         } else {
             mem_copy(e->buf + e->len, v->data, v->len);
             e->len += v->len;
+            e->starved = 0;
         }
         GC_UNROOT(1);
         return r;
@@ -316,6 +318,7 @@ static Variant *receive(Entry *e)
     } else {
         if (rcd_mode == 1) piece = rt_redact_received(str_new(e->buf + e->len, got)); /* (bug sweep 2, finding 20) */
         e->len += got;
+        e->starved = 0;
     }
     r = note(EVK_TCP_RECV, name, r, piece);
     GC_UNROOT(2);
@@ -788,6 +791,7 @@ Variant *rt_tcp_io(long op, long id, Str *data)
                  : op == IO_WRITE ? send_all(e, data)
                  : op == IO_SEND_LIVE ? send_live(e, data)
                                   : fail("invalid", "an unknown operation");
+    if (op <= IO_UNTIL) e->starved = r && r->tag && e->pos < e->len; /* (a partial frame stays unready) */
     net_cap_ms = 0;
     GC_UNROOT(1);
     return r;
@@ -796,10 +800,11 @@ Variant *rt_tcp_io(long op, long id, Str *data)
 /* ---- waiting on several (spec 121) ---- */
 
 /* Ready without waiting: bytes in the buffer or decrypted in the TLS session, the peer gone, or no such
- * connection (a read returns err(closed) at once). */
+ * connection (a read returns err(closed) at once). Bytes a failed read left (part of a frame) are not:
+ * the socket is waited on for more, so a peer that stops halfway cannot keep wait spinning. */
 static int ready_now(Entry *e)
 {
-    return !e || e->eof || e->pos < e->len || (e->tls && tls_pending(e->tls) > 0);
+    return !e || e->eof || (e->pos < e->len && !e->starved) || (e->tls && tls_pending(e->tls) > 0);
 }
 
 /* Adds "i," for each set flag of ready[from..from + n) to sb. */

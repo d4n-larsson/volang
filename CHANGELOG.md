@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.31.0
 
 - `fs.replace_file(from, to)`: moves a file over another in one step, syncing its data first, so a reader of `to`
   never finds it missing (spec 123). A file assembled on disk, too big to hold in memory for
@@ -14,7 +14,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   has a connection waiting, and returns their indexes (`tcp.Ready`), using no CPU while all are idle
   (spec 121). Before this, a program read each connection in turn with a 1 ms limit, which cost about 1 ms
   per idle connection on every round. At the stop (after `http.stopping()`) the wait ends with nothing
-  ready. Every std.tcp function that takes a time limit now says in its own doc that 0 means 600000.
+  ready. Part of a frame left by a read that timed out isn't ready until more bytes arrive, so a peer that
+  stops halfway can't keep it spinning. Every std.tcp function that takes a time limit now says in its own
+  doc that 0 means 600000.
 - A dialed `tcp.Conn[uses net]` and an accepted `tcp.Conn[uses serve]` both fit `tcp.Conn[uses net, serve]`,
   so one list can hold both (spec 122). Lists don't widen: `list[Conn[uses net]]` is still not
   `list[Conn[uses net, serve]]`. Other types with effect arguments stay exact. A list literal with an
