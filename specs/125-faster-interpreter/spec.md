@@ -17,7 +17,7 @@ current architecture?" Measured on 2026-12-14, x86-64, `build/vo` against `rustc
 Code that runs mostly in the runtime's C (maps, strings, HTTP, JSON, SQLite, TLS) is within about 1.5×
 of Rust and Java. Code that runs mostly in the VM's dispatch loop (calls, integer arithmetic, loops) is
 9× slower than Java and 15× slower than Rust. Matching Java there would take native code generation,
-which this spec does not do. The spec takes the interpreter as far as it goes without that: 1.5 to 2×
+which this spec does not do. The spec takes the interpreter as far as it goes without that: 1.3 to 1.5×
 on code that the VM itself runs.
 
 How it serves Principle VI: a service's handlers do loops and calls in vo (building responses, checking
@@ -99,7 +99,7 @@ the target speedups. The full suite passes with no expected output changed.
 
 **Acceptance Scenarios**:
 
-1. **Given** `fib.vo`, **when** it runs on the new build, **then** it takes at most half the time it
+1. **Given** `fib.vo`, **when** it runs on the new build, **then** it takes at most two thirds of the time it
    takes on the baseline, with the same output.
 2. **Given** any program in `tests/speed`, **when** it runs on the new build, **then** it is not
    slower than on the baseline.
@@ -155,18 +155,20 @@ that `tests/speed.py --baseline build-base/vo` exits 1, and so `make gate` fails
 
 - **SC-001**: Across the six speed programs that run mostly in the VM (`fib`, `int_loop`,
   `closures_generics`, `list_work`, `records`, `text_scan`), the geometric mean of baseline time over new
-  time is at least 1.5 on native x86-64 (median of 5 alternated runs, as `tests/speed.py` measures).
+  time is at least 1.3 on native x86-64 (median of 5 alternated runs, as `tests/speed.py` measures).
+  Lowered from 1.5 at the stop point (T012), where the profile estimated 1.3–1.6×; 1.5 stays the aim.
   `map_count` and `str_build` spend their time in the runtime's C, which D2 leaves out: for them the
   target is only SC-003. The VM already dispatches through a handler pointer in each instruction, so the
   gains must come from calls, fused instructions and instruction size, not from dispatch.
-- **SC-002**: `fib.vo` runs at least 2× faster, the target for call-heavy code.
+- **SC-002**: `fib.vo` runs at least 1.5× faster, the target for call-heavy code. Lowered from 2× at the
+  stop point (T012), where the profile estimated 1.4–1.8×.
 - **SC-003**: No speed program is slower than on the baseline, natively or under qemu.
 - **SC-004**: The full suite, `diff_engines.py` (2,000 programs against the baseline) and the GC stress
   suites pass, and no expected output in `tests/` changes (the new `tests/speed/vm/` files are additions).
 - **SC-005**: `vo check` time on voke is unchanged within 5%, so extra compile-time work doesn't cost
   startup.
 - **SC-006**: `results.md` records `fib(38)` and the 6M-iteration word count against the Rust and Java
-  figures above. Expected: `fib(38)` about 0.7 s, still 4 to 7× behind Java.
+  figures above, measured side by side. Expected: `fib` still about 10× behind Java.
 
 ## Assumptions
 

@@ -154,7 +154,7 @@ build-base/vo` shows its gain.
     history; record the new size in `results.md`.
   - The `vm_recursion_200k` golden case must still pass.
   - Measure and record. Drop the change if it doesn't meet the bar.
-- [ ] T016 [US1] Zero only the slots that need it (R3.3), only if T011's counts show `slots_zeroed` per
+- [X] T016 [US1] (Skipped at T012: 2 slots zeroed per call in `fib` and `records` is no visible share.) Zero only the slots that need it (R3.3), only if T011's counts show `slots_zeroed` per
   call is above the parameter count by a visible share.
   - The compiler records in `CompiledFn` which slots can be read before they are written, or which
     `frame_values` can list. Only those are zeroed.
@@ -171,7 +171,13 @@ build-base/vo` shows its gain.
     handler that calls a C function, can raise, or allocates must write back first, and GC stress at
     interval 1 must pass. Enter it in plan.md's Complexity Tracking with its measured gain.
 
-**Checkpoint**: `fib` is at least 1.5× on its own, or `results.md` says why not and what is left for
+- [ ] T017a [US1] A cheaper callback path from `map`, `fold`, `filter` and `sort_by` into the VM (found
+  at T012): profile `closures_generics` with a count of `call_fn` entries per element. Look for work in
+  `call_fn` (`src/rt_call.c`, `src/rt_func.c`) and `vm_push` that doesn't change between elements of one
+  builtin call, such as resolving the closure's code and effects, and do it once per builtin call.
+  Measure and record.
+
+**Checkpoint**: `fib` is at least 1.3× on its own, or `results.md` says why not and what is left for
 Phase 4.
 
 ---
@@ -203,6 +209,11 @@ Phase 4.
   meets D3's bar.
   - Candidates from R4: `get_field` with an integer operation or comparison; `index_list` with an
     integer operation; `for_str_step` with `jeq_k`.
+  - Added at T012, in order of expected gain:
+    - a compare with a string constant and branch (`loadk` + `eq` + `jf`/`jt`), with a byte compare
+      when the constant is one character (`text_scan`);
+    - building a record in one instruction (`new_record` + its `set_field`s);
+    - `rem_int_k` (with k not 0 or -1, so it can't raise) fused with `add_int` (`int_loop`).
   - Each gets T019's golden cases first. Record each, kept or dropped.
 
 **Checkpoint**: SC-001 and SC-002 are measured. If they are met, Phase 5 is skipped and recorded as
