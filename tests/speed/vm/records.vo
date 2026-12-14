@@ -1,0 +1,33 @@
+# Records: build one per request, pass it on, read and set its fields, as a handler does (spec 125).
+record Request {
+    id: int;
+    user: int;
+    size: int;
+    flags: int;
+    path: str;
+    retries: int;
+}
+
+fn cost(r: Request) -> int {
+    return r.size * 3 + r.user % 7 + r.flags;
+}
+
+fn main() uses console {
+    let paths = ["/", "/users", "/items"];
+    var check = 0;
+    for i in 0..7000000 {
+        let r = new Request {
+            id: i,
+            user: i % 1000,
+            size: i % 4096,
+            flags: i % 3,
+            path: paths[i % 3],
+            retries: 0
+        };
+        if r.size > 2048 {
+            set r.retries = r.retries + 1;
+        }
+        set check = (check + cost(r) + r.retries + r.id % 5 + len(r.path)) % 1000000007;
+    }
+    print(str(check));
+}

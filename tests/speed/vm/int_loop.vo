@@ -1,0 +1,8 @@
+# An integer loop: 120 million iterations of a remainder and an add (spec 125: scaled to measure the VM).
+fn main() uses console {
+    var total = 0;
+    for i in 0..120000000 {
+        set total = total + i % 7;
+    }
+    print(str(total));
+}

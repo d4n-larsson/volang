@@ -1,0 +1,41 @@
+# Text: a character loop with a small state machine, as a hand-written parser does (spec 125).
+fn main() uses console {
+    let words = ["alpha", "beta42", "gamma", "x", "delta7", "epsilon,", "zeta.", "eta;"];
+    let parts = new list[str];
+    var seed = 7;
+    for i in 0..30000 {
+        set seed = (seed * 1103515245 + 12345) % 2147483648;
+        push(parts, words[seed % 8]);
+        if seed % 13 == 0 {
+            push(parts, "\n");
+        } else {
+            push(parts, " ");
+        }
+    }
+    let text = join(parts, "");
+    var check = 0;
+    for round in 0..60 {
+        var word_count = 0;
+        var digits = 0;
+        var lines = 0;
+        var in_word = false;
+        for c in text {
+            if c == "\n" {
+                set lines = lines + 1;
+                set in_word = false;
+            } else if c == " " or c == "," or c == "." or c == ";" {
+                set in_word = false;
+            } else {
+                if c >= "0" and c <= "9" {
+                    set digits = digits + 1;
+                }
+                if not in_word {
+                    set word_count = word_count + 1;
+                    set in_word = true;
+                }
+            }
+        }
+        set check = (check + word_count * 3 + digits * 5 + lines + round) % 1000000007;
+    }
+    print(str(len(text)) + " " + str(check));
+}

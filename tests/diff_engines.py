@@ -7,6 +7,12 @@ Runs N generated programs (tests/gen_programs.py, seeds S..S+N-1) on build-oracl
 before spec 004, and on build/vo (with --stress: build-stress/vo collecting every 64 allocations), and
 compares stdout, stderr and exit status (floats at the oracle's 15 significant digits, tests/float15.py).
 Disagreements go to build/diff-failures/<seed>/.
+
+  diff_engines.py --oracle PATH ...
+
+Spec 125: compares with the binary at PATH instead (a baseline of the current language, such as
+build-base/vo). Both get the migrated program, and the comparison is exact: frame values in runtime
+errors, positions and floats included.
 """
 import argparse
 import concurrent.futures as cf
@@ -24,12 +30,15 @@ import migrate_059  # noqa: E402
 VO = os.path.join(ROOT, "bin", "vo")
 WORK = os.path.join(ROOT, "build", "diff-work")
 FAILS = os.path.join(ROOT, "build", "diff-failures")
+ORACLE = None  # spec 125: --oracle PATH
 
 
 def run(binary, path, extra_env):
     env = dict(os.environ, VO_BIN=binary, **extra_env)
     r = subprocess.run([VO, "run", "--timeout", "10", path], capture_output=True, env=env, timeout=120)
     err = r.stderr.replace(os.path.dirname(path).encode() + b"/", b"")
+    if ORACLE:
+        return r.stdout, err, r.returncode
     # spec 006: runtime errors list each frame's values; the oracle (spec 003) does not
     err = re.sub(rb"(?m)^      \S.*\n", b"", err)
     return r.stdout, err, r.returncode
@@ -38,6 +47,18 @@ def run(binary, path, extra_env):
 def one(seed, new_bin, new_env):
     src = gen_programs.generate(seed)  # the 0.4 form the oracle reads; the current build gets it migrated (spec 059)
     new_src = migrate_059.text_lambdas(src)
+    if ORACLE:  # spec 125: the same program on both, compared exactly
+        new_path = os.path.join(WORK, "new", f"p{seed}.vo")
+        open(new_path, "w").write(new_src)
+        a, b = run(ORACLE, new_path, {}), run(new_bin, new_path, new_env)
+        os.remove(new_path)
+        if b"error[E" in a[1]:
+            return "unchecked", seed, new_src, a, b
+        if b"error[R0009]" in a[1] or b"error[R0009]" in b[1]:
+            return "timeout", seed, new_src, a, b
+        if a != b:
+            return "diff", seed, new_src, a, b
+        return ("runtime" if b"runtime error[" in a[1] else "ok"), seed, new_src, a, b
     path, new_path = os.path.join(WORK, f"p{seed}.vo"), os.path.join(WORK, "new", f"p{seed}.vo")
     open(path, "w").write(src)
     open(new_path, "w").write(new_src)
@@ -61,8 +82,15 @@ def main():
     ap.add_argument("--count", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--stress", action="store_true")
+    ap.add_argument("--oracle", help="spec 125: compare with this binary instead of build-oracle/vo")
     args = ap.parse_args()
-    if not os.path.exists(os.path.join(ROOT, "build-oracle", "vo")):
+    global ORACLE
+    if args.oracle:
+        ORACLE = os.path.abspath(args.oracle)
+        if not os.path.exists(ORACLE):
+            print(f"diff_engines: {ORACLE} is missing")
+            return 1
+    elif not os.path.exists(os.path.join(ROOT, "build-oracle", "vo")):
         print("diff_engines: build-oracle/vo is missing; run `make oracle`")
         return 1
     if args.stress:

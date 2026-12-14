@@ -51,48 +51,48 @@ Each fused family also gets golden cases for an error inside the fusion.
 **Purpose**: measure the VM rather than startup, compare against a baseline that follows `BASE_REV`,
 and count opcodes.
 
-- [ ] T001 [P] Create `tests/speed/vm/` with copies of the six `tests/speed/*.vo` programs, scaled so
+- [X] T001 [P] Create `tests/speed/vm/` with copies of the six `tests/speed/*.vo` programs, scaled so
   each takes 0.5–2 s with `bin/vo run` on `build/vo` today (research R6).
   - `fib.vo` runs `fib(35)`, as the spec's D4 says.
   - `int_loop`, `list_work`, `closures_generics`, `map_count` and `str_build`: raise the outer loop count
     only, keeping each loop body as it is.
   - Each gets a `.out` with the expected output and a `.py` that prints the same, as the old ones do.
   - Leave `tests/speed/*.vo` untouched: spec 004's and 008's checks use them.
-- [ ] T002 [P] Create `tests/speed/vm/records.vo`, `.py` and `.out`: building and reading records, as
+- [X] T002 [P] Create `tests/speed/vm/records.vo`, `.py` and `.out`: building and reading records, as
   handlers do with requests (D4).
   - In a loop, build a record of five or six fields (ints and a str), passing it to a function that
     reads three fields and returns an int computed from them.
   - Also set a field with `set r.f = ...`, and keep a running checksum modulo 1000000007.
   - Size it to 0.5–2 s. No maps or string building in the loop, so that it measures the VM.
-- [ ] T003 [P] Create `tests/speed/vm/text_scan.vo`, `.py` and `.out`: a character loop over a string
+- [X] T003 [P] Create `tests/speed/vm/text_scan.vo`, `.py` and `.out`: a character loop over a string
   with `match` on characters, as a hand-written parser does (D4).
   - Build one text of about 200 KB once, from a fixed mix of words, digits, spaces and punctuation.
   - Then, in a loop of rounds, scan it with `for c in text`, using a `match` or an `if` chain on `c` to
     count words, digits and lines, and a small state machine (in a word or not).
   - Print the counts. Size it to 0.5–2 s.
-- [ ] T004 Add `--vm` to `tests/speed.py`: it reads programs from `tests/speed/vm/` instead of
+- [X] T004 Add `--vm` to `tests/speed.py`: it reads programs from `tests/speed/vm/` instead of
   `tests/speed/`, for every mode that takes a program list (`--baseline` at least).
   - Check each program's output against its `.out` before timing it.
   - Update the docstring.
-- [ ] T005 [P] Add `--oracle PATH` to `tests/diff_engines.py` (research R7).
+- [X] T005 [P] Add `--oracle PATH` to `tests/diff_engines.py` (research R7).
   - With it, run `one()` with that binary in place of `build-oracle/vo`, give both binaries the migrated
     source (`new_src`), and skip `without_positions`.
   - Without it, the behaviour is unchanged.
   - Update the docstring and `--help`.
-- [ ] T006 Make `make baseline` follow `BASE_REV` in `Makefile` (research R8).
+- [X] T006 Make `make baseline` follow `BASE_REV` in `Makefile` (research R8).
   - When `build-base/src` exists but its `HEAD` isn't `BASE_REV`, run
     `git -C build-base/src checkout --detach $(BASE_REV)` and rebuild `build-base/vo`.
   - Keep it built once otherwise, and keep `clean` leaving it alone.
-- [ ] T007 Add a `PROFILE=1` build to `Makefile` (directory `build-profile`, `-DVO_PROFILE`), alongside
+- [X] T007 Add a `PROFILE=1` build to `Makefile` (directory `build-profile`, `-DVO_PROFILE`), alongside
   `STRESS` and `UBTRAP` (research R2).
-- [ ] T008 Under `#ifdef VO_PROFILE` in `src/vm.c`, count each dispatch by opcode and each pair of
+- [X] T008 Under `#ifdef VO_PROFILE` in `src/vm.c`, count each dispatch by opcode and each pair of
   consecutive opcodes in `NEXT` and `JUMP`, plus calls, returns and slots zeroed (data-model.md
   "Profile counts").
   - At exit, write one JSON object to stderr: `{"ops": {...}, "pairs": {...}, "calls": N, "returns": N,
     "slots_zeroed": N}`. Names are the handler names without `op_`.
   - A non-profile build must compile to the same code as before: check that `build/vo` is
     byte-identical with and without the change.
-- [ ] T009 Create `tests/vm_profile.py`. It runs `build-profile/vo` on each `tests/speed/vm/*.vo` and
+- [X] T009 Create `tests/vm_profile.py`. It runs `build-profile/vo` on each `tests/speed/vm/*.vo` and
   prints, per program, the top 20 opcodes and top 20 pairs with their shares, and the share of
   dispatches that are calls and returns.
 

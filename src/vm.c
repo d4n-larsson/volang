@@ -131,12 +131,124 @@ void *vm_push(void *cf_, void *decl_, void *call_, long *vals, void *closure_)
     return f;
 }
 
+#ifdef VO_PROFILE
+/* Spec 125 research R2 (build-profile only): dispatches counted by opcode and by consecutive pair,
+ * calls, returns and slots zeroed, written to stderr as one JSON object at exit (vm_profile_report,
+ * from exit_hooks). tests/vm_profile.py reads it. */
+static const char *const prof_names[OPC_COUNT] = {
+    "mov", "loadk", "add_int", "sub_int", "mul_int", "div_int", "rem_int", "add_float", "sub_float",
+    "mul_float", "div_float", "concat", "eq", "ne", "lt_int", "le_int", "gt_int", "ge_int", "lt_float",
+    "le_float", "gt_float", "ge_float", "lt_str", "le_str", "gt_str", "ge_str", "not", "neg_int",
+    "neg_float", "jmp", "jt", "jf", "for_range", "for_list", "inc", "tick", "call", "call_builtin", "ret",
+    "cmp_param", "new_list", "list_push", "new_map", "new_record", "set_field", "get_field", "index_list",
+    "index_map", "set_index_list", "set_index_map", "new_variant", "set_payload", "jtag_ne", "payload",
+    "try", "closure", "fnval", "call_value", "add_int_k", "sub_int_k", "mul_int_k", "div_int_k",
+    "rem_int_k", "eq_int", "ne_int", "jlt", "jle", "jgt", "jge", "jeq", "jne", "jlt_k", "jle_k", "jgt_k",
+    "jge_k", "jeq_k", "jne_k", "for_step", "for_list_step", "call_fast", "len", "push", "has",
+    "call_generic", "not_compiled", "index_coll", "set_index_coll", "snapshot", "new_coll", "cover",
+    "index_bytes", "append", "join", "for_str", "for_str_step", "for_value"
+};
+#define PROF_SLOTS 1024
+static void *prof_key[PROF_SLOTS];
+static int prof_op[PROF_SLOTS];
+static long prof_ops[OPC_COUNT + 1], prof_pairs[OPC_COUNT + 1][OPC_COUNT + 1];
+static int prof_last = OPC_COUNT;
+static long prof_calls, prof_returns, prof_zeroed;
+
+static unsigned long prof_at(void *h)
+{
+    unsigned long i = ((unsigned long)h >> 3) % PROF_SLOTS;
+    while (prof_key[i] && prof_key[i] != h) i = (i + 1) % PROF_SLOTS;
+    return i;
+}
+
+/* Counts a dispatch to handler h (an unknown handler, such as a tracing one, is "other"). */
+static void prof_hit(void *h)
+{
+    if (!prof_key[prof_at(vm_ops[0])])
+        for (int o = 0; o < OPC_COUNT; o++) {
+            unsigned long i = prof_at(vm_ops[o]);
+            if (!prof_key[i]) prof_key[i] = vm_ops[o], prof_op[i] = o;
+        }
+    unsigned long i = prof_at(h);
+    int o = prof_key[i] ? prof_op[i] : OPC_COUNT;
+    prof_ops[o]++;
+    prof_pairs[prof_last][o]++;
+    prof_last = o;
+}
+
+static char prof_buf[1 << 20];
+static long prof_len;
+
+static void prof_put(const char *t)
+{
+    while (*t && prof_len < (long)sizeof prof_buf - 1) prof_buf[prof_len++] = *t++;
+}
+
+static void prof_num(long v)
+{
+    char d[24];
+    int n = 0;
+    do d[n++] = (char)('0' + v % 10);
+    while ((v /= 10));
+    while (n && prof_len < (long)sizeof prof_buf - 1) prof_buf[prof_len++] = d[--n];
+}
+
+static const char *prof_name(int o)
+{
+    return o < OPC_COUNT ? prof_names[o] : "other";
+}
+
+/* Writes the counts (no allocation: it runs from exit_hooks). */
+static void vm_profile_report(void)
+{
+    prof_put("{\"ops\": {");
+    int first = 1;
+    for (int o = 0; o <= OPC_COUNT; o++)
+        if (prof_ops[o]) {
+            prof_put(first ? "\"" : ", \"");
+            prof_put(prof_name(o));
+            prof_put("\": ");
+            prof_num(prof_ops[o]);
+            first = 0;
+        }
+    prof_put("}, \"pairs\": {");
+    first = 1;
+    for (int a = 0; a <= OPC_COUNT; a++)
+        for (int b = 0; b <= OPC_COUNT; b++)
+            if (prof_pairs[a][b] && a < OPC_COUNT) {
+                prof_put(first ? "\"" : ", \"");
+                prof_put(prof_name(a));
+                prof_put(">");
+                prof_put(prof_name(b));
+                prof_put("\": ");
+                prof_num(prof_pairs[a][b]);
+                first = 0;
+            }
+    prof_put("}, \"calls\": ");
+    prof_num(prof_calls);
+    prof_put(", \"returns\": ");
+    prof_num(prof_returns);
+    prof_put(", \"slots_zeroed\": ");
+    prof_num(prof_zeroed);
+    prof_put("}\n");
+    prof_buf[prof_len] = 0;
+    out_cstr(2, prof_buf);
+}
+#define PROF(h) prof_hit(h)
+#define PROF_COUNT(var, n) ((var) += (n))
+#else
+#define PROF(h) ((void)0)
+#define PROF_COUNT(var, n) ((void)0)
+#endif
+
 #define SL(off) (*(long *)((char *)slots + (off)))
 #define SD(off) (*(double *)((char *)slots + (off)))
-#define NEXT          \
-    do {              \
-        pc++;         \
-        goto *pc->handler; \
+#define NEXT                \
+    do {                    \
+        pc++;               \
+        PROF(pc->handler);  \
+        goto *pc->handler;  \
     } while (0)
 #define STORE(v)                 \
     do {                         \
@@ -146,6 +258,7 @@ void *vm_push(void *cf_, void *decl_, void *call_, long *vals, void *closure_)
 #define JUMP                     \
     do {                         \
         pc = (Instr *)pc->c.p;   \
+        PROF(pc->handler);       \
         goto *pc->handler;       \
     } while (0)
 #define STEP_FAST                                    \
@@ -210,6 +323,7 @@ long vm_run(void *start)
     CompiledFn *cf;
     GenericSite *gs;
     EffSet *eff0;
+    PROF(pc->handler);
     goto *pc->handler;
 
 op_mov:
@@ -450,6 +564,8 @@ enter: /* nf: the callee's new frame; return here to the next instruction */
     slots = frame->slots;
     tick(pc->node); /* the call counts as a step (in the callee's frame) */
     pc = frame->code->code;
+    PROF_COUNT(prof_calls, 1);
+    PROF(pc->handler);
     goto *pc->handler;
 
     /* a = builtin(b, ...): c = argument count | second slot << 16 | third slot << 40 */
@@ -470,6 +586,7 @@ op_call_builtin: {
 op_ret:
     r = pc->b < 0 ? 0 : SL(pc->b);
 return_r: /* return r from the current frame */
+    PROF_COUNT(prof_returns, 1);
     cur_frame = (long)frame->parent;
     vsp = (long)frame;
     if (!frame->rpc) return r; /* the frame vm_run was entered with */
@@ -696,6 +813,7 @@ op_call_fast: {
     vsp = (long)end;
     long *dst = (long *)nf->slots, *src = &SL(pc->b);
     for (long n = cf->nparams; n; n--) *dst++ = *src++; /* the parameters, then zeros */
+    PROF_COUNT(prof_zeroed, end - dst);
     while (dst < end) *dst++ = 0;
     nf->parent = frame;
     nf->fn = decl;
@@ -741,6 +859,7 @@ op_call_generic: {
     vsp = (long)end;
     long *dst = (long *)nf->slots, *src = &SL(pc->b);
     for (long n = cf->nparams; n; n--) *dst++ = *src++;
+    PROF_COUNT(prof_zeroed, end - dst);
     while (dst < end) *dst++ = 0;
     nf->parent = frame;
     nf->fn = gs->decl;
@@ -760,6 +879,8 @@ inline_enter: /* nf set up inline: run it; the call counts as a step */
     slots = frame->slots;
     STEP_FAST; /* (pc is still the call: its node) */
     pc = frame->code->code;
+    PROF_COUNT(prof_calls, 1);
+    PROF(pc->handler);
     goto *pc->handler;
 
     /* ---- the tracing handlers (vm_ops_trace): each continues like the handler it stands for ---- */
@@ -1072,6 +1193,9 @@ void out_unwritable(char *path)
  * the way of a normal end (it runs on the out-of-memory path too). */
 long exit_hooks(long status)
 {
+#ifdef VO_PROFILE
+    vm_profile_report();
+#endif
     return rcd_finish(tr_finish(status));
 }
 

@@ -6,6 +6,9 @@
   speed.py --baseline PATH  each tests/speed program on PATH vs build/vo, alternated runs (spec 005 SC-006)
   speed.py --native  build/vo natively vs build-asm/vo under qemu on the same machine (spec 008 SC-003)
   --new PATH         time another build as "new" (default build/vo)
+  --vm               spec 125: the programs of tests/speed/vm (0.5-2 s each, so they measure the VM, not
+                     startup) instead of tests/speed; each output is checked against its .out first,
+                     and the geometric mean is printed over all and over the six VM-bound programs
 
 Exit status 1 when a target is missed: geometric-mean speedup < 4.0, any program < 2.0,
 int_loop > 1350 ms; or (--bench2) total CPU > +10%, or one run slower by more than max(10%, 5 ms)
@@ -142,11 +145,22 @@ def bench2():
     return ok
 
 
+VM_BOUND = ("fib", "int_loop", "closures_generics", "list_work", "records", "text_scan")  # spec 125 SC-001
+
+
 def baseline(base, max_geo=None, max_one=None):
     ok = True
     ratios = []
+    by_name = {}
     print(f"{'program':20} {'base ms':>8} {'new ms':>8} {'ratio':>6}")
     for n in sorted(f[:-3] for f in os.listdir(SPEED) if f.endswith(".vo")):
+        if VM:  # spec 125: a wrong answer is no time to compare with
+            want = open(os.path.join(SPEED, n + ".out"), "rb").read()
+            for binary in (base, NEW):
+                _, _, out, code = timed([VO, "run", n + ".vo"], env=vo_env(binary), cwd=SPEED)
+                if out != want or code != 0:
+                    print(f"  FAIL {n}: {binary} printed {out[:80]!r} (exit {code}), want {want[:80]!r}")
+                    ok = False
         def run(binary):
             return timed([VO, "run", n + ".vo"], env=vo_env(binary), cwd=SPEED)[0]
         if timed([VO, "run", n + ".vo"], env=vo_env(base), cwd=SPEED)[3] != 0:
@@ -158,19 +172,26 @@ def baseline(base, max_geo=None, max_one=None):
             ok = False
             continue
         for k in (RUNS, 15):
-            pairs = [(run(base), run(NEW)) for _ in range(k)]
+            # spec 125: which binary runs first alternates, so that the second run's warm caches favour
+            # neither (a fixed order measured identical binaries about 2% apart)
+            pairs = [(run(base), run(NEW)) if i % 2 == 0 else tuple(reversed((run(NEW), run(base)))) for i in range(k)]
             a = statistics.median(x for x, _ in pairs)
             b = statistics.median(y for _, y in pairs)
             if b <= a * 1.05:
                 break
         print(f"{n:20} {a:8.0f} {b:8.0f} {b / a:6.3f}")
         ratios.append(b / a)
+        by_name[n] = b / a
         if max_one is not None and b / a > max_one:
             print(f"  FAIL {n}: {b / a:.3f}x the baseline")
             ok = False
         if max_geo is None and b > a * 1.05:
             print(f"  FAIL {n}: {b / a:.3f}x the baseline")
             ok = False
+    if VM and ratios:
+        for label, rs in (("all", ratios), ("VM-bound", [by_name[n] for n in VM_BOUND if n in by_name])):
+            g = math.exp(sum(math.log(r) for r in rs) / len(rs))
+            print(f"geometric mean ({label}, {len(rs)}): ratio {g:.3f}, speedup {1 / g:.2f}x")
     if max_geo is not None:
         geo = math.exp(sum(math.log(r) for r in ratios) / len(ratios))
         print(f"geometric-mean ratio {geo:.3f} (limit {max_geo:.3f}), speedup {1 / geo:.2f}x")
@@ -180,8 +201,13 @@ def baseline(base, max_geo=None, max_one=None):
     return ok
 
 
+VM = False
+
+
 def main():
-    global NEW
+    global NEW, SPEED, VM
+    if "--vm" in sys.argv:
+        SPEED, VM = os.path.join(SPEED, "vm"), True
     if "--new" in sys.argv:
         NEW = os.path.abspath(sys.argv[sys.argv.index("--new") + 1])
     if "--native" in sys.argv:

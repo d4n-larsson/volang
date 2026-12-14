@@ -43,6 +43,11 @@ else ifdef UBTRAP
 # Spec 008 research R9: the C objects trap on undefined behavior and out-of-bounds array access.
 BUILD := build-ubtrap$(SUFFIX)
 CFLAGS += -fsanitize=undefined,bounds -fsanitize-trap=all
+else ifdef PROFILE
+# Spec 125 research R2: the VM counts opcodes and pairs and writes them to stderr at exit
+# (tests/vm_profile.py reads them); never shipped.
+BUILD := build-profile$(SUFFIX)
+CFLAGS += -DVO_PROFILE
 endif
 # Spec 008: the toolchain is C plus one platform file (research R5), the only assembly.
 C_SRCS   := $(wildcard src/*.c)
@@ -300,11 +305,15 @@ BASE_REV := 1ff166a
 
 baseline: build-base/vo
 
-build-base/vo:
+# Spec 125 (research R8): rebuilt whenever BASE_REV moves, not only the first time.
+build-base/vo: FORCE
 	@[ -d build-base/src ] || git worktree add --detach build-base/src $(BASE_REV)
-	$(MAKE) -C build-base/src
-	mkdir -p build-base
-	cp build-base/src/build/vo build-base/vo
+	@if [ ! -f build-base/vo ] || [ "$$(git -C build-base/src rev-parse HEAD)" != "$$(git rev-parse $(BASE_REV)^{commit})" ]; then \
+	  git -C build-base/src checkout -q --detach $(BASE_REV) && \
+	  $(MAKE) -C build-base/src && mkdir -p build-base && cp build-base/src/build/vo build-base/vo; \
+	fi
+
+FORCE:
 
 # The last assembly release (spec 008 research R10): the behavioral oracle of the C port and its speed
 # baseline. Built once in a worktree; `clean` keeps it.
@@ -408,7 +417,7 @@ prop-eval: all
 	python3 tests/prop_eval.py
 
 clean:
-	rm -rf build build-stress build-ubtrap build-instrumented build-fault-* build-riscv64 build-*-riscv64 build-aarch64 build-*-aarch64
+	rm -rf build build-stress build-ubtrap build-instrumented build-profile build-fault-* build-riscv64 build-*-riscv64 build-aarch64 build-*-aarch64
 
 # Spec 015: the documentation site (build/site), built with pinned MkDocs in build/site-venv (created once:
 # needs the network the first time). site-check: links, agent files, search lookups, contrast, install steps.
