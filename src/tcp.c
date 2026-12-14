@@ -14,6 +14,7 @@
 #define TCP_MAX 256
 #define READ_MAX (16L << 20)
 #define PIECE 65536L
+#define HELD 65536L /* spec 130: what a write before the handshake finished may leave to be sent */
 #define MS_MAX 600000L
 #define POLLIN 1
 #define POLLOUT 4
@@ -40,7 +41,9 @@ typedef struct Entry {
     int taken;    /* spec 063: a connection a serving handler took: every send's outcome is recorded */
     int eof;      /* the peer closed; buffered bytes may remain */
     int starved;  /* spec 121: a read failed with these unread bytes, and none came since: wait waits for more */
-    int handshaking; /* spec 129: accepted on a TLS listener, its handshake not finished yet */
+    int handshaking; /* spec 129: accepted on a TLS listener, its handshake not finished yet; spec 130: or dialed pinned */
+    char *held;      /* spec 130: mapped (HELD bytes); what was written before the handshake finished */
+    long held_len;
     long port;    /* a listener's port; the port a connection was made to */
     void *tls;    /* the session (0 in a replay) */
     char *buf;    /* mapped; unread bytes are buf[pos..len) */
@@ -143,8 +146,11 @@ static void entry_free(Entry *e)
     if (e->tls) tls_close(e->tls, !e->eof);
     if (e->fd >= 0) sys_close((int)e->fd);
     if (e->buf) vo_syscall2(SYS_munmap, (long)e->buf, e->cap);
+    if (e->held) vo_syscall2(SYS_munmap, (long)e->held, HELD);
     e->tls = 0;
     e->buf = 0;
+    e->held = 0;
+    e->held_len = 0;
     e->kind = K_FREE;
 }
 
@@ -281,27 +287,55 @@ static int room(Entry *e, long need)
 }
 
 /* Spec 129: a connection accepted on a TLS listener finishes its handshake in its first reads and writes,
- * within their limits, so a client that connects and sends nothing holds up no one else. 0 when it is done;
- * else the err (timed out, the handshake failed: then the connection is closed, the stop). */
-static Variant *finish_handshake(Entry *e)
+ * within their limits, so a client that connects and sends nothing holds up no one else; spec 130: so does
+ * a dialed pinned one. Without wait, it goes only as far as it can at once. 0 when it is done (or, without
+ * wait, not done yet: handshaking says which); else the err (timed out; the handshake failed: then the
+ * connection is closed, the stop). When it is done, what was written meanwhile is sent. */
+static Variant *finish_handshake(Entry *e, int wait)
 {
     for (;;) {
-        int ok = tls_server_step(e->tls);
+        Variant *err = 0;
+        int ok = e->accepted ? tls_server_step(e->tls) : tls_client_step(e->tls, &err);
         if (ok == 1) {
             tls_server_blocking(e->tls);
             e->handshaking = 0;
-            return 0;
-        }
-        if (ok < 0) {
+            if (!e->held) return 0;
+            long w = tls_write(e->tls, e->held, e->held_len);
+            vo_syscall2(SYS_munmap, (long)e->held, HELD);
+            e->held = 0;
+            e->held_len = 0;
+            if (w == TLS_DEADLINE) rt_timeout((Node *)cur_node);
+            if (!w) return 0;
+            /* ponytail: the kept bytes may be partly sent, so the connection ends; HELD is small enough
+               for a new connection's socket buffer that it never happens short of a broken peer */
             tls_close(e->tls, 0);
             e->tls = 0;
             e->eof = 1;
-            return fail("tls", "the TLS handshake with the client failed");
+            return fail("closed", "the bytes written during the TLS handshake could not be sent");
         }
+        if (ok < 0) {
+            GC_ROOT(&err);
+            tls_close(e->tls, 0);
+            e->tls = 0;
+            e->eof = 1;
+            Variant *r = err ? fail_s("tls", err->pay.s) : fail("tls", "the TLS handshake with the client failed");
+            GC_UNROOT(1);
+            return r;
+        }
+        if (!wait) return 0;
         if (!net_wait(e->fd, tls_server_wants_write(e->tls) ? POLLOUT : POLLIN, -1) && net_capped)
             return net_stop_seen() ? fail("other", "the server is stopping")
                                    : fail("timed_out", "the TLS handshake did not finish within the time limit");
     }
+}
+
+/* Spec 130: keeps data, written before the handshake finished, to be sent when it does: 0, or the err. */
+static Variant *hold(Entry *e, Str *data)
+{
+    if (!e->held && !(e->held = pages(HELD))) return fail("other", "out of memory for the connection's buffer");
+    mem_copy(e->held + e->held_len, data->data, data->len);
+    e->held_len += data->len;
+    return 0;
 }
 
 /* Waits for the peer once and appends what came to the buffer: 0, or the err result (timed out,
@@ -333,7 +367,7 @@ static Variant *receive(Entry *e)
         return fail("other", "out of memory for the connection's buffer");
     }
     long got;
-    if (e->handshaking && (r = finish_handshake(e))) {
+    if (e->handshaking && (r = finish_handshake(e, 1))) {
         r = note(EVK_TCP_RECV, name, r, 0);
         GC_UNROOT(1);
         return r;
@@ -460,8 +494,10 @@ static Variant *send_all(Entry *e, Str *data)
         r = fail("other", "the server is stopping");
     } else if (e->eof) {
         r = fail("closed", "the peer closed the connection");
-    } else if (e->handshaking && (r = finish_handshake(e))) {
+    } else if (e->handshaking && (r = finish_handshake(e, e->held_len + data->len > HELD))) {
         /* (the err is the send's) */
+    } else if (e->handshaking) { /* spec 130: not done yet, and the bytes fit: kept, the write doesn't wait */
+        r = hold(e, data);
     } else if (e->tls) {
         long w = tls_write(e->tls, data->data, data->len);
         if (w == TLS_DEADLINE) rt_timeout((Node *)cur_node);
@@ -589,6 +625,7 @@ static Variant *tcp_connect(Str *host, long port, int tls, const char *pin)
         if (e) {
             e->tls = session;
             e->is_tls = tls;
+            e->handshaking = session && pin; /* spec 130 */
             e->port = port;
             note(EVK_TCP_OPEN, name, 0, 0);
             r = make_result(0, id_of(e));

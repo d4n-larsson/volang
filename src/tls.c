@@ -177,6 +177,9 @@ typedef struct TlsIo {
     int want_write;  /* spec 083: its last would-block was a send */
     const char *pin; /* spec 128: the SHA-256 the server's certificate must have (32 bytes), or 0 */
     int pin_ok;      /* spec 128: it had */
+    char pin_copy[32]; /* spec 130: pin points here (the handshake outlives the caller's) */
+    char host[256];    /* spec 130: the host and port of a pinned session, for the err of its handshake */
+    long host_len, port;
 } TlsIo;
 
 /* Spec 128: the trust anchors of a pinned connection, asked for each certificate of the chain: a certificate
@@ -325,11 +328,33 @@ static void tls_free(TlsSession *s)
     mbedtls_free(s);
 }
 
+/* The err for a client handshake that ended with ret, or 0 when it succeeded with the certificate it should
+ * have; 0 too when --timeout passed (io.timed_out: the caller frees, then R0009). The pin is done with. */
+static Variant *client_verdict(TlsSession *s, int ret, Str *host, long port)
+{
+    TlsIo *io = &s->io;
+    int pinned = io->pin != 0;
+    io->pin = 0;
+    if (!ret && mbedtls_ssl_get_verify_result(&s->ssl) != 0) ret = MBEDTLS_ERR_X509_CERT_VERIFY_FAILED; /* (never: required) */
+    if (io->timed_out) return 0;
+    if (pinned && !io->pin_ok && !net_capped && (!ret || ret == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED)) /* spec 128: the leaf, not a certificate above it */
+        return net_err("the certificate of $1 does not have the pinned fingerprint", host, port);
+    if (!ret) return 0;
+    if (net_capped) return net_timed_out(host, port);
+    if (pinned && ret == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED &&
+        (mbedtls_ssl_get_verify_result(&s->ssl) & MBEDTLS_X509_BADCERT_NOT_TRUSTED)) /* spec 128: the pin matched */
+        return net_err("the pinned certificate of $1 is not self-signed with the CA bit (as tcp.self_signed and "
+                       "openssl req -x509 make it)", host, port);
+    return tls_failure(&s->ssl, io, ret, host, port);
+}
+
 /* The session after a verified handshake with host on the connected socket fd, or 0 with *err the err
  * result saying why (*full set when the arena had no room: std.tcp's "too many"). http: offer
  * HTTP/1.1 (ALPN). No application byte is sent before the server's certificate is verified. A handshake
  * that ran into the request's own timeout gives the timeout err; one that ran into --timeout stops
- * the run with R0009 after freeing. The socket stays the caller's. */
+ * the run with R0009 after freeing. The socket stays the caller's.
+ * Spec 130: a pinned session (std.tcp's connect_pinned) returns once its ClientHello is sent, and
+ * tls_client_step finishes the handshake in the connection's first reads and writes. */
 void *tls_open(long fd, Str *host, long port, int http, const char *pin, Variant **err, int *full)
 {
     GC_ROOT(&host);
@@ -357,7 +382,13 @@ void *tls_open(long fd, Str *host, long port, int http, const char *pin, Variant
     mem_copy(name, host->data, n);
     name[n] = 0;
     s->io.fd = fd;
-    s->io.pin = pin;
+    if (pin) {
+        mem_copy(s->io.pin_copy, (char *)pin, 32);
+        s->io.pin = s->io.pin_copy;
+        mem_copy(s->io.host, host->data, n);
+        s->io.host_len = n;
+        s->io.port = port;
+    }
     s->io.is_ip = parse_ipv4(host->data, host->len, s->io.ip);
     mbedtls_ssl_config_init(&s->conf);
     mbedtls_ssl_init(&s->ssl);
@@ -391,28 +422,22 @@ void *tls_open(long fd, Str *host, long port, int http, const char *pin, Variant
     if (ret == MBEDTLS_ERR_SSL_ALLOC_FAILED && full) *full = 1;
     if (!ret) {
         mbedtls_ssl_set_bio(&s->ssl, &s->io, tls_send, tls_recv, 0);
+        s->io.nonblock = pin != 0; /* spec 130: the ClientHello goes out (waiting to send it), then return */
         do ret = mbedtls_ssl_handshake(&s->ssl);
-        while (ret == MBEDTLS_ERR_SSL_WANT_READ || ret == MBEDTLS_ERR_SSL_WANT_WRITE);
+        while (ret == MBEDTLS_ERR_SSL_WANT_WRITE ? !pin || tls_wait(&s->io, 4 /* POLLOUT */)
+                                                 : ret == MBEDTLS_ERR_SSL_WANT_READ && !pin);
+        s->io.nonblock = 0;
+        if (ret == MBEDTLS_ERR_SSL_WANT_READ) {
+            s->io.nonblock = 1;
+            GC_UNROOT(1);
+            return s;
+        }
     }
-    if (!ret && mbedtls_ssl_get_verify_result(&s->ssl) != 0) ret = MBEDTLS_ERR_X509_CERT_VERIFY_FAILED; /* (never: required) */
-    s->io.pin = 0; /* (the caller's; only the handshake reads it) */
-    if (pin && !s->io.pin_ok && !s->io.timed_out && !net_capped &&
-        (!ret || ret == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED)) { /* spec 128: the leaf, not a certificate above it */
-        *err = net_err("the certificate of $1 does not have the pinned fingerprint", host, port);
-        tls_free(s);
-        GC_UNROOT(1);
-        return 0;
-    }
-    if (!ret) {
+    if (!(*err = client_verdict(s, ret, host, port)) && !s->io.timed_out) {
         GC_UNROOT(1);
         return s;
     }
     int timed_out = s->io.timed_out;
-    if (!timed_out) *err = net_capped ? net_timed_out(host, port) : tls_failure(&s->ssl, &s->io, ret, host, port);
-    if (!timed_out && !net_capped && pin && ret == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED &&
-        (mbedtls_ssl_get_verify_result(&s->ssl) & MBEDTLS_X509_BADCERT_NOT_TRUSTED)) /* spec 128: the pin matched */
-        *err = net_err("the pinned certificate of $1 is not self-signed with the CA bit (as tcp.self_signed and "
-                       "openssl req -x509 make it)", host, port);
     tls_free(s);
     GC_UNROOT(1);
     if (timed_out) {
@@ -672,6 +697,23 @@ int tls_server_step(void *session)
     if (!r) return 1;
     if (r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE) return s->io.nonblock ? 0 : -1;
     return -1;
+}
+
+/* Spec 130: steps a pinned session's handshake as far as it goes (as tls_server_step): 1 done, the session
+ * reading and writing as usual; 0 it waits for the socket; -1 failed, with *err the err saying why. */
+int tls_client_step(void *session, Variant **err)
+{
+    TlsSession *s = session;
+    *err = 0;
+    int r = mbedtls_ssl_handshake(&s->ssl);
+    if (r == MBEDTLS_ERR_SSL_WANT_READ || r == MBEDTLS_ERR_SSL_WANT_WRITE) return 0;
+    Str *host = str_new(s->io.host, s->io.host_len);
+    GC_ROOT(&host);
+    *err = client_verdict(s, r, host, s->io.port);
+    GC_UNROOT(1);
+    if (*err || r) return -1;
+    s->io.nonblock = 0;
+    return 1;
 }
 
 /* Spec 129: a session whose non-blocking handshake finished reads and writes as a client's does, waiting

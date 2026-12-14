@@ -571,6 +571,19 @@ def make_identity(d, sub):
     return out[0] if code == 0 and out else f"failed: {err}"
 
 
+ALREADY = "err invalid: the connection is already TLS"  # (TLS_TALK's start_tls, after)
+
+
+def refused(err):
+    """TLS_TALK's output when the pinned handshake fails with err (spec 130): on the read, the write before it
+    kept; or on the write, when the server's answer came first (under qemu), the read then closed."""
+    return lambda out: out in (["ok", "err " + err, ALREADY], ["err " + err, "err the connection is closed", ALREADY])
+
+
+def lines_either(name, got, want_code, ok):
+    case(name, got[0] == want_code and ok(got[1]), f"got {got!r}")
+
+
 def group_pinned(d):
     """Spec 128: connect_pinned trusts a self-signed certificate with the CA bit by its SHA-256 alone, with
     no --ca-file; verification stays required (spec 019 FR-006), so it must be current and self-signed."""
@@ -585,8 +598,8 @@ def group_pinned(d):
     code, out, err = run(d, pinned(t.port, openssl_style))
     lines("pinned/as openssl prints it", (code, out), (0, TLS_OUT))
     code, out, err = run(d, pinned(t.port, b))
-    lines("pinned/another certificate", (code, out),
-          (0, [f"connect: TLS failed: the certificate of 127.0.0.1:{t.port} does not have the pinned fingerprint"]))
+    lines_either("pinned/another certificate", (code, out), 0,
+                 refused(f"TLS failed: the certificate of 127.0.0.1:{t.port} does not have the pinned fingerprint"))
     code, out, err = run(d, client("    close_conn(c);", t.port, "connect_tls", 5000 * SLOW))
     lines("pinned/connect_tls still refuses it", (code, out),
           (0, [f"connect: TLS failed: the certificate of 127.0.0.1:{t.port} is self-signed and not trusted"]))
@@ -596,10 +609,11 @@ def group_pinned(d):
     for cert in ("self-signed", "a.test", "expired"):  # no CA bit; issued by the test CA; and expired
         with Peer("tls", cert) as p:
             code, out, err = run(d, pinned(p.port, pin_of(cert)))
-            lines(f"pinned/{cert} is refused", (code, out), (0, [f"connect: TLS failed: the pinned certificate of 127.0.0.1:{p.port} {ca_bit}"]))
+            lines_either(f"pinned/{cert} is refused", (code, out), 0,
+                         refused(f"TLS failed: the pinned certificate of 127.0.0.1:{p.port} {ca_bit}"))
     with Peer("silent") as p:
         code, out, err = run(d, pinned(p.port, a, 300))
-        lines("pinned/handshake time limit", (code, out), (0, ["connect: the time limit passed"]))
+        lines("pinned/handshake time limit", (code, out), (0, ["ok", "err the time limit passed", ALREADY]))
     certs = sorted(f[:-4] for f in os.listdir(os.path.join(ROOT, "tests", "tls", "certs")) if f.endswith(".pem"))
     for c in certs:
         import shutil
@@ -787,6 +801,89 @@ def group_accept_tls(d):
                "err the connection is closed"]))
 
 
+DIAL_SELF_VO = PRELUDE + """import std.http;
+
+fn line_of[E: effects](c: Conn[E], ms: int) -> str uses E {
+    match read_until(c, from_text("\\n"), ms) {
+        case ok(b) {
+            return text(b);
+        }
+        case err(_) {
+            return "";
+        }
+    }
+}
+
+fn main() -> result[void] uses console, file.read, net("127.0.0.1"), serve("{P}") {
+    let l = try map_err(listen(try http.tls("{P}", "cert.pem", "key.pem")), tcp_error_text);
+    let c = try map_err(connect_pinned("127.0.0.1", {P}, "{PIN}", 1000), tcp_error_text);
+    print("dialed");
+    print(did(write_all(c, from_text("hello\\n"), 1000)));
+    let a = try map_err(accept(l, 1000), tcp_error_text);
+    var got = "";
+    var back = "";
+    for i in 0..100 {
+        if got == "" {
+            set got = line_of(a, 20);
+            if got != "" {
+                print("server got " + got);
+                print(did(write_all(a, from_text("back\\n"), 1000)));
+            }
+        }
+        if back == "" {
+            set back = line_of(c, 20);
+        }
+    }
+    print("client got " + back);
+    let wrong = try map_err(connect_pinned("127.0.0.1", {P}, "{OTHER}", 1000), tcp_error_text);
+    let w = try map_err(accept(l, 1000), tcp_error_text);
+    print(did(write_all(wrong, from_text("never\\n"), 1000)));
+    var told = "";
+    for i in 0..100 {
+        if told == "" {
+            match read(wrong, 10, 20) {
+                case ok(_) {
+                }
+                case err(e) {
+                    if tcp_error_text(e) != "the time limit passed" {
+                        set told = tcp_error_text(e);
+                    }
+                }
+            }
+            print_if(line_of(w, 20));
+        }
+    }
+    print(told);
+    print(show(read(wrong, 10, 1000)));
+    return ok();
+}
+
+fn print_if(s: str) uses console {
+    if s != "" {
+        print("server got " + s);
+    }
+}
+"""
+
+
+def group_dial_pinned(d):
+    """Spec 130: connect_pinned returns once the hello is out, so one loop can dial its own TLS listener (as two
+    peers dialing each other at once): the handshake and a write kept meanwhile finish in the first reads."""
+    pin = make_identity(d, ".")
+    other = make_identity(d, "other")
+    p = free_port()
+    with open(os.path.join(d, "self.vo"), "w") as f:
+        f.write(module_form(DIAL_SELF_VO.replace("{P}", str(p)).replace("{PIN}", pin).replace("{OTHER}", other)))
+    t = time.time()
+    code, out, err = vo(d, ["run", "--timeout", str(30 * SLOW), "self.vo"])
+    took = time.time() - t
+    lines("dial_pinned/one loop dials itself", (code, out),
+          (0, ["dialed", "ok", "server got hello", "ok", "client got back", "ok",
+               f"TLS failed: the certificate of 127.0.0.1:{p} does not have the pinned fingerprint",
+               "err the connection is closed"]))
+    case("dial_pinned/without waiting out a limit", took < 3 * SLOW, f"{took:.2f} s")
+
+
 def converse(port, words):
     """Connects to a vo server (retrying until it listens) and returns what came back per line."""
     for _ in range(200 * SLOW):
@@ -967,7 +1064,7 @@ def timing(d):
         print(f"tcp: 16 MiB received in {out[-1] if out else err} ms")
 
 
-GROUPS = {"client": group_client, "limits": group_limits, "scopes": group_scopes, "tls": group_tls, "pinned": group_pinned, "identity": group_identity, "accept_tls": group_accept_tls,
+GROUPS = {"client": group_client, "limits": group_limits, "scopes": group_scopes, "tls": group_tls, "pinned": group_pinned, "identity": group_identity, "accept_tls": group_accept_tls, "dial_pinned": group_dial_pinned,
           "server": group_server, "tasks": group_tasks, "replay": group_replay, "docs": group_docs}
 
 

@@ -4,6 +4,17 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **What may change a program written for 0.35.0**: `tcp.connect_pinned` now returns once the connection
+  is made and the TLS hello is sent. The rest of the handshake happens in the connection's first reads
+  and writes, as on an accepted TLS connection (spec 130). Two peers whose loops dialed each other at the
+  same moment used to wait on each other until both limits ran out. A wrong pin or a failed handshake is
+  now `tls(...)` on the first read or write, not on `connect_pinned`, and the connection is then closed.
+- On a TLS connection whose handshake isn't done yet, dialed pinned or accepted, a write no longer waits
+  for the handshake: it keeps up to 64 KiB to send when the handshake is done, in the connection's next
+  read or write. A larger write waits for the handshake within its own limit, as before.
+
 ## 0.35.0
 
 - **What may change a program written for 0.34.0**: on a TLS listener, `tcp.accept` now returns as soon as

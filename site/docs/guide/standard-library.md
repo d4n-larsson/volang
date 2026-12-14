@@ -991,7 +991,11 @@ fn main() uses console, net(redis) {
   identity. It serves them with `listen(try http.tls(address, "cert.pem", "key.pem"))`. Only the dialing
   side checks the other: a peer that accepts a
   connection learns who dialed from what it says over the encrypted connection, for example a
-  message signed with `crypto.ed25519_sign`.
+  message signed with `crypto.ed25519_sign`. `connect_pinned` returns once the connection is made and
+  the TLS hello is sent, and the rest of the handshake happens in the connection's first reads and
+  writes. So two peers whose loops dial each other at the same moment don't wait on each other. A write
+  before the handshake is done keeps up to 64 KiB to send when it is. A wrong pin or a failed handshake
+  is `tls(...)` on the first read or write, and the connection is then closed.
 
   ```vo
   import std.bytes;
@@ -1019,7 +1023,8 @@ fn main() uses console, net(redis) {
   connection it accepts is TLS. `accept` returns as soon as a client connects, and the handshake happens
   in that connection's first reads and writes, within their limits. So a client that connects and sends
   nothing can't hold up a server that waits on many connections. A read before the handshake is done is
-  `timed_out`, and a failed handshake is `tls(...)` on that read.
+  `timed_out`, a write keeps up to 64 KiB to send when it is, and a failed handshake is `tls(...)` on that
+  read or write.
 - **Not there yet:** UDP, IPv6, client certificates, and a pool of workers per connection.
 
 A server written with `listen` and `accept` runs until it is stopped, and can finish cleanly at SIGTERM

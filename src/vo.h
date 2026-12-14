@@ -2954,6 +2954,7 @@ extern void *tls_pair_of(long n);
 extern void *tls_open(long fd, Str *host, long port, int http, const char *pin, Variant **err, int *full);
 extern List *tls_self_signed(Str *name, Str *seed); /* spec 128 */
 extern void tls_server_blocking(void *session); /* spec 129 */
+extern int tls_client_step(void *session, Variant **err); /* spec 130 */
 extern long tls_read(void *session, char *buf, long n);
 extern long tls_write(void *session, char *buf, long n);
 extern void tls_close(void *session, int notify);

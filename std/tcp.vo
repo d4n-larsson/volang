@@ -173,6 +173,11 @@ export fn connect_tls(host: str, port: int, timeout_ms: int) -> result[Conn[uses
 # self-signed with the CA bit (as self_signed and openssl req -x509 make it) and current, and the server must
 # hold its key. The trust store and the host name are not consulted; whoever hands out the pin vouches for the
 # server. fingerprint(pem) gives a certificate's pin.
+# It returns once the connection is made and the TLS hello sent (spec 130): the rest of the handshake happens in
+# the connection's first reads and writes, as on an accepted connection, so two peers that dial each other at
+# once don't wait on each other. Until it is done a read waits for it within its limit (timed_out if it runs
+# out), a write keeps up to 64 KiB to send when it is done, and a failed handshake or a wrong pin is tls on that
+# read or write, the connection then closed.
 #     connect_pinned("127.0.0.1", 443, "ab", 1000) == err(TcpError.invalid("the fingerprint is 64 hex digits")) is true
 export fn connect_pinned(host: str, port: int, pin: str, timeout_ms: int) -> result[Conn[uses net], TcpError]
     uses net {
@@ -338,8 +343,9 @@ export fn listen(address: str) -> result[Listener, TcpError] uses serve {
 # The next connection to the listener, within timeout_ms (0 means 600000); its peer is the client's "a.b.c.d:port".
 # On a TLS listener (http.tls) it returns as soon as the client connects, and the handshake happens in the
 # connection's first reads and writes, within their limits (spec 129): a client that sends nothing holds up no
-# one else. Until it is done a read is timed_out, and a failed handshake is tls on that read; wait reports the
-# connection when the client has sent something.
+# one else. Until it is done a read is timed_out, a write keeps up to 64 KiB to send when it is done (spec 130),
+# and a failed handshake is tls on that read or write; wait reports the connection when the client has sent
+# something.
 #     accept(new Listener { id: 0, port: 0 }, 1000) == err(TcpError.closed) is true
 export fn accept(l: Listener, timeout_ms: int) -> result[Conn[uses serve], TcpError] uses serve {
     __http_timeout(timeout_ms);
