@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.36.0
 
 - **What may change a program written for 0.35.0**: `tcp.connect_pinned` now returns once the connection
   is made and the TLS hello is sent. The rest of the handshake happens in the connection's first reads
