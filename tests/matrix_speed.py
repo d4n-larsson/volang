@@ -220,9 +220,11 @@ def main():
             print(f"matrix_speed: SC-002 matmul 500 x 500: {m2:.0f} ms (limit 500)")
             if m2 > 500:
                 failures.append("SC-002")
-        for name, sizes, c_sizes in [("nearest", {"rows": 1000 // scale, "cols": 256 // scale}, {"reps": 20}),
-                                     ("matmul", {"n": 120 // scale}, {"reps": 20}),
-                                     ("solve", {"n": 200 // scale}, {"reps": 20})]:
+        # spec 125: the C side repeats 200 times, so that its time (a few ms at 20, read from a millisecond
+        # clock) is no longer rounded by up to half: the ratio jumped between 23x and 38x on the same build
+        for name, sizes, c_sizes in [("nearest", {"rows": 1000 // scale, "cols": 256 // scale}, {"reps": 200}),
+                                     ("matmul", {"n": 120 // scale}, {"reps": 200}),
+                                     ("solve", {"n": 200 // scale}, {"reps": 200})]:
             fast = median_ms(d, name, **sizes, reps=c_sizes["reps"] * scale * scale)
             slow = median_ms(d, "vo_" + name, reps=4 * scale * scale, **sizes)
             ratio = slow / max(fast, 0.01)
