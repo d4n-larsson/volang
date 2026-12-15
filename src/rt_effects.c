@@ -13,6 +13,7 @@
 static Str *start_cwd; /* the working directory at the first check ("" = /) */
 static char res_buf[PATH_MAX + 8];
 static char link_buf[PATH_MAX + 8];
+static int res_missing; /* spec 131: rt_resolve met a component that does not exist (or is no directory) */
 static unsigned long pcg_state;
 static unsigned long pcg_inc;
 long opt_seed;
@@ -558,20 +559,74 @@ Variant *rt_anchor_path(long kind, Str *p)
     return r;
 }
 
+/* ---- spec 131 (D2): a scope's root resolved once, then confirmed by one statx per use ----
+ * Kept with the device and inode its text names (links followed; a relative text from the start
+ * directory): used while they are the same, resolved again when not. Never kept: a root with a
+ * component that does not exist yet, the root directory itself, lexical resolutions. roots_fresh
+ * resolves every root afresh: an access that cached roots would refuse is tried that way before it is
+ * refused, so what is allowed is what resolving every time allowed. */
+static long start_fd;   /* (below: the start directory's descriptor) */
+static int res_lexical; /* (below: spec 112) */
+#define ROOTS_MAX 64
+typedef struct RootEntry {
+    Str *text, *root; /* permanent */
+    unsigned long id[2];
+} RootEntry;
+static RootEntry roots[ROOTS_MAX];
+static long roots_n;
+static int roots_fresh;
+
+/* The device and inode text names, links followed: 1, or 0 when it cannot be looked at. */
+static int path_id(Str *text, unsigned long id[2])
+{
+    long stx[32];
+    rt_start_cwd();
+    long dirfd = text->data[0] == '/' || start_fd < 0 ? AT_FDCWD : start_fd;
+    if (vo_syscall5(SYS_statx, dirfd, (long)text->data, 0, 0x100 /* STATX_INO */, (long)stx) < 0) return 0;
+    id[0] = *(uint64_t *)((char *)stx + 32); /* stx_ino */
+    id[1] = (unsigned long)*(uint32_t *)((char *)stx + 136) << 32 | *(uint32_t *)((char *)stx + 140); /* stx_dev */
+    return 1;
+}
+
+static Str *resolve_root(Str *text)
+{
+    if (res_lexical || rcd_mode == 2 || roots_fresh || !text->len || text->len >= PATH_MAX) return rt_resolve(text);
+    unsigned long id[2];
+    long at = -1;
+    for (long i = 0; i < roots_n && at < 0; i++)
+        if (str_eq(roots[i].text, text)) at = i;
+    int seen = path_id(text, id);
+    if (at >= 0 && seen && roots[at].id[0] == id[0] && roots[at].id[1] == id[1]) return roots[at].root;
+    GC_ROOT(&text);
+    res_missing = 0;
+    Str *r = rt_resolve(text);
+    if (r && !res_missing && seen && (at >= 0 || roots_n < ROOTS_MAX)) {
+        if (at < 0) at = roots_n++;
+        perm_begin(); /* (outlive every test) */
+        if (!roots[at].text) roots[at].text = str_new(text->data, text->len);
+        roots[at].root = str_new(r->data, r->len);
+        perm_end();
+        roots[at].id[0] = id[0];
+        roots[at].id[1] = id[1];
+    }
+    GC_UNROOT(1);
+    return r;
+}
+
 /* A scope's directory, resolved: from the start directory, or (spec 086) from its anchor's base; 0
  * when it cannot be resolved (an anchor without a base: nothing is under it). */
 static Str *scope_dir(Str *scope)
 {
     long pre = 0;
     int kind = scope_anchor(scope, &pre);
-    if (!kind) return rt_resolve(scope);
+    if (!kind) return resolve_root(scope);
     GC_ROOT(&scope);
     Variant *b = anchor_base(kind);
     Str *r = 0;
     if (!b->tag) {
         Str *rest = str_new(scope->data + pre, scope->len - pre);
         GC_ROOT(&rest);
-        r = rt_resolve(msg("$1/$2", b->pay.s, rest, 0));
+        r = resolve_root(msg("$1/$2", b->pay.s, rest, 0));
         GC_UNROOT(1);
     }
     GC_UNROOT(1);
@@ -676,6 +731,49 @@ static int inside_as_written(long bit, Str *path)
  * so is every scoped access when the start directory is unknown (H2). Spec 112: 1, not R0010, when
  * the path as written is inside and a link leads it out; the caller returns err(RT_LINK_OUTSIDE), and
  * one that does not fails closed, since rt_open_parent then finds no scope that holds it (R0010). */
+/* ---- spec 131 (D1): the open reuses the check's resolution ----
+ * rt_check_path keeps what it resolved (two paths: a rename checks two), as bytes; the open of the same
+ * access takes it, once. Safe because the open walks it from the scope's directory with O_NOFOLLOW. */
+typedef struct Resolved {
+    long bit, len, out_len; /* len 0: empty */
+    char in[PATH_MAX], out[PATH_MAX];
+} Resolved;
+static Resolved resolved_kept[2];
+static int resolved_next;
+
+static void keep_resolved(long bit, Str *path, Str *resolved)
+{
+    Resolved *k = &resolved_kept[resolved_next];
+    resolved_next ^= 1;
+    k->len = 0;
+    if (!resolved || !path->len || path->len >= PATH_MAX || resolved->len >= PATH_MAX) return;
+    k->bit = bit;
+    k->len = path->len;
+    k->out_len = resolved->len;
+    mem_copy(k->in, path->data, path->len);
+    mem_copy(k->out, resolved->data, resolved->len);
+}
+
+static Str *take_resolved(long bit, Str *path)
+{
+    for (int i = 0; i < 2; i++) {
+        Resolved *k = &resolved_kept[i];
+        if (k->len && k->bit == bit && k->len == path->len && mem_eq(k->in, path->data, path->len)) {
+            k->len = 0;
+            return str_new(k->out, k->out_len);
+        }
+    }
+    return 0;
+}
+
+/* The first frame on the call path whose grant does not hold resolved (it.set then its set), or 0. */
+static Frame *path_refused(long bit, Str *resolved, PathIt *it)
+{
+    for (Frame *f = path_first(it, bit); f; f = path_next(it))
+        if (!resolved || !grant_has_path(it->set, bit, resolved)) return f;
+    return 0;
+}
+
 int rt_check_path(long bit, Str *path)
 {
     PathIt it;
@@ -688,12 +786,13 @@ int rt_check_path(long bit, Str *path)
     GC_ROOT(&path);
     Str *resolved = rt_resolve_for(bit, path);
     GC_ROOT(&resolved);
-    Frame *refused = 0;
-    for (Frame *f = first; f; f = path_next(&it))
-        if (!resolved || !grant_has_path(it.set, bit, resolved)) {
-            refused = f; /* (it.set stays its set) */
-            break;
-        }
+    keep_resolved(bit, path, resolved); /* spec 131 */
+    Frame *refused = path_refused(bit, resolved, &it);
+    if (refused && !roots_fresh) { /* spec 131: refused with cached roots: once more, every root afresh */
+        roots_fresh = 1;
+        refused = path_refused(bit, resolved, &it);
+        roots_fresh = 0;
+    }
     int link = refused && resolved && inside_as_written(bit, path);
     GC_UNROOT(2);
     if (link) return 1;
@@ -723,9 +822,13 @@ int rt_path_allowed(long bit, Str *path)
     GC_ROOT(&path);
     Str *resolved = rt_resolve_for(bit, path);
     GC_ROOT(&resolved);
-    int ok = resolved != 0;
     PathIt it;
-    for (Frame *f = path_first(&it, bit); f && ok; f = path_next(&it)) ok = grant_has_path(it.set, bit, resolved);
+    int ok = !path_refused(bit, resolved, &it);
+    if (!ok && resolved) { /* spec 131: as rt_check_path */
+        roots_fresh = 1;
+        ok = !path_refused(bit, resolved, &it);
+        roots_fresh = 0;
+    }
     GC_UNROOT(2);
     return ok;
 }
@@ -858,6 +961,7 @@ Str *rt_resolve(Str *path)
         res_buf[len] = 0;
         /* a symbolic link? (spec 013, L2: never looked at while replaying: the check is lexical) */
         long target = rcd_mode == 2 || res_lexical ? 0 : sys_readlink(res_buf, link_buf, PATH_MAX);
+        if (target < 0 && target != -22 /* EINVAL: there, and not a link */) res_missing = 1;
         if (target <= 0) continue;
         if (++links > 40) break;
         len = link_buf[0] == '/' ? 0 : before; /* replace the link with its target, then the rest */
@@ -1037,7 +1141,8 @@ static long open_parent(long bit, Str *path, Str **name, int strict, int scoped)
         GC_UNROOT(1);
         return vo_syscall4(SYS_openat, base, (long)dir->data, O_PATH | O_DIRECTORY | O_CLOEXEC, 0);
     }
-    Str *resolved = rt_resolve_for(bit, path);
+    Str *resolved = take_resolved(bit, path); /* spec 131: the check's, when it was just made */
+    if (!resolved) resolved = rt_resolve_for(bit, path);
     GC_ROOT(&resolved);
     /* The outermost granted scope holding the path, and its resolved form: the scopes nested in it are
        then walked without following links like every other component (opened by its text, a nested
@@ -1047,23 +1152,32 @@ static long open_parent(long bit, Str *path, Str **name, int strict, int scoped)
     GC_ROOT(&scope);
     GC_ROOT(&dir);
     int every = 1; /* every scoped grant on the call path still holds it, as when it was checked */
-    PathIt it;
-    for (Frame *f = resolved ? path_first(&it, bit) : 0; f; f = path_next(&it)) {
-        int held = 0;
-        for (long i = 0; i < it.set->scopes->n; i++) {
-            EffScope *sc = vec_get(it.set->scopes, i);
-            if (sc->bit != bit) continue;
-            Str *d = scope_dir(sc->str); /* spec 086: an anchored scope from its base */
-            if (!d || !path_under(resolved, d)) continue;
-            held = 1;
-            if (d->len > deepest) deepest = d->len;
-            if (!dir || d->len < dir->len) {
-                dir = d;
-                scope = sc->str;
+    int was_fresh = roots_fresh;
+    for (;;) { /* spec 131: with cached roots, then (when that fails) every root afresh */
+        scope = dir = 0;
+        deepest = 0;
+        every = 1;
+        PathIt it;
+        for (Frame *f = resolved ? path_first(&it, bit) : 0; f; f = path_next(&it)) {
+            int held = 0;
+            for (long i = 0; i < it.set->scopes->n; i++) {
+                EffScope *sc = vec_get(it.set->scopes, i);
+                if (sc->bit != bit) continue;
+                Str *d = scope_dir(sc->str); /* spec 086: an anchored scope from its base */
+                if (!d || !path_under(resolved, d)) continue;
+                held = 1;
+                if (d->len > deepest) deepest = d->len;
+                if (!dir || d->len < dir->len) {
+                    dir = d;
+                    scope = sc->str;
+                }
             }
+            if (!held) every = 0;
         }
-        if (!held) every = 0;
+        if ((dir && every) || roots_fresh) break;
+        roots_fresh = 1;
     }
+    roots_fresh = was_fresh;
     if (!dir || !every) { /* changed since the check */
         GC_UNROOT(4);
         rt_denied(bit, path);

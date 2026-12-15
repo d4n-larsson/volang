@@ -4,6 +4,16 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- A file access under a scoped grant (`file.read("data/")`, `home:...`) no longer resolves the same
+  paths over and over (spec 131). It resolves its path once, and each scope's root once per process,
+  confirmed on each use with one `statx`.
+  - For 1,000 reads under `home:svorm/` with HOME 6 components deep: 54,001 `readlinkat` calls became
+    14,014.
+  - What is allowed is unchanged, including after a scope's directory is replaced by a link while the
+    program runs.
+
 ## 0.37.0
 
 - Faster function calls and loops (spec 125), with no change to what programs print, their errors or
