@@ -374,26 +374,39 @@ Variant *net_err(char *tmpl, Str *host, long port)
 
 /* Resolves host and connects to port (spec 019: shared by HTTP and HTTPS): the connected,
  * non-blocking socket, or -1 with *err set to the err result saying why. */
+/* Spec 132: host's IPv4 address in addr (an address, /etc/hosts, then DNS within the exchange's limit):
+ * 1, or 0 with *err the err result and net_kind why. Shared by net_open and std.udp. */
+int net_lookup(Str *host, long port, uint8_t *addr, Variant **err)
+{
+    if (parse_ipv4(host->data, host->len, addr) || hosts_lookup(host, addr)) return 1;
+    GC_ROOT(&host);
+    int r = dns_lookup(host, addr);
+    if (net_capped) {
+        net_kind = NET_TIMED_OUT;
+        *err = net_timed_out(host, port);
+    } else if (r <= 0) {
+        net_kind = NET_NOT_FOUND;
+        *err = make_result(1, (long)msg(r == 0 ? "unknown host `$1`" : "cannot resolve `$1`: no answer from a name server",
+                                        host, 0, 0));
+    }
+    GC_UNROOT(1);
+    return r > 0 && !net_capped;
+}
+
+/* Spec 132: a non-blocking UDP socket, or a negative errno. */
+long net_udp_socket(void)
+{
+    return net_socket(2 /* SOCK_DGRAM */);
+}
+
 long net_open(Str *host, long port, Variant **err)
 {
     GC_ROOT(&host);
     uint8_t addr[4];
     *err = 0;
-    if (!parse_ipv4(host->data, host->len, addr) && !hosts_lookup(host, addr)) {
-        int r = dns_lookup(host, addr);
-        if (net_capped) {
-            net_kind = NET_TIMED_OUT;
-            *err = net_timed_out(host, port);
-            GC_UNROOT(1);
-            return -1;
-        }
-        if (r <= 0) {
-            net_kind = NET_NOT_FOUND;
-            *err = make_result(1, (long)msg(r == 0 ? "unknown host `$1`" : "cannot resolve `$1`: no answer from a name server",
-                                            host, 0, 0));
-            GC_UNROOT(1);
-            return -1;
-        }
+    if (!net_lookup(host, port, addr, err)) {
+        GC_UNROOT(1);
+        return -1;
     }
     long fd = net_socket(SOCK_STREAM);
     if (fd < 0) {

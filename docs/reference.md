@@ -296,7 +296,7 @@ test "loads fixtures" uses file.read("fixtures/") { ... }
 | input | `read_line`, `read_all` |
 | file.read, file.write | `read_file`, `write_file`; `std.fs` |
 | file.delete | `std.fs.delete` and `rename` |
-| net | `std.http`, `std.tcp.connect`, `std.sse.read_events`, `std.websocket.ws_connect` |
+| net | `std.http`, `std.tcp.connect`, `std.udp`, `std.sse.read_events`, `std.websocket.ws_connect` |
 | clock | `now_ms`, `std.time.sleep`, `local_zone` |
 | random | `random_int` (seeded: not for secrets) |
 | env | `env` |
@@ -1158,13 +1158,13 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | Module | Contents |
 |---|---|
 | std.json | `Json` values: `parse_json`, `write_json`, `write_json_pretty`, field readers; `to_json(v)`, `from_json(j)` (`from_json_lenient` skips undeclared keys) for any `T: json` (`none` is `null` or absent) |
-| std.time | calendar times in UTC and zones (`load_zone`, `in_zone`), ISO 8601 text, durations (ms), `sleep` (clock); `expiring(value, until)`: read by `.value_at(now)` |
+| std.time | calendar times in UTC and zones (`load_zone`, `in_zone`), durations (ms), `sleep` (clock); `expiring(value, until)`: read by `.value_at(now)` |
 | std.text | `replace`, `contains`, `pad_left`, `lines`, ... |
 | std.random | `unit`, `pick`, `shuffled` (random) |
-| std.http | clients `get`, `post`, `send`, `send_stream` (net); servers `serve`, `serve_workers` (serve); `*_bytes` forms; `tls` (file.read) for HTTPS |
+| std.http | clients `get`, `post`, `send`, `send_stream` (net); servers `serve`, `serve_workers` (serve); `tls` (file.read) for HTTPS |
 | std.collections | neighbors and ranges of the ordered collections, set algebra, deque fronts, `_by(cmp)` orders, intervals |
 | std.fs | `info`, `modified`, `executable`, `mode`, `list_dir`, `walk`, `read_bytes`, `each_line` (file.read); `append_file`, `write_bytes`, `make_dir`, `set_executable`, `set_mode` (file.write); `delete`, `rename` (file.delete) |
-| std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms), `start_detached` (outlives vo) (process); `inherited(names)` (env) |
+| std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms), `start_detached` (process); `inherited(names)` (env) |
 | std.bytes | text, ints, hex and base64 to and from `bytes`; `from_gzip(b, max_bytes)`; `read_stdin`, `write_stdout` |
 | std.decimal | exact amounts: `parse_decimal`, arithmetic, `round_to`, `split_evenly` |
 | std.bits | `bit_and`, `shift_left`, `parse_hex`, ... on an `int`'s 64 bits |
@@ -1172,9 +1172,10 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.regex | `regex("...")` (checked), `parse_regex`, matching, `replace_matches` (`$1`), `split_on`: linear time |
 | std.sqlite | `open` (`_readonly`, `_memory`) gives a `Database[E]` (`E`: its file effects); `exec`, `query` with `sql("...")` (checked) and `?` parameters; `transaction`; `query_as`, `row_as`: rows as records; `migrate(db, migrations.named("SET"))` applies `migrations/SET/*.sql` once each |
 | std.crypto | `sha256`, `hmac_sha256`, `same_bytes` (constant time); `random_bytes(n)`, `hash_password` (entropy); `verify_password` |
-| std.tcp | TCP as `bytes`: `connect`, `connect_tls`, `start_tls` (net), `listen`, `accept` (serve); `write_all`, `read`, `read_until`, `close_conn` on a `Conn[E]`; `timeout_ms` per wait; `TcpError` |
+| std.tcp | TCP as `bytes`: `connect`, `connect_tls`, `start_tls` (net), `listen`, `accept` (serve); `write_all`, `read`, `read_until`, `close_conn` on a `Conn[E]`; `TcpError` |
+| std.udp | IPv4 datagrams (net): `open_udp`, `send_datagram`, `receive_datagram` (with the sender), `local_address`; `UdpError` |
 | std.option | `Option[T]` (`some`, `none`) for absence, `or_else`, `is_some`, `to_result` |
-| std.web | APIs over `serve_workers`: `web_app`, `on_get` (etc.), `on_upload`, `bytes_reply`, `serve_app`, steps (`request_logs`), `health_routes`, `load_settings` |
+| std.web | APIs over `serve_workers`: `web_app`, `on_get` (etc.), `on_upload`, `bytes_reply`, `serve_app`, `health_routes`, `load_settings` |
 | std.image | `image_info`, `fit(b, max_w, max_h, "jpeg")`: uploads made small, upright, metadata-free |
 | std.log | JSON log records (`log`): `log_info`, `log_warn`, `logged()` in tests; secret-like names redacted |
 | std.metrics | `counter`, `gauge`, `histogram`; `add_to`, `set_to`, `observe` (`log`); `metrics_text` |
@@ -1183,9 +1184,9 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.sse | event streams: `read_events` (net) calls `f` per event; `serve_events` answers with one (serve), `subscribe`: the server holds it; `publish(topic, e)` reaches a topic's streams |
 | std.websocket | `ws_connect` (net), `ws_accept` (serve); `send_text`, `receive_message`, `close_socket` on a `Socket[E]`; `ws_hold`: the server holds it, messages to `serve_held`'s function; rooms: state kept per room, a tick |
 | std.workers | processes beside the program: `start_worker(f)`, `tell`, `receive`, `receive_first` (stdin too: `_line_or_first`), `stop_worker`, `with_deadline(ms, f)`, `retry`; inside: `next_message`, `emit` |
-| std.terminal | `key_mode()`: keys at once, unechoed, restored at exit; `receive_key_or_first(ws, wait)`; `line_mode()`; `size()` (console) |
+| std.terminal | `key_mode()`: keys at once, restored at exit; `receive_key_or_first(ws, wait)`; `line_mode()`; `size()` (console) |
 | std.path | `base`, `dir`, `ext`, `join_path`, `clean`, `relative`, `glob_match`: no effects |
-| std.matrix | `Matrix` (row-major `data`), `matmul`, `solve`, `least_squares`, `nearest(m, q, k)` (cosine), pure |
+| std.matrix | `Matrix`, `matmul`, `solve`, `least_squares`, `nearest(m, q, k)` (cosine), pure |
 | std.csv | `parse_csv(s, sep)`, `write_csv(rows, sep)`: RFC 4180 |
 
 - A library function's effects work like a builtin's: the caller declares them, with any scope (E0501 otherwise), and the call runs with the caller's grant, so `uses net("localhost")` limits `std.http.get` to that host at run time (R0010). Library functions are not listed in `vo.effects`.

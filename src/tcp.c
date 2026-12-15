@@ -26,8 +26,9 @@
 #define MSG_NOSIGNAL 0x4000
 #define SOCK_FLAGS 0x80800 /* SOCK_NONBLOCK | SOCK_CLOEXEC */
 
-enum { K_FREE, K_CONN, K_LISTEN };
-enum { OP_CONNECT = 1, OP_CONNECT_TLS, OP_LISTEN, OP_ACCEPT, OP_START_TLS, OP_CLOSE, OP_PORT, OP_CLOSE_LISTENER, OP_CONNECT_PINNED };
+enum { K_FREE, K_CONN, K_LISTEN, K_UDP /* spec 132 */ };
+enum { OP_CONNECT = 1, OP_CONNECT_TLS, OP_LISTEN, OP_ACCEPT, OP_START_TLS, OP_CLOSE, OP_PORT, OP_CLOSE_LISTENER, OP_CONNECT_PINNED,
+       OP_UDP_OPEN, OP_UDP_LOCAL, OP_UDP_CLOSE, OP_UDP_NET /* spec 132 */ };
 enum { IO_READ = 1, IO_EXACT, IO_UNTIL, IO_WRITE, IO_PEER, IO_SEND_LIVE };
 
 typedef struct Entry {
@@ -810,6 +811,226 @@ static Variant *tcp_accept(long id)
     return r;
 }
 
+/* ---- spec 132: UDP sockets (std.udp), entries of kind K_UDP under net ----
+ * open binds 0.0.0.0 on a port the system chooses; send resolves its host as std.tcp does and checks it
+ * against the net scopes; receive gives the sender's address and port (6 bytes) before the datagram.
+ * Each outcome is recorded under the socket's name, "udp:ID", and replayed from it. */
+#define UDP_MAX 65507L /* the most an IPv4 datagram carries */
+#define UDP_IN 65536L  /* the most a receive takes; a longer datagram is too_large, and dropped */
+
+static long dec_of(Str *s)
+{
+    long v = 0;
+    for (long i = 0; i < s->len && s->data[i] >= '0' && s->data[i] <= '9'; i++) v = v * 10 + (s->data[i] - '0');
+    return v;
+}
+
+/* host is a name or an IPv4 address, without a scheme, port or path (as tcp_connect checks it). */
+static Variant *udp_host_bad(Str *host)
+{
+    if (host->len < 1 || host->len > 253) return fail("invalid", "the host is empty or longer than 253 bytes");
+    for (long i = 0; i < host->len; i++)
+        if ((unsigned char)host->data[i] <= ' ' || host->data[i] == '/' || host->data[i] == ':')
+            return fail("invalid", "the host is a name or an IPv4 address, without a scheme, port or path");
+    return 0;
+}
+
+/* The err for a failed lookup (net_lookup's *err). */
+static Variant *udp_lookup_fail(Variant *err)
+{
+    return fail_s(net_kind == NET_TIMED_OUT ? "timed_out" : "not_found", err->pay.s);
+}
+
+static Variant *udp_open(void)
+{
+    rt_check_effect(EF_NET);
+    Entry *e = entry_new(K_UDP, -1, EF_NET, "udp", 3);
+    if (!e) return fail("too_many", "256 sockets, connections and listeners are open");
+    long id = id_of(e);
+    SB *sb = sb_new();
+    sb_cstr(sb, "udp:");
+    int_to_dec(sb, id);
+    Str *name = sb_finish(sb);
+    GC_ROOT(&name);
+    mem_copy(e->label, name->data, name->len);
+    e->label[name->len] = 0;
+    Variant *r = 0;
+    GC_ROOT(&r);
+    if (rcd_mode == 2) {
+        Event *ev = rp_take(EVK_UDP_OPEN, name);
+        if (ev->result != EVR_OK) r = make_result(1, (long)ev->value.s);
+        else e->port = dec_of(ev->value.s);
+    } else {
+        long fd = net_udp_socket();
+        SockAddr sa = {2 /* AF_INET */, {0, 0}, {0, 0, 0, 0}, {0}};
+        int len = sizeof sa;
+        long rc = fd < 0 ? fd : vo_syscall3(SYS_bind, fd, (long)&sa, sizeof sa);
+        if (rc >= 0) rc = vo_syscall3(SYS_getsockname, fd, (long)&sa, (long)&len);
+        if (rc < 0) {
+            if (fd >= 0) sys_close((int)fd);
+            r = fail("other", "cannot open a UDP socket");
+        } else {
+            e->fd = fd;
+            e->port = (long)sa.port[0] << 8 | sa.port[1];
+        }
+        note(EVK_UDP_OPEN, name, r, r ? 0 : int_to_str(e->port));
+    }
+    if (r) entry_free(e);
+    else r = make_result(0, id);
+    GC_UNROOT(2);
+    return r;
+}
+
+/* data: "HOST PORT\n", then the datagram. */
+static Variant *udp_send(Entry *e, Str *data)
+{
+    long nl = 0;
+    while (nl < data->len && data->data[nl] != '\n') nl++;
+    long sp = nl;
+    while (sp > 0 && data->data[sp - 1] != ' ') sp--;
+    if (nl == data->len || sp < 2) return fail("invalid", "the destination");
+    Str *host = str_new(data->data, sp - 1);
+    GC_ROOT(&host);
+    long port = dec_of(str_new(data->data + sp, nl - sp));
+    long n = data->len - nl - 1;
+    Variant *r = udp_host_bad(host);
+    if (!r && n > UDP_MAX) r = fail("too_large", "the datagram is over 65,507 bytes");
+    if (r) {
+        GC_UNROOT(1);
+        return r;
+    }
+    rt_check_net(host, port);
+    Str *name = label_of(e);
+    GC_ROOT(&name);
+    GC_ROOT(&r);
+    if (rcd_mode == 2) {
+        Event *ev = rp_take(EVK_UDP_SEND, name);
+        if (ev->result != EVR_OK) r = make_result(1, (long)ev->value.s);
+    } else {
+        uint8_t addr[4];
+        Variant *err = 0;
+        if (!net_lookup(host, port, addr, &err)) {
+            r = udp_lookup_fail(err);
+        } else {
+            SockAddr sa = {2, {(uint8_t)(port >> 8), (uint8_t)port}, {addr[0], addr[1], addr[2], addr[3]}, {0}};
+            for (;;) {
+                long w = vo_syscall6(SYS_sendto, e->fd, (long)data->data + nl + 1, n, MSG_NOSIGNAL, (long)&sa, sizeof sa);
+                if (w >= 0) break;
+                if (w == -E_AGAIN) {
+                    if (!net_wait(e->fd, POLLOUT, -1) && net_capped) {
+                        r = fail("timed_out", "the datagram could not be sent within the time limit");
+                        break;
+                    }
+                    continue;
+                }
+                r = w == -101 || w == -113 ? fail("unreachable", "no route to the host")      /* ENETUNREACH, EHOSTUNREACH */
+                    : w == -90 ? fail("too_large", "the datagram is too large for the network") /* EMSGSIZE */
+                               : fail("other", "the send failed");
+                break;
+            }
+        }
+        note(EVK_UDP_SEND, name, r, 0);
+    }
+    GC_UNROOT(3);
+    return r ? r : make_result(0, (long)str_new("", 0));
+}
+
+/* The next datagram: the sender's address (4 bytes) and port (2), then its bytes. */
+static Variant *udp_receive(Entry *e)
+{
+    Str *name = label_of(e);
+    GC_ROOT(&name);
+    Variant *r = 0;
+    GC_ROOT(&r);
+    if (rcd_mode == 2) {
+        Event *ev = rp_take(EVK_UDP_RECV, name);
+        r = make_result(ev->result != EVR_OK, (long)ev->value.s);
+    } else if (!room(e, UDP_IN + 8)) {
+        r = fail("other", "out of memory for the socket's buffer");
+    } else {
+        for (;;) {
+            SockAddr from = {0};
+            int flen = sizeof from;
+            long got = vo_syscall6(SYS_recvfrom, e->fd, (long)e->buf + 6, UDP_IN, 0x20 /* MSG_TRUNC */, (long)&from, (long)&flen);
+            if (got == -E_AGAIN) {
+                if (!net_wait(e->fd, POLLIN, -1) && net_capped) {
+                    r = net_stop_seen() ? fail("other", "the server is stopping")
+                                        : fail("timed_out", "no datagram came within the time limit");
+                    break;
+                }
+                continue;
+            }
+            if (got < 0) {
+                r = fail("other", "the receive failed");
+            } else if (got > UDP_IN) {
+                r = fail("too_large", "a datagram over 65,536 bytes came, and was dropped");
+            } else {
+                mem_copy(e->buf, (char *)from.addr, 4);
+                mem_copy(e->buf + 4, (char *)from.port, 2);
+                r = make_result(0, (long)str_new(e->buf, got + 6));
+            }
+            break;
+        }
+        note(EVK_UDP_RECV, name, r->tag ? r : 0, r->tag ? 0 : r->pay.s);
+    }
+    GC_UNROOT(2);
+    return r;
+}
+
+/* This machine's address on the way to host:port, as an int (a << 24 | b << 16 | c << 8 | d): a UDP
+ * socket connected there (which sends nothing), asked its own address. */
+static Variant *udp_local(Str *host, long port)
+{
+    Variant *r = udp_host_bad(host);
+    if (r) return r;
+    if (port < 1 || port > 65535) return fail("invalid", "the port must be 1 to 65535");
+    if (tcp_ms < 1 || tcp_ms > MS_MAX) return bad_limit();
+    GC_ROOT(&host);
+    rt_check_effect(EF_NET);
+    rt_check_net(host, port);
+    limit_start();
+    Str *name = host_port(host, port, 0);
+    GC_ROOT(&name);
+    GC_ROOT(&r);
+    if (rcd_mode == 2) {
+        Event *ev = rp_take(EVK_UDP_LOCAL, name);
+        r = ev->result != EVR_OK ? make_result(1, (long)ev->value.s) : make_result(0, dec_of(ev->value.s));
+    } else {
+        uint8_t addr[4];
+        Variant *err = 0;
+        long a = -1;
+        if (!net_lookup(host, port, addr, &err)) {
+            r = udp_lookup_fail(err);
+        } else {
+            long fd = net_udp_socket();
+            SockAddr sa = {2, {(uint8_t)(port >> 8), (uint8_t)port}, {addr[0], addr[1], addr[2], addr[3]}, {0}};
+            int len = sizeof sa;
+            long rc = fd < 0 ? fd : vo_syscall3(SYS_connect, fd, (long)&sa, sizeof sa);
+            if (rc >= 0) rc = vo_syscall3(SYS_getsockname, fd, (long)&sa, (long)&len);
+            if (fd >= 0) sys_close((int)fd);
+            if (rc == -101 || rc == -113) r = fail("unreachable", "no route to the host");
+            else if (rc < 0) r = fail("other", "cannot find the local address");
+            else a = (long)sa.addr[0] << 24 | (long)sa.addr[1] << 16 | (long)sa.addr[2] << 8 | sa.addr[3];
+        }
+        if (!r) r = make_result(0, a);
+        note(EVK_UDP_LOCAL, name, r->tag ? r : 0, r->tag ? 0 : int_to_str(a));
+    }
+    net_cap_ms = 0;
+    GC_UNROOT(3);
+    return r;
+}
+
+static Variant *udp_io(long op, Entry *e, Str *data)
+{
+    rt_check_effect(e->effect);
+    if (!limit_start()) return bad_limit();
+    GC_ROOT(&data);
+    Variant *r = op == IO_READ ? udp_receive(e) : op == IO_WRITE ? udp_send(e, data) : fail("invalid", "an unknown operation");
+    net_cap_ms = 0;
+    GC_UNROOT(1);
+    return r;
+}
+
 /* ---- the primitives ---- */
 
 /* __tcp(op, a, text) -> result[int] */
@@ -841,7 +1062,18 @@ Variant *rt_tcp(long op, long a, Str *text)
     }
     case OP_PORT: {
         Entry *e = entry_of(a, K_LISTEN);
+        if (!e) e = entry_of(a, K_UDP); /* spec 132 */
         return e ? make_result(0, e->port) : fail("closed", "the listener is closed");
+    }
+    case OP_UDP_OPEN: return udp_open();
+    case OP_UDP_NET: /* spec 132: send and receive need net (the checker counts it by this call) */
+        rt_check_effect(EF_NET);
+        return make_result(0, 0);
+    case OP_UDP_LOCAL: return udp_local(text, a);
+    case OP_UDP_CLOSE: { /* harmless on a closed one; needs no effect */
+        Entry *e = entry_of(a, K_UDP);
+        if (e) entry_free(e);
+        return make_result(0, 0);
     }
     }
     return fail("invalid", "an unknown operation");
@@ -862,7 +1094,10 @@ Variant *rt_tcp_io(long op, long id, Str *data)
     tcp_ms = net_timeout_next ? net_timeout_next : MS_MAX; /* spec 056: 0 is the longest limit, as everywhere */
     net_timeout_next = 0;
     Entry *e = entry_of(id, K_CONN);
-    if (!e) return closed();
+    if (!e) {
+        Entry *u = entry_of(id, K_UDP); /* spec 132 */
+        return u ? udp_io(op, u, data) : closed();
+    }
     rt_check_effect(e->effect);
     if (op == IO_PEER) return make_result(0, (long)label_of(e));
     if (!limit_start()) return bad_limit();

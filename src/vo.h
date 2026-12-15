@@ -875,7 +875,11 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_WRITE_ATOMIC (52) /* spec 114: std.fs.write_atomic and copy (path, result) */
 #define EVK_REAL_PATH (53) /* spec 114: std.fs.real_path (path, result: the resolved path) */
 #define EVK_TCP_WAIT (54) /* spec 121: what std.tcp's wait answered (value: the ready indexes, as __tcp_wait gives them) */
-#define EVK_LAST (54)
+#define EVK_UDP_OPEN (55) /* spec 132: std.udp's open (name: the socket; value: its port) */
+#define EVK_UDP_SEND (56) /* spec 132: a send's outcome (name: the socket) */
+#define EVK_UDP_RECV (57) /* spec 132: a received datagram (value: the sender's 6 bytes, then the datagram) */
+#define EVK_UDP_LOCAL (58) /* spec 132: local_address (name: host:port; value: the address as an int) */
+#define EVK_LAST (58)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)
@@ -2930,6 +2934,8 @@ extern long net_timeout_next; /* net.c: ms for the next exchange (__http_timeout
 extern long net_cap_ms;       /* the running exchange's own deadline (clock ms), 0 none */
 extern long net_capped;       /* 1 when a wait of the running exchange stopped at net_cap_ms */
 extern long net_open(Str *host, long port, Variant **err);
+extern int net_lookup(Str *host, long port, uint8_t *addr, Variant **err); /* spec 132 */
+extern long net_udp_socket(void);                                        /* spec 132 */
 extern int parse_ipv4(char *s, long n, uint8_t *out);
 extern Variant *net_err(char *tmpl, Str *host, long port);
 extern Variant *net_timed_out(Str *host, long port);

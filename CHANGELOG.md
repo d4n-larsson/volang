@@ -6,6 +6,15 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- `std.udp`: UDP datagrams over IPv4, enough to ask a home router to forward a port over UPnP or NAT-PMP
+  (spec 132). Every call needs `net`.
+  - `open_udp()`: a socket on a port the system chooses. `close_udp(s)` closes it.
+  - `send_datagram(s, host, port, data)`: one datagram, to a multicast address such as SSDP's
+    `239.255.255.250:1900` too. The destination is checked against the grant's `net` scopes, as a TCP
+    connection's is.
+  - `receive_datagram(s, timeout_ms)`: the next datagram with its sender, as `a.b.c.d:port`.
+  - `local_address(host, port)`: this machine's address on the way to `host`.
+  - Recorded runs replay without a network.
 - A file access under a scoped grant (`file.read("data/")`, `home:...`) no longer resolves the same
   paths over and over (spec 131). It resolves its path once, and each scope's root once per process,
   confirmed on each use with one `statx`.
@@ -471,7 +480,7 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - std.websocket: conversations the server holds. `ws_hold(r, options, topics, text, first)` hands a
   request's WebSocket to the server process, which holds it without a worker; each message goes to the
   message function given to `serve_held` (or `serve_held_background`, `serve_held_bytes`, and
-  `web.serve_app_held`), one at a time per conversation, with an `Incoming.ended` last call. `send_to`,
+  `web.serve_app_held`), one at a time per conversation, with an `Incoming.ended` last call. `send_datagram`,
   `publish_held`, `publish_held_except`, `join_topic`, `leave_topic` and `close_held` act on
   conversations by `HeldId`; `scripted_held` and `held_sent`, `held_published`, `held_state`,
   `held_accepted` test them. Up to 4,096 per server (held streams included) instead of 63.

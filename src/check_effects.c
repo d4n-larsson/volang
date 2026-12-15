@@ -438,12 +438,15 @@ void fx_builtin_run(Node *call)
 }
 
 /* spec 039: __tcp(op, a, text): connecting and starting TLS (1, 2, 5; spec 128: 9, pinned) need net; listening, accepting
- * (3, 4) serve; closing (6, 8) needs none (spec 056); using a connection: the effects of its type. */
+ * (3, 4) serve; closing (6, 8) needs none (spec 056); using a connection: the effects of its type. Spec 132:
+ * a UDP socket, the local address, sending and receiving (10, 11, 13) need net; closing one (12) none. */
 void fx_builtin_tcp(Node *call)
 {
     if (!ck_fx || !ck_fx->direct || call->b.v->n < 1) return;
     Node *op = vec_get(call->b.v, 0);
-    if (op->kind == N_INT) ck_fx->direct->any |= op->a.i <= 2 || op->a.i == 5 || op->a.i == 9 ? EF_NET : op->a.i <= 4 ? EF_SERVE : 0;
+    if (op->kind == N_INT)
+        ck_fx->direct->any |= op->a.i <= 2 || op->a.i == 5 || op->a.i == 9 || (op->a.i >= 10 && op->a.i != 12) ? EF_NET
+                              : op->a.i <= 4 ? EF_SERVE : 0;
 }
 
 /* Spec 013 (L1): a string literal as the target (path, name, address) of an effect: checked against

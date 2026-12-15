@@ -1030,6 +1030,40 @@ fn main() uses console, net(redis) {
 A server written with `listen` and `accept` runs until it is stopped, and can finish cleanly at SIGTERM
 by looping `while not http.stopping()` ([A server without HTTP](operating.md#a-server-without-http)).
 
+## std.udp: datagrams
+
+`std.udp` sends and receives UDP datagrams over IPv4, enough to ask a home router to forward a port over
+UPnP (SSDP discovery) or NAT-PMP. Every call needs `net`.
+
+- **A socket.** `open_udp()` binds a socket on a port the system chooses (`UdpSocket.port`). `close_udp(s)` is
+  harmless to repeat, and needs no effect.
+- **Sending.** `send_datagram(s, host, port, data)` sends one datagram of at most 65,507 bytes to a name or an IPv4
+  address, a multicast one too, such as SSDP's `239.255.255.250:1900`. Like a TCP connection, the
+  destination must be one the grant's `net` scopes name: `net("239.255.255.250:1900", "192.168.1.1")`.
+  UDP has no delivery, so `ok` only means the datagram left.
+- **Receiving.** `receive_datagram(s, timeout_ms)` gives the next datagram, a `Datagram` with its `data` and `from`
+  (`"a.b.c.d:port"`), or `timed_out`. A socket receives from any sender, so check `from` when it matters.
+- **This machine's address.** `local_address(host, port)` is the address this machine uses on the way to
+  `host`, as `"a.b.c.d"`: what a router is told is the internal client. Nothing is sent.
+- **Recording.** `vo run --record` saves each outcome, and `vo replay` sends nothing and never waits.
+- **Not there yet:** binding a chosen port, broadcast, receiving multicast, and IPv6.
+
+```vo
+import std.bytes;
+import std.udp;
+
+# The first answer to an SSDP search for internet gateways, within 2 s.
+fn find_gateway() -> result[str, udp.UdpError] uses net("239.255.255.250:1900") {
+    let s = try udp.open_udp();
+    let search = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\n"
+        + "MX: 2\r\nST: urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\n\r\n";
+    try udp.send_datagram(s, "239.255.255.250", 1900, bytes.from_text(search));
+    let answer = try udp.receive_datagram(s, 2000);
+    udp.close_udp(s);
+    return ok(answer.from + " " + bytes.to_text_lossy(answer.data));
+}
+```
+
 ## std.bits: the bits of an int
 
 Checksums, hashes, binary formats and flag sets work on the bits of an integer. vo has no operators

@@ -1,0 +1,164 @@
+# Part of the vo standard library (spec 132). Import the module, `import std.udp;`, and write its items as `udp.NAME`.
+# UDP datagrams over IPv4: a socket on a port the system chooses, sending to a host and port (a multicast
+# address too, such as SSDP's 239.255.255.250:1900), and receiving one datagram at a time with its sender,
+# within a time limit. Enough to ask a router to forward a port over UPnP or NAT-PMP. Sending checks the
+# destination against the grant's `net` scopes, as a TCP connection does; receiving takes datagrams from any
+# sender, so check `from` when that matters. A recorded run replays without a network.
+import std.bytes;
+
+# Why a UDP call failed.
+#     udp_error_text(UdpError.timed_out) is "the time limit passed"
+export variant UdpError {
+    # The call's time limit passed: nothing came.
+    timed_out;
+    # The program closed the socket.
+    closed;
+    # The name has no IPv4 address, or no name server answered.
+    not_found;
+    # No route to the host or network.
+    unreachable;
+    # A datagram over 65,507 bytes to send, or over 65,536 received (then dropped).
+    too_large;
+    # 256 sockets, connections and listeners are open.
+    too_many;
+    # An argument is out of range (which one).
+    invalid(str);
+    # Anything else the system reports.
+    other(str);
+}
+
+# A UDP socket from open_udp, on a port the system chose. Close it with close_udp.
+#     new UdpSocket { id: 0, port: 0 }.port is 0
+export record UdpSocket {
+    # The socket's number (a Socket built by hand is closed).
+    id: int;
+    # The local port it is bound to.
+    port: int;
+}
+
+# One received datagram.
+#     len(new Datagram { data: bytes.from_text("hi"), from: "10.0.0.1:1900" }.data) is 2
+export record Datagram {
+    # Its bytes.
+    data: bytes;
+    # Who sent it: "a.b.c.d:port".
+    from: str;
+}
+
+# A sentence for an error.
+#     udp_error_text(UdpError.invalid("the port must be 1 to 65535")) is "invalid: the port must be 1 to 65535"
+export fn udp_error_text(e: UdpError) -> str {
+    match e {
+        case timed_out {
+            return "the time limit passed";
+        }
+        case closed {
+            return "the socket is closed";
+        }
+        case not_found {
+            return "the host was not found";
+        }
+        case unreachable {
+            return "the host cannot be reached";
+        }
+        case too_large {
+            return "the datagram is too large";
+        }
+        case too_many {
+            return "too many sockets, connections and listeners are open";
+        }
+        case invalid(what) {
+            return "invalid: " + what;
+        }
+        case other(why) {
+            return why;
+        }
+    }
+}
+
+fn fail(text: str) -> UdpError {
+    let at = find(text, ": ");
+    if at < 0 {
+        return UdpError.other(text);
+    }
+    let kind = slice(text, 0, at);
+    let why = slice(text, at + 2, len(text));
+    if kind == "timed_out" {
+        return UdpError.timed_out;
+    }
+    if kind == "closed" {
+        return UdpError.closed;
+    }
+    if kind == "not_found" {
+        return UdpError.not_found;
+    }
+    if kind == "unreachable" {
+        return UdpError.unreachable;
+    }
+    if kind == "too_large" {
+        return UdpError.too_large;
+    }
+    if kind == "too_many" {
+        return UdpError.too_many;
+    }
+    if kind == "invalid" {
+        return UdpError.invalid(why);
+    }
+    return UdpError.other(why);
+}
+
+# A UDP socket bound to 0.0.0.0 on a port the system chooses (in its port).
+#     close_udp(new UdpSocket { id: 0, port: 0 }); 1 is 1
+export fn open_udp() -> result[UdpSocket, UdpError] uses net {
+    let id = try map_err(__tcp(10, 0, ""), fail);
+    let port = try map_err(__tcp(7, id, ""), fail);
+    return ok(new UdpSocket { id: id, port: port });
+}
+
+# Sends data as one datagram (65,507 bytes at most) to host (a name or an IPv4 address, a multicast one too)
+# and port. A name is resolved within 10 s. Being sent is all it says: UDP has no delivery.
+#     send_datagram(new UdpSocket { id: 0, port: 0 }, "127.0.0.1", 0, bytes.from_text("x")) == err(UdpError.invalid("the port must be 1 to 65535")) is true
+export fn send_datagram(s: UdpSocket, host: str, port: int, data: bytes) -> result[void, UdpError] uses net {
+    if port < 1 or port > 65535 {
+        return err(UdpError.invalid("the port must be 1 to 65535"));
+    }
+    # (the net effect)
+    let _ = try map_err(__tcp(13, 0, ""), fail);
+    __http_timeout(10000);
+    let _ = try map_err(__tcp_io(4, s.id, bytes.from_text(host + " " + str(port) + "\n") + data), fail);
+    return ok();
+}
+
+# The next datagram sent to the socket, within timeout_ms (0 means 600000), with its sender.
+#     receive_datagram(new UdpSocket { id: 0, port: 0 }, 1000) == err(UdpError.closed) is true
+export fn receive_datagram(s: UdpSocket, timeout_ms: int) -> result[Datagram, UdpError] uses net {
+    # (the net effect)
+    let _ = try map_err(__tcp(13, 0, ""), fail);
+    __http_timeout(timeout_ms);
+    let b = try map_err(__tcp_io(1, s.id, bytes.from_text("")), fail);
+    let from = str(b[0]) + "." + str(b[1]) + "." + str(b[2]) + "." + str(b[3]) + ":" + str(b[4] * 256 + b[5]);
+    return ok(new Datagram { data: slice(b, 6, len(b)), from: from });
+}
+
+# Closes the socket; later calls on it are err(closed). Harmless to repeat; needs no effect.
+#     close_udp(new UdpSocket { id: 0, port: 0 }); 1 is 1
+export fn close_udp(s: UdpSocket) {
+    match __tcp(12, s.id, "") {
+        case ok(_) {
+        }
+        case err(_) {
+        }
+    }
+}
+
+# This machine's own IPv4 address on the way to host and port, as "a.b.c.d": what a router is told is the
+# internal client. Nothing is sent.
+#     local_address("127.0.0.1", 0) == err(UdpError.invalid("the port must be 1 to 65535")) is true
+export fn local_address(host: str, port: int) -> result[str, UdpError] uses net {
+    if port < 1 or port > 65535 {
+        return err(UdpError.invalid("the port must be 1 to 65535"));
+    }
+    __http_timeout(10000);
+    let a = try map_err(__tcp(11, port, host), fail);
+    return ok(str(a / 16777216) + "." + str(a / 65536 % 256) + "." + str(a / 256 % 256) + "." + str(a % 256));
+}
