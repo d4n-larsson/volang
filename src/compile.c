@@ -29,7 +29,7 @@ static CompiledFn *c_fns; /* spec 125: every function compiled, the last first (
 static char *c_code_ptr;  /* next free byte of the code region (0: not mapped yet) */
 static Vec *c_lams;       /* lambdas reached, compiled after their enclosing body */
 static Vec *c_ens;        /* spec 005: jumps to the `ensures` epilogue, or 0 (none) */
-static Vec *c_reqj;       /* `requires` jumps taken when a condition is false */
+static Vec *c_reqj;       /* `requires` jumps taken when a condition is false (spec 125: a Vec per clause) */
 static long c_retslot;    /* the `ret` slot (bytes), or -1 (no return type) */
 static long c_exitslot;   /* the slot holding the exit node for R0013 (bytes) */
 
@@ -233,8 +233,7 @@ static void c_prologue(Node *decl)
     c_reqj = vec_new();
     c_in_contract = 1;
     for (long i = 0; fx->requires_ && i < fx->requires_->n; i++) {
-        long j = ccond(vec_get(fx->requires_, i));
-        vec_push(c_reqj, (void *)j);
+        vec_push(c_reqj, ccond(vec_get(fx->requires_, i)));
     }
     c_in_contract = 0;
     if (!fx->ensures) return;
@@ -270,8 +269,7 @@ static Node *c_fail_node(long id, Node *cond, Node *decl)
 static void c_stubs(Vec *conds, Vec *jumps, long id, Node *decl)
 {
     for (long i = 0; i < jumps->n; i++) {
-        long j = (long)vec_get(jumps, i);
-        c_target(j, c_here());
+        c_patch_all(vec_get(jumps, i), c_here()); /* clause i's jumps (spec 125: one or more) */
         Node *n = c_fail_node(id, vec_get(conds, i), decl);
         c_emit(OPC_CALL_BUILTIN, c_exitslot, c_exitslot, 1, n);
     }
@@ -297,8 +295,7 @@ static void c_fn_end(Node *decl)
         Vec *jumps = vec_new();
         c_in_contract = 1;
         for (long i = 0; i < fx->ensures->n; i++) {
-            long j = ccond(vec_get(fx->ensures, i));
-            vec_push(jumps, (void *)j);
+            vec_push(jumps, ccond(vec_get(fx->ensures, i)));
         }
         c_in_contract = 0;
         c_emit(OPC_RET, 0, c_retslot, 0, decl);
@@ -635,24 +632,24 @@ void cstmt(Node *st)
         break;
     case N_SET: cset(st); break;
     case N_IF: { /* if c { } else ... */
-        long to_else = ccond(st->a.n);
+        Vec *to_else = ccond(st->a.n);
         c_temp = mark;
         c_cover(st->b.n, COV_THEN); /* spec 018 */
         cblock(st->b.n);
         Node *e = st->c.n;
         if (!e && c_owner) { /* spec 018: a landing for "the condition was false" */
             long skip = c_jump(OPC_JMP, 0, 0, st);
-            c_target(to_else, c_here());
+            c_patch_all(to_else, c_here());
             c_cover(st, COV_IF_FALSE);
             c_target(skip, c_here());
             break;
         }
         if (!e) {
-            c_target(to_else, c_here());
+            c_patch_all(to_else, c_here());
             break;
         }
         long over = c_jump(OPC_JMP, 0, 0, st); /* over the else part */
-        c_target(to_else, c_here());
+        c_patch_all(to_else, c_here());
         if (e->kind == N_IF) {
             cstmt(e);
         } else {
@@ -667,13 +664,13 @@ void cstmt(Node *st)
         c_loop_enter();
         long top = c_here();
         c_emit(OPC_TICK, 0, 0, 0, st);
-        long exit_jump = ccond(st->a.n);
+        Vec *exit_jump = ccond(st->a.n);
         c_temp = mark;
         c_cover(st->b.n, COV_LOOP); /* spec 018 */
         cblock(st->b.n);
         c_jump(OPC_JMP, 0, top, st);
         long exit = c_here();
-        c_target(exit_jump, exit);
+        c_patch_all(exit_jump, exit);
         c_loop_leave(top, exit, outer_brk, outer_cont); /* continue: back to the step */
         break;
     }
@@ -746,18 +743,61 @@ int c_int_eq(Node *binary)
 /* For < <= > >= on int: the jump taken when the comparison is false. */
 static const unsigned char c_inverse[] = {OPC_JGE, OPC_JGT, OPC_JLE, OPC_JLT};
 
-/* Compiles a condition into a jump taken when it is false; returns the jump's offset (its
- * target comes later). Int comparisons fuse into one compare-and-branch (US1). */
-long ccond(Node *cond)
+/* Spec 125: `x == "..."` or `x != "..."` on a str, with a literal on the right. */
+static int c_str_k(Node *cmp)
 {
+    return (cmp->d.i == OP_EQ || cmp->d.i == OP_NE) && cmp->a.n->type && cmp->a.n->type->kind == TY_STR &&
+           cmp->b.n->kind == N_STR;
+}
+
+/* Compiles a condition into jumps taken when it is `when` (1 true, 0 false), each one's offset pushed on
+ * jumps (their target comes later). Int comparisons fuse into one compare-and-branch (US1). Spec 125: so
+ * does a str compared with a literal, and `and`, `or` and `not` become jumps, in the order and with the
+ * short circuit of the computed value they replace (cand_or, OPC_NOT), with the same mutation notes. */
+static void ccond_to(Node *cond, int when, Vec *jumps)
+{
+    long mark = c_temp;
+    if (cond->kind == N_BINARY && (cond->d.i == OP_AND || cond->d.i == OP_OR)) {
+        c_mut(cond);
+        int is_and = cond->d.i == OP_AND;
+        if (is_and != when) { /* `and` when false, `or` when true: either side decides */
+            ccond_to(cond->a.n, when, jumps);
+            c_temp = mark;
+            ccond_to(cond->b.n, when, jumps);
+        } else { /* `and` when true, `or` when false: the left side can only rule it out */
+            Vec *skip = vec_new();
+            ccond_to(cond->a.n, !when, skip);
+            c_temp = mark;
+            ccond_to(cond->b.n, when, jumps);
+            c_patch_all(skip, c_here());
+        }
+        c_temp = mark;
+        return;
+    }
+    if (cond->kind == N_UNARY && cond->d.i == OP_NOT) {
+        c_mut(cond);
+        ccond_to(cond->a.n, cond->flags & NF_MUT_SKIP ? when : !when, jumps); /* spec 018: a mutant without it */
+        c_temp = mark;
+        return;
+    }
+    if (cond->kind == N_BINARY && c_str_k(cond)) {
+        c_mut(cond);
+        long left = cexpr(cond->a.n, -1);
+        c_mut(cond->b.n); /* (as cexpr would for the literal) */
+        long at = c_emit((cond->d.i == OP_EQ) == when ? OPC_JEQ_STR_K : OPC_JNE_STR_K, left, 0, 0, cond);
+        vec_push(c_fix, (void *)at);
+        vec_push(jumps, (void *)at);
+        c_temp = mark;
+        return;
+    }
     if (cond->kind == N_BINARY) {
         long op = cond->d.i, jump = -1;
         if (op >= OP_LT_INT && op <= OP_GE_INT)
-            jump = c_inverse[op - OP_LT_INT];
+            jump = when ? OPC_JLT + (op - OP_LT_INT) : c_inverse[op - OP_LT_INT];
         else if (op == OP_EQ && c_int_eq(cond))
-            jump = OPC_JNE;
+            jump = when ? OPC_JEQ : OPC_JNE;
         else if (op == OP_NE && c_int_eq(cond))
-            jump = OPC_JEQ;
+            jump = when ? OPC_JNE : OPC_JEQ;
         if (jump >= 0) {
             c_mut(cond); /* spec 018 */
             long left = cexpr(cond->a.n, -1);
@@ -772,11 +812,22 @@ long ccond(Node *cond)
             }
             long at = c_emit(jump, left, right, 0, cond);
             vec_push(c_fix, (void *)at);
-            return at;
+            vec_push(jumps, (void *)at);
+            c_temp = mark;
+            return;
         }
     }
-    long v = cexpr(cond, -1); /* any other condition: compute it, jump when false */
-    return c_jump(OPC_JF, v, 0, cond);
+    long v = cexpr(cond, -1); /* any other condition: compute it, then jump on it */
+    vec_push(jumps, (void *)c_jump(when ? OPC_JT : OPC_JF, v, 0, cond));
+    c_temp = mark;
+}
+
+/* Compiles a condition into jumps taken when it is false (c_patch_all aims them). */
+Vec *ccond(Node *cond)
+{
+    Vec *jumps = vec_new();
+    ccond_to(cond, 0, jumps);
+    return jumps;
 }
 
 /* Calls of user functions and function values: the arguments in consecutive temporaries. */

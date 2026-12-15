@@ -1,0 +1,5 @@
+vm_cond_requires.vo:12:15: runtime error[R0012]: Precondition `not (a > 100 and unit != "big")` of `scaled` does not hold.
+  12 |     print(str(scaled(300, "x")));
+     |               ^^^^^^^^^^^^^^^^
+trace:
+  at main (vm_cond_requires.vo:12:15)

@@ -156,7 +156,7 @@ static const char *const prof_names[OPC_COUNT] = {
     "rem_int_k", "eq_int", "ne_int", "jlt", "jle", "jgt", "jge", "jeq", "jne", "jlt_k", "jle_k", "jgt_k",
     "jge_k", "jeq_k", "jne_k", "for_step", "for_list_step", "call_fast", "len", "push", "has",
     "call_generic", "not_compiled", "index_coll", "set_index_coll", "snapshot", "new_coll", "cover",
-    "index_bytes", "append", "join", "for_str", "for_str_step", "for_value"
+    "index_bytes", "append", "join", "for_str", "for_str_step", "for_value", "jeq_str_k", "jne_str_k"
 };
 #define PROF_SLOTS 1024
 static void *prof_key[PROF_SLOTS];
@@ -320,6 +320,7 @@ long vm_run(void *start)
         &&op_append, &&op_join,
         &&op_for_str, &&op_for_str_step, /* spec 042 */
         &&op_for_value, /* spec 046 */
+        &&op_jeq_str_k, &&op_jne_str_k, /* spec 125 */
     };
     if (!start) {
         for (int i = 0; i < OPC_COUNT; i++) vm_ops[i] = vm_ops_trace[i] = ops[i];
@@ -797,6 +798,23 @@ op_jeq_k:
 op_jne_k:
     cur_node = (long)pc->node;
     if (SL(pc->a) != (long)pc->b) JUMP;
+    NEXT;
+
+    /* ---- spec 125: a str compared with a literal, then a jump (c: the target). As op_eq on two str:
+       cur_node, a poll, then the same object or the same bytes. The literal is the node's right side. */
+op_jeq_str_k:
+    cur_node = (long)pc->node;
+    POLL(1);
+    x = SL(pc->a);
+    y = pc->node->b.n->a.i;
+    if (x == y || str_eq((Str *)x, (Str *)y)) JUMP;
+    NEXT;
+op_jne_str_k:
+    cur_node = (long)pc->node;
+    POLL(1);
+    x = SL(pc->a);
+    y = pc->node->b.n->a.i;
+    if (x != y && !str_eq((Str *)x, (Str *)y)) JUMP;
     NEXT;
 
     /* ---- loop back-edges (spec 004 US1): one instruction per iteration, the step counted inline ----

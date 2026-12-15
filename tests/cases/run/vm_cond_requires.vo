@@ -1,0 +1,13 @@
+# Spec 125: a `requires` with and/or/not compiled to jumps fails at the same clause, as before.
+fn scaled(a: int, unit: str) -> int
+    requires a >= 0 or unit == "signed"
+    requires not (a > 100 and unit != "big") {
+    return a * 2;
+}
+
+fn main() uses console {
+    print(str(scaled(3, "x")));
+    print(str(scaled(-3, "signed")));
+    print(str(scaled(300, "big")));
+    print(str(scaled(300, "x")));
+}

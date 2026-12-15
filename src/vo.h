@@ -757,7 +757,9 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define OPC_FOR_STR (93) /* spec 042: text b, byte offset b+8: at the end: pc = c; else a = that character, offset past it */
 #define OPC_FOR_STR_STEP (94) /* text back-edge: at the end fall through; else step, a = the character, pc = c */
 #define OPC_FOR_VALUE (95) /* spec 046: a = the value of the key (map) or the element at the index (list) in slot a-8 of b; gone: pc = c */
-#define OPC_COUNT (96)
+#define OPC_JEQ_STR_K (96) /* spec 125: if str a == the literal on the right of the node's `==`/`!=`: pc = c */
+#define OPC_JNE_STR_K (97) /* spec 125: if str a != that literal: pc = c */
+#define OPC_COUNT (98)
 /* generic call-site record (permanent): rt_targs and rt_es_subst results for the last caller */
 #define GS_DECL (0) /* the callee */
 #define GS_VALID (8) /* 1 once filled */
@@ -1758,7 +1760,7 @@ extern void c_loop_leave(long cont, long exit, Vec *outer_brk, Vec *outer_cont);
 extern int c_fits32(long v);
 extern long c_const_op(Node *binary);
 extern int c_int_eq(Node *binary);
-extern long ccond(Node *cond);
+extern Vec *ccond(Node *cond);
 extern long cexpr(Node *node, long dst);
 
 /* src/data.c */

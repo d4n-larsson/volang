@@ -157,3 +157,45 @@ arguments from the call (`pushes_generic`). `closures_generics` makes 12.8M, non
 
 **Phase 3 checkpoint:** `fib` is 1.41× (T013). That meets the checkpoint's 1.3×, but not yet SC-002's
 1.5×. The fusions of phase 4 (`ret_add_int`, a fused "return if below k") are what's left for it.
+
+### T020 family 1, kept: conditions compiled to jumps, and a str compared with a literal
+
+`ccond` becomes `ccond_to(cond, when, jumps)`, which emits jumps taken when the condition is `when`:
+- `and`, `or` and `not` become chains of jumps instead of a computed bool (`cand_or`, `OPC_NOT`, then
+  `jf`), with the same order of evaluation, the same short circuit and the same mutation notes in the
+  same order (`not` follows `NF_MUT_SKIP`);
+- int comparisons fuse as before, in either sense;
+- `x == "..."` and `x != "..."` on a `str` with a literal on the right become `jeq_str_k` or
+  `jne_str_k`. These do what `op_eq` did on two `str` values: set `cur_node`, `POLL(1)`, then compare by
+  identity or bytes. The literal is read from the node.
+
+`ccond`'s callers (`if`, `while`, `requires`, `ensures`) aim a list of jumps (`c_patch_all`). The
+contract stubs take one list per clause.
+
+Golden cases, whose expected output was written by `build-base/vo`, the reference by contract:
+- `run/vm_cond_jumps`: the truth tables with the order of side effects, `while` with `and`/`not`, and
+  string compares in an `else if` chain;
+- `run/vm_cond_error`: R0003 inside the right side of an `or` inside an `and`, with the locals;
+- `run/vm_cond_contract`: a failing `ensures` with `or`;
+- `run/vm_cond_requires`: a failing `requires` with `not (... and ...)`.
+
+| Program | Ratio against T013 |
+|---|---|
+| `closures_generics` | 0.982 |
+| `fib` | 1.003 |
+| `int_loop` | 1.016 |
+| `list_work` | 0.980 |
+| `map_count` | 0.992 |
+| `records` | 1.037, re-measured with 15 pairs: 0.976 |
+| `str_build` | 0.971 |
+| `text_scan` | **0.536** |
+| geometric mean, VM-bound 6 | 0.904 (1.11×) |
+
+`text_scan` is 1.87× faster, and its dispatches fell from 257M to 127M.
+
+**Checks:**
+- `make test`: passes.
+- `diff_engines.py --oracle build-base/vo --count 2000`: 0 disagreements.
+- GC stress at interval 1: three cases timed out under load and passed alone (`run/oom_small`,
+  `test/prop_case_state`, `tasks/props_equal_map`), and `log/worker_records_full` fails as on the
+  baseline.

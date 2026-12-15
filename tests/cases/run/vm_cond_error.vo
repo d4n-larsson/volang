@@ -1,0 +1,13 @@
+# Spec 125: a runtime error inside a condition compiled to jumps reports as before.
+fn pick(xs: list[int], i: int, word: str) -> int {
+    let limit = 5;
+    if word != "skip" and (i < 0 or xs[i] == limit) {
+        return 1;
+    }
+    return 0;
+}
+
+fn main() uses console {
+    print(str(pick([1, 5], 1, "go")));
+    print(str(pick([1, 5], 7, "go")));
+}

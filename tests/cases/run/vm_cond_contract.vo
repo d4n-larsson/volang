@@ -1,0 +1,14 @@
+# Spec 125: `requires` and `ensures` with and, or and not compile to jumps; a failing clause reports
+# as before.
+fn ratio(a: int, b: int, unit: str) -> int
+    requires a >= 0 and (b > 0 or b < -1)
+    requires not unit == ""
+    ensures ret >= 0 or unit == "signed" {
+    return a / b;
+}
+
+fn main() uses console {
+    print(str(ratio(6, 3, "x")));
+    print(str(ratio(6, -3, "signed")));
+    print(str(ratio(6, -3, "x")));
+}

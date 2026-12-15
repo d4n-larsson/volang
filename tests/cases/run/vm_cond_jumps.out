@@ -1,0 +1,46 @@
+false false
+  a
+  a
+  b
+  a
+  not: yes
+  a
+  a
+  mixed: yes
+false true
+  a
+  a
+  b
+  or: yes
+  a
+  not: yes
+  a
+  a
+  mixed: yes
+true false
+  a
+  b
+  a
+  or: yes
+  a
+  b
+  a
+  b
+  a
+  mixed: no
+true true
+  a
+  b
+  and: yes
+  a
+  or: yes
+  a
+  b
+  not: yes
+  a
+  b
+  mixed: yes
+  stop?
+3
+other;space;digit;space;line;x;space;digit;
+empty

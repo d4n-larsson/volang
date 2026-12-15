@@ -1,0 +1,7 @@
+vm_cond_contract.vo:7:5: runtime error[R0013]: Postcondition `ret >= 0 or unit == "signed"` of `ratio` does not hold.
+   7 |     return a / b;
+     |     ^^^^^^^^^^^^^
+trace:
+  at ratio (vm_cond_contract.vo:7:5)
+      a: int = 6, b: int = -3, unit: str = "x"
+  at main (vm_cond_contract.vo:13:15)

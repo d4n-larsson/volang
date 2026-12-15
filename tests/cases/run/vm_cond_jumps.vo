@@ -1,0 +1,55 @@
+# Spec 125: conditions compile to jumps (and, or, not, a str compared with a literal), with the
+# order and the short circuit of the values they replace.
+fn t(label: str, v: bool) -> bool uses console {
+    print("  " + label);
+    return v;
+}
+
+fn kind(c: str) -> str {
+    if c == "\n" {
+        return "line";
+    } else if c == " " or c == "," or c == "." {
+        return "space";
+    } else if c >= "0" and c <= "9" {
+        return "digit";
+    } else if not (c != "x") {
+        return "x";
+    }
+    return "other";
+}
+
+fn main() uses console {
+    for a in [false, true] {
+        for b in [false, true] {
+            print(str(a) + " " + str(b));
+            if t("a", a) and t("b", b) {
+                print("  and: yes");
+            }
+            if t("a", a) or t("b", b) {
+                print("  or: yes");
+            }
+            if not (t("a", a) and not t("b", b)) {
+                print("  not: yes");
+            }
+            if t("a", a) and t("b", b) or not t("a", a) {
+                print("  mixed: yes");
+            } else {
+                print("  mixed: no");
+            }
+        }
+    }
+    var n = 0;
+    while n < 3 and not (n == 2 and t("stop?", false)) {
+        set n = n + 1;
+    }
+    print(str(n));
+    var out = "";
+    for c in "a 1,\nx.9" {
+        set out = out + kind(c) + ";";
+    }
+    print(out);
+    let empty = "";
+    if empty == "" and empty != "y" {
+        print("empty");
+    }
+}

@@ -1,0 +1,7 @@
+vm_cond_error.vo:4:37: runtime error[R0003]: Index 7 is out of bounds for length 2.
+   4 |     if word != "skip" and (i < 0 or xs[i] == limit) {
+     |                                     ^^^^^
+trace:
+  at pick (vm_cond_error.vo:4:37)
+      xs: list[int] = [1, 5], i: int = 7, word: str = "go", limit: int = 5
+  at main (vm_cond_error.vo:12:15)
