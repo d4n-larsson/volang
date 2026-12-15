@@ -209,3 +209,35 @@ landed on the `ret` (`c_label`), under `--trace`, or with `ensures`.
   together would still be under 10%.
 - The golden case `run/vm_ret_add` stays: an overflow in `return a + b` reports at the `+`, with the
   locals, and a `return x` reached by a jump after `set x = a + b` returns the right value.
+
+### T021, dropped: `x + y % k` in one instruction (`add_rem_k`)
+
+It fused a `rem_int_k` (which never raises) with the `add_int` that reads its result, so only the add
+can raise, at its own node. The profile confirmed it applied: `int_loop` went from 360M dispatches to
+240M. Time: `int_loop` 1.011 against T020, so no change.
+
+**Why: `int_loop` is at the floor of a VM whose locals live in memory.**
+- The loop has two chains carried from one iteration to the next: the counter, which `for_step`
+  increments in its slot, and `total`. Each is stored to a slot and loaded back every iteration, and
+  that store-to-load latency, about 5 cycles, bounds the loop.
+- Dispatch overlaps with it, so removing a dispatch doesn't shorten it.
+- The division isn't the bound either: the same loop with `i * 7` in place of `i % 7` takes as long or
+  longer (393 ms against 344 ms).
+- Only keeping locals in registers, which means native code and is out of D2, would go below this.
+
+## Standing after T020 (against `build-base/vo`)
+
+| Program | Ratio | Speedup |
+|---|---|---|
+| `closures_generics` | 1.016 | 0.98× |
+| `fib` | 0.672 | 1.49× |
+| `int_loop` | 0.938 | 1.07× |
+| `list_work` | 0.969 | 1.03× |
+| `map_count` | 0.985 | 1.02× |
+| `records` | 0.936 | 1.07× |
+| `str_build` | 0.922 | 1.08× |
+| `text_scan` | 0.578 | 1.73× |
+| geometric mean, all 8 | 0.862 | 1.16× |
+| geometric mean, VM-bound 6 | 0.834 | **1.20×** (SC-001: 1.3×) |
+
+`fib`: 1.49× (SC-002: 1.5×).
