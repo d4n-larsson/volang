@@ -144,6 +144,14 @@ void compile_program(void)
     c_link_calls();
 }
 
+#ifdef VO_PROFILE
+/* Spec 125 (D6, build-profile only): the bytes of the code region in use. */
+long c_code_bytes(void)
+{
+    return c_code_ptr ? c_code_ptr - (char *)ADDR_CODE : 0;
+}
+#endif
+
 /* Memory in the code region: compiled functions, their scratch buffer and generic call-site
  * records. Instructions pack two 32-bit slot offsets into one word, which can look like a heap
  * address; the collector never scans this region, so they pin nothing (nothing here points into

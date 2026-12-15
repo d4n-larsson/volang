@@ -299,10 +299,10 @@ build-oracle/vo:
 	mkdir -p build-oracle
 	cp build-oracle/src/build/vo build-oracle/vo
 
-# The speed baseline (spec 006 FR-016; spec 125: the commit before its engine changes): programs must stay
-# within 5% of it, checked with
-# `python3 tests/speed.py --vm --baseline build-base/vo`. Rebuilt when BASE_REV moves; `clean` keeps it.
-BASE_REV := 3fffbbe6
+# The speed baseline (spec 006 FR-016; spec 125 D5: its last engine commit): no tests/speed/vm program
+# may be more than 5% slower than it, checked by `make gate` with `python3 tests/speed.py --vm --baseline
+# build-base/vo`. Rebuilt when BASE_REV moves; `clean` keeps it. Move it when a spec makes the VM faster.
+BASE_REV := 38f09a95
 
 baseline: build-base/vo
 
@@ -390,6 +390,8 @@ gate: gate-step
 	@echo "== gate: web_speed" && python3 tests/web_speed.py
 	@echo "== gate: speed" && $(MAKE) -s ARCH=riscv64 && \
 	  python3 tests/speed.py --baseline build-asm/vo --new $(RV_BUILD)/vo --max-geomean 1.10
+	@echo "== gate: VM speed against the baseline (spec 125)" && $(MAKE) -s baseline && \
+	  python3 tests/speed.py --vm --baseline build-base/vo
 	@echo "== gate: passed"
 
 # Spec 004 speed targets (timing depends on machine load, so not part of `make test`).

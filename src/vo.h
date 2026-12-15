@@ -1763,6 +1763,9 @@ extern int c_fits32(long v);
 extern long c_const_op(Node *binary);
 extern int c_int_eq(Node *binary);
 extern Vec *ccond(Node *cond);
+#ifdef VO_PROFILE
+extern long c_code_bytes(void); /* spec 125 (D6) */
+#endif
 extern long cexpr(Node *node, long dst);
 
 /* src/data.c */

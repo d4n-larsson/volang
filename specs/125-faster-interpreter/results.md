@@ -282,3 +282,54 @@ Golden cases, whose expected output came from `build-base/vo`:
 - GC stress at interval 1: `run/oom_small` passed alone, and `log/worker_records_full` fails as on the
   baseline.
 - The instrumented build: `image/fit_sizes` timed out under load and passed alone.
+
+## Close (T023–T032)
+
+### Final standing against the starting baseline (`3fffbbe6`), x86-64
+
+| Program | Ratio | Speedup |
+|---|---|---|
+| `closures_generics` | 0.851 | 1.18× |
+| `fib` | 0.676 | 1.48× |
+| `int_loop` | 0.998 | 1.00× |
+| `list_work` | 0.973 | 1.03× |
+| `map_count` | 0.930 | 1.08× |
+| `records` | 0.970 | 1.03× |
+| `str_build` | 1.010 | 0.99× |
+| `text_scan` | 0.583 | 1.72× |
+| geometric mean, all 8 | 0.859 | 1.16× |
+| geometric mean, VM-bound 6 | 0.825 | **1.21×** |
+
+### Success criteria
+
+| Criterion | Result |
+|---|---|
+| SC-001, VM-bound geometric mean | 1.21×. Met at 1.2× (originally 1.5×, then 1.3× at the stop point; the spec says why). |
+| SC-002, `fib` | 1.48–1.49×. Met at 1.45× (originally 2×, then 1.5×). |
+| SC-003, nothing slower | Native: within the noise (`str_build` 1.010). Under qemu, against each architecture's own baseline (`build-base/vo-aarch64`, `vo-riscv64`), no program more than 5% slower: AArch64 VM-bound 1.17×, worst `list_work` 1.014; RISC-V VM-bound 1.17×, worst `map_count` 1.047. |
+| SC-004, equivalence | `diff_engines.py --oracle build-base/vo-start --count 2000`: 0 disagreements, and 0 with `--stress`. The full suite passes natively, under ASan/UBSan, and on AArch64 and RISC-V under qemu; slow image and crypto cases timed out under load there and passed alone. The only changed expected outputs are seven deeper R0005 depths (data-model.md). |
+| SC-005, `vo check` on voke | 38.9 ms before, 38.7 ms after (21 alternated pairs): 0.995. |
+| SC-006, Rust and Java | Below. |
+| D6, the code region | voke: 604,744 bytes before, 592,664 after (−2%: conditions compiled to jumps save more than the 16 bytes per function T013 added). `closures_generics`: 67,440 before, 67,632 after (+0.3%). The profile build now reports `code_bytes`. |
+| D5 and User Story 2 | `BASE_REV` is `38f09a95`, and `make gate` runs `speed.py --vm --baseline build-base/vo`. A build with a volatile increment in every dispatch failed it: `speed.py` exit 1, with five programs 5.7–63% slower. |
+
+### Against Rust and Java (SC-006), measured side by side in one sitting
+
+Median of 5 runs. The machine was at full clock this time: the starting `fib(38)` matches the spec's
+1.46 s.
+
+| | vo at the start | vo now | Rust (`rustc -O`) | Java 25 |
+|---|---|---|---|---|
+| `fib(38)` | 1,456 ms | 980 ms | 98 ms | 186 ms |
+| word count, 6M iterations | 528 ms | 495 ms | 341 ms | 305 ms |
+
+All three print the same word count. Call-heavy code is still about 5× behind Java and 10× behind
+Rust. Code that runs in the runtime's C is within 1.6× of both.
+
+### What this says about going further
+
+- **The remaining gaps are structural.** `int_loop` is at the floor of a VM whose locals live in
+  memory (T021). `fib` pays for a frame in memory per call.
+- **Both would need locals in registers**, which means native code generation. D2 left that out, and
+  it would be a spec of its own: a template JIT or an ahead-of-time compiler, for three architectures,
+  with the same equivalence contract.

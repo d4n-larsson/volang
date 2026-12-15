@@ -241,6 +241,8 @@ static void vm_profile_report(void)
     prof_num(prof_returns);
     prof_put(", \"slots_zeroed\": ");
     prof_num(prof_zeroed);
+    prof_put(", \"code_bytes\": ");
+    prof_num(c_code_bytes());
     prof_put(", \"pushes\": ");
     prof_num(prof_pushes);
     prof_put(", \"pushes_generic\": ");

@@ -189,23 +189,23 @@ Phase 4.
 **Independent Test**: each family's error golden cases pass, report for report, against
 `build-base/vo`, and its speed gain is recorded.
 
-- [ ] T018 [US1] From the T011 counts, list in `results.md` the candidate pairs, most frequent first,
+- [X] T018 [US1] From the T011 counts, list in `results.md` the candidate pairs, most frequent first,
   with the count share of each across the six VM-bound programs.
   - Mark which ones may be fused: at most one part can raise, and no jump target can fall between the
     two.
-- [ ] T019 [P] [US1] Before each family's fusion, add golden cases in `tests/cases/run/` (one `.vo`,
+- [X] T019 [P] [US1] Before each family's fusion, add golden cases in `tests/cases/run/` (one `.vo`,
   `.cmd`, `.out`, `.code` each) that raise inside the part that can raise.
   - Examples: an overflow in `return a + b` for `ret_add_int`, and an index out of range in
     `xs[i] + k` for an `index_list` fusion.
   - Write the expected output from `build-base/vo`'s run, which is the reference by contract.
-- [ ] T020 [US1] Implement the first family. `ret_add_int` and `ret_sub_int` (R4) are expected to lead
+- [X] T020 [US1] Implement the first family. `ret_add_int` and `ret_sub_int` (R4) are expected to lead
   for `fib`.
   - The peephole goes in `src/compile.c`, where the second instruction is emitted, with new `OPC_*`
     values in `src/vo.h` and handlers in `src/vm.c` (`ops[]` table and `vm_ops_trace`).
   - Under `--trace`, `ret` fusions must still write the `return` record: give each fused return a
     tracing handler, or don't fuse when `tr_on`.
   - Measure and record.
-- [ ] T021 [US1] Implement the next families in count order, one commit each, until a family no longer
+- [X] T021 [US1] Implement the next families in count order, one commit each, until a family no longer
   meets D3's bar.
   - Candidates from R4: `get_field` with an integer operation or comparison; `index_list` with an
     integer operation; `for_str_step` with `jeq_k`.
@@ -226,7 +226,7 @@ Phase 4.
 **Goal**: 24-byte instructions with the node in a side table (research R5), only if Phases 3 and 4
 leave SC-001 or SC-002 unmet.
 
-- [ ] T022 [US1] On a scratch branch, move `Instr.node` to a per-function side table in `CompiledFn`.
+- [X] T022 [US1] (Not attempted: the speed programs' hot loops fit in L1 at 32 bytes per instruction, and `int_loop` showed that the remaining cost is memory latency, not instruction fetch; results.md.) On a scratch branch, move `Instr.node` to a per-function side table in `CompiledFn`.
   - `cur_node` then holds the instruction, and is resolved to its node only when a report or a poll
     needs it.
   - Check every reader of `cur_node` (`rt_poll`, `rt_oom_live`, the runtime error paths and `tick`).
@@ -241,11 +241,11 @@ leave SC-001 or SC-002 unmet.
 
 **Independent Test**: a deliberately slowed build fails the gate's new speed step.
 
-- [ ] T023 [US2] Set `BASE_REV` in `Makefile` to this spec's last engine commit, and update the comment
+- [X] T023 [US2] Set `BASE_REV` in `Makefile` to this spec's last engine commit, and update the comment
   above it (spec 125 D5).
-- [ ] T024 [US2] Add the step `@echo "== gate: VM speed against the baseline (spec 125)" && $(MAKE) -s
+- [X] T024 [US2] Add the step `@echo "== gate: VM speed against the baseline (spec 125)" && $(MAKE) -s
   baseline && python3 tests/speed.py --vm --baseline build-base/vo` to the `gate` target in `Makefile`.
-- [ ] T025 [US2] Run the User Story 2 check once and record it in `results.md`, but don't commit the
+- [X] T025 [US2] Run the User Story 2 check once and record it in `results.md`, but don't commit the
   slowed build.
   - Add a no-op volatile increment to `NEXT` in `src/vm.c`, rebuild, run the T024 step, and confirm it
     exits 1.
@@ -255,24 +255,24 @@ leave SC-001 or SC-002 unmet.
 
 ## Phase 7: Polish and cross-cutting
 
-- [ ] T026 [P] Compare speed on ARM64 and RISC-V under qemu (R9).
+- [X] T026 [P] Compare speed on ARM64 and RISC-V under qemu (R9).
   - Build the baseline for each (`make baseline ARCH=aarch64`, `ARCH=riscv64`, producing
     `build-base/vo-aarch64` and `build-base/vo-riscv64`; extend `Makefile` for it).
   - Run `speed.py --vm --baseline <base> --new <new>` with `VO_BIN` for each.
   - Record the results. No program may be more than 5% slower (SC-003).
-- [ ] T027 [P] Run the full suite on the AArch64 and RISC-V builds, and `make instrumented`, on the
+- [X] T027 [P] Run the full suite on the AArch64 and RISC-V builds, and `make instrumented`, on the
   final commit.
-- [ ] T028 [P] Measure SC-005 (voke's `vo check` within 5% of T011) and D6 (code region not larger), and
+- [X] T028 [P] Measure SC-005 (voke's `vo check` within 5% of T011) and D6 (code region not larger), and
   record them in `results.md`.
-- [ ] T029 Run `python3 tests/diff_engines.py --oracle build-base/vo-start --count 2000`, and with
+- [X] T029 Run `python3 tests/diff_engines.py --oracle build-base/vo-start --count 2000`, and with
   `--stress`, on the final commit: against the starting baseline, not T023's.
   - Before T023, copy T010's binary to `build-base/vo-start` for this.
-- [ ] T030 Finish `results.md`:
+- [X] T030 Finish `results.md`:
   - the final table for the eight programs;
   - SC-001 to SC-006, each with its figure;
   - `fib(38)` and the word count against Rust and Java;
   - every technique, kept or dropped, with its numbers.
-- [ ] T031 Add a CHANGELOG entry under "## Unreleased" in `CHANGELOG.md`: "faster function calls and
+- [X] T031 Add a CHANGELOG entry under "## Unreleased" in `CHANGELOG.md`: "faster function calls and
   loops", with the measured speedups for `fib` and the geometric mean (FR-008).
   - No user-facing docs change.
 - [ ] T032 Run `make gate` and `make lint`, and set the spec's **Status** to Implemented in

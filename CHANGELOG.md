@@ -6,6 +6,22 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- Faster function calls and loops (spec 125), with no change to what programs print, their errors or
+  their recordings. On programs that run mostly in vo's own code, against 0.36.0:
+  - about 1.2× on the geometric mean;
+  - naive recursive `fib` 1.48×;
+  - a character-by-character parser loop 1.72×;
+  - `map` and `fold` with lambdas 1.18×.
+
+  Programs that spend their time in maps, strings, HTTP or SQLite were already within about 1.5× of
+  Rust and Java, and are unchanged.
+  - **Calls:** a direct call reaches its function's code directly.
+  - **Conditions:** `and`, `or` and `not` in a condition compile to jumps, and comparing a `str` with a
+    literal is one instruction.
+  - **Callbacks:** `map`, `filter` and `fold` call their function without leaving the interpreter's loop.
+- **What may change a program written for 0.36.0:** the value stack is 40 MiB instead of 32 MiB, so
+  deep recursion stops with R0005 later than before, never sooner. Recursion through `map`, `filter` or
+  `fold` callbacks stops on that stack now, also deeper than before.
 - Fixed: `tcp.connect_pinned` could report a wrong pin itself, rather than on the first read or write
   as 0.36.0 says, when the server answered before the call returned (a server on the same machine).
   It now only sends its hello, whatever has already arrived.
