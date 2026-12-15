@@ -1,0 +1,7 @@
+vm_ret_add.vo:4:12: runtime error[R0001]: Integer overflow.
+   4 |     return a + b;
+     |            ^^^^^
+trace:
+  at total (vm_ret_add.vo:4:12)
+      a: int = 9223372036854775807, b: int = 1, note: str = "adding"
+  at main (vm_ret_add.vo:18:15)

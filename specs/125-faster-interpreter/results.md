@@ -199,3 +199,13 @@ Golden cases, whose expected output was written by `build-base/vo`, the referenc
 - GC stress at interval 1: three cases timed out under load and passed alone (`run/oom_small`,
   `test/prop_case_state`, `tasks/props_equal_map`), and `log/worker_records_full` fails as on the
   baseline.
+
+### T020 family 2, dropped: `return a + b` in one instruction
+
+`ret_add_int` replaced an `add_int` followed by a `ret` of its result. It wasn't fused when a jump
+landed on the `ret` (`c_label`), under `--trace`, or with `ensures`.
+- `fib`: 0.966 (3.4%, 15 pairs), under the bar.
+- A fused "return if `n < k`" for the base case would save the same half dispatch per call, so the two
+  together would still be under 10%.
+- The golden case `run/vm_ret_add` stays: an overflow in `return a + b` reports at the `+`, with the
+  locals, and a `return x` reached by a jump after `set x = a + b` returns the right value.

@@ -1,0 +1,19 @@
+# Spec 125: an overflow in `return a + b` reports at the `+`, with the locals (a fused add-and-return was tried).
+fn total(a: int, b: int) -> int {
+    let note = "adding";
+    return a + b;
+}
+
+fn kept(a: int, b: int, big: bool) -> int {
+    var x = 1;
+    if big {
+        set x = a + b;
+    }
+    return x;
+}
+
+fn main() uses console {
+    print(str(total(2, 3)));
+    print(str(kept(2, 3, true)) + " " + str(kept(2, 3, false)));
+    print(str(total(9223372036854775807, 1)));
+}
