@@ -275,7 +275,7 @@ leave SC-001 or SC-002 unmet.
 - [X] T031 Add a CHANGELOG entry under "## Unreleased" in `CHANGELOG.md`: "faster function calls and
   loops", with the measured speedups for `fib` and the geometric mean (FR-008).
   - No user-facing docs change.
-- [ ] T032 Run `make gate` and `make lint`, and set the spec's **Status** to Implemented in
+- [X] T032 Run `make gate` and `make lint`, and set the spec's **Status** to Implemented in
   `specs/125-faster-interpreter/spec.md`.
 
 ---

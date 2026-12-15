@@ -333,3 +333,24 @@ Rust. Code that runs in the runtime's C is within 1.6× of both.
 - **Both would need locals in registers**, which means native code generation. D2 left that out, and
   it would be a spec of its own: a template JIT or an ahead-of-time compiler, for three architectures,
   with the same equivalence contract.
+
+### The gate (T032)
+
+`make lint` is clean. `make gate` passed every step up to `gc-check`, the slow GC stress suite.
+
+Its interval-1 run stopped the gate three times on cases that time out (R0009, 10 s per test) under
+the machine's load, which stayed at 5–10 from other sessions. Each passed when run alone:
+- `log/worker_records_full`: it failed the same way with the starting build. It now skips the stress
+  run, as ten other heavy cases do, because it tests a pipe, not the collector.
+- `run/oom_small` and `tasks/props_equal_map`: these were left as they are.
+
+The rest of the gate was then run step by step, and every step passed:
+- `gc-check`'s remaining steps: the benchmark solutions under stress (731/731), the fuzzer under stress
+  (3,000 iterations), and fault injection (every kind caught);
+- `serve_workers_speed` (4.86×) and `web_speed` (89%);
+- the RISC-V speed check against `build-asm/vo` (1.07× faster);
+- the new VM speed step against `build-base/vo`.
+
+`matrix_speed` (spec 115 SC-003) stopped one run: its C side was timed over too few repetitions for a
+millisecond clock, and failed with the starting build too. It now repeats 200 times, with the 30× bar
+unchanged.

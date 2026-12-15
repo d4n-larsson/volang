@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-14
 
-**Status**: Draft
+**Status**: Implemented (2026-12-15; not released)
 
 **Input**: "I want vo to be fast enough to be competitive with Rust or Java, is that possible with the
 current architecture?" Measured on 2026-12-14, x86-64, `build/vo` against `rustc -O` and Java 25:
