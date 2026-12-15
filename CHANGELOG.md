@@ -4,6 +4,12 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- Fixed: `tcp.connect_pinned` could report a wrong pin itself, rather than on the first read or write
+  as 0.36.0 says, when the server answered before the call returned (a server on the same machine).
+  It now only sends its hello, whatever has already arrived.
+
 ## 0.36.0
 
 - **What may change a program written for 0.35.0**: `tcp.connect_pinned` now returns once the connection

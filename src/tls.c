@@ -175,6 +175,7 @@ typedef struct TlsIo {
     uint8_t ip[4];
     int nonblock;    /* spec 083: a terminator's session: would-block is the library's WANT_READ/WRITE */
     int want_write;  /* spec 083: its last would-block was a send */
+    int hello_only;  /* spec 130: reads would block, so connect_pinned stops once its ClientHello is out */
     const char *pin; /* spec 128: the SHA-256 the server's certificate must have (32 bytes), or 0 */
     int pin_ok;      /* spec 128: it had */
     char pin_copy[32]; /* spec 130: pin points here (the handshake outlives the caller's) */
@@ -278,6 +279,10 @@ static int tls_send(void *ctx, const unsigned char *buf, size_t len)
 static int tls_recv(void *ctx, unsigned char *buf, size_t len)
 {
     TlsIo *io = ctx;
+    if (io->hello_only) { /* spec 130: even when the server's answer is already there */
+        io->want_write = 0;
+        return MBEDTLS_ERR_SSL_WANT_READ;
+    }
     for (;;) {
         long r = vo_syscall6(SYS_recvfrom, io->fd, (long)buf, (long)len, 0, 0, 0);
         if (r >= 0) return (int)r; /* 0: the peer closed */
@@ -422,11 +427,13 @@ void *tls_open(long fd, Str *host, long port, int http, const char *pin, Variant
     if (ret == MBEDTLS_ERR_SSL_ALLOC_FAILED && full) *full = 1;
     if (!ret) {
         mbedtls_ssl_set_bio(&s->ssl, &s->io, tls_send, tls_recv, 0);
-        s->io.nonblock = pin != 0; /* spec 130: the ClientHello goes out (waiting to send it), then return */
+        s->io.nonblock = pin != 0; /* spec 130: the ClientHello goes out (waiting to send it), then return; */
+        s->io.hello_only = pin != 0; /* nothing is read, so a fast server's answer waits for the first read */
         do ret = mbedtls_ssl_handshake(&s->ssl);
         while (ret == MBEDTLS_ERR_SSL_WANT_WRITE ? !pin || tls_wait(&s->io, 4 /* POLLOUT */)
                                                  : ret == MBEDTLS_ERR_SSL_WANT_READ && !pin);
         s->io.nonblock = 0;
+        s->io.hello_only = 0;
         if (ret == MBEDTLS_ERR_SSL_WANT_READ) {
             s->io.nonblock = 1;
             GC_UNROOT(1);
