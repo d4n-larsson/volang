@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.37.0
 
 - Faster function calls and loops (spec 125), with no change to what programs print, their errors or
   their recordings. On programs that run mostly in vo's own code, against 0.36.0:
