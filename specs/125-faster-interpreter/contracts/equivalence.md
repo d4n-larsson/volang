@@ -23,7 +23,13 @@ For every program, input, argument list and environment:
 **Exceptions**, as in spec 004:
 - **Memory figures:** `--mem-stats` and R0006's `in_use` may differ, and stay deterministic.
 - **Timing:** with `--timeout`, the step at which time runs out depends on the clock.
-- **Recursion depth:** R0005 may fire deeper (smaller frames). It never fires shallower.
+- **Recursion depth:** R0005 may fire deeper. It never fires shallower.
+  - The value stack grew from 32 to 40 MiB with `map`, `filter` and `fold` running in the VM.
+  - Recursion only through those callbacks used to stop on the native stack. It now stops on the value
+    stack, deeper than before.
+  - In a cycle of two calls, which of the two no longer fits can change. So can the frame at the top of
+    the report, as in `run/reentry_all`, `reentry_any` and `reentry_filter`, and the trace's frames
+    shift by one.
 
 ## Rules this spec adds
 

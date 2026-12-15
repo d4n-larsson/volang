@@ -52,3 +52,22 @@ Written to stderr at exit by a `VO_PROFILE` build, as one JSON object:
 - `ops` and `pairs` use the handler names without `op_`.
 - `pairs` counts consecutive dispatches, including across a jump.
 - `tests/vm_profile.py` prints the top 20 of each per program, and the share of calls and returns.
+
+## The value stack (spec 125, T022a)
+
+`VSTACK_SIZE` grows from 32 to 40 MiB. Its region has a 4 GiB gap to the next one, and pages are
+committed only when touched.
+
+`map`, `filter` and `fold` keep their loop's state in the caller's frame (4, 6 and 5 slots). The old
+path held 2 or 3 temporaries, and its native recursion stopped first. With the larger stack, every
+R0005 case in the suite stops deeper than before:
+
+| Case | Depth before | Depth after |
+|---|---|---|
+| `run/reentry_map` | 190,650 | 209,715 |
+| `run/reentry_filter` | 182,361 | 187,245 |
+| `run/reentry_fold` | 182,361 | 201,649 |
+| `run/reentry_any` | 190,650 | 238,312 |
+| `run/reentry_all` | 190,650 | 238,312 |
+| `run/reentry_sort_by` | 199,728 | 249,660 |
+| `run/stack` | 419,428 | 524,286 |

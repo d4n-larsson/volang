@@ -156,7 +156,7 @@ static const char *const prof_names[OPC_COUNT] = {
     "rem_int_k", "eq_int", "ne_int", "jlt", "jle", "jgt", "jge", "jeq", "jne", "jlt_k", "jle_k", "jgt_k",
     "jge_k", "jeq_k", "jne_k", "for_step", "for_list_step", "call_fast", "len", "push", "has",
     "call_generic", "not_compiled", "index_coll", "set_index_coll", "snapshot", "new_coll", "cover",
-    "index_bytes", "append", "join", "for_str", "for_str_step", "for_value", "jeq_str_k", "jne_str_k"
+    "index_bytes", "append", "join", "for_str", "for_str_step", "for_value", "jeq_str_k", "jne_str_k", "hof_init", "hof_step"
 };
 #define PROF_SLOTS 1024
 static void *prof_key[PROF_SLOTS];
@@ -320,7 +320,7 @@ long vm_run(void *start)
         &&op_append, &&op_join,
         &&op_for_str, &&op_for_str_step, /* spec 042 */
         &&op_for_value, /* spec 046 */
-        &&op_jeq_str_k, &&op_jne_str_k, /* spec 125 */
+        &&op_jeq_str_k, &&op_jne_str_k, &&op_hof_init, &&op_hof_step, /* spec 125 */
     };
     if (!start) {
         for (int i = 0; i < OPC_COUNT; i++) vm_ops[i] = vm_ops_trace[i] = ops[i];
@@ -816,6 +816,81 @@ op_jne_str_k:
     y = pc->node->b.n->a.i;
     if (x != y && !str_eq((Str *)x, (Str *)y)) JUMP;
     NEXT;
+
+    /* ---- spec 125: map(xs, f), filter(xs, f) and fold(xs, init, f) as a loop in the VM. Each call of f is
+       an ordinary frame, which returns to HOF_STEP (its rpc is HOF_INIT, just before), instead of
+       call_value entering vm_run again per element. As hof_map, hof_filter and hof_fold do it: the
+       list's length and element read afresh before each call, the same frame (vm_push's, with the
+       call's node), then the step (tick); nothing sets cur_node after HOF_INIT. The state, in the slots
+       from b (chof): map: the list, f, the result list (its length is the index), f's result; filter:
+       the list, f, the index, the result list, the element, f's result; fold: the list, f, the index,
+       the accumulator (f's first argument and its result), the element (its second). */
+op_hof_init:
+    cur_node = (long)pc->node; /* (as builtin_call) */
+    if (pc->c.i == B_MAP) {
+        SL(pc->b + 16) = (long)list_new(((List *)SL(pc->b))->len);
+    } else {
+        SL(pc->b + 16) = 0;
+        if (pc->c.i == B_FILTER) SL(pc->b + 24) = (long)list_new(0);
+    }
+    pc++; /* (as if back from f, with nothing to take) */
+    goto hof_next;
+op_hof_step: /* back from f: take its result */
+    if (pc->c.i == B_MAP) {
+        list_push((List *)SL(pc->b + 16), SL(pc->b + 24));
+    } else {
+        if (pc->c.i == B_FILTER && SL(pc->b + 40)) list_push((List *)SL(pc->b + 24), SL(pc->b + 32));
+        SL(pc->b + 16)++;
+    }
+hof_next: { /* pc: HOF_STEP. The next call of f, which returns here, or the result */
+    long *hst = &SL(pc->b);
+    List *l = (List *)hst[0];
+    long i = pc->c.i == B_MAP ? ((List *)hst[2])->len : hst[2];
+    if (i >= l->len) STORE(pc->c.i == B_MAP ? hst[2] : hst[3]);
+    long *vals, rdst;
+    if (pc->c.i == B_MAP) {
+        vals = &l->data[i].i; /* (copied into the frame before anything allocates) */
+        rdst = pc->b + 24;
+    } else {
+        hst[4] = l->data[i].i;
+        vals = pc->c.i == B_FILTER ? &hst[4] : &hst[3];
+        rdst = pc->c.i == B_FILTER ? pc->b + 40 : pc->b + 24;
+    }
+    Closure *fv = (Closure *)hst[1];
+    decl = fv->fn;
+    fx = decl->a.n->b.fx;
+    cf = fx->code;
+    if (!cf) vm_not_compiled();
+    nf = (Frame *)vsp;
+    long *end = (long *)nf->slots + cf->slots;
+    if (fv->targs || fv->owner || fx_nacts || (unsigned long)end >= (unsigned long)vstack_end ||
+        (pc->node->kind == N_CALL && pc->node->e.v)) {
+        nf = vm_push(cf, decl, pc->node, vals, fv); /* the general case (R0005 when it does not fit, at the call) */
+    } else { /* vm_push's frame, inline: no type arguments, no activations, nothing allocated */
+        vsp = (long)end;
+        long *dst = (long *)nf->slots;
+        for (long n = cf->nparams; n; n--) *dst++ = *vals++;
+        while (dst < end) *dst++ = 0;
+        nf->parent = frame;
+        nf->fn = decl;
+        nf->call = pc->node;
+        nf->targs = 0;
+        nf->effects = fx->declared ? fx->declared : frame->effects; /* (a lambda: none declared, the caller's) */
+        nf->code = cf;
+        if (fx->caps)
+            for (long k = 0; k < fv->n; k++) nf->slots[((Capture *)fx->caps->data[k].p)->inner] = fv->caps[k];
+        cur_frame = (long)nf;
+    }
+    nf->rpc = pc - 1; /* HOF_INIT: the return's NEXT is this instruction */
+    nf->rdst = rdst;
+    frame = nf;
+    slots = frame->slots;
+    tick(pc->node); /* the call counts as a step (call_value) */
+    pc = frame->code->code;
+    PROF_COUNT(prof_calls, 1);
+    PROF(pc->handler);
+    goto *pc->handler;
+}
 
     /* ---- loop back-edges (spec 004 US1): one instruction per iteration, the step counted inline ----
        range: counter b, end b+8; c is the first instruction of the body */

@@ -61,8 +61,8 @@
 #define ROOTS_CAP (0x100000) /* 1 Mi entries (8 MiB) */
 #define ROOTS_HWM_LIMIT (0x20000) /* stress builds: the suite must stay below 1/8 of ROOTS_CAP */
 #define JB_SIZE (216) /* jmp_save buffer: ra, sp, s0-s11, gc_roots_n, fs0-fs11 */
-#define ADDR_VSTACK (ADDR_BASE + 0x2300000000UL) /* interpreter value stack, 32 MiB */
-#define VSTACK_SIZE (0x2000000)
+#define ADDR_VSTACK (ADDR_BASE + 0x2300000000UL) /* interpreter value stack, 40 MiB (spec 125: was 32) */
+#define VSTACK_SIZE (0x2800000)
 #define ADDR_PERM (ADDR_BASE + 0x2400000000UL) /* permanent arena, contiguous 16 MiB chunks */
 #define ADDR_CODE (ADDR_BASE + 0x2800000000UL) /* compiled code (spec 004): never scanned by the collector */
 #define CODE_SIZE (0x10000000) /* 256 MiB of address space, committed only when touched */
@@ -759,7 +759,9 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define OPC_FOR_VALUE (95) /* spec 046: a = the value of the key (map) or the element at the index (list) in slot a-8 of b; gone: pc = c */
 #define OPC_JEQ_STR_K (96) /* spec 125: if str a == the literal on the right of the node's `==`/`!=`: pc = c */
 #define OPC_JNE_STR_K (97) /* spec 125: if str a != that literal: pc = c */
-#define OPC_COUNT (98)
+#define OPC_HOF_INIT (98) /* spec 125: map/filter/fold (c: the builtin) in the VM: the state in slots from b (chof), then the first call */
+#define OPC_HOF_STEP (99) /* spec 125: f's result taken, then the next call, or a = the result */
+#define OPC_COUNT (100)
 /* generic call-site record (permanent): rt_targs and rt_es_subst results for the last caller */
 #define GS_DECL (0) /* the callee */
 #define GS_VALID (8) /* 1 once filled */

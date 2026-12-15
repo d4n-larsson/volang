@@ -241,3 +241,44 @@ can raise, at its own node. The profile confirmed it applied: `int_loop` went fr
 | geometric mean, VM-bound 6 | 0.834 | **1.20×** (SC-001: 1.3×) |
 
 `fib`: 1.49× (SC-002: 1.5×).
+
+### T022a, kept: `map`, `filter` and `fold` run their loop in the VM, and the value stack grows to 40 MiB
+
+`map(xs, f)`, `filter(xs, f)` and `fold(xs, init, f)` compile to `HOF_INIT` and `HOF_STEP` (`chof`), with
+the loop's state in the caller's frame: 4, 6 and 5 slots.
+- Each call of `f` is an ordinary frame, which returns to `HOF_STEP`, instead of `call_value` entering
+  `vm_run` again per element.
+- The common case (no type arguments, no generic activations) sets up `vm_push`'s frame inline,
+  field for field. Anything else goes through `vm_push`.
+- As in `hof_map`, `hof_filter` and `hof_fold`: the list's length and element are read afresh before
+  each call, the call's node is the frame's `call`, and a step is counted per call.
+- The value stack grew from 32 to 40 MiB, because the state made recursion through callbacks stop on the
+  value stack, shallower than the native stack used to (data-model.md).
+
+**Tried along the way:**
+- The loop alone, with `vm_push` for every call: `closures_generics` 0.963.
+- With the inline frame: 0.877.
+- The work moved into a helper function outside `vm_run`: 0.916.
+- Inline in `vm_run`, as kept: **0.836 (1.20×)**, 15 pairs.
+
+**Placement, not cost: `list_work`.** It measured 1.016–1.051 in five 15-pair runs, though it never runs
+the new instructions. A build with all the new code compiled in but switched off (`chof` never chosen)
+measured the same, 1.038, while `closures_generics` gained nothing. So any growth of the binary moves
+code, including the C `sort` that `list_work` spends much of its time in, by a few percent either way.
+D3's "no other program more than 2% slower" can't be judged below that on this machine.
+
+Golden cases, whose expected output came from `build-base/vo`:
+- `run/vm_hof`: results, the order of side effects in callbacks, a list that grows or shrinks during
+  the loop, nested `map`, a named and a generic function as the callback, `fold` with a str
+  accumulator, empty lists.
+- `run/vm_hof_error`: R0002 inside a lambda that `map` calls, with the trace and locals of each frame.
+- `--trace` files for `vm_hof` are byte-identical with the baseline's.
+- Seven R0005 cases now stop deeper (data-model.md), the exception the contract names.
+
+**Checks:**
+- `make test`: one script failed, `tcp.py`'s `pinned/another certificate`. That is a timing race in
+  spec 130's pinned dial, fixed separately.
+- `diff_engines.py --oracle build-base/vo --count 2000`: 0 disagreements.
+- GC stress at interval 1: `run/oom_small` passed alone, and `log/worker_records_full` fails as on the
+  baseline.
+- The instrumented build: `image/fit_sizes` timed out under load and passed alone.

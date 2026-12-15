@@ -3,23 +3,23 @@ stack.vo:2:12: runtime error[R0005]: Stack exhausted: the recursion is too deep.
      |            ^^^^^^^^^^^
 trace:
   at down (stack.vo:2:12)
-      n: int = 419428
+      n: int = 524286
   at down (stack.vo:2:12)
-      n: int = 419427
+      n: int = 524285
   at down (stack.vo:2:12)
-      n: int = 419426
+      n: int = 524284
   at down (stack.vo:2:12)
-      n: int = 419425
+      n: int = 524283
   at down (stack.vo:2:12)
-      n: int = 419424
+      n: int = 524282
   at down (stack.vo:2:12)
-      n: int = 419423
+      n: int = 524281
   at down (stack.vo:2:12)
-      n: int = 419422
+      n: int = 524280
   at down (stack.vo:2:12)
-      n: int = 419421
+      n: int = 524279
   at down (stack.vo:2:12)
-      n: int = 419420
+      n: int = 524278
   at down (stack.vo:2:12)
-      n: int = 419419
+      n: int = 524277
   ... more frames omitted

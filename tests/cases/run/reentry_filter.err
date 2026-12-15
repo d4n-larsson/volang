@@ -1,25 +1,25 @@
-reentry_filter.vo:3:14: runtime error[R0005]: Stack exhausted: the recursion is too deep.
+reentry_filter.vo:3:35: runtime error[R0005]: Stack exhausted: the recursion is too deep.
    3 |     let ys = filter([n], fn(x) => f(x + 1) > 0);
-     |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |                                   ^^^^^^^^
 trace:
-  at f (reentry_filter.vo:3:14)
-      n: int = 182361
   at anonymous function (reentry_filter.vo:3:35)
-      x: int = 182360
+      x: int = 187245
   at f (reentry_filter.vo:3:14)
-      n: int = 182360
+      n: int = 187245
   at anonymous function (reentry_filter.vo:3:35)
-      x: int = 182359
+      x: int = 187244
   at f (reentry_filter.vo:3:14)
-      n: int = 182359
+      n: int = 187244
   at anonymous function (reentry_filter.vo:3:35)
-      x: int = 182358
+      x: int = 187243
   at f (reentry_filter.vo:3:14)
-      n: int = 182358
+      n: int = 187243
   at anonymous function (reentry_filter.vo:3:35)
-      x: int = 182357
+      x: int = 187242
   at f (reentry_filter.vo:3:14)
-      n: int = 182357
+      n: int = 187242
   at anonymous function (reentry_filter.vo:3:35)
-      x: int = 182356
+      x: int = 187241
+  at f (reentry_filter.vo:3:14)
+      n: int = 187241
   ... more frames omitted

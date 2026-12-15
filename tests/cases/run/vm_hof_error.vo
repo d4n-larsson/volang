@@ -1,0 +1,10 @@
+# Spec 125: an error inside a function that map calls in the VM reports as before: the trace and
+# the locals of each frame.
+fn ratio(total: int, parts: list[int]) -> list[int] {
+    return map(parts, fn(p) => total / p);
+}
+
+fn main() uses console {
+    print(str(len(ratio(12, [1, 2, 3]))));
+    print(str(len(ratio(12, [4, 0]))));
+}

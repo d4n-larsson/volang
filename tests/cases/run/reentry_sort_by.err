@@ -3,23 +3,23 @@ reentry_sort_by.vo:4:26: runtime error[R0005]: Stack exhausted: the recursion is
      |                          ^^^^^^^^
 trace:
   at anonymous function (reentry_sort_by.vo:4:26)
-      x: int = 199728
+      x: int = 249660
   at f (reentry_sort_by.vo:4:5)
-      n: int = 199728, xs: list[int] = [199728]
+      n: int = 249660, xs: list[int] = [249660]
   at anonymous function (reentry_sort_by.vo:4:26)
-      x: int = 199727
+      x: int = 249659
   at f (reentry_sort_by.vo:4:5)
-      n: int = 199727, xs: list[int] = [199727]
+      n: int = 249659, xs: list[int] = [249659]
   at anonymous function (reentry_sort_by.vo:4:26)
-      x: int = 199726
+      x: int = 249658
   at f (reentry_sort_by.vo:4:5)
-      n: int = 199726, xs: list[int] = [199726]
+      n: int = 249658, xs: list[int] = [249658]
   at anonymous function (reentry_sort_by.vo:4:26)
-      x: int = 199725
+      x: int = 249657
   at f (reentry_sort_by.vo:4:5)
-      n: int = 199725, xs: list[int] = [199725]
+      n: int = 249657, xs: list[int] = [249657]
   at anonymous function (reentry_sort_by.vo:4:26)
-      x: int = 199724
+      x: int = 249656
   at f (reentry_sort_by.vo:4:5)
-      n: int = 199724, xs: list[int] = [199724]
+      n: int = 249656, xs: list[int] = [249656]
   ... more frames omitted

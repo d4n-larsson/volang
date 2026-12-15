@@ -932,6 +932,29 @@ static Node *c_expect_part(Node *call, Node *part)
 
 static long cbuiltin(Node *node, long dst, long mark);
 
+/* Spec 125: map(xs, f), filter(xs, f) and fold(xs, init, f) as a loop in the VM (HOF_INIT, HOF_STEP):
+ * the arguments, in source order, into the state's slots (vm.c says what each holds): 4 for map, 5 for
+ * fold, 6 for filter, as few as the loop needs, since each level of recursion through f holds them. */
+static long chof(Node *node, long dst, long mark)
+{
+    long id = node->d.i;
+    Vec *args = node->b.v;
+    long s = c_temp, n = id == B_MAP ? 4 : id == B_FOLD ? 5 : 6;
+    for (long i = 0; i < n; i++) c_new_temp();
+    c_mov(s, cexpr(vec_get(args, 0), s), node); /* the list */
+    c_temp = s + n * 8;
+    if (id == B_FOLD) {
+        c_mov(s + 24, cexpr(vec_get(args, 1), s + 24), node); /* the initial accumulator */
+        c_temp = s + n * 8;
+    }
+    c_mov(s + 8, cexpr(vec_get(args, id == B_FOLD ? 2 : 1), s + 8), node); /* f */
+    c_temp = mark;
+    dst = c_dst(dst);
+    c_emit(OPC_HOF_INIT, dst, s, id, node);
+    c_emit(OPC_HOF_STEP, dst, s, id, node);
+    return dst;
+}
+
 static long cexpect(Node *call, long dst, long mark)
 {
     Node *cond = call->b.v->data[0].n;
@@ -1147,6 +1170,7 @@ long cexpr(Node *node, long dst)
             c_temp = mark;
             return c_dst(dst); /* (a void value: any slot) */
         }
+        if ((id == B_MAP || id == B_FILTER || id == B_FOLD) && !builtin_effects[id]) return chof(node, dst, mark);
         return cbuiltin(node, dst, mark);
     }
     case N_FIELD: /* r.f */

@@ -1,0 +1,9 @@
+vm_hof_error.vo:4:32: runtime error[R0002]: Division by zero.
+   4 |     return map(parts, fn(p) => total / p);
+     |                                ^^^^^^^^^
+trace:
+  at anonymous function (vm_hof_error.vo:4:32)
+      p: int = 0, total: int = 12
+  at ratio (vm_hof_error.vo:4:12)
+      total: int = 12, parts: list[int] = [4, 0]
+  at main (vm_hof_error.vo:9:19)

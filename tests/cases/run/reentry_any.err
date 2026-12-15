@@ -1,25 +1,25 @@
-reentry_any.vo:3:8: runtime error[R0005]: Stack exhausted: the recursion is too deep.
+reentry_any.vo:3:26: runtime error[R0005]: Stack exhausted: the recursion is too deep.
    3 |     if any([n], fn(x) => f(x + 1) > 0) {
-     |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |                          ^^^^^^^^
 trace:
-  at f (reentry_any.vo:3:8)
-      n: int = 190650
   at anonymous function (reentry_any.vo:3:26)
-      x: int = 190649
+      x: int = 238312
   at f (reentry_any.vo:3:8)
-      n: int = 190649
+      n: int = 238312
   at anonymous function (reentry_any.vo:3:26)
-      x: int = 190648
+      x: int = 238311
   at f (reentry_any.vo:3:8)
-      n: int = 190648
+      n: int = 238311
   at anonymous function (reentry_any.vo:3:26)
-      x: int = 190647
+      x: int = 238310
   at f (reentry_any.vo:3:8)
-      n: int = 190647
+      n: int = 238310
   at anonymous function (reentry_any.vo:3:26)
-      x: int = 190646
+      x: int = 238309
   at f (reentry_any.vo:3:8)
-      n: int = 190646
+      n: int = 238309
   at anonymous function (reentry_any.vo:3:26)
-      x: int = 190645
+      x: int = 238308
+  at f (reentry_any.vo:3:8)
+      n: int = 238308
   ... more frames omitted

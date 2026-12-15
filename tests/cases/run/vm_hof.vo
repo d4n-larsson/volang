@@ -1,0 +1,60 @@
+# Spec 125: map, filter and fold run their loop in the VM; each call of the function is an ordinary
+# frame. The same results, order of calls, effects and list rereads as the native loop.
+fn double(x: int) -> int {
+    return x * 2;
+}
+
+fn largest[T: ordered](xs: list[T], start: T) -> T {
+    var best = start;
+    for x in xs {
+        if x > best {
+            set best = x;
+        }
+    }
+    return best;
+}
+
+fn show(xs: list[int]) -> str {
+    var out = "[";
+    for x in xs {
+        set out = out + str(x) + ",";
+    }
+    return out + "]";
+}
+
+fn main() uses console {
+    let xs = [3, 1, 4, 1, 5];
+    let k = 10;
+    print(show(map(xs, fn(x) => x + k)));
+    print(show(map(xs, double)));
+    print(show(filter(xs, fn(x) => x > 2)));
+    print(fold(xs, "", fn(acc, x) => acc + str(x) + ";"));
+    print(show(map([xs, [9, 2]], fn(ys) => largest(ys, 0))));
+    print(show(map([[1, 2], [3]], fn(ys) => len(map(ys, fn(y) => y * k)))));
+    let seen = map(xs, fn(x) {
+        print("  saw " + str(x));
+        return x;
+    });
+    print(str(len(seen)));
+    let grows = [1, 2, 3];
+    print(show(map(grows, fn(x) {
+        if x == 1 {
+            push(grows, 4);
+        }
+        return x;
+    })));
+    let shrinks = [1, 2, 3, 4];
+    print(show(filter(shrinks, fn(x) {
+        if x == 1 {
+            match pop(shrinks) {
+                case ok(_) {
+                }
+                case err(_) {
+                }
+            }
+        }
+        return true;
+    })));
+    print(str(fold(new list[int], 7, fn(acc, x) => acc + x)));
+    print(str(len(map(new list[str], fn(s) => s))));
+}
