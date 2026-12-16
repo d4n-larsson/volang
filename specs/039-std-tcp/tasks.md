@@ -111,7 +111,7 @@ first and fail before its code.
 
 - [X] T026 [P] [US6] In `docs/reference.md`: `std.tcp` in the `net` and `serve` rows of the effect table, "hosts (optionally `host:port`)" in the scope sentence, one `std.tcp` row in the library table; run `python3 tests/ref_examples.py` and keep it under 15,000 tokens
 - [X] T027 [P] [US6] Create `site/docs/library/tcp.md` (items, errors, scopes, recording, tasks, and the Redis `PING`/`SET`/`GET` client of SC-006 in at most 60 lines) and add it to `tools/site.py`; add group `docs` to `tests/tcp.py` running that example against the Redis peer
-- [X] T028 [P] [US6] Update `docs/roadmap.md` (TCP row done, UDP and IPv6 remaining), `README.md`, `CHANGELOG.md` and the "Fixed since the review" table in `docs/review-2026-11/README.md`
+- [X] T028 [P] [US6] Update `docs/roadmap.md` (TCP row done, UDP and IPv6 remaining), `README.md`, `CHANGELOG.md` and the "Fixed since the review" table in `docs/reports/review-2026-11/README.md`
 
 ## Phase 9: Polish
 

@@ -39,7 +39,7 @@ Mainstream languages were designed for people at keyboards. Agents work differen
 - **One way to write each thing.** Every statement starts with a keyword or is a call, indentation means nothing, and `vo fmt` has one canonical output. There are no implicit conversions, no overloading, no exceptions and no `null`.
 - **Effects are part of every function's type.** A function says what it may touch (`uses console, file.read("data/"), env("HOME")`), with directory and name scopes. A function without `uses` is pure. The checker demands that a function declares everything it and its callees do, and reports exactly what is missing. At run time, every path, host, variable name and address is checked again, against both the running function's declaration and the root grant (`main`'s or the test's), after resolving `..`, absolute paths and symbolic links; a link swapped in after the check cannot redirect the open.
 - **Reviewable capability changes.** `vo.effects`, next to the code, records the effects of every function. When an edit makes a function do more, such as writing files, `vo check` fails (E0504) with the call path that introduced it. `vo effects --update` rewrites the record, and its diff shows a reviewer exactly what new capabilities the change grants, without reading every line.
-- **Effects are a security boundary.** A program can do nothing outside its grant, whatever the rest of its code does, and the commands that do not run programs (`check`, `fmt`, `doc`, `edit`, ...) are safe on a hostile source tree. The threat model is [`docs/security.md`](docs/security.md); the first review's 32 findings are all fixed, each with a case that reproduces it ([`docs/security-review-1.md`](docs/security-review-1.md)).
+- **Effects are a security boundary.** A program can do nothing outside its grant, whatever the rest of its code does, and the commands that do not run programs (`check`, `fmt`, `doc`, `edit`, ...) are safe on a hostile source tree. The threat model is [`docs/security.md`](docs/security.md); the first review's 32 findings are all fixed, each with a case that reproduces it ([`docs/reports/security-review-1.md`](docs/reports/security-review-1.md)).
 - **Deterministic by default.** The same program and input produce the same bytes. The clock and randomness are effects, fixed with `--clock-ms` and `--seed` (and fixed by default in tests).
 - **Memory and time are bounded and reported.** Unreachable values are reclaimed by a deterministic collector, so collection never changes output. Running out of memory means live data over a limit you set (`--max-memory`, R0006), `--mem-stats` reports usage, and `--timeout` stops even a single long builtin call.
 - **Services stop cleanly.** On SIGTERM a server answers the requests it has read within `--drain` seconds. Wrapping the workers' setup in `http.with_teardown(setup, teardown)` also runs each worker's teardown after its last request, gives held WebSocket conversations their end call (`Ending.stopping`), and lets the background function finish its step (`http.stopping()`), all within that same limit, so a deploy does not leave a service's state half-written. The `stopped` log record says what each step did.
@@ -95,6 +95,7 @@ Every command takes `--json`. Exit statuses are stable: 0 success, 1 failed test
 | `src/platform/` | Per architecture: process entry, system calls and `setjmp`/`longjmp` in assembly (`x86_64.S`, `aarch64.S`, `riscv64.S`) and the system call numbers; `hosted.c` for the sanitizer build |
 | `docs/reference.md` | The language reference (embedded in the binary; `vo reference`) |
 | `docs/errors.md` | The error catalog: every code with an example and its fix (`vo explain`) |
+| `docs/` | Also the roadmap, the security model, the stability promise, design notes (`docs/design/`) and dated reviews, sweeps and app feedback (`docs/reports/`); [`docs/README.md`](docs/README.md) lists them |
 | `templates/` | The projects `vo init` writes (embedded in the binary), listed in `templates/list` |
 | `editors/` | Editor grammars: VS Code (TextMate), Neovim, Helix and Zed (tree-sitter), Vim; `tests/grammars.py` checks them against the toolchain |
 | `site/` | The documentation site: hand-written guides (`site/docs/`), the MkDocs configuration and the vo syntax highlighter; `tools/site.py` adds the pages generated from the reference, the catalog and `vo doc` |
@@ -102,7 +103,7 @@ Every command takes `--json`. Exit statuses are stable: 0 success, 1 failed test
 | `tests/*.py` | Fuzzer, fix applier, catalog and reference checks, formatter corpus, v1→v2 migration, effects-record change sets, scope fuzzer |
 | `tests/cases/security/`, `tests/security/` | The security review's reproductions: golden and step cases, and the race, rename, package-swap and server-attack scripts |
 | `bench/`, `bench2/` | Agent benchmarks (v1: 50 single-file tasks; v2: multi-file, refactoring, hidden-property and capability tasks, plus a feature set) |
-| `specs/` | Specifications, plans, contracts, task lists and results, one directory per spec (`001-vo-lang-core` to `015-docs-site`) |
+| `specs/` | Specifications, plans, contracts, task lists and results, one directory per spec (`001-vo-lang-core` to `133-tls-through-relay`) |
 
 ## Development
 
@@ -133,7 +134,7 @@ Conventions are in `.specify/memory/constitution.md`:
 
 ## Status
 
-vo 0.15.0, schema 1, built through spec 072 ([`docs/roadmap.md`](docs/roadmap.md) has the status of each), with two bug sweeps of the toolchain and the library behind it. What there is:
+vo 0.38.0, schema 1, built through spec 133 ([`docs/roadmap.md`](docs/roadmap.md) has the status of each), with two bug sweeps of the toolchain and the library behind it. What there is:
 
 - **The language:** checked effects with directory, host and name scopes; generics with effect parameters; records, variants with fields, exhaustive and value `match`; typed errors; constants; closures whose types come from context; module imports; typed holes, contracts and property tests.
 - **The toolchain:** a checker whose diagnostics come with fixes, one formatter, a test runner (selection, explained failures, coverage, mutation testing, recorded tests), a bytecode VM with a deterministic garbage collector, `vo build` for single static executables, trace, record and replay, queries and structural edits, checked requirements (`vo.spec`), `vo lsp`, `vo mcp` and editor grammars. Native on Linux x86-64, ARM64 and RISC-V 64.

@@ -136,7 +136,7 @@ added.
   runnable example.
 - Roadmap: a row and section for 033; the "Tuples, more map keys" row records keys done and tuples
   declined (records cover them).
-- `docs/review-2026-11/README.md` "Fixed since the review" and the README feature list.
+- `docs/reports/review-2026-11/README.md` "Fixed since the review" and the README feature list.
 
 **FR-016 / SC-004**: a search of `examples/` and `std/` finds no map key built by joining values into a
 `str` (`examples/expenses` keys `totals` by one caller-chosen label). Nothing to convert; the search is

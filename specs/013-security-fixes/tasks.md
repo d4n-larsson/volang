@@ -8,7 +8,7 @@ description: "Task list for vo-lang spec 013: security fixes from review 1"
 **Input**: Design documents from `specs/013-security-fixes/`
 
 **Prerequisites**: plan.md, spec.md, research.md (R1-R7), data-model.md, contracts/behavior.md,
-contracts/codes.md, quickstart.md; the findings in docs/security-review-1.md
+contracts/codes.md, quickstart.md; the findings in docs/reports/security-review-1.md
 
 **Tests**: REQUIRED (FR-026): each finding's reproduction becomes a case that fails before its fix.
 
@@ -106,7 +106,7 @@ contracts/codes.md, quickstart.md; the findings in docs/security-review-1.md
 ## Phase 8: Polish & Cross-Cutting Concerns
 
 - [X] T018 Docs: the reference's root-grant rule (≤ 150 tokens); `docs/security.md` (system calls, kernel
-  5.6, links, limits); `docs/security-review-1.md` status column (fixed, with the case).
+  5.6, links, limits); `docs/reports/security-review-1.md` status column (fixed, with the case).
 - [X] T019 `make security-check` passes (race and rename 1,000 times each: 0 escapes; every server attack
   survived; the review's programs re-run: 0 findings reproduced); the full gate on three platforms,
   `make instrumented`, `make diff-asm COUNT=10000`, the evaluation suites; fill `results.md`.

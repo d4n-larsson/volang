@@ -12,7 +12,7 @@ stdin/stdout (the stdio transport, newline-delimited messages) and stays running
 offers the existing commands as tools: `check`, `test`, `run`, `fmt`, `doc`, `query`, `impact`, `edit`,
 `explain`, `effects`; each tool takes the arguments its command takes and returns the command's schema-1
 JSON output and exit status, unchanged, so there is one output format and not a second one. It offers
-`vo reference` as a resource. Source: docs/review-2026-11/ecosystem.md, Tooling, 'An MCP server for
+`vo reference` as a resource. Source: docs/reports/review-2026-11/ecosystem.md, Tooling, 'An MCP server for
 agents' (roadmap step 3). Must keep: a tool call gives exactly what the command gives, each call
 isolated from the others, the working directory rules and the effect grant of the command line, no
 libc, three architectures, the reference under 15,000 tokens (about 14,755 now). Out of scope: the HTTP

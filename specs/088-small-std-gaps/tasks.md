@@ -149,7 +149,7 @@ quickstart.md
 - [X] T022 `python3 tests/ref_examples.py` (unchanged at ≤ 15,200); `make quick` for text, bytes, web,
   http, crypto, docs.
 - [X] T023 Write `specs/088-small-std-gaps/results.md`; spec.md Implemented (date; not released; long
-  tests pending); `docs/feedback-veamo-2026-12-09.md` row 5 "done (spec 088)". Commit.
+  tests pending); `docs/reports/feedback-veamo-2026-12-09.md` row 5 "done (spec 088)". Commit.
 
 ---
 

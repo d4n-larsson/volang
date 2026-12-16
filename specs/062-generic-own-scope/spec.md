@@ -23,7 +23,7 @@ declaration on the call path keep applying as now. R0010 names the generic funct
 scope. Record and replay, tasks, workers and serve handlers behave the same. No change to the language's
 syntax or to what the checker accepts."
 
-Background: [docs/bug-sweep-2026-11-27.md](../../docs/bug-sweep-2026-11-27.md), finding 12. The behavior
+Background: [docs/reports/bug-sweep-2026-11-27.md](../../docs/reports/bug-sweep-2026-11-27.md), finding 12. The behavior
 was measured on vo 0.7.0 with this program, where `a/x.txt` and `b/y.txt` exist:
 
 ```vo

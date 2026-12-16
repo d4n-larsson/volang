@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-09; not released)
 
-**Input**: finding 13 of `docs/feedback-veamo-2026-12-09.md`, found porting veamo to spec 084 and
+**Input**: finding 13 of `docs/reports/feedback-veamo-2026-12-09.md`, found porting veamo to spec 084 and
 reviewed critically with the user on 2026-12-09. `@default(v)` applies only when a key is absent; a
 key present with `null` fails the read, even under `from_json_lenient`
 (`{"url": null}` into `@default("") url: str` is `err("url: expected string, got null")`). Only an

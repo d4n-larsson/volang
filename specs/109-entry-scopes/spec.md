@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-11; not released)
 
-**Input**: finding 9 of `docs/feedback-kvitter-2026-12-11.md`. File scopes are relative to where the
+**Input**: finding 9 of `docs/reports/feedback-kvitter-2026-12-11.md`. File scopes are relative to where the
 program starts (spec 086 added `home:` and `config:`). kvitter's translation check,
 `src/tests/languages.vo`, reads the pages in `web/`, beside `src/`: from the entry's folder that is
 `../web/`, and `..` in a scope is E0506. So it declares `file.read("web/")`, which works only when

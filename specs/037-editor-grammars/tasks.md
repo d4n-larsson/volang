@@ -174,7 +174,7 @@ grammar it checks.
   (the folders, regenerating, the licence of the generated runtime header); `.gitattributes`
   (`*.vo linguist-language=Vo`, and the generated parser as `linguist-generated`)
 - [X] T024 [P] [US4] `docs/roadmap.md`, `README.md` (one line), `CHANGELOG.md` (Unreleased),
-  `docs/review-2026-11/README.md`
+  `docs/reports/review-2026-11/README.md`
 
 ---
 

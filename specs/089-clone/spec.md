@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-09; not released)
 
-**Input**: finding 6 of `docs/feedback-veamo-2026-12-09.md` ("a record copied with some fields
+**Input**: finding 6 of `docs/reports/feedback-veamo-2026-12-09.md` ("a record copied with some fields
 changed"), reviewed critically with the user on 2026-12-09.
 
 The finding: records are shared references, and there is no syntax for "this record with these fields

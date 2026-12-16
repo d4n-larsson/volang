@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-09; not released)
 
-**Input**: finding 4 of `docs/feedback-veamo-2026-12-09.md`. `std.process.run*` waits for the program
+**Input**: finding 4 of `docs/reports/feedback-veamo-2026-12-09.md`. `std.process.run*` waits for the program
 to end, starts it with an empty environment, and ends everything the program started (its process
 group) when the call returns. Some programs must be started and left running: opening a link in the
 user's browser, a desktop notification, a helper that serves while the tool goes on.

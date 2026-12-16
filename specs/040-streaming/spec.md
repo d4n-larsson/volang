@@ -6,7 +6,7 @@
 
 **Status**: Implemented (gate not run)
 
-**Input**: User description: "Streaming, the review's language item 9 (docs/review-2026-11/language.md,
+**Input**: User description: "Streaming, the review's language item 9 (docs/reports/review-2026-11/language.md,
 'Streaming'; ecosystem.md order step 3): everything in vo is whole. `read_file` returns the file, `get`
 returns the body (capped at 16 MiB), `run` returns the program's output after it ends; a log file of a
 gigabyte, a large download or a long-running child process cannot be handled. The review recommends

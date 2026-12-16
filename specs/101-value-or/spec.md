@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-11; not released)
 
-**Input**: finding 1 of `docs/feedback-kvitter-2026-12-11.md`. There is no short way to turn a
+**Input**: finding 1 of `docs/reports/feedback-kvitter-2026-12-11.md`. There is no short way to turn a
 `result[T]` into a `T` with a default: `std.option.or_else` does it for an `Option`, `get_or` for a map
 key, and there is no `??`. A helper reading one JSON field, `""` when it is missing, is a nested `match`
 of 12 to 17 lines; kvitter has nine of them (`code_of`, `token_of`, `posted_id`, `text_of`, `link_of`,

@@ -168,7 +168,7 @@ two stored texts differ, the published PBKDF2 vectors verify.
   a recording holds the bytes `random_bytes` returned (keep recordings as you keep secrets);
   `python3 tests/site_examples.py`.
 - [X] T018 [P] [US4] `docs/roadmap.md` (row and section for 035), `README.md`,
-  `docs/review-2026-11/README.md` ("Fixed since the review" row).
+  `docs/reports/review-2026-11/README.md` ("Fixed since the review" row).
 
 ---
 

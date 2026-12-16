@@ -26,7 +26,7 @@ module (`Makefile`, `src/doc.c`): no new builtin, opcode, syntax or diagnostic c
 | Library | `std/decimal.vo` (new) | `Decimal`, `Rounding`, the twenty-two functions |
 | Registration | `Makefile` (`STD_FILES`, test list), `src/doc.c` (`doc_modules`), `tools/quick.sh` (area `decimal`) | the module in the embedded library and `vo doc` |
 | Example | `examples/expenses/report.vo` and its tests | amounts as `Decimal`; `money` removed |
-| Docs | `docs/reference.md` (one row), `site/docs/guide/standard-library.md` (section), `CHANGELOG.md`, `docs/roadmap.md`, `docs/review-2026-11/README.md` | |
+| Docs | `docs/reference.md` (one row), `site/docs/guide/standard-library.md` (section), `CHANGELOG.md`, `docs/roadmap.md`, `docs/reports/review-2026-11/README.md` | |
 | Tests | `tests/decimals.py` (new, in `make test`), `tests/cases/run/decimal*`, `tests/cases/check/decimal_pure`, `tests/cases/doc/all*.out` (module listing) | R6 |
 
 ## Technical Context

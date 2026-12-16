@@ -12,7 +12,7 @@ the sources, `vo.effects` and `vo.packages`. The binary already embeds the stand
 embed a checked program too and write a copy of itself with the program attached. The result is one
 static executable for each of the three architectures. The grant is baked in and can be printed:
 `./app --vo-effects` shows what `main` declares. Flags like `--seed`, `--record` and `--max-memory` stay
-available behind a `--vo-` prefix. Source: docs/review-2026-11/ecosystem.md, Distribution (review item
+available behind a `--vo-` prefix. Source: docs/reports/review-2026-11/ecosystem.md, Distribution (review item
 8). Must keep: determinism, record and replay, effects enforced as under `vo run`, diagnostics with
 fixes, no libc, the reference under 15,000 tokens (about 14,622 now)."
 

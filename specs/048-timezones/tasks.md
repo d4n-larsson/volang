@@ -206,7 +206,7 @@ every zone (SC-001).
   recording holds it. The replay contract document that lists event kinds gains `local_tz`.
 - [X] T021 [P] [US6] `CHANGELOG.md`; `CONTRIBUTING.md` (a toolchain release takes the newest tz
   release: `tools/vendor_tzdata.sh`); `docs/roadmap.md` (row and section "048: time zones");
-  `docs/review-2026-11/README.md` (row "Time zones (ecosystem, standard library)"). Accept the
+  `docs/reports/review-2026-11/README.md` (row "Time zones (ecosystem, standard library)"). Accept the
   `std.time` listings under `tests/cases/doc/`; `python3 tests/doc_conformance.py` passes.
 
 ## Phase 9: Polish
@@ -235,7 +235,7 @@ every zone (SC-001).
 ## Parallel example
 
 After T019: T020 (`site/`, `docs/security.md`) and T021 (`CHANGELOG.md`, `CONTRIBUTING.md`,
-`docs/roadmap.md`, `docs/review-2026-11/README.md`, `tests/cases/doc/`) together. Nothing else is
+`docs/roadmap.md`, `docs/reports/review-2026-11/README.md`, `tests/cases/doc/`) together. Nothing else is
 parallel: almost every task edits `std/time.vo`, and suites are never run at the same time.
 
 ## Implementation strategy

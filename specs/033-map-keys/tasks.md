@@ -165,7 +165,7 @@ the call.
 - [X] T019 [P] [US4] `site/docs/guide/lists-and-maps.md`: "Keys made of several values" with a runnable
   example (a record key; why not `str(x) + "," + str(y)`); `python3 tests/site_examples.py`.
 - [X] T020 [P] [US4] `docs/roadmap.md` (row and section for 033; the "Tuples, more map keys" row: keys
-  done, tuples declined, records cover them), `README.md` feature list, `docs/review-2026-11/README.md`
+  done, tuples declined, records cover them), `README.md` feature list, `docs/reports/review-2026-11/README.md`
   "Fixed since the review" row.
 - [X] T021 [US4] SC-004 search (`grep` for map keys joined into a `str` in `examples/` and `std/`) and
   record the result in results.md (R11: none expected; `bench2/` fixtures not edited).

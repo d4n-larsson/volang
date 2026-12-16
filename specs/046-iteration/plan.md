@@ -32,7 +32,7 @@ A second variable in `for`, one new instruction, one new warning, and a library 
 | Library | `std/lists.vo` (new), `Makefile`, `src/doc.c`, `tools/quick.sh` | R5 |
 | Grammars | `editors/tree-sitter-vo/grammar.js` and its generated parser, highlight tests | R7 |
 | Moved code | `std/*.vo`, `examples/*/*.vo` | R9 |
-| Docs | `docs/reference.md`, `docs/errors.md` (W0403), `site/docs/guide/` (loops; `std.lists`), `CHANGELOG.md`, `docs/roadmap.md`, `docs/review-2026-11/README.md` | |
+| Docs | `docs/reference.md`, `docs/errors.md` (W0403), `site/docs/guide/` (loops; `std.lists`), `CHANGELOG.md`, `docs/roadmap.md`, `docs/reports/review-2026-11/README.md` | |
 | Tests | `tests/iteration.py` (new), golden cases in `run`, `check`, `fmt` and the tool areas, `tests/cases/doc/all*.out` | R8 |
 
 ## Technical Context

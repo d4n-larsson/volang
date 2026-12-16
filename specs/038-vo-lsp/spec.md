@@ -11,7 +11,7 @@ Server Protocol over stdin/stdout, so that editors show what the toolchain alrea
 reads or edits vo: diagnostics as you type with their stable codes, the toolchain's fixes as quick fixes,
 hover with type, signature and doc comment, go to definition, find references, rename across the program,
 format document, and document symbols. It must work on the text in the editor, not only on saved files.
-Source: docs/review-2026-11/ecosystem.md, Tooling, 'Language server' (roadmap step 3). Like `vo mcp`, each
+Source: docs/reports/review-2026-11/ecosystem.md, Tooling, 'Language server' (roadmap step 3). Like `vo mcp`, each
 request runs the ordinary toolchain code isolated from the server, and the server holds no state except
 the open documents. Must keep: the same diagnostics, codes, messages and fixes as `vo check --json` on
 the same text, determinism, no libc, three architectures, a server that never runs the user's program,

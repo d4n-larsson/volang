@@ -7,7 +7,7 @@
 **Status**: Implemented ([results](results.md))
 
 **Input**: User description: "Bitwise operations and hex literals, the review's language item 5
-(docs/review-2026-11/language.md): 'No bitwise operators, and no hex literals. A program cannot compute
+(docs/reports/review-2026-11/language.md): 'No bitwise operators, and no hex literals. A program cannot compute
 a checksum or a hash, read a binary header, decode a varint, or test a flag. `bytes` exists since spec
 021, so this is the missing half.' The review's sketch keeps the operator table as it is and makes the
 operations functions of a module `std.bits`: and, or, xor, not, shift left, shift right (arithmetic

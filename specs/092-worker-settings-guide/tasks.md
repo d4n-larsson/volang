@@ -15,6 +15,6 @@ description: "Task list for vo-lang spec 092: A worker that follows changing set
 
 ## Phase 2: Polish
 
-- [X] T004 Record the finding done in `docs/feedback-veamo-2026-12-09.md` (row 11, and veamo's
+- [X] T004 Record the finding done in `docs/reports/feedback-veamo-2026-12-09.md` (row 11, and veamo's
   one-message `take_news` noted); write `specs/092-worker-settings-guide/results.md`; spec.md
   Implemented; commit.

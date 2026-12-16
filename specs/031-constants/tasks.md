@@ -303,7 +303,7 @@ testing handle constants.
   `make test`.
 - [X] T045 [P] [US6] `docs/roadmap.md`, `README.md`: spec 031 in the status table and the "Next specs"
   notes (what was left out on purpose: calls in values, lists and records, constants inside functions);
-  the README's feature list and status paragraph; `docs/review-2026-11/README.md`'s table.
+  the README's feature list and status paragraph; `docs/reports/review-2026-11/README.md`'s table.
 
 ---
 

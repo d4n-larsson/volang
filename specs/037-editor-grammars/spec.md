@@ -13,7 +13,7 @@ Deliver, in an `editors/` directory: a TextMate grammar with a minimal VS Code e
 tree-sitter grammar with its generated parser and queries; a Vim syntax file if nearly free. The grammars
 must agree with the real language, checked against every `.vo` file in the repository and against the
 toolchain's own lexer, so a keyword added without updating them fails `make test`. Source:
-docs/review-2026-11/ecosystem.md, Tooling, 'Editor grammar' (roadmap step 3). Must keep: one source of
+docs/reports/review-2026-11/ecosystem.md, Tooling, 'Editor grammar' (roadmap step 3). Must keep: one source of
 truth for keyword and builtin lists, no new build dependency for the toolchain, the reference unchanged.
 Out of scope: the language server, semantic highlighting, marketplace publishing, the Linguist pull
 request itself."

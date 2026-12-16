@@ -17,7 +17,7 @@ the command's argument vector (R4). The server itself allocates nothing per mess
 |---|---|---|
 | Command | `src/main.c`, `src/vo.h` | `mcp` in the command table; dispatched before option parsing; takes no arguments (T0001) |
 | Server | `src/mcp.c` (new) | line reader, in-place JSON reader, replies, the tool table, the call runner |
-| Docs | `docs/reference.md`, `site/docs/tools/mcp.md` (new), `tools/site.py`, `docs/roadmap.md`, `README.md`, `CHANGELOG.md`, `docs/review-2026-11/README.md` | R8 |
+| Docs | `docs/reference.md`, `site/docs/tools/mcp.md` (new), `tools/site.py`, `docs/roadmap.md`, `README.md`, `CHANGELOG.md`, `docs/reports/review-2026-11/README.md` | R8 |
 | Tests | `tests/mcp.py` (new, in `make test`), `tests/cases/cli/` (usage errors) | R9 |
 
 ## Technical Context

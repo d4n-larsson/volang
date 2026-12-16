@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-09; not released)
 
-**Input**: finding 7 of `docs/feedback-veamo-2026-12-09.md`, reviewed critically with the user on
+**Input**: finding 7 of `docs/reports/feedback-veamo-2026-12-09.md`, reviewed critically with the user on
 2026-12-09. The finding had two parts.
 
 **7a, grouped arms (taken).** A `match` on a variant lists every case (`else` is E0415, so that a case

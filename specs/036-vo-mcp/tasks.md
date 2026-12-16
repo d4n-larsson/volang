@@ -198,7 +198,7 @@ its code.
   table, the result shape, the limits, what is not offered; `tools/site.py` TOOLS gains `mcp`;
   `make site-check`
 - [X] T024 [P] [US5] `docs/roadmap.md`, `README.md` (one line), `CHANGELOG.md` (Unreleased),
-  `docs/review-2026-11/README.md` (the row for the MCP server)
+  `docs/reports/review-2026-11/README.md` (the row for the MCP server)
 
 ---
 

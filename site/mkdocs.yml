@@ -22,7 +22,7 @@ theme:
   font: false # no external fonts (FR-015)
   logo: assets/vo.svg
   favicon: assets/vo.svg
-  palette: # one dark scheme (docs/volang-design-brief.md): Nord in stylesheets/extra.css
+  palette: # one dark scheme (docs/design/site-design-brief.md): Nord in stylesheets/extra.css
     - scheme: slate
       primary: custom
       accent: custom

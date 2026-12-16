@@ -6,7 +6,7 @@
 
 **Status**: Implemented ([results](results.md))
 
-**Input**: User description: "continue with the next thing on the review" (docs/review-2026-11/language.md
+**Input**: User description: "continue with the next thing on the review" (docs/reports/review-2026-11/language.md
 item 7, "Iteration": "`for k, v in m { ... }` today: `for k in keys(m) { let v = m[k]; ... }`;
 `for i, x in xs { ... }` today: a var counter, or `for i in 0..len(xs)` with `xs[i]`;
 `for i in 0..n by 2 { ... }` today: a while loop. Also worth having as builtins or in a `std.list`:

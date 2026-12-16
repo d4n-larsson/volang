@@ -92,7 +92,7 @@ first and fail before its code.
 
 - [X] T019 [P] [US5] In `docs/reference.md`: the four names in the `std.fs`, `std.http` and `std.process` rows and one sentence on the shape (a function per piece; `ok(false)` stops); keep it under 15,000 tokens
 - [X] T020 [P] [US5] In `site/docs/guide/files-and-processes.md`, a section "Large inputs" with a runnable example each for `each_line`, `each_chunk` and `run_lines` (with output blocks) and a checked-only example for `send_stream`; a pointer from `site/docs/guide/standard-library.md` (std.http)
-- [X] T021 [P] [US5] Update `docs/roadmap.md` (status row and a "040" section), `CHANGELOG.md` and the "Fixed since the review" table in `docs/review-2026-11/README.md`
+- [X] T021 [P] [US5] Update `docs/roadmap.md` (status row and a "040" section), `CHANGELOG.md` and the "Fixed since the review" table in `docs/reports/review-2026-11/README.md`
 
 ## Phase 7: Polish
 

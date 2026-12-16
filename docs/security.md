@@ -236,7 +236,7 @@ Each property is a claim the review must try to break; each break is a finding.
 
 ## Open questions for the first review
 
-Answered by [review 1](security-review-1.md) (both confirmed: H4, and H7-H9/C5/L6 among the parsers) and
+Answered by [review 1](reports/security-review-1.md) (both confirmed: H4, and H7-H9/C5/L6 among the parsers) and
 fixed by spec 013. Recorded here so the review started from what was already known, not as accepted
 limits:
 

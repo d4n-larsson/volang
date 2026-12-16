@@ -9,7 +9,7 @@
 **Input**: User description: "`std.crypto`: SHA-256, HMAC, constant-time compare, a password hash, and
 random bytes from the system under their own effect. `src/sha256.c` and Mbed TLS are in the binary;
 nothing is exported. `random_int` is a seeded generator, and `std/web.vo` builds request IDs from it;
-nothing in vo can make a session token safely today. Source: docs/review-2026-11/ecosystem.md, Standard
+nothing in vo can make a session token safely today. Source: docs/reports/review-2026-11/ecosystem.md, Standard
 library, 'Hashing and secrets'. Must keep: determinism (tests reproducible, record and replay), effects
 checked and enforced, one way to do each thing, no libc, byte-identical results on three architectures,
 the reference under 15,000 tokens (about 14,706 now)."

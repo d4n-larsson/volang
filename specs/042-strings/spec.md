@@ -6,7 +6,7 @@
 
 **Status**: Implemented (gate not run)
 
-**Input**: User description: "Strings, the review's language item 4 (docs/review-2026-11/language.md,
+**Input**: User description: "Strings, the review's language item 4 (docs/reports/review-2026-11/language.md,
 'Strings'), the next open item after typed errors, constants and map keys. Its four parts: read a
 string in place (`byte_at` exists since the performance fixes; `for c in s` over code points without
 building a list does not); raw and multi-line strings (SQL, regular expressions, JSON fixtures and HTML

@@ -40,7 +40,7 @@ instrumented build, as do `library/*`, `lex/number_spellings`, `check/case_paren
 
 ## SC-006
 
-`docs/review-2026-11/inconsistencies.md`: every item of section 3 (3.1 to 3.15) ends with what spec
+`docs/reports/review-2026-11/inconsistencies.md`: every item of section 3 (3.1 to 3.15) ends with what spec
 056 did: fixed, declined or deferred, with the reason.
 
 ## SC-007

@@ -131,7 +131,7 @@ quickstart.md
 - [X] T021 `make quick AREA=match` and `AREA=docs`; `tests/run.sh tests/cases` (all golden cases);
   `tests/run.sh --stress 1 tests/cases/match_groups`.
 - [X] T022 Write `specs/090-grouped-arms/results.md`; spec.md Implemented (date; not released; long
-  tests pending); `docs/feedback-veamo-2026-12-09.md` row 7 "done (spec 090: grouped arms; ignore(r)
+  tests pending); `docs/reports/feedback-veamo-2026-12-09.md` row 7 "done (spec 090: grouped arms; ignore(r)
   declined)". Commit.
 
 ---

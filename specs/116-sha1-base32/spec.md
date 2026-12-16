@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-13; not released)
 
-**Input**: finding 10 of `docs/feedback-std-sweep-2026-12-13.md`. Two-factor codes from authenticator
+**Input**: finding 10 of `docs/reports/feedback-std-sweep-2026-12-13.md`. Two-factor codes from authenticator
 apps (TOTP, RFC 6238) need HMAC-SHA1, and the apps take their shared secret in base32. std.crypto has
 only SHA-256, and std.bytes has no base32. So kvitter's `src/totp.vo` writes 270 lines of SHA-1, HMAC-SHA1
 and base32 by hand, on `list[int]`, in its sign-in path. Of everything the sweep found, that is the

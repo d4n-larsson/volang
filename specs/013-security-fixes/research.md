@@ -1,6 +1,6 @@
 # Research: Security Fixes from Review 1
 
-Finding IDs refer to [docs/security-review-1.md](../../docs/security-review-1.md).
+Finding IDs refer to [docs/reports/security-review-1.md](../../docs/reports/security-review-1.md).
 
 ## R1: The root grant (C2, C3, H1)
 
@@ -109,6 +109,6 @@ Finding IDs refer to [docs/security-review-1.md](../../docs/security-review-1.md
 
 - Each finding gets a case built from the review's reproduction (golden, step, or a script under
   `tests/security/` for races and attacks that need timing or a helper process), written before its fix
-  and failing on `6958225`. `docs/security-review-1.md` gains a status column: fixed, with the case.
+  and failing on `6958225`. `docs/reports/security-review-1.md` gains a status column: fixed, with the case.
 - The race (H4) and rename (H3) scripts run 1,000 times in `make security-check` (outside `make test`,
   which must stay fast); the server attack scripts run there too.

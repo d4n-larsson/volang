@@ -96,7 +96,7 @@ description: "Task list for vo-lang spec 041: Downloading Packages"
 
 - [X] T021 [P] [US5] Rewrite `site/docs/tools/package.md` for the four forms (synopsis, options table, what is fetched and what is refused, limits, output for add, update and restore, exit statuses, an example with a forge URL as a `text` block) add a "Getting a package" part to `site/docs/guide/modules-and-packages.md`, and update the `package` row and example of `site/docs/tools/json-output.md` (fields `url`, `effects`, `gained`, `lost`, `note`; values `restored` and `present` of `change`)
 - [X] T022 [P] [US5] In `docs/reference.md`, the packages sentence and the command list line for `package` per research R9; keep it under 15,000 tokens
-- [X] T023 [P] [US5] Update `docs/roadmap.md` (status row, a "041" section, the "Downloading packages" row of the planned table), `CHANGELOG.md` (the feature, that older toolchains reject manifest lines with a URL, and that the `package` record's `change` has two new values) and the "Fixed since the review" table in `docs/review-2026-11/README.md`
+- [X] T023 [P] [US5] Update `docs/roadmap.md` (status row, a "041" section, the "Downloading packages" row of the planned table), `CHANGELOG.md` (the feature, that older toolchains reject manifest lines with a URL, and that the `package` record's `change` has two new values) and the "Fixed since the review" table in `docs/reports/review-2026-11/README.md`
 
 ## Phase 8: Polish
 

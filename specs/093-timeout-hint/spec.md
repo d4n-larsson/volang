@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-09; not released)
 
-**Input**: finding 12 of `docs/feedback-veamo-2026-12-09.md`. A long-running client stops after 10 s
+**Input**: finding 12 of `docs/reports/feedback-veamo-2026-12-09.md`. A long-running client stops after 10 s
 under `vo run` unless given `--timeout 0`; `vo build`'s executable has no limit. It is documented (the
 reference: "`--timeout SEC` ... default 10; `0` disables it"), but it surprised veamo once, and R0009's
 message, "Time limit of 10 s exceeded.", does not say that 10 s was a default or how to change it.

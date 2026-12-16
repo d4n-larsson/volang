@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-09; not released)
 
-**Input**: finding 1 of `docs/feedback-veamo-2026-12-09.md`. `from_json` matches a JSON key to a
+**Input**: finding 1 of `docs/reports/feedback-veamo-2026-12-09.md`. `from_json` matches a JSON key to a
 record field by exact name, and fields are snake_case; it fails with `unknown field` on any key the
 record does not declare. Most real APIs use camelCase keys (`createdDateTime`, `skypeToken`) and send
 far more fields than a client reads, so `from_json` can't be used on them: veamo, a Teams client, walks

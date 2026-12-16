@@ -1,6 +1,6 @@
 # Contract: catalog codes (bug sweep 2026-12-03)
 
-Codes added by fixes of [docs/bug-sweep-2026-12-03.md](../../../docs/bug-sweep-2026-12-03.md). Each has an
+Codes added by fixes of [docs/reports/bug-sweep-2026-12-03.md](../../../docs/reports/bug-sweep-2026-12-03.md). Each has an
 entry in `docs/errors.md` with a broken and a fixed example, and at least one golden case.
 
 | Code | Name | Exit | Fixable | Trigger |

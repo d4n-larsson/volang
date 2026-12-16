@@ -135,7 +135,7 @@ crypto`.
 - [X] T014 [P] Update `site/docs/guide/standard-library.md`: one sentence each in the std.crypto
   section (SHA-1 and HMAC-SHA1, and what for) and the std.bytes section (base32 for authenticator
   secrets). Run `python3 tests/site_examples.py`.
-- [X] T015 Update the feedback doc `docs/feedback-std-sweep-2026-12-13.md`: row 10 becomes "done
+- [X] T015 Update the feedback doc `docs/reports/feedback-std-sweep-2026-12-13.md`: row 10 becomes "done
   (spec 116; TOTP not yet)".
 - [X] T016 Write `specs/116-sha1-base32/results.md` and set spec.md to Implemented.
 

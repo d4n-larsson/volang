@@ -15,7 +15,7 @@ requires a literal that the checker reads: effect scopes (`uses file.write(out_d
 (`@size(1, max_items)`), and `format` templates are candidates to decide. Today vo has no global variables
 or constants, so limits, table sizes, default paths and messages are repeated literals or zero-argument
 functions, and a scope and the path used under it are two string literals that must agree. Source:
-docs/review-2026-11/language.md section 2. Must keep: one way to write each thing, every statement and
+docs/reports/review-2026-11/language.md section 2. Must keep: one way to write each thing, every statement and
 item starting with a keyword, diagnostics with fixes, vo fmt canonical form, vo query/edit (rename, refs,
 type-at) working on constants, the reference under 15,000 tokens (currently about 14,017)."
 

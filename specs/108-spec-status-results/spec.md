@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-11; not released)
 
-**Input**: finding 7 of `docs/feedback-kvitter-2026-12-11.md`. `vo spec status ENTRY` runs the tests naming
+**Input**: finding 7 of `docs/reports/feedback-kvitter-2026-12-11.md`. `vo spec status ENTRY` runs the tests naming
 each requirement, which in kvitter is all 160 of them. `make test` runs the vo tests, and `make accept`
 runs `vo spec status` at its end to fail on a requirement proven nowhere: the same tests again, 3.6 of the
 5.4 minutes of the browser tests. kvitter proposed `vo test --record FILE` and `vo spec status --from FILE`,

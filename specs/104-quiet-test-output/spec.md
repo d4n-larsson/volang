@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-11; not released)
 
-**Input**: finding 5 of `docs/feedback-kvitter-2026-12-11.md`. `vo check` printed "the same E0504 about 10
+**Input**: finding 5 of `docs/reports/feedback-kvitter-2026-12-11.md`. `vo check` printed "the same E0504 about 10
 times for one test, once per call that brought in an effect", and what the server an e2e test starts logs
 through `std.log` goes to the terminal between the PASS lines: a JSON line per request, hundreds per test.
 Every run went through `grep -v E0504 | sort -u` or `grep -vE '^\{"time"'`; an agent reads all of that

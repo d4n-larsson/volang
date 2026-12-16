@@ -17,7 +17,7 @@ reach them must be converted. Errors reported by the toolchain (test failures, r
 when main fails) print a typed error in vo syntax. Also consider `option[T]` as a library variant
 (std.option) for absence, without changing `pop`, `env`, `get_or` in this spec. std.web should accept a
 typed error variant mapped to statuses in one checked table, keeping the prefix form working. Source:
-docs/review-2026-11/language.md section 1. Must keep: one way to write each thing, no exceptions,
+docs/reports/review-2026-11/language.md section 1. Must keep: one way to write each thing, no exceptions,
 diagnostics with fixes (E0404/E0406 and friends), vo fmt canonical form, vo query/edit, record and replay
 (errors in recordings stay text), the reference under 15,000 tokens (about 14,255 now)."
 

@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-11; not released)
 
-**Input**: finding 4 of `docs/feedback-kvitter-2026-12-11.md`. W0703 (50 statements) and W0702 (400 code
+**Input**: finding 4 of `docs/reports/feedback-kvitter-2026-12-11.md`. W0703 (50 statements) and W0702 (400 code
 lines) fit a program's own code, but an end-to-end test is long and linear: sign up, act, check, act,
 check. kvitter split tests only for W0703 (account export and deletion, four questions tests where one
 would do, recovery and notices), and a rename alone (`served.` to `test_server.`) made `vo fmt` wrap lines

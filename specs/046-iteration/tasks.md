@@ -175,7 +175,7 @@ deque programs of `tests/iteration.py --group loops`.
   `for x in xs` follows the list, and what a map loop does when the body changes the map; `site/docs/guide/standard-library.md` gets a short `std.lists` section
   with the quickstart's example. `python3 tests/site_examples.py` and `make site-check` pass.
   `CHANGELOG.md`, `docs/roadmap.md` (row and section "046: iteration"),
-  `docs/review-2026-11/README.md` (row "Iteration (language 7)").
+  `docs/reports/review-2026-11/README.md` (row "Iteration (language 7)").
 
 ## Phase 8: Polish
 

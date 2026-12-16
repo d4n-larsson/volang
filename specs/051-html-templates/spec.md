@@ -7,7 +7,7 @@
 **Status**: Removed by [spec 053](../053-remove-html/spec.md) (2026-11-23), except form-body binding
 
 **Input**: User description: "Specify the HTML templates feature." From the review
-(docs/review-2026-11/ecosystem.md, Standard library, "Templates": "`std.web` returns JSON; an HTML
+(docs/reports/review-2026-11/ecosystem.md, Standard library, "Templates": "`std.web` returns JSON; an HTML
 template with escaping by default would make it a full web stack"), and the discussion of 2026-11-23:
 rather than running vo in the browser, server-rendered pages from `std.web`, with small HTML fragments
 that a page swaps in, cover most of what agents build (internal tools, admin pages, CRUD apps) with no

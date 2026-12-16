@@ -104,7 +104,7 @@ description: "Task list for vo-lang spec 051: HTML Pages (std.html)"
 - [X] T025 Write the reference text (FR-012) in the room made by T005: the `std.html` row, the template rules (holes, places, refused places, composition) beside Formatting, forms and `html_reply` in the `std.web` bullet; `python3 tests/ref_examples.py` at or under 15,000 tokens; record the count
 - [X] T026 [P] Create `site/docs/guide/pages.md` (templates, places, composition, a layout function, forms, fragments, testing) with checked examples, add `"pages"` after `"apis"` to `GUIDE` in `tools/site.py`, link it from `site/docs/guide/apis.md`; `python3 tests/site_examples.py` and `make site-check` pass
 - [X] T027 [P] Run `VO_BIN=$PWD/build-aarch64/vo tests/run.sh tests/cases/html tests/cases/web` and the same with `build-riscv64/vo` after `make ARCH=aarch64` and `make ARCH=riscv64` (SC-001); record in results.md
-- [X] T028 Run `make test` once; run `make instrumented`'s suite on `tests/cases/html tests/cases/web` (new C code); fill results.md; update `docs/roadmap.md`, `CHANGELOG.md`, the Templates row of `docs/review-2026-11/ecosystem.md`, and the spec's status line
+- [X] T028 Run `make test` once; run `make instrumented`'s suite on `tests/cases/html tests/cases/web` (new C code); fill results.md; update `docs/roadmap.md`, `CHANGELOG.md`, the Templates row of `docs/reports/review-2026-11/ecosystem.md`, and the spec's status line
 
 ## Dependencies
 

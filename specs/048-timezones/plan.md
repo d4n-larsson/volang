@@ -31,7 +31,7 @@ reading the machine's setting.
 | Builtins | `src/tz.c` (new, about 120 lines), `src/vo.h`, `src/check_expr.c`, `src/check_effects.c`, `src/rt_call.c`, `src/replay.c` | `__tz`, `__local_tz`; event kind `local_tz` |
 | Version | `src/main.c` | `tzdata 2026f` line; `"tzdata"` field |
 | Library | `std/time.vo` | `Zone`, `ZoneRule`, `RuleDay`, `LocalError`, `Repeated`, twelve functions; `parse_time` reads `+HH:MM:SS` |
-| Docs | `docs/reference.md` (two rows, net zero), `docs/security.md` (what `clock` now reads), `site/docs/guide/standard-library.md` (section), `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/roadmap.md`, `docs/review-2026-11/README.md`, the replay contract | |
+| Docs | `docs/reference.md` (two rows, net zero), `docs/security.md` (what `clock` now reads), `site/docs/guide/standard-library.md` (section), `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/roadmap.md`, `docs/reports/review-2026-11/README.md`, the replay contract | |
 | Tests | `tests/zones.py` (new, in `make test`), `tests/cases/run/zone*`, `tests/cases/effects/local_zone*`, `tests/cases/doc/` listings, `tests/cases/cli/version*`, `tools/quick.sh` (area `zones`) | R7 |
 
 ## Technical Context

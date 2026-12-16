@@ -12,7 +12,7 @@ The published site's sections and addresses (under `https://d4n-larsson.github.i
 | Error catalog | `/errors/`, `/errors/<CODE>/` (e.g. `/errors/E0503/`) | generated | `docs/errors.md` |
 | Standard library | `/std/`, `/std/<module>/#<item>` (e.g. `/std/text/#pad_left`) | generated | `vo doc --json` |
 | Examples | `/examples/`, `/examples/<name>/` | generated | `examples/<name>/` |
-| Security | `/security/`, `/security/review-1/` | generated | `docs/security.md`, `docs/security-review-1.md` |
+| Security | `/security/`, `/security/review-1/` | generated | `docs/security.md`, `docs/reports/security-review-1.md` |
 | Roadmap | `/roadmap/` | generated | `docs/roadmap.md` |
 | Specs | `/specs/` (one line per spec: number, title, status, link to the repository) | generated | `specs/*/spec.md`, `results.md` |
 | Agents | `/llms.txt`, `/llms-full.txt`, every page's `.md` copy | generated | all pages |

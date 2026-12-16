@@ -157,7 +157,7 @@ contracts/start-detached.md, quickstart.md
 - [X] T020 Wire `"detached.py --quick"` into `Makefile`'s test list and `tools/quick.sh`'s `fs` area
   scripts and file map (`tests/detached.py` → fs); `python3 tests/detached.py` passes in full.
 - [X] T021 Write `specs/087-detached-processes/results.md` (as spec 086's); spec.md Implemented (date;
-  not released; long tests pending); `docs/feedback-veamo-2026-12-09.md` row 4: "done (spec 087; no
+  not released; long tests pending); `docs/reports/feedback-veamo-2026-12-09.md` row 4: "done (spec 087; no
   std.desktop)". Commit.
 
 ---

@@ -6,10 +6,10 @@
 
 **Status**: Draft
 
-**Input**: User description: "Security fixes from docs/security-review-1.md: make effects hold as a security boundary and fix every finding of review 1 (C1-C5, H1-H11, M1-M5, L1-L11), grouped by its root causes R1-R5: (R1) every effect is also checked at run time against the root grant (main's or the test's clause), never a requirement set used as a grant, and generic inference checks nested function types and variant payloads; (R2) paths with NUL are refused, a failed getcwd fails closed, and scoped files are opened through directory descriptors from one start directory without following links after the check; (R3) std.http's request and response parsing is total (every input gives a value or err, invalid UTF-8 included), request parsing runs under the handler guard and deadline, with one framing parser and a total request size cap; (R4) symbolic links in imports, packages and temporary files are handled safely; (R5) a server restores all runtime state after a failed request and the collector is never interrupted; plus C4 (sort_by snapshot), C5 (replay program path), H11/L10 (stack checks in equality and rendering), M5 (header injection) and the remaining Lows. Each finding's reproduction becomes a failing golden case first."
+**Input**: User description: "Security fixes from docs/reports/security-review-1.md: make effects hold as a security boundary and fix every finding of review 1 (C1-C5, H1-H11, M1-M5, L1-L11), grouped by its root causes R1-R5: (R1) every effect is also checked at run time against the root grant (main's or the test's clause), never a requirement set used as a grant, and generic inference checks nested function types and variant payloads; (R2) paths with NUL are refused, a failed getcwd fails closed, and scoped files are opened through directory descriptors from one start directory without following links after the check; (R3) std.http's request and response parsing is total (every input gives a value or err, invalid UTF-8 included), request parsing runs under the handler guard and deadline, with one framing parser and a total request size cap; (R4) symbolic links in imports, packages and temporary files are handled safely; (R5) a server restores all runtime state after a failed request and the collector is never interrupted; plus C4 (sort_by snapshot), C5 (replay program path), H11/L10 (stack checks in equality and rendering), M5 (header injection) and the remaining Lows. Each finding's reproduction becomes a failing golden case first."
 
 Background: [docs/security.md](../../docs/security.md) promises that a vo program can do nothing outside
-its grant, whatever the rest of its code does. [Review 1](../../docs/security-review-1.md) showed that the
+its grant, whatever the rest of its code does. [Review 1](../../docs/reports/security-review-1.md) showed that the
 promise does not hold: 5 Critical, 11 High, 5 Medium and 11 Low findings, each with a reproduction. This
 spec makes the promise true for every finding. Finding IDs (C1, H7, ...) refer to the review.
 
@@ -271,7 +271,7 @@ hang (L4).
 **Process**
 
 - **FR-026**: Every finding of review 1 MUST have a golden or step case built from its reproduction that
-  fails before its fix and passes after; `docs/security-review-1.md` MUST record each finding as fixed
+  fails before its fix and passes after; `docs/reports/security-review-1.md` MUST record each finding as fixed
   with the case that proves it.
 - **FR-027**: Programs that check and stay within their grant today MUST behave byte-identically; the
   full gate MUST pass on x86-64, ARM64 and RISC-V; the reference MUST state the root-grant rule (at most

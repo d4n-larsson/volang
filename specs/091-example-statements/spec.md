@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-09; not released)
 
-**Input**: finding 9 of `docs/feedback-veamo-2026-12-09.md`, reviewed critically with the user on
+**Input**: finding 9 of `docs/reports/feedback-veamo-2026-12-09.md`, reviewed critically with the user on
 2026-12-09. std's doc comments hold 102 examples that start with statements
 (`#     let w: Worker[int, str] = ...; tell(w, 21) == err(...) is true`). The same form in a program's
 doc comment is E0110 "Expected an expression, found `let`", so veamo rewrote such examples as `test`

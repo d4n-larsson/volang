@@ -20,7 +20,7 @@ What goes (from `git grep`, 66 files outside `specs/`):
 | Library | `std/html.vo` (deleted); `html_reply` and the `std.html` imports in `std/web.vo`; in `std/security.vo` the `std.html` import, `Browser.page`, the GET route |
 | Build and tools | `Makefile` (`STD_FILES`, `html_safety.py` in the test list); `tools/quick.sh` (area `html`, its file patterns); `tools/site.py` (`GUIDE` entry `pages`) |
 | Tests | `tests/cases/html/` (23 cases), `tests/html_safety.py`, `tests/html_speed.py`; `tests/doc_conformance.py` (the `Html` sample and `no_html` lines); `tests/catalog.py` (retired codes, R2); `tests/cases/web/forms` (drop its `html_reply` part, keep the form binding); `tests/cases/doc/all*.out` (module list); the 052 cases that pass a page function (`browser`, `cross_site`, `sign_out`, `stale_cookie`, `review_browser`); `tests/web_security.py` (`FORM_TIMING`'s `page:`) |
-| Docs | `docs/reference.md`, `docs/errors.md` (R2), `docs/security.md`, `docs/roadmap.md`, `docs/review-2026-11/ecosystem.md` (Templates row), `CHANGELOG.md`, `README.md`, `site/docs/guide/pages.md` (deleted, its "Signing in" section moved to `apis.md`), `site/docs/guide/apis.md`, `examples/README.md` |
+| Docs | `docs/reference.md`, `docs/errors.md` (R2), `docs/security.md`, `docs/roadmap.md`, `docs/reports/review-2026-11/ecosystem.md` (Templates row), `CHANGELOG.md`, `README.md`, `site/docs/guide/pages.md` (deleted, its "Signing in" section moved to `apis.md`), `site/docs/guide/apis.md`, `examples/README.md` |
 | Example | `examples/notes-pages/` (deleted); `examples/secure-notes/` gains browser sign-in (R4) |
 
 The changes to `std/web.vo` move its line numbers, so `tests/cases/web/errors.err` and `steps.err`

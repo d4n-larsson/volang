@@ -34,7 +34,7 @@ over pipes. One new runtime file, one internal builtin, and a library module in 
 | Hooks | `src/interp.c` (a worker's runtime error), `src/sys.c` (`vo_exit`: a worker's exit; the program's shutdown), `src/task.c` and `src/serve_workers.c` (children close worker pipes), `src/testrun.c` (workers ended with each test), `src/rt_call.c`, `src/check_expr.c` (the builtin), `src/replay.c` (two event kinds) | |
 | Library | `std/workers.vo` (new), `Makefile`, `src/doc.c`, `tools/quick.sh` | contracts/workers.md |
 | Example | `examples/job-queue/` (new), `examples/README.md` | R14 |
-| Docs | `docs/reference.md` (one row, the `std.bits` row shortened), `docs/errors.md` (the R0015 entry covers a message type that cannot cross), `site/docs/guide/` (a page on workers, linked from the concurrency text), `CHANGELOG.md`, `docs/roadmap.md` (row, section, the "Events" row), `docs/review-2026-11/README.md` | |
+| Docs | `docs/reference.md` (one row, the `std.bits` row shortened), `docs/errors.md` (the R0015 entry covers a message type that cannot cross), `site/docs/guide/` (a page on workers, linked from the concurrency text), `CHANGELOG.md`, `docs/roadmap.md` (row, section, the "Events" row), `docs/reports/review-2026-11/README.md` | |
 | Tests | `tests/workers.py` (new), `tests/cases/workers/` (new), `tests/cases/doc/all*.out` | R13 |
 
 ## Technical Context

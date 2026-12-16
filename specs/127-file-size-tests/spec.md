@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-14; not released)
 
-**Input**: the voswarm retrospective (docs/feedback-voswarm-2026-12-14.md). W0705 asks for tests next to the
+**Input**: the voswarm retrospective (docs/reports/feedback-voswarm-2026-12-14.md). W0705 asks for tests next to the
 code they test, but W0702 counted those tests against a file's 400 code lines. A module with thorough tests
 was pushed over the limit and had to be split for its tests, not its code.
 

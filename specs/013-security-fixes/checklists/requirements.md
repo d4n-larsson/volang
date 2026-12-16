@@ -33,7 +33,7 @@
 
 - The product is a language and its toolchain, and the findings are about its observable behavior, so
   effects, grants, error codes, commands and file-system behavior are the user-facing surface. Finding IDs
-  and their locations come from docs/security-review-1.md, which this spec references rather than repeats.
+  and their locations come from docs/reports/security-review-1.md, which this spec references rather than repeats.
 - Scope: every finding of review 1 (C1-C5, H1-H11, M1-M5, L1-L11). The review's notes (net ports, DNS
   rebinding, invalid UTF-8 in input strings in general, polymorphic recursion) are recorded as follow-ups
   in Assumptions.

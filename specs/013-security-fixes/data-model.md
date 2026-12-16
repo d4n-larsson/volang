@@ -22,4 +22,4 @@ at most 16 MiB).
 
 ## Findings ledger
 
-`docs/security-review-1.md`: each finding gains `status` (fixed) and `case` (the path of its case).
+`docs/reports/security-review-1.md`: each finding gains `status` (fixed) and `case` (the path of its case).

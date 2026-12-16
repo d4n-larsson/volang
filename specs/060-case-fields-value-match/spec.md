@@ -11,7 +11,7 @@ needs a record that exists only to hold them (`Shape.rect(new Size { ... })`). A
 case, and `match` on `int` and `str` with a required `else` arm, which replaces `if`/`else if` chains
 where a forgotten value is silent.
 
-Background: the November review (`docs/review-2026-11/language.md`, item 10). Errors, events, commands
+Background: the November review (`docs/reports/review-2026-11/language.md`, item 10). Errors, events, commands
 and messages are variants in vo, and most of their cases carry more than one value: a typed error with a
 path and a reason, a worker message with an id and a body. Each needs a payload record, declared
 elsewhere, exported if the variant is, named, and built with `new`. The reference's own variant example

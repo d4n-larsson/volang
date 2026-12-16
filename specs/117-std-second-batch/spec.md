@@ -6,7 +6,7 @@
 
 **Status**: Implemented
 
-**Input**: the findings of `docs/feedback-std-sweep-2026-12-13.md` still open after specs 114–116, the
+**Input**: the findings of `docs/reports/feedback-std-sweep-2026-12-13.md` still open after specs 114–116, the
 small ones that share a shape:
 - **8:** dates for HTTP and mail, weekday and month names, relative time;
 - **9:** small crypto, bytes, math and json helpers;

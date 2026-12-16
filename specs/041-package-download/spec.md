@@ -6,7 +6,7 @@
 
 **Status**: Implemented (gate not run)
 
-**Input**: User description: "Downloading packages, from the review (docs/review-2026-11/ecosystem.md,
+**Input**: User description: "Downloading packages, from the review (docs/reports/review-2026-11/ecosystem.md,
 Distribution, 'Downloading packages'; order step 3) and the roadmap (spec 007 follow-up): 'The
 content-hash design is right. What it needs is a fetch step: `vo package add NAME URL` downloads,
 hashes and pins, and nothing is fetched at check or run time. A registry can wait; a git URL and a hash

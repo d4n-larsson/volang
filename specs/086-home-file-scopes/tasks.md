@@ -191,7 +191,7 @@ replay,tests` pass.
 - [X] T028 Write `specs/086-home-file-scopes/results.md` (as spec 085's): what ran, what is deferred
   (`make test`, instrumented, stress, three architectures: after the feedback batch), the reference
   count, changed golden files. Mark spec.md Implemented (date; not released; long tests pending);
-  `docs/feedback-veamo-2026-12-09.md` row 3: "done (spec 086)".
+  `docs/reports/feedback-veamo-2026-12-09.md` row 3: "done (spec 086)".
 
 ---
 

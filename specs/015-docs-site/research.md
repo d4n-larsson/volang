@@ -43,7 +43,7 @@
   - **Standard library:** from `vo doc --json`, one page per module, with an anchor per item (signature,
     effects, description, example), in the toolchain's words.
   - **Examples:** each `examples/*/` as a page: its README, then each source file in a vo code block.
-  - **Security, roadmap, specs:** `docs/security.md`, `docs/security-review-1.md`, `docs/roadmap.md`
+  - **Security, roadmap, specs:** `docs/security.md`, `docs/reports/security-review-1.md`, `docs/roadmap.md`
     copied; a specs index from each `specs/*/spec.md` title and its `results.md` status line.
   - **Version:** `vo version` and the commit (`git rev-parse --short HEAD`) on every page (FR-006).
 - **Rationale:** the content generated pages show is already checked against the toolchain by existing

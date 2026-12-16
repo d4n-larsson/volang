@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-13; not released)
 
-**Input**: the first batch of `docs/feedback-std-sweep-2026-12-13.md` (finding 18, "The order"):
+**Input**: the first batch of `docs/reports/feedback-std-sweep-2026-12-13.md` (finding 18, "The order"):
 findings 1–5, retry (7, widened in 18), and the pure functions of 18. The vo programs in
 `~/dev/priv` wrote this code by hand, most of it in two or more programs:
 

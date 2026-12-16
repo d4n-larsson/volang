@@ -145,7 +145,7 @@ this phase: `make quick AREA=effects` passes unchanged after each task.
 - [X] T033 [P] `CHANGELOG.md`: an entry under the next version naming the change as one that can stop a program that ran before, with the two ways out (widen the scope, or pass the work in) (FR-012)
 - [X] T034 `python3 tests/speed.py --baseline build-base/vo-061 --new build/vo`, twice; record the ratios in `specs/062-generic-own-scope/results.md` (FR-013; the RISC-V limit is the gate's)
 - [X] T035 Update `src/types.c` (`rt_es_grant` comment: the union answers "has the effect", the scopes come from declarations) and the header comment of the walk in `src/rt_effects.c`
-- [X] T036 `docs/bug-sweep-2026-11-27.md`: finding 12 fixed, with its cases; the summary line 38 of 38
+- [X] T036 `docs/reports/bug-sweep-2026-11-27.md`: finding 12 fixed, with its cases; the summary line 38 of 38
 - [X] T037 `make lint`, then `make test` once, then `make security-check`; record in `specs/062-generic-own-scope/results.md`; set the spec's Status to Implemented with the date
 
 ---

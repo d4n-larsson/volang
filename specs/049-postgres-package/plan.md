@@ -27,7 +27,7 @@ entropy` and is callable under `net("db.internal:5432")`, with the host in a rec
 | Values | `packages/postgres/values.vo` (new) | column type to `Value`, `Value` to parameter text, timestamps |
 | Tests | `tests/postgres.py`, `tests/postgres_server.py` (new), `tests/postgres/notes-api/` (new) | R10 |
 | Wiring | `Makefile` (`test`, `gate-step`), `tools/quick.sh` (area `postgres`) | R10 |
-| Docs | `site/docs/guide/postgres.md` (new), `site/docs/guide/modules-and-packages.md`, `docs/roadmap.md`, `CHANGELOG.md`, `docs/review-2026-11/ecosystem.md` | R12 |
+| Docs | `site/docs/guide/postgres.md` (new), `site/docs/guide/modules-and-packages.md`, `docs/roadmap.md`, `CHANGELOG.md`, `docs/reports/review-2026-11/ecosystem.md` | R12 |
 
 ## Technical Context
 

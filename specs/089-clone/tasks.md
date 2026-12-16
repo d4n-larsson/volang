@@ -124,7 +124,7 @@ description: "Task list for vo-lang spec 089: An independent copy of a value"
 - [X] T016 Wire `"clone_check.py --quick"` into `Makefile`'s test list and the `match` quick area's
   scripts in `tools/quick.sh`; `make quick AREA=match`; `tests/run.sh tests/cases` (all golden cases).
 - [X] T017 Write `specs/089-clone/results.md`; spec.md Implemented (date; not released; long tests
-  pending); `docs/feedback-veamo-2026-12-09.md` row 6 "done (spec 089: clone, no spread syntax)". Commit.
+  pending); `docs/reports/feedback-veamo-2026-12-09.md` row 6 "done (spec 089: clone, no spread syntax)". Commit.
 
 ---
 

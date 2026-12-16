@@ -24,7 +24,7 @@ anywhere new; the site's are already Nord (R9).
 | Tools | `editors/package.json`, `editors/package-lock.json`, `editors/check.js` | R7 |
 | Check | `tests/grammars.py` (in `make test`), `Makefile` (`make grammars` regenerates), `.github/workflows/gate.yml` (`npm ci`) | R1, R4, R5 |
 | Site lexer | `site/pygments_vo/pygments_vo.py` (its lists join the check; the effects list is out of date) | R1 |
-| Docs | `site/docs/tools/editors.md` (new), `tools/site.py`, `.gitattributes`, `docs/roadmap.md`, `README.md`, `CHANGELOG.md`, `docs/review-2026-11/README.md` | R8, R10 |
+| Docs | `site/docs/tools/editors.md` (new), `tools/site.py`, `.gitattributes`, `docs/roadmap.md`, `README.md`, `CHANGELOG.md`, `docs/reports/review-2026-11/README.md` | R8, R10 |
 
 ## Technical Context
 

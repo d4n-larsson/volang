@@ -8,7 +8,7 @@
 
 **Input**: User description: "`std.decimal`: exact decimal numbers as a library type, so that money and
 other quantities with a fixed number of decimal places no longer have to be carried as integer cents
-and formatted by hand (review docs/review-2026-11/language.md item 6, 'Exact numbers': 'Business
+and formatted by hand (review docs/reports/review-2026-11/language.md item 6, 'Exact numbers': 'Business
 software is the natural home of a language built for reviewable, agent-written code, and it needs a
 `decimal` with exact arithmetic, rounding modes and `format` support. A library type over `int` (value
 and scale) is enough to start.'). Must keep: no new syntax, no decimal literal, no operator

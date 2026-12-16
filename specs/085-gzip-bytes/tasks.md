@@ -168,7 +168,7 @@ before the code.
   fuzz, SC-002) if the script honours `VO_BIN` (make it do so in T007).
 - [X] T019 `make test` once; all pass. Write `specs/085-gzip-bytes/results.md` (as spec 084's): SC-001
   to SC-006 with measured numbers (corpus count, fuzz count, bomb time, speed), the reference count
-  before and after. Mark spec.md Implemented (date; not released); `docs/feedback-veamo-2026-12-09.md`
+  before and after. Mark spec.md Implemented (date; not released); `docs/reports/feedback-veamo-2026-12-09.md`
   status row 2: "done (spec 085)".
 
 ---

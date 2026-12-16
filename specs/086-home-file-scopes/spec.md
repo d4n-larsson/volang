@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-09; not released)
 
-**Input**: finding 3 of `docs/feedback-veamo-2026-12-09.md`. File effect scopes are directories
+**Input**: finding 3 of `docs/reports/feedback-veamo-2026-12-09.md`. File effect scopes are directories
 relative to where the program starts; an absolute scope is E0506. Per-user state belongs under the
 user's home directory (`~/.config/app/`, or `$XDG_CONFIG_HOME/app/` when that is set), so a program
 that keeps such state must declare `file.read`/`file.write` with **no scope**, and give up the

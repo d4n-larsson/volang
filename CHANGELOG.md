@@ -506,7 +506,7 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 ## 0.13.0
 
 A release of fixes: the second bug sweep of the toolchain and the library found 72 bugs, and all are
-fixed ([docs/bug-sweep-2026-12-03.md](docs/bug-sweep-2026-12-03.md)).
+fixed ([docs/reports/bug-sweep-2026-12-03.md](docs/reports/bug-sweep-2026-12-03.md)).
 
 - **What may stop or change a program written for 0.12.0**:
   - Programs the checker accepted and should not have now fail it: `==` on function values whose
@@ -766,7 +766,7 @@ fixed ([docs/bug-sweep-2026-12-03.md](docs/bug-sweep-2026-12-03.md)).
   it; it is now E0201 with the fix that qualifies the name (E0209 then exports the item). E0342 on
   `let n = try sqlite.transaction(db, fn() -> result[int] { ... })` had no fix, and removing the type as
   the message says left the call without its type; the fix now writes `let n: int = ...`.
-- **Bug sweep of the C code** ([docs/bug-sweep-2026-11-27.md](docs/bug-sweep-2026-11-27.md)): 48 findings
+- **Bug sweep of the C code** ([docs/reports/bug-sweep-2026-11-27.md](docs/reports/bug-sweep-2026-11-27.md)): 48 findings
   fixed, among them `filter` reading outside a list its callback shrank, `set` on a function name passing
   the checker, a server ended by requests that only announce a body, and `vo package --repair` deleting
   a directory a hostile `vo.packages` named. Changes you may notice: `write_file`, `vo fmt`, `vo edit` and

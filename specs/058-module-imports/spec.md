@@ -16,7 +16,7 @@ Background: `import` names one item, and the reference says "Write one `import` 
 file therefore opens with a wall of imports: `examples/notes-api/api.vo` and
 `examples/secure-notes/notes.vo` each start with 48 import lines, more than some of their functions.
 A reviewer scrolls past them; an agent adds or deletes one line per name it starts or stops using, and
-each missing one is a round trip through E0204. The November review (`docs/review-2026-11/language.md`,
+each missing one is a round trip through E0204. The November review (`docs/reports/review-2026-11/language.md`,
 item 12) recommended module imports with qualified use as the option that "ages better as programs
 grow". In a call, the module name also tells the reader where a name comes from (`sqlite.query` against
 `web.request`) without scrolling back to the imports.

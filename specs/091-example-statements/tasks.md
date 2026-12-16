@@ -89,7 +89,7 @@ tests/catalog.py`.
 - [X] T012 Wire `example_forms.py` into `Makefile`'s test list and `tools/quick.sh`'s `docs` scripts;
   `make quick AREA=docs`; `tests/run.sh tests/cases` (all golden cases).
 - [X] T013 Write `specs/091-example-statements/results.md`; spec.md Implemented (date; not released; long
-  tests pending); `docs/feedback-veamo-2026-12-09.md` row 9 "done (spec 091)". Commit.
+  tests pending); `docs/reports/feedback-veamo-2026-12-09.md` row 9 "done (spec 091)". Commit.
 
 ---
 

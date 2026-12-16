@@ -6,7 +6,7 @@
 
 **Status**: Implemented
 
-**Input**: User description: the proposal in `docs/agent_friendly_test_framework.md` ("Designing a
+**Input**: User description: the proposal in `docs/design/agent-friendly-test-framework.md` ("Designing a
 Language-Agnostic, Agent-Friendly Test Framework"), fitted to vo: "specify the development of the test
 framework that you think fit this language".
 

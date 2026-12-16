@@ -4,7 +4,7 @@
 
 | SC | Status | Evidence |
 |---|---|---|
-| SC-001 | met | Every finding has a case (table below and the status table in `docs/security-review-1.md`). With the pre-spec binary (`6958225`) the 12 golden cases and 11 of the 12 finding step cases fail (three of them by hanging: L4's FIFO in `c5_replay_program` and `l4_fifo_source`, L3's NUL manifest in `l3_l5_manifest`); `h4_inside_link` passes there by design (it guards that inside links keep working; H4 itself is `race.py`). `server_attacks.py` fails (H8 takes 8 s, the H9 flood kills the server) and `pkg_race.py` runs unpinned code in 22 of 300 runs. |
+| SC-001 | met | Every finding has a case (table below and the status table in `docs/reports/security-review-1.md`). With the pre-spec binary (`6958225`) the 12 golden cases and 11 of the 12 finding step cases fail (three of them by hanging: L4's FIFO in `c5_replay_program` and `l4_fifo_source`, L3's NUL manifest in `l3_l5_manifest`); `h4_inside_link` passes there by design (it guards that inside links keep working; H4 itself is `race.py`). `server_attacks.py` fails (H8 takes 8 s, the H9 flood kills the server) and `pkg_race.py` runs unpinned code in 22 of 300 runs. |
 | SC-002 | met | The review's scripts and programs re-run unchanged against the new binary: `net/utf8.py`, `chunked.py`, `inject.py` answer 400 (or 200 for a valid body) and the server stays alive; `evil_http.py` gets `ok`/`err` for every hostile response, never a runtime error; `dechunk_quadratic.py` 20,000 chunks in 0.00 s, 100,000 a 431 in 0.00 s; the 26 programs under `s1`, `s2`, `s4`, `tools` are refused at check (E0301/E0502/E0503/E0501) or stop with R0010/R0005/R0007; no file outside a grant is read or written. 0 of 32 findings reproduce. |
 | SC-003 | met | `make security-check`: `race.py` 1,000 runs, 0 reads outside the scope; `rename.py` 1,000 runs, 0; `pkg_race.py` 1,000 runs, 0 unpinned runs (H6); `longcwd.py` refused. |
 | SC-004 | met | `server_attacks.py` (one server, `--max-memory 64`): every attack answered or cut, a normal request answered after each, RSS at most 64 MiB (H10: 63 -> 63 MiB over 200 requests after an R0006). |
@@ -12,7 +12,7 @@
 
 ## Findings
 
-See the status table in `docs/security-review-1.md` (finding, status, case). All 32 are fixed.
+See the status table in `docs/reports/security-review-1.md` (finding, status, case). All 32 are fixed.
 
 ## Verification
 

@@ -35,7 +35,7 @@ for scheme, body in re.findall(r'\[data-md-color-scheme="(\w+)"\]\s*\{(.*?)\}', 
              ("md-primary-bg-color", "md-primary-fg-color"), ("md-footer-fg-color", "md-footer-bg-color"),
              ("md-code-fg-color", "md-code-bg-color"), ("md-typeset-a-color", "md-code-bg-color"),
              ("vo-h2-color", "md-default-bg-color"), ("vo-h3-color", "md-default-bg-color")]
-    # the design brief's surfaces (docs/volang-design-brief.md): labels, navigation, output panels
+    # the design brief's surfaces (docs/design/site-design-brief.md): labels, navigation, output panels
     pairs += [(fg, bg) for fg, bg in [
         ("vo-muted", "md-default-bg-color"), ("vo-muted", "vo-sidebar"), ("vo-muted", "md-code-bg-color"),
         ("vo-muted", "vo-output"), ("md-default-fg-color--light", "vo-sidebar"), ("md-typeset-a-color", "vo-sidebar"),

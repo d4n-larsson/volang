@@ -200,7 +200,7 @@ its code.
   the start lines for VS Code (`npm install` in the folder), Neovim, Helix, and Zed as research R10
   decides after reading Zed's documentation; `tools/site.py` lists the page
 - [X] T027 [US6] `docs/reference.md` (the command list and one bullet; `python3 tests/ref_examples.py`
-  under 15,000), `docs/roadmap.md`, `README.md`, `CHANGELOG.md`, `docs/review-2026-11/README.md`;
+  under 15,000), `docs/roadmap.md`, `README.md`, `CHANGELOG.md`, `docs/reports/review-2026-11/README.md`;
   re-accept the golden cases that print the command list after reading each diff
 
 ---

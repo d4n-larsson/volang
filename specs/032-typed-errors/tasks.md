@@ -204,7 +204,7 @@ budget.
 - [X] T027 [P] [US6] `examples/expenses`: `expenses_from` returns `result[list[Expense], ExpenseError]`
   (`bad_date(str)`, `negative(str)`, `field(str)`), `main` converts it with `map_err` and a `describe`;
   output byte-identical; its tests pass.
-- [X] T028 [P] [US6] `docs/roadmap.md`, `README.md`, `docs/review-2026-11/README.md`: spec 032 in the
+- [X] T028 [P] [US6] `docs/roadmap.md`, `README.md`, `docs/reports/review-2026-11/README.md`: spec 032 in the
   status table and the notes (what was left out: `Option` for builtins, automatic messages, per-app error
   types).
 

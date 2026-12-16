@@ -6,7 +6,7 @@
 
 **Status**: Implemented
 
-**Input**: User description: "continue with the next thing on the review" (docs/review-2026-11/language.md
+**Input**: User description: "continue with the next thing on the review" (docs/reports/review-2026-11/language.md
 item 8, "Concurrency beyond `concurrent_map`": "`concurrent_map` ... covers 'do these N things at
 once'. It does not cover: something that runs for the life of the program next to the main work (a
 queue consumer, a periodic job, a server that also polls); events arriving over time (server-sent

@@ -354,7 +354,7 @@ signature.
   string 0.2.0 (`vo version`); re-accept the version cases.
 - [X] T039 `CHANGELOG.md` 0.2.0 section: every table row with its migration, the language changes,
   every changed error text (T027), `http.send`'s 0. `docs/roadmap.md`: spec 056 row and section.
-  `docs/review-2026-11/inconsistencies.md`: each section 3 item marked fixed, declined or deferred, with
+  `docs/reports/review-2026-11/inconsistencies.md`: each section 3 item marked fixed, declined or deferred, with
   its reason (SC-006).
 - [X] T040 Three architectures: `tests/cases/run/order_bool_variant.vo`, `tests/cases/library/` and
   `tests/migrate_056.py --quick` on the ARM64, RISC-V and instrumented builds (`make ARCH=aarch64`,

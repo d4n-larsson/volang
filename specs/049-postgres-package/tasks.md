@@ -115,7 +115,7 @@ written first and fail before its code.
 - [X] T027 [P] Run `python3 tests/postgres.py` (scripted groups and `unit`) with `VO_BIN` set to `build-aarch64/vo` and `build-riscv64/vo` (SC-001)
 - [ ] T028 Versions (SC-008): run `python3 tests/postgres.py --server` against PostgreSQL 15, 16, 17 and 18 (images must be present); record in results.md
 - [X] T029 SC-009: `git diff --stat BASE -- src std third_party docs/reference.md` is empty for this feature's commits; record it
-- [X] T030 Run `make test` once; fill results.md; update `docs/roadmap.md`, `CHANGELOG.md`, the Postgres row of `docs/review-2026-11/ecosystem.md` and the spec's status line
+- [X] T030 Run `make test` once; fill results.md; update `docs/roadmap.md`, `CHANGELOG.md`, the Postgres row of `docs/reports/review-2026-11/ecosystem.md` and the spec's status line
 
 ## Dependencies
 

@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-11-25, vo 0.2.0)
 
-**Input**: User description: group 3 of the inconsistency audit (`docs/review-2026-11/inconsistencies.md`,
+**Input**: User description: group 3 of the inconsistency audit (`docs/reports/review-2026-11/inconsistencies.md`,
 section 3): the design inconsistencies of the language and the standard library, fixed as breaking changes
 before 1.0, each with a diagnostic and a mechanical fix so that applying `vo check`'s fixes migrates a
 program (`docs/stability.md`).

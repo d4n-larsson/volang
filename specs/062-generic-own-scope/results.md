@@ -56,6 +56,6 @@ run-to-run spread on this machine.
   effect directly under its effect parameter is no longer bound by a generic caller's own scopes. Left:
   an anonymous function inside such a library function that performs the effect itself.
 - No case for `process` and `net` scopes, nor inside `std.workers`.
-- Found on the way, outside this spec (docs/bug-sweep-2026-11-27.md, findings 39 to 48): with the stress
+- Found on the way, outside this spec (docs/reports/bug-sweep-2026-11-27.md, findings 39 to 48): with the stress
   build collecting at every allocation, ten uses of collected objects were found and fixed. None came
   from this spec or from the bug sweep.

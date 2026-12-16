@@ -185,7 +185,7 @@ quickstart.md
   `2026-12-09`, and with `from_json` the three `unknown field` problems.
 - [X] T025 `make test` once; all pass. Write `specs/084-json-keys/results.md` (as spec 083's): what
   passed, the reference token count before and after, the changed golden `.out` files and why. Mark
-  spec.md's status Implemented (date; not released) and update `docs/feedback-veamo-2026-12-09.md`'s
+  spec.md's status Implemented (date; not released) and update `docs/reports/feedback-veamo-2026-12-09.md`'s
   status table, row 1: "done (spec 084)".
 
 ---

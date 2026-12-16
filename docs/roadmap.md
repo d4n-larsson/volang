@@ -18,7 +18,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [010](../specs/010-export-visibility/) | `export`: items are private to their file unless exported; the standard library exports only its interface | **Done** ([results](../specs/010-export-visibility/results.md)) |
 | [011](../specs/011-http-server/) | `std.http.serve`: answering HTTP requests under a scoped `serve` effect, with record and replay | **Done** ([results](../specs/011-http-server/results.md)) |
 | [012](../specs/012-spec-annotations/) | `@spec` annotations: tests name the requirements they prove; `vo query specs` | **Done** ([results](../specs/012-spec-annotations/results.md)) |
-| Review | Security review against the threat model in [security.md](security.md) (effects as a security boundary) | **Review 1 done** ([findings](security-review-1.md): 5 Critical, 11 High, 5 Medium, 11 Low) |
+| Review | Security review against the threat model in [security.md](security.md) (effects as a security boundary) | **Review 1 done** ([findings](reports/security-review-1.md): 5 Critical, 11 High, 5 Medium, 11 Low) |
 | [013](../specs/013-security-fixes/) | The fixes from review 1: the root grant, opening files without following swapped links, one HTTP framing, safe links in imports and packages, replay and server hardening | **Done** ([results](../specs/013-security-fixes/results.md)): all 32 findings fixed, each with a case |
 | [014](../specs/014-complex-data-structures/) | Built-in `ordered_map`, `ordered_set`, `priority_queue`, `deque` (created with `new`, like `map`) and `std.collections`; records of ordered fields are ordered; inferred type arguments for `new` and cases | **Done** ([results](../specs/014-complex-data-structures/results.md)) |
 | [015](../specs/015-docs-site/) | Documentation site on GitHub Pages: guides with checked examples, generated reference, catalog and library pages, `llms.txt` | **Done** ([results](../specs/015-docs-site/results.md)) |
@@ -88,8 +88,56 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [081](../specs/081-stdin-with-workers/) | Waiting on standard input and workers at once: `receive_line_or_first`, a line or a worker's arrival, recorded and replayed | **Implemented** |
 | [082](../specs/082-terminal-input/) | Terminal input: `std.terminal`, keys as they are pressed (with workers), the window's size, the terminal given back however the program ends | **Implemented** |
 | [083](../specs/083-https-serving/) | Serving over HTTPS: `http.tls()` for every server form, terminators beside the server, renewal without restart | **Implemented** |
+| [084](../specs/084-json-keys/) | JSON keys that are not field names, and fields a client does not read | **Implemented** ([results](../specs/084-json-keys/results.md)) |
+| [085](../specs/085-gzip-bytes/) | Reading gzip data | **Implemented** ([results](../specs/085-gzip-bytes/results.md)) |
+| [086](../specs/086-home-file-scopes/) | File scopes in the user's home and configuration directories | **Implemented** ([results](../specs/086-home-file-scopes/results.md)) |
+| [087](../specs/087-detached-processes/) | Starting a program that outlives the call | **Implemented** ([results](../specs/087-detached-processes/results.md)) |
+| [088](../specs/088-small-std-gaps/) | Small standard-library gaps (URLs, base64url, UUIDs, display width, text) | **Implemented** ([results](../specs/088-small-std-gaps/results.md)) |
+| [089](../specs/089-clone/) | An independent copy of a value | **Implemented** ([results](../specs/089-clone/results.md)) |
+| [090](../specs/090-grouped-arms/) | Several cases in one match arm | **Implemented** ([results](../specs/090-grouped-arms/results.md)) |
+| [091](../specs/091-example-statements/) | Statements before an example's expression | **Implemented** ([results](../specs/091-example-statements/results.md)) |
+| [092](../specs/092-worker-settings-guide/) | A worker that follows changing settings (guide) | **Implemented** ([results](../specs/092-worker-settings-guide/results.md)) |
+| [093](../specs/093-timeout-hint/) | R0009 says when its limit was the default | **Implemented** ([results](../specs/093-timeout-hint/results.md)) |
+| [094](../specs/094-lenient-null-default/) | A lenient read takes `null` as absent | **Implemented** ([results](../specs/094-lenient-null-default/results.md)) |
+| [095](../specs/095-fmt-block-lambdas/) | `vo fmt` breaks groups that hold a block function literal | **Implemented** ([results](../specs/095-fmt-block-lambdas/results.md)) |
+| [096](../specs/096-vo-init/) | `vo init` starts a project from a template | **Implemented** ([results](../specs/096-vo-init/results.md)) |
+| [097](../specs/097-serve-port-zero/) | Serving HTTP on a port the system picks | **Implemented** ([results](../specs/097-serve-port-zero/results.md)) |
+| [098](../specs/098-toolchain-aware-packages/) | Package versions that fit the toolchain | **Draft** |
+| [099](../specs/099-shared-test-clock/) | A test's sleep moves the clock of the workers it started | **Implemented** ([results](../specs/099-shared-test-clock/results.md)) |
+| [100](../specs/100-test-directory/) | A program's tests in a `tests/` folder beside its entry file | **Implemented** ([results](../specs/100-test-directory/results.md)) |
+| [101](../specs/101-value-or/) | `value_or`, a result's value or a default | **Implemented** ([results](../specs/101-value-or/results.md)) |
+| [102](../specs/102-kvitter-std-gaps/) | Small library gaps from kvitter's tests | **Implemented** ([results](../specs/102-kvitter-std-gaps/results.md)) |
+| [103](../specs/103-test-structure-limits/) | Structure limits for tests | **Implemented** ([results](../specs/103-test-structure-limits/results.md)) |
+| [104](../specs/104-quiet-test-output/) | One note per callee, and a test's servers' logs kept with the test | **Implemented** ([results](../specs/104-quiet-test-output/results.md)) |
+| [105](../specs/105-time-advance/) | `time.advance`, moving a test's clock on purpose | **Implemented** ([results](../specs/105-time-advance/results.md)) |
+| [106](../specs/106-test-modules/) | Modules of `tests/` that test files import | **Implemented** ([results](../specs/106-test-modules/results.md)) |
+| [107](../specs/107-test-helper-checks/) | Checks in the functions of `tests/` | **Implemented** ([results](../specs/107-test-helper-checks/results.md)) |
+| [108](../specs/108-spec-status-results/) | `vo spec status` from results already recorded | **Implemented** ([results](../specs/108-spec-status-results/results.md)) |
+| [109](../specs/109-entry-scopes/) | File scopes from the entry file's directory | **Implemented** ([results](../specs/109-entry-scopes/results.md)) |
+| [110](../specs/110-file-time-executable/) | A file's modification time and executable bit | **Implemented** ([results](../specs/110-file-time-executable/results.md)) |
+| [111](../specs/111-embed-files/) | Files embedded in a program | **Implemented** ([results](../specs/111-embed-files/results.md)) |
+| [112](../specs/112-file-mode-link-outside/) | A file's permission bits, and links that leave the scope | **Implemented** ([results](../specs/112-file-mode-link-outside/results.md)) |
+| [113](../specs/113-file-scopes/) | Scopes that name a file | **Implemented** ([results](../specs/113-file-scopes/results.md)) |
 | [114](../specs/114-std-first-batch/) | The first batch from the apps sweep: HTML escaping and column-aware text in `std.text`, form, query and URL helpers, `std.path`, atomic writes and tree operations in `std.fs`, `workers.retry`, intervals, durations and business days | **Implemented** ([results](../specs/114-std-first-batch/results.md)) |
 | [115](../specs/115-matrix/) | `std.matrix`: matrices of floats with kernels in C (`matmul`, `nearest` by cosine, `solve`, `least_squares`), defined to the bit and checked against plain vo | **Implemented** ([results](../specs/115-matrix/results.md)) |
+| [116](../specs/116-sha1-base32/) | SHA-1, HMAC-SHA1 and base32 | **Implemented** ([results](../specs/116-sha1-base32/results.md)) |
+| [117](../specs/117-std-second-batch/) | Second batch of shared std functions (dates, small helpers, webhooks, CSV) | **Implemented** ([results](../specs/117-std-second-batch/results.md)) |
+| [118](../specs/118-uint-be/) | Big-endian numbers in `std.bytes` | **Implemented** |
+| [119](../specs/119-read-at/) | `fs.read_at`, and the background's stop in the docs | **Implemented** |
+| [120](../specs/120-tcp-servers/) | TCP programs that serve run until stopped, and stop cleanly | **Implemented** |
+| [121](../specs/121-tcp-wait/) | Waiting on several connections at once | **Implemented** |
+| [122](../specs/122-effect-widening/) | A connection fits a type that allows more effects | **Implemented** |
+| [123](../specs/123-fs-replace/) | `fs.replace_file`, a rename over an existing file | **Implemented** |
+| [124](../specs/124-request-peer/) | The client's address on an HTTP request | **Implemented** |
+| [125](../specs/125-faster-interpreter/) | A faster interpreter | **Implemented** ([results](../specs/125-faster-interpreter/results.md)) |
+| [126](../specs/126-ed25519/) | Ed25519 signatures in `std.crypto` | **Implemented** |
+| [127](../specs/127-file-size-tests/) | W0702 doesn't count tests against 400 lines | **Implemented** |
+| [128](../specs/128-pinned-tls/) | TLS to a server pinned by its certificate | **Implemented** |
+| [129](../specs/129-tls-accept/) | A TLS listener's handshake belongs to the connection, not to accept | **Implemented** |
+| [130](../specs/130-pinned-dial/) | A pinned dial that doesn't wait for the handshake | **Implemented** |
+| [131](../specs/131-path-resolution/) | Resolve a scoped path once, and each scope once | **Implemented** |
+| [132](../specs/132-udp/) | `std.udp`, datagrams for asking a router to forward a port | **Implemented** |
+| [133](../specs/133-tls-through-relay/) | TLS through a relay | **Implemented** |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code
@@ -198,7 +246,7 @@ user's full rights, and security.md says so.
 
 ### 018: agent-friendly testing (done)
 
-From the proposal in [agent_friendly_test_framework.md](agent_friendly_test_framework.md), fitted to vo:
+From the proposal in [agent-friendly-test-framework.md](design/agent-friendly-test-framework.md), fitted to vo:
 one language, so the CLI with `--json` is the agent interface. `vo test` now lists tests without running
 them (`--list`, identifiers `FILE::NAME`) and selects exactly (`--test`, `--spec`, `--diff`); a failing
 `expect` shows its operands, `expect_eq` the first difference, every failure carries a `cause`, and a
@@ -717,7 +765,7 @@ done: secrets under other names (not detected), per-worker metrics without the s
 ### 056: consistency pass (implemented)
 
 The language's and the library's inconsistencies from the audit of 2026-11-25
-([`docs/review-2026-11/inconsistencies.md`](review-2026-11/inconsistencies.md), section 3), fixed before
+([`docs/reports/review-2026-11/inconsistencies.md`](reports/review-2026-11/inconsistencies.md), section 3), fixed before
 1.0 as breaking changes of vo 0.2.0, each with a diagnostic and a fix so applying `vo check`'s fixes
 migrates a program. One code, E0214 `library_changed`, comes from one table of library changes (renames,
 removals, lookups now giving an `Option`, swapped arguments, renamed fields and cases, unit changes with

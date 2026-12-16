@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-09; guide only)
 
-**Input**: finding 11 of `docs/feedback-veamo-2026-12-09.md` ("not a problem, noted for docs"). veamo's
+**Input**: finding 11 of `docs/reports/feedback-veamo-2026-12-09.md` ("not a problem, noted for docs"). veamo's
 push worker needs the session again whenever its tokens are renewed; the pattern that works is: the
 program `tell`s the worker each new value, the worker reads the program's messages without waiting
 between its own reads (`next_message(link, Wait.at_most(0))`), and keeps the latest value in a record of

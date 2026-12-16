@@ -173,7 +173,7 @@ with the same output.
   Dockerfile (`COPY app /app`, `ENTRYPOINT ["/app"]`; note that `/proc` is needed, which containers
   mount); shell blocks only where `tests/site_examples.py` cannot run them.
 - [X] T021 [P] [US5] `docs/roadmap.md` (row and section for 034), `README.md` (a `vo build` line),
-  `docs/review-2026-11/README.md` ("Fixed since the review" row); T0009's catalog entry gains the build
+  `docs/reports/review-2026-11/README.md` ("Fixed since the review" row); T0009's catalog entry gains the build
   case.
 
 ---

@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-11; not released)
 
-**Input**: finding 3 of `docs/feedback-kvitter-2026-12-11.md`. Files in `tests/` (spec 100) load as part of
+**Input**: finding 3 of `docs/reports/feedback-kvitter-2026-12-11.md`. Files in `tests/` (spec 100) load as part of
 the program but cannot import each other: `import tests.x;` loaded `x` as an ordinary module, whose
 imports then resolved from `tests/`, so `import api;` in it failed. kvitter's shared test helpers
 (`test_server.vo`: the server on a database of its own and 25 helpers; `test_mail.vo`) therefore sit

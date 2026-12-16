@@ -17,7 +17,7 @@ hazard `ordered_map` already has. Everything that takes a map keeps working with
 `get_or`, `remove`, `keys`, `for`, `len`, the collections in std.collections that take maps, JSON (only
 `map[str, V]` is JSON, unchanged), reports and traces print keys in vo syntax, `prop` generates and
 shrinks maps with such keys, record/replay unchanged. Tuples are out of scope (the review recommends
-records for multiple returns and saying no to a second way). Source: docs/review-2026-11/language.md
+records for multiple returns and saying no to a second way). Source: docs/reports/review-2026-11/language.md
 section 3, roadmap row "Tuples, more map keys". Must keep: one way to write each thing, diagnostics with
 fixes, vo fmt canonical form, vo query/edit, insertion order of maps, map performance for int and str
 keys (no regression), the reference under 15,000 tokens (about 14,545 now)."

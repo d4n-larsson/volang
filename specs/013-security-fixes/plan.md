@@ -79,7 +79,7 @@ src/rt_io.c, src/sys.c, src/platform/*.h                                # start 
 src/serve.c, src/net.c, std/http.vo                                     # one framing, guard, M5, DNS
 src/main.c, src/edit.c, src/effects_record.c, src/packages.c, src/loader.c   # temp files, links, packages
 src/rt_func.c, src/rt_render.c, src/gc.c, src/diag.c, src/replay.c      # C4, H11, L10, L7, C5, M1, L6
-docs/security.md, docs/security-review-1.md, docs/reference.md, docs/errors.md
+docs/security.md, docs/reports/security-review-1.md, docs/reference.md, docs/errors.md
 tests/cases/security/, tests/security/ (scripts), Makefile (security-check)
 ```
 

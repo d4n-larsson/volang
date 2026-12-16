@@ -1,6 +1,6 @@
 # Security Review 1 (2026-11-16)
 
-The first review against [security.md](security.md), with effects as a security boundary. Seven reviewers
+The first review against [security.md](../security.md), with effects as a security boundary. Seven reviewers
 covered: static effect checking (S1), run-time enforcement (S2, S3), the VM and memory safety (S4, S5, two
 passes), networking (S4, S5, S9), replay and packages (S7, S8), and the commands that do not run programs
 (S6). Every finding below was reproduced; every Critical, and the High findings H1, H7 and H10, were
@@ -14,7 +14,7 @@ with no grant at all can read any file (C2), a program granted one directory can
 
 ## Status
 
-All findings are fixed by [spec 013](../specs/013-security-fixes/spec.md). Cases are under
+All findings are fixed by [spec 013](../../specs/013-security-fixes/spec.md). Cases are under
 `tests/cases/security/` (run by `make test`) unless they name a script in `tests/security/` (run by
 `make security-check`).
 

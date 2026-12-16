@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-11; not released)
 
-**Input**: finding 12 of `docs/feedback-kvitter-2026-12-11.md`. A test's fixed clock moves only through
+**Input**: finding 12 of `docs/reports/feedback-kvitter-2026-12-11.md`. A test's fixed clock moves only through
 `time.sleep`, which also moves its servers' clocks (spec 099). To say "the next second" a test sleeps,
 and a reader cannot tell a wait from a clock change: two kvitter tests sleep 1,100 ms with a comment each
 (tokens count from whole seconds), and two-factor codes move the clock 105 s.

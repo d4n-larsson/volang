@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-09; not released)
 
-**Input**: finding 5 of `docs/feedback-veamo-2026-12-09.md`. veamo wrote by hand seven things the
+**Input**: finding 5 of `docs/reports/feedback-veamo-2026-12-09.md`. veamo wrote by hand seven things the
 standard library has privately or lacks:
 
 | Missing | Written in veamo | In std today |

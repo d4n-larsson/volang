@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-11; not released)
 
-**Input**: finding 10 of `docs/feedback-kvitter-2026-12-11.md`: no start offset for `find` (the comment
+**Input**: finding 10 of `docs/reports/feedback-kvitter-2026-12-11.md`: no start offset for `find` (the comment
 remover in `src/tests/languages.vo` slices first), no list concatenation, no structural JSON comparison
 (tests compared bodies as exact strings, which depends on key order, or searched them with `find`), and a
 decode with a type argument needs an annotated `let`.

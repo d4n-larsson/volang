@@ -8,7 +8,7 @@
 
 **Input**: User description: "`std.tcp`: TCP connections for vo programs, so that protocols other than
 HTTP (Postgres, Redis, SMTP, message queues, a custom line protocol) can be written as vo packages.
-Source: docs/review-2026-11/ecosystem.md, Standard library, 'TCP and UDP' (order step 3), and the
+Source: docs/reports/review-2026-11/ecosystem.md, Standard library, 'TCP and UDP' (order step 3), and the
 roadmap ('scoped like `net` and `serve`'). Connect with a timeout, write bytes, read bytes (up to N,
 exactly N, up to a delimiter, each with a time limit), close; upgrade to TLS at connect time or later
 (STARTTLS) with the TLS client and trust store of `std.http`; listen and accept. Connecting is under

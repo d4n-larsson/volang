@@ -6,7 +6,7 @@
 
 **Status**: Implemented (2026-12-11; not released)
 
-**Input**: finding 2 of `docs/feedback-kvitter-2026-12-11.md`. `expect` and `expect_eq` work only inside a
+**Input**: finding 2 of `docs/reports/feedback-kvitter-2026-12-11.md`. `expect` and `expect_eq` work only inside a
 `test` (E0410), so a helper that sets a test up cannot check its own steps: it returns a sentinel
 (`ties` in `src/tests/settings.vo` returns `[-1, -1, -1, -1]` when any of its 12 steps fails; `moderator`
 and `confirmed` return `""`, `posted` -1), and the failure shows up in the test's later check, not at the

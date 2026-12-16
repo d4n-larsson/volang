@@ -134,7 +134,7 @@ one-per-process overflow cases of `tests/decimals.py` and three golden cases.
   "std.decimal: exact amounts" with the invoice example of quickstart.md, the `==` and `equal` note,
   and storing a decimal in JSON and SQLite as text; `python3 tests/site_examples.py` and `make site-check` pass.
 - [X] T018 [P] [US6] `CHANGELOG.md`, `docs/roadmap.md` (row and section "044: decimal"),
-  `docs/review-2026-11/README.md` (row "Exact numbers (language 6)").
+  `docs/reports/review-2026-11/README.md` (row "Exact numbers (language 6)").
 
 ## Phase 9: Polish
 

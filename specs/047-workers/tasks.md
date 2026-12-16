@@ -211,7 +211,7 @@ cases below.
   worker's output appears (when the program receives from it, at its stop or at the end; a worker
   that must log as it goes appends to a file), what replay does with workers, the limits, and that workers are started by the program's
   own process. `python3 tests/site_examples.py` and `make site-check` pass. `CHANGELOG.md`,
-  `docs/roadmap.md` (row, section "047: workers", the "Events" row), `docs/review-2026-11/README.md`
+  `docs/roadmap.md` (row, section "047: workers", the "Events" row), `docs/reports/review-2026-11/README.md`
   (row "Concurrency (language 8)").
 
 ## Phase 10: Polish

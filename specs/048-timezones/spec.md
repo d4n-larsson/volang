@@ -6,7 +6,7 @@
 
 **Status**: Implemented ([results](results.md))
 
-**Input**: User description: "Time zones (review docs/review-2026-11/ecosystem.md, standard library row
+**Input**: User description: "Time zones (review docs/reports/review-2026-11/ecosystem.md, standard library row
 'Time zones': '`std.time` is UTC only; embed the tz database or read the system's under `file.read`;
 local time is needed by anything that prints a date for a person'). Decided before specifying: the tz
 database is embedded in the binary, and the machine's own zone is available under the `clock` effect.

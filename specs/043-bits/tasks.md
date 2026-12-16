@@ -91,7 +91,7 @@ before its code.
 - [X] T016 [P] [US5] Based integer literals in `editors/vscode/syntaxes/vo.tmLanguage.json`, `editors/tree-sitter-vo/grammar.js` (parser regenerated with `make grammars`), `editors/vim/syntax/vo.vim` and `site/pygments_vo/pygments_vo.py`; `python3 tests/grammars.py` passes over the new case files
 - [X] T017 [P] [US5] In `src/lex.c`, `<<` and `>>` recognised as pairs and reported as E0101 over both characters, and the messages for `&`, `|`, `^`, `~`, `<<` and `>>` name `std.bits` (research R6); golden case `tests/cases/lex/bit_operators.vo` (each of the six, one error each; `a < < b` unchanged; `&&` and `||` keep their fixes); re-accept the existing cases that print these messages
 - [X] T018 [US5] In `docs/reference.md`: the Integers bullet (`0xFF`, `0b1010`, a 64-bit pattern, still no separators or octal), the "no bitwise operators" clause pointing at `std.bits`, one `std.bits` row in the library table; at most 14,900 tokens
-- [X] T019 [P] [US5] Site: a section "std.bits" in `site/docs/guide/standard-library.md` with the FNV-1a example of quickstart.md (with its output block) and a flag-set example; the literals in `site/docs/guide/basics.md` and `types.md`; `CHANGELOG.md`; `docs/roadmap.md` (status row, a "043" section); the "Fixed since the review" table in `docs/review-2026-11/README.md`
+- [X] T019 [P] [US5] Site: a section "std.bits" in `site/docs/guide/standard-library.md` with the FNV-1a example of quickstart.md (with its output block) and a flag-set example; the literals in `site/docs/guide/basics.md` and `types.md`; `CHANGELOG.md`; `docs/roadmap.md` (status row, a "043" section); the "Fixed since the review" table in `docs/reports/review-2026-11/README.md`
 
 ## Phase 8: Polish
 
