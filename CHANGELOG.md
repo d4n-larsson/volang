@@ -4,6 +4,15 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- TLS through a relay, for peers that can't be dialed (spec 133). Both peers dial the relay, and TLS runs
+  end to end over the connections it joins:
+  - `tcp.serve_tls(c, tls)`: the server side of TLS on a dialed connection, with what `http.tls` returned.
+    The handshake happens in the connection's first reads and writes, as on an accepted TLS connection.
+  - `tcp.start_tls_pinned(c, pin, timeout_ms)`: `start_tls` with `connect_pinned`'s check of the
+    server's certificate, returning once the TLS hello is sent.
+
 ## 0.38.0
 
 - `std.udp`: UDP datagrams over IPv4, enough to ask a home router to forward a port over UPnP or NAT-PMP

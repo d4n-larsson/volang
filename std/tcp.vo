@@ -273,6 +273,32 @@ export fn start_tls(c: Conn[uses net], host: str, timeout_ms: int) -> result[voi
     return ok();
 }
 
+# Like start_tls, but the server is known by its pin, as with connect_pinned (spec 133): for TLS end to end
+# through a relay, after the plain lines that set the connection up. It returns once the TLS hello is sent,
+# within timeout_ms; the rest of the handshake, and a wrong pin, come in the connection's first reads and
+# writes, as connect_pinned's do. Refused as start_tls is.
+#     start_tls_pinned(new Conn[uses net] { id: 0, peer: "" }, "ab", 1000) == err(TcpError.invalid("the fingerprint is 64 hex digits")) is true
+export fn start_tls_pinned(c: Conn[uses net], pin: str, timeout_ms: int) -> result[void, TcpError]
+    uses net {
+    let hex = lower(join(split(pin, ":"), ""));
+    if len(hex) != 64 or not is_hex(hex) {
+        return err(TcpError.invalid("the fingerprint is 64 hex digits"));
+    }
+    __http_timeout(timeout_ms);
+    let _ = try map_err(__tcp(14, c.id, hex), fail);
+    return ok();
+}
+
+# The server side of TLS on a connection this program dialed, as to a relay that joins it to a client (spec 133).
+# tls is what std.http.tls returned (its address is not used): load it once, and it serves every connection.
+# Nothing is sent or waited for here: the handshake happens in the connection's first reads and writes, as on
+# a connection accepted on a TLS listener. Refused as start_tls is, and when tls is not from std.http.tls.
+#     serve_tls(new Conn[uses net] { id: 0, peer: "" }, "tls:1:9000") == err(TcpError.invalid("not a TLS pair from std.http.tls")) is true
+export fn serve_tls(c: Conn[uses net], tls: str) -> result[void, TcpError] uses net {
+    let _ = try map_err(__tcp(15, c.id, tls), fail);
+    return ok();
+}
+
 # 1 to limit bytes (limit: 1 to 16777216), as soon as any have arrived, within timeout_ms (0 means 600000). After the
 # peer closed and everything was read: err(closed).
 #     read(new Conn { id: 0, peer: "" }, 100, 1000) == err(TcpError.closed) is true

@@ -884,6 +884,151 @@ def group_dial_pinned(d):
     case("dial_pinned/without waiting out a limit", took < 3 * SLOW, f"{took:.2f} s")
 
 
+RELAY_VO = PRELUDE + """import std.http;
+
+fn line_of[E: effects](c: Conn[E], ms: int) -> str uses E {
+    match read_until(c, from_text("\\n"), ms) {
+        case ok(b) {
+            return text(b);
+        }
+        case err(e) {
+            return "err " + tcp_error_text(e);
+        }
+    }
+}
+
+fn dial(word: str) -> result[Conn[uses net], str] uses console, net("127.0.0.1:{R}") {
+    let c = try map_err(connect("127.0.0.1", {R}, 1000), tcp_error_text);
+    try map_err(write_all(c, from_text(word + "\\n"), 1000), tcp_error_text);
+    print(word + ": " + line_of(c, 1000));
+    return ok(c);
+}
+
+fn main() -> result[void] uses console, file.read, net("127.0.0.1:{R}") {
+    let t = try http.tls("{R}", "cert.pem", "key.pem");
+    print(did(serve_tls(try dial("LISTEN z"), "tls:9:{R}")));
+    let s = try dial("LISTEN a");
+    print(did(serve_tls(s, t)));
+    print(did(serve_tls(s, t)));
+    let c = try dial("CONNECT a");
+    print(did(start_tls_pinned(c, "ab", 1000)));
+    print(did(start_tls_pinned(c, "{PIN}", 1000)));
+    print(did(write_all(c, from_text("hello\\n"), 1000)));
+    var got = "";
+    var back = "";
+    for i in 0..100 {
+        if got == "" {
+            set got = line_of(s, 20);
+            if got == "err the time limit passed" {
+                set got = "";
+            } else {
+                print("server got " + got);
+                print(did(write_all(s, from_text("back\\n"), 1000)));
+            }
+        }
+        if back == "" {
+            set back = line_of(c, 20);
+            if back == "err the time limit passed" {
+                set back = "";
+            }
+        }
+    }
+    print("client got " + back);
+    let w = try dial("LISTEN b");
+    print(did(serve_tls(w, t)));
+    let x = try dial("CONNECT b");
+    print(did(start_tls_pinned(x, "{OTHER}", 1000)));
+    print(did(write_all(x, from_text("never\\n"), 1000)));
+    var told = "";
+    for i in 0..100 {
+        if told == "" {
+            let _ = line_of(w, 20);
+            set told = line_of(x, 20);
+            if told == "err the time limit passed" {
+                set told = "";
+            }
+        }
+    }
+    print(told);
+    let u = try dial("CONNECT unread");
+    print(did(start_tls_pinned(u, "{PIN}", 1000)));
+    return ok();
+}
+"""
+
+
+class Relay:
+    """Spec 133: pairs two connections that each sent "WORD NAME\\n" with the same NAME (answering each "OK\\n";
+    NAME unread gets "OK\\nmore\\n"), then copies bytes between them; .seen holds every byte it copied."""
+
+    def __init__(self):
+        import threading
+        self.threading = threading
+        self.srv = socket.socket()
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(16)
+        self.port = self.srv.getsockname()[1]
+        self.waiting = {}
+        self.seen = bytearray()
+        threading.Thread(target=self.loop, daemon=True).start()
+
+    def loop(self):
+        while True:
+            try:
+                c, _ = self.srv.accept()
+            except OSError:
+                return
+            line = b""
+            while not line.endswith(b"\n"):
+                b = c.recv(1)
+                if not b:
+                    break
+                line += b
+            name = line.split()[1] if len(line.split()) == 2 else b""
+            c.sendall(b"OK\nmore\n" if name == b"unread" else b"OK\n")
+            other = self.waiting.pop(name, None)
+            if other is None:
+                self.waiting[name] = c
+                continue
+            for a, b in ((c, other), (other, c)):
+                self.threading.Thread(target=self.pipe, args=(a, b), daemon=True).start()
+
+    def pipe(self, a, b):
+        try:
+            while True:
+                data = a.recv(4096)
+                if not data:
+                    break
+                self.seen += data
+                b.sendall(data)
+            b.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+    def stop(self):
+        self.srv.close()
+
+
+def group_relay(d):
+    """Spec 133: TLS end to end through a relay: serve_tls on one dialed connection, start_tls_pinned on the
+    other, in one loop, the relay seeing only ciphertext; then a wrong pin and the refusals."""
+    pin = make_identity(d, ".")
+    other = make_identity(d, "other")
+    r = Relay()
+    src = RELAY_VO.replace("{R}", str(r.port)).replace("{PIN}", pin).replace("{OTHER}", other)
+    want = ["LISTEN z: OK", "err invalid: not a TLS pair from std.http.tls", "LISTEN a: OK", "ok",
+            "err invalid: the connection is already TLS", "CONNECT a: OK",
+            "err invalid: the fingerprint is 64 hex digits", "ok", "ok", "server got hello", "ok", "client got back",
+            "LISTEN b: OK", "ok", "CONNECT b: OK", "ok", "ok",
+            f"err TLS failed: the certificate of 127.0.0.1:{r.port} does not have the pinned fingerprint",
+            "CONNECT unread: OK", "err invalid: bytes received before TLS are waiting to be read"]
+    t = time.time()
+    replayed(d, "relay", src, r, want, file="relay.vo")
+    case("relay/without waiting out a limit", time.time() - t < 10 * SLOW, f"{time.time() - t:.2f} s")
+    case("relay/the relay saw only ciphertext", b"hello" not in r.seen and b"back" not in r.seen and len(r.seen) > 500,
+         f"{len(r.seen)} bytes")
+
+
 def converse(port, words):
     """Connects to a vo server (retrying until it listens) and returns what came back per line."""
     for _ in range(200 * SLOW):
@@ -1064,7 +1209,7 @@ def timing(d):
         print(f"tcp: 16 MiB received in {out[-1] if out else err} ms")
 
 
-GROUPS = {"client": group_client, "limits": group_limits, "scopes": group_scopes, "tls": group_tls, "pinned": group_pinned, "identity": group_identity, "accept_tls": group_accept_tls, "dial_pinned": group_dial_pinned,
+GROUPS = {"client": group_client, "limits": group_limits, "scopes": group_scopes, "tls": group_tls, "pinned": group_pinned, "identity": group_identity, "accept_tls": group_accept_tls, "dial_pinned": group_dial_pinned, "relay": group_relay,
           "server": group_server, "tasks": group_tasks, "replay": group_replay, "docs": group_docs}
 
 

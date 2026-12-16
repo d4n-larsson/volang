@@ -1009,6 +1009,16 @@ fn main() uses console, net(redis) {
       return ok(trim(bytes.to_text_lossy(line)));
   }
   ```
+- **Peers through a relay.** A peer behind carrier-grade NAT can't be dialed. Instead both peers dial a
+  relay, each sends a plain line saying who it is or wants, and the relay copies bytes between the two
+  connections. TLS then runs end to end, so the relay sees only ciphertext:
+  - the peer that would have listened calls `serve_tls(c, tls)`, where `tls` is what `http.tls` returned
+    (load it once; its address isn't used). It is the server side of the handshake, which happens in the
+    connection's first reads and writes, as on an accepted TLS connection.
+  - the dialing peer calls `start_tls_pinned(c, pin, timeout_ms)`: `start_tls` with `connect_pinned`'s check,
+    returning once the TLS hello is sent.
+
+  Both are refused, as `start_tls` is, when bytes the relay sent are still waiting unread.
 - **Errors are a variant**, `TcpError`: `refused`, `timed_out`, `closed`, `not_found`, `unreachable`,
   `tls(reason)`, `in_use`, `too_large`, `too_many`, `invalid(what)` and `other(reason)`.
   `tcp_error_text` turns one into a sentence. Using a closed connection is `closed`, never a stopped program.
@@ -1025,7 +1035,7 @@ fn main() uses console, net(redis) {
   nothing can't hold up a server that waits on many connections. A read before the handshake is done is
   `timed_out`, a write keeps up to 64 KiB to send when it is, and a failed handshake is `tls(...)` on that
   read or write.
-- **Not there yet:** UDP, IPv6, client certificates, and a pool of workers per connection.
+- **Not there yet:** IPv6, client certificates, and a pool of workers per connection.
 
 A server written with `listen` and `accept` runs until it is stopped, and can finish cleanly at SIGTERM
 by looping `while not http.stopping()` ([A server without HTTP](operating.md#a-server-without-http)).

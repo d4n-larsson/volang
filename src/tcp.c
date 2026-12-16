@@ -28,7 +28,7 @@
 
 enum { K_FREE, K_CONN, K_LISTEN, K_UDP /* spec 132 */ };
 enum { OP_CONNECT = 1, OP_CONNECT_TLS, OP_LISTEN, OP_ACCEPT, OP_START_TLS, OP_CLOSE, OP_PORT, OP_CLOSE_LISTENER, OP_CONNECT_PINNED,
-       OP_UDP_OPEN, OP_UDP_LOCAL, OP_UDP_CLOSE, OP_UDP_NET /* spec 132 */ };
+       OP_UDP_OPEN, OP_UDP_LOCAL, OP_UDP_CLOSE, OP_UDP_NET /* spec 132 */, OP_START_PINNED, OP_SERVE_TLS /* spec 133 */ };
 enum { IO_READ = 1, IO_EXACT, IO_UNTIL, IO_WRITE, IO_PEER, IO_SEND_LIVE };
 
 typedef struct Entry {
@@ -42,6 +42,7 @@ typedef struct Entry {
     int taken;    /* spec 063: a connection a serving handler took: every send's outcome is recorded */
     int eof;      /* the peer closed; buffered bytes may remain */
     int starved;  /* spec 121: a read failed with these unread bytes, and none came since: wait waits for more */
+    int tls_server;  /* accepted on a TLS listener, or serve_tls (spec 133): the server side */
     int handshaking; /* spec 129: accepted on a TLS listener, its handshake not finished yet; spec 130: or dialed pinned */
     char *held;      /* spec 130: mapped (HELD bytes); what was written before the handshake finished */
     long held_len;
@@ -296,7 +297,7 @@ static Variant *finish_handshake(Entry *e, int wait)
 {
     for (;;) {
         Variant *err = 0;
-        int ok = e->accepted ? tls_server_step(e->tls) : tls_client_step(e->tls, &err);
+        int ok = e->tls_server ? tls_server_step(e->tls) : tls_client_step(e->tls, &err);
         if (ok == 1) {
             tls_server_blocking(e->tls);
             e->handshaking = 0;
@@ -642,7 +643,9 @@ static Variant *tcp_connect(Str *host, long port, int tls, const char *pin)
     return r;
 }
 
-static Variant *tcp_start_tls(long id, Str *host)
+/* start_tls: verified for host; spec 133: start_tls_pinned (pin, the handshake in the first reads and writes
+ * as connect_pinned's) and serve_tls (pair >= 0, the server side, as an accepted connection's). */
+static Variant *tcp_start_tls(long id, Str *host, const char *pin, long pair)
 {
     Entry *e = entry_of(id, K_CONN);
     if (!e) return closed();
@@ -660,16 +663,23 @@ static Variant *tcp_start_tls(long id, Str *host)
     if (rcd_mode == 2) {
         Event *ev = rp_take(EVK_TCP_TLS, name);
         if (ev->result != EVR_OK) r = make_result(1, (long)ev->value.s);
+    } else if (pair >= 0) {
+        e->tls = tls_server_open(e->fd, tls_pair_of(pair), 0, 1);
+        if (!e->tls) r = fail("too_many", "too many TLS connections are open");
     } else {
         int full = 0;
         long fd = e->fd; /* tls_open closes it when --timeout passes (R0009): the entry must not keep */
         e->fd = -1;      /* the number, or a later close would close whatever took it */
-        e->tls = tls_open(fd, host, e->port, 0, 0, &r, &full);
+        e->tls = tls_open(fd, host, e->port, 0, pin, &r, &full);
         e->fd = fd;
         if (!e->tls) r = tls_fail(r, full);
     }
     net_cap_ms = 0;
-    if (!r) e->is_tls = 1;
+    if (!r) {
+        e->is_tls = 1;
+        e->tls_server = pair >= 0;
+        e->handshaking = e->tls && (pin || pair >= 0);
+    }
     note(EVK_TCP_TLS, name, r, 0);
     if (!r) r = make_result(0, 0);
     GC_UNROOT(3);
@@ -797,6 +807,7 @@ static Variant *tcp_accept(long id)
             e->tls = accepted_tls;
             e->is_tls = accepted_tls != 0;
             e->handshaking = accepted_tls != 0;
+            e->tls_server = accepted_tls != 0;
             accepted_tls = 0;
             note(EVK_TCP_ACCEPT, name, 0, peer);
             r = make_result(0, id_of(e));
@@ -1053,7 +1064,27 @@ Variant *rt_tcp(long op, long a, Str *text)
     }
     case OP_LISTEN: return tcp_listen(text);
     case OP_ACCEPT: return tcp_accept(a);
-    case OP_START_TLS: return tcp_start_tls(a, text);
+    case OP_START_TLS: return tcp_start_tls(a, text, 0, -1);
+    case OP_START_PINNED: { /* spec 133: the 64 hex digits checked by std/tcp.vo; the host in the errs is the peer's */
+        char pin[32];
+        if (text->len != 64) return fail("invalid", "the fingerprint is 64 hex digits");
+        for (int i = 0; i < 32; i++) {
+            int hi = hex_digit(text->data[2 * i]), lo = hex_digit(text->data[2 * i + 1]);
+            if (hi < 0 || lo < 0) return fail("invalid", "the fingerprint is 64 hex digits");
+            pin[i] = (char)(hi << 4 | lo);
+        }
+        Entry *e = entry_of(a, K_CONN);
+        if (!e) return closed();
+        long n = cstr_len(e->label);
+        while (n > 0 && e->label[n - 1] != ':') n--;
+        return tcp_start_tls(a, str_new(e->label, n > 1 ? n - 1 : cstr_len(e->label)), pin, -1);
+    }
+    case OP_SERVE_TLS: { /* spec 133: text is a tls() address; its pair serves */
+        long pn = -1;
+        Str *plain = 0;
+        if (tls_address(text, &pn, &plain) != 1) return fail("invalid", "not a TLS pair from std.http.tls");
+        return tcp_start_tls(a, str_from_cstr("-"), 0, pn);
+    }
     case OP_CLOSE:
     case OP_CLOSE_LISTENER: { /* harmless on a closed one */
         Entry *e = entry_of(a, op == OP_CLOSE ? K_CONN : K_LISTEN);
