@@ -478,11 +478,7 @@ static Variant *fs_atomic(Str *path, Str *data, int private_mode)
         n += 8;
         for (int k = 0; k < 2; k++) {
             if (k) tmp[n++] = '-';
-            char rev[24];
-            long v = digits[k], m = 0;
-            do rev[m++] = (char)('0' + v % 10), v /= 10;
-            while (v > 0);
-            while (m > 0) tmp[n++] = rev[--m];
+            n += dec_into(tmp + n, digits[k]);
         }
         tmp[n] = 0;
         fd = vo_syscall4(SYS_openat, parent, (long)tmp, O_WRITE_NEW | O_CLOEXEC | (scoped ? O_NOFOLLOW : 0), 0600);
@@ -606,8 +602,8 @@ static Str *fs_block_read(Str *path, long offset, long size, Variant **err)
         if (kind != S_IFREG) bad = -1;
     }
     if (fd >= 0 && !bad) {
-        buf = (char *)vo_syscall6(SYS_mmap, 0, size, 3 /* read, write */, 0x4022 /* private, anonymous, no reserve */, -1, 0);
-        if ((long)buf < 0 && (long)buf > -4096) {
+        buf = map_private(size);
+        if (!buf) {
             bad = -12;
         } else {
             while (got < size) {
@@ -619,7 +615,7 @@ static Str *fs_block_read(Str *path, long offset, long size, Variant **err)
                 got += r;
             }
             if (!bad) s = str_new(buf, got);
-            vo_syscall2(SYS_munmap, (long)buf, size);
+            unmap_private(buf, size);
         }
     }
     if (fd >= 0) sys_close((int)fd);

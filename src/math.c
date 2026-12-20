@@ -19,11 +19,6 @@ double floor(double x); /* src/math_libm.c: exact, by the bits */
 double ceil(double x);
 double round(double x);
 
-typedef union {
-    long i;
-    double d;
-} Bits;
-
 enum { M_PI_OP, M_SQRT, M_EXP, M_LOG, M_SIN, M_COS, M_TAN, M_ASIN, M_ACOS, M_ATAN, M_ATAN2, M_POW };
 
 /* R0007's message for a NaN result from arguments that are not NaN, by op. */

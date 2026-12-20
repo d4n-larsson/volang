@@ -81,25 +81,10 @@ static void w(char *s)
     w_raw(s, cstr_len(s));
 }
 
-/* v in decimal at buf; the length. */
-static long fmt_int(char *buf, long v)
-{
-    char t[24];
-    long n = 0, k = 0;
-    unsigned long u = v < 0 ? 0UL - (unsigned long)v : (unsigned long)v;
-    do {
-        t[n++] = (char)('0' + u % 10);
-        u /= 10;
-    } while (u);
-    if (v < 0) buf[k++] = '-';
-    while (n) buf[k++] = t[--n];
-    return k;
-}
-
 static void w_int(long v)
 {
     char b[24];
-    w_raw(b, fmt_int(b, v));
+    w_raw(b, dec_into(b, v));
 }
 
 /* The n bytes at p as a JSON string. A byte that is not UTF-8 is written as U+FFFD and counted. */
@@ -181,13 +166,6 @@ static void reply_error(long code, char *tmpl, char *arg, long n, int to_null)
 static int is_digit(char c)
 {
     return c >= '0' && c <= '9';
-}
-
-static int starts(char *p, char *lit)
-{
-    while (*lit)
-        if (*p++ != *lit++) return 0;
-    return 1;
 }
 
 /* The checked JSON string at p, unescaped, appended to `words` with a NUL after it; its start, the
@@ -366,7 +344,7 @@ static void bad(char *tmpl, const char *name)
 static int has_type(const Arg *a, char *v)
 {
     if (a->type == 's') return *v == '"';
-    if (a->type == 'b') return starts(v, "true") || starts(v, "false");
+    if (a->type == 'b') return js_starts(v, "true") || js_starts(v, "false");
     if (a->type == 'n') {
         char *p = v + (*v == '-');
         if (!is_digit(*p)) return 0;
@@ -597,7 +575,7 @@ static void run_call(char *input, long input_len)
     if (status & 127) { /* ended by a signal: the toolchain failed, not the user's program */
         char m[64] = "vo: the command was ended by signal ";
         long k = cstr_len(m);
-        k += fmt_int(m + k, status & 127);
+        k += dec_into(m + k, status & 127);
         m[k++] = '\n';
         if (got_len[1] + k <= OUT_CAP) {
             mem_copy(cap[1] + got_len[1], m, k);
@@ -616,14 +594,14 @@ static void run_call(char *input, long input_len)
     }
     char e[160] = "{\"v\":1,\"kind\":\"exit\",\"status\":";
     long n = cstr_len(e);
-    n += fmt_int(e + n, code);
+    n += dec_into(e + n, code);
     static char *const extra[3] = {",\"stdout_omitted\":", ",\"stderr_omitted\":", ",\"replaced\":"};
     long counts[3] = {got_over[0], got_over[1], replaced};
     for (int k = 0; k < 3; k++) {
         if (!counts[k]) continue;
         mem_copy(e + n, extra[k], cstr_len(extra[k]));
         n += cstr_len(extra[k]);
-        n += fmt_int(e + n, counts[k]);
+        n += dec_into(e + n, counts[k]);
     }
     e[n++] = '}';
     w("{\"type\":\"text\",\"text\":");

@@ -140,13 +140,13 @@ static void rm_log_closed(long r, char *end)
     sb_cstr(sb, "\"room\":");
     json_str_into(sb, rm_name[r]);
     sb_cstr(sb, ",\"ms\":");
-    sb_str(sb, int_to_str(sys_clock_ms() - rm_started[r]));
+    int_to_dec(sb, sys_clock_ms() - rm_started[r]);
     sb_cstr(sb, ",\"calls\":");
-    sb_str(sb, int_to_str(rm_calls[r]));
+    int_to_dec(sb, rm_calls[r]);
     sb_cstr(sb, ",\"failed\":");
-    sb_str(sb, int_to_str(rm_failed[r]));
+    int_to_dec(sb, rm_failed[r]);
     sb_cstr(sb, ",\"skipped\":");
-    sb_str(sb, int_to_str(rm_skipped_all[r]));
+    int_to_dec(sb, rm_skipped_all[r]);
     sb_cstr(sb, ",\"end\":\"");
     sb_cstr(sb, end);
     sb_cstr(sb, "\"");
@@ -173,17 +173,6 @@ static void rm_free(long r, char *end)
     rm_gauge();
 }
 
-static long rm_line_number(Str *s, long *at)
-{
-    long n = 0;
-    while (*at < s->len && s->data[*at] != '\n') {
-        if ((unsigned)(s->data[*at] - '0') <= 9 && n < 1L << 50) n = n * 10 + s->data[*at] - '0';
-        (*at)++;
-    }
-    (*at)++;
-    return n;
-}
-
 /* An operation (R7): 16 open (a: name, "\n", tick; b: member count, ids each a line, then the state),
  * 17 join and 18 leave (a: name; b: id), 19 close (a: name), 20 tick (a: name; b: ms). The answer: 1
  * done, 2 no such open room, 6 the name is taken, 7 the limit of rooms, 8 the state is over the limit,
@@ -199,10 +188,10 @@ int rm_op(long op, Str *a, Str *b, long *count)
     while (at < a->len && a->data[at] != '\n') at++;
     long nlen = at;
     if (op == 16) {
-        long tat = at + 1, tick = rm_line_number(a, &tat), bat = 0;
-        long members = rm_line_number(b, &bat), first = bat;
+        long tat = at + 1, tick = held_number(a, &tat), bat = 0;
+        long members = held_number(b, &bat), first = bat;
         for (long m = 0; m < members; m++) { /* every member held, and with room for one more topic */
-            long row = hw_row(rm_line_number(b, &bat));
+            long row = hw_row(held_number(b, &bat));
             if (row < 0) what = 9;
             else if (!hw_topic_room(row) && hw_in_room[row] == 0) what = 5;
         }
@@ -228,7 +217,7 @@ int rm_op(long op, Str *a, Str *b, long *count)
             if (r >= rm_hi) rm_hi = r + 1;
             rm_n++;
             long mat = first;
-            for (long m = 0; m < members; m++) rm_add_member(r, hw_row(rm_line_number(b, &mat)));
+            for (long m = 0; m < members; m++) rm_add_member(r, hw_row(held_number(b, &mat)));
             rm_gauge();
         }
         GC_UNROOT(3);
@@ -240,7 +229,7 @@ int rm_op(long op, Str *a, Str *b, long *count)
         return 2;
     }
     if (op == 17 || op == 18) {
-        long bat = 0, row = hw_row(rm_line_number(b, &bat));
+        long bat = 0, row = hw_row(held_number(b, &bat));
         if (row < 0) what = 9;
         else if (op == 17 && hw_in_room[row] != r + 1 && hw_in_room[row] == 0 && !hw_topic_room(row)) what = 5;
         else if (op == 17) rm_add_member(r, row);
@@ -251,7 +240,7 @@ int rm_op(long op, Str *a, Str *b, long *count)
         rm_end_why[r] = "closed";
         rm_event(r, 'c', str_from_cstr("closed"));
     } else if (op == 20) {
-        long bat = 0, tick = rm_line_number(b, &bat);
+        long bat = 0, tick = held_number(b, &bat);
         rm_tick[r] = tick;
         rm_next_tick[r] = tick ? sys_clock_ms() + tick : 0;
         if (!tick) rm_tick_stamp[r] = rm_skipped[r] = 0; /* (a pending tick goes too) */
@@ -332,7 +321,7 @@ Str *rm_take(long r, long *gen)
     GC_ROOT(&sb);
     sb_str(sb, rm_name[r]);
     sb_byte(sb, '\n');
-    sb_str(sb, int_to_str(rm_state[r]->len));
+    int_to_dec(sb, rm_state[r]->len);
     sb_byte(sb, '\n');
     sb_str(sb, rm_state[r]);
     rm_busy_conv[r] = 0;
@@ -340,9 +329,9 @@ Str *rm_take(long r, long *gen)
     if (src == 't') {
         rm_busy_kind[r] = 't';
         sb_cstr(sb, "tick\n");
-        sb_str(sb, int_to_str(rm_tick_at[r]));
+        int_to_dec(sb, rm_tick_at[r]);
         sb_byte(sb, '\n');
-        sb_str(sb, int_to_str(rm_skipped[r]));
+        int_to_dec(sb, rm_skipped[r]);
         sb_byte(sb, '\n');
         rm_tick_stamp[r] = 0;
         rm_skipped[r] = 0;

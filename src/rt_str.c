@@ -2,11 +2,6 @@
  * reference held across an allocation is registered with GC_ROOT (research R4). */
 #include "vo.h"
 
-typedef union {
-    long i;
-    double d;
-} Bits;
-
 /* The one-character string of an ASCII byte: one permanent string each, shared by `chars`, `slice`
  * and `chr`, so text read a character at a time allocates nothing per character. */
 Str *str_one(int c)

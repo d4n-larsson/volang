@@ -445,9 +445,9 @@ static Variant *anchor_find(int kind)
         GC_ROOT(&sb);
         sb_cstr(sb, tmp && tmp[0] == '/' ? tmp : "/tmp");
         sb_cstr(sb, "/vo-test-");
-        sb_str(sb, int_to_str(test_home_pid));
+        int_to_dec(sb, test_home_pid);
         sb_byte(sb, '-');
-        sb_str(sb, int_to_str(test_home_n));
+        int_to_dec(sb, test_home_n);
         test_home = sb_finish(sb);
         GC_UNROOT(1);
     }

@@ -181,7 +181,7 @@ static void scaled(SB *sb, Node *e, long factor)
 {
     long product;
     if (e->kind == N_INT && !__builtin_mul_overflow(e->a.i, factor, &product)) { /* (too large: LIT * factor) */
-        sb_str(sb, int_to_str(product));
+        int_to_dec(sb, product);
         return;
     }
     int bare = e->kind == N_IDENT || e->kind == N_CALL || e->kind == N_FIELD;
@@ -189,7 +189,7 @@ static void scaled(SB *sb, Node *e, long factor)
     sb_str(sb, text_of(e));
     if (!bare) sb_byte(sb, ')');
     sb_cstr(sb, " * ");
-    sb_str(sb, int_to_str(factor));
+    int_to_dec(sb, factor);
 }
 
 /* A use of the old name: E0214 with the fix of its kind. call: the call whose callee this is, or 0. */
@@ -374,7 +374,7 @@ long libchange_field(Node *decl, Node *name, Node *whole, Node *value)
         sb_bytes(sb, f->text + whole->start, name->start - whole->start);
         sb_str(sb, nn);
         sb_cstr(sb, " / ");
-        sb_str(sb, int_to_str(c->factor));
+        int_to_dec(sb, c->factor);
         sb_byte(sb, ')');
         diag_add_fix(d, file, whole->start, whole->end, sb_finish(sb));
     } else { /* new: value, or set X.new = value, in the new unit */

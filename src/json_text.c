@@ -19,15 +19,6 @@ static Node *jp_call;
 
 static long jp_value(long depth);
 
-static void sb_long(SB *sb, long v) /* v >= 0 */
-{
-    char buf[20];
-    int n = 0;
-    do buf[n++] = (char)('0' + v % 10);
-    while (v /= 10);
-    while (n) sb_byte(sb, buf[--n]);
-}
-
 /* Fails with "line L, column C: what" for the byte at `at` (columns count characters); with found,
  * the character there follows in backquotes. */
 static long jp_fail_found(long at, char *what, int found)
@@ -44,9 +35,9 @@ static long jp_fail_found(long at, char *what, int found)
     SB *sb = sb_new();
     GC_ROOT(&sb);
     sb_cstr(sb, "line ");
-    sb_long(sb, line);
+    int_to_dec(sb, line);
     sb_cstr(sb, ", column ");
-    sb_long(sb, col);
+    int_to_dec(sb, col);
     sb_cstr(sb, ": ");
     sb_cstr(sb, what);
     if (found) {
@@ -296,14 +287,11 @@ static long jp_number(void)
         if (exp_negative) exponent = -exponent;
     }
     long v;
-    if (!is_float && !dec_to_int(jp_s + start, a1 - start, &v)) return (long)pg_new_variant(J_INT, v);
+    if (!is_float && !dec_to_int(jp_s + start, a1 - start, &v)) return (long)make_result(J_INT, v);
     long bits = jp_float(negative, a0, a1, b0, b1, a1 - a0 + exponent);
-    union {
-        long i;
-        double d;
-    } u = {bits};
-    if (u.d - u.d != 0) return jp_fail(start, "number out of range");
-    return (long)pg_new_variant(J_NUM, bits);
+    double d = bits_to_double(bits);
+    if (d - d != 0) return jp_fail(start, "number out of range");
+    return (long)make_result(J_NUM, bits);
 }
 
 static long jp_word(char *word, long tag, long pay)
@@ -321,7 +309,7 @@ static long jp_word(char *word, long tag, long pay)
             GC_UNROOT(1);
             return 0;
         }
-    return tag == J_NULL ? (long)variant_bare(J_NULL) : (long)pg_new_variant(tag, pay);
+    return tag == J_NULL ? (long)variant_bare(J_NULL) : (long)make_result(tag, pay);
 }
 
 static long jp_object(long depth)
@@ -335,7 +323,7 @@ static long jp_object(long depth)
     jp_space();
     if (jp_i < jp_n && jp_s[jp_i] == '}') {
         jp_i++;
-        r = (long)pg_new_variant(J_OBJECT, (long)m);
+        r = (long)make_result(J_OBJECT, (long)m);
     } else {
         for (;;) {
             if (jp_i >= jp_n || jp_s[jp_i] != '"') {
@@ -356,7 +344,7 @@ static long jp_object(long depth)
             int c = jp_i < jp_n ? jp_s[jp_i] : 0;
             if (c == '}') {
                 jp_i++;
-                r = (long)pg_new_variant(J_OBJECT, (long)m);
+                r = (long)make_result(J_OBJECT, (long)m);
                 break;
             }
             if (c != ',') {
@@ -380,7 +368,7 @@ static long jp_array(long depth)
     jp_space();
     if (jp_i < jp_n && jp_s[jp_i] == ']') {
         jp_i++;
-        r = (long)pg_new_variant(J_ARRAY, (long)xs);
+        r = (long)make_result(J_ARRAY, (long)xs);
     } else {
         for (;;) {
             if (!(v = jp_value(depth + 1))) break;
@@ -389,7 +377,7 @@ static long jp_array(long depth)
             int c = jp_i < jp_n ? jp_s[jp_i] : 0;
             if (c == ']') {
                 jp_i++;
-                r = (long)pg_new_variant(J_ARRAY, (long)xs);
+                r = (long)make_result(J_ARRAY, (long)xs);
                 break;
             }
             if (c != ',') {
@@ -414,7 +402,7 @@ static long jp_value(long depth)
     if (c == '[') return jp_array(depth);
     if (c == '"') {
         Str *s = jp_string();
-        return s ? (long)pg_new_variant(J_TEXT, (long)s) : 0;
+        return s ? (long)make_result(J_TEXT, (long)s) : 0;
     }
     if (c == '-' || (c >= '0' && c <= '9')) return jp_number();
     if (c == 't') return jp_word("true", J_BOOL, 1);
@@ -467,21 +455,11 @@ static int jw_value(SB *sb, long j, long pretty, long depth)
     case J_NULL: sb_cstr(sb, "null"); break;
     case J_BOOL: sb_cstr(sb, jj->pay.i ? "true" : "false"); break;
     case J_INT:
-        if (jj->pay.i >= 0) {
-            sb_long(sb, jj->pay.i);
-        } else {
-            Str *t = int_to_str(jj->pay.i); /* (the smallest int has no positive) */
-            GC_ROOT(&t);
-            sb_str(sb, t);
-            GC_UNROOT(1);
-        }
+        int_to_dec(sb, jj->pay.i);
         break;
     case J_NUM: {
-        union {
-            long i;
-            double d;
-        } u = {jj->pay.i};
-        if (u.d - u.d != 0) {
+        double d = bits_to_double(jj->pay.i);
+        if (d - d != 0) {
             good = 0;
             break;
         }

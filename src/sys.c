@@ -56,9 +56,8 @@ long sys_open(char *path, int flags)
     return vo_syscall4(SYS_openat, AT_FDCWD, (long)path, flags, 0644);
 }
 
-/* Spec 013 (M3): "<path>.vo-<tag>-<16 hex>.tmp", the hex drawn once per process from getrandom, so
- * nobody can plant a link at the name beforehand; open_tmp creates it only if nothing is there. */
-Str *tmp_path(Str *path, char *tag)
+/* 16 hex digits drawn once per process from getrandom: the same each time it is asked for. */
+char *tmp_suffix(void)
 {
     static char suffix[17];
     if (!suffix[0]) {
@@ -69,6 +68,14 @@ Str *tmp_path(Str *path, char *tag)
             suffix[2 * i + 1] = "0123456789abcdef"[r[i] & 15];
         }
     }
+    return suffix;
+}
+
+/* Spec 013 (M3): "<path>.vo-<tag>-<16 hex>.tmp", the hex of tmp_suffix, so nobody can plant a link at
+ * the name beforehand; open_tmp creates it only if nothing is there. */
+Str *tmp_path(Str *path, char *tag)
+{
+    char *suffix = tmp_suffix();
     SB *sb = sb_new();
     sb_str(sb, path);
     sb_cstr(sb, ".vo-");
@@ -309,9 +316,21 @@ void *map_shared(long size)
  * raises R0006). */
 void *map_shared_try(long size, int shared)
 {
-    long r = vo_syscall6(SYS_mmap, 0, size, 3, shared ? 0x4021 /* MAP_SHARED | MAP_ANONYMOUS | MAP_NORESERVE */
-                                                        : 0x4022 /* MAP_PRIVATE | ... */, -1, 0);
+    if (!shared) return map_private(size);
+    long r = vo_syscall6(SYS_mmap, 0, size, 3, 0x4021 /* MAP_SHARED | MAP_ANONYMOUS | MAP_NORESERVE */, -1, 0);
     return r < 0 && r > -4096 ? 0 : (void *)r;
+}
+
+/* Zeroed private memory, not reserved up front; 0 when the system refuses. */
+char *map_private(long n)
+{
+    long p = vo_syscall6(SYS_mmap, 0, n, 3 /* read, write */, 0x4022 /* private, anonymous, no reserve */, -1, 0);
+    return p < 0 && p > -4096 ? 0 : (char *)p;
+}
+
+void unmap_private(char *p, long n)
+{
+    if (p) vo_syscall2(SYS_munmap, (long)p, n);
 }
 
 /* spec 055: whether process pid still exists (kill with signal 0). */

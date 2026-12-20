@@ -42,9 +42,9 @@ static char *g_why;
 
 void git_release(void)
 {
-    pk_unmap(g_arena, ARENA);
-    pk_unmap((char *)g_objs, g_objs_cap);
-    pk_unmap((char *)g_table, g_table_cap);
+    unmap_private(g_arena, ARENA);
+    unmap_private((char *)g_objs, g_objs_cap);
+    unmap_private((char *)g_table, g_table_cap);
     g_arena = 0, g_objs = 0, g_table = 0;
 }
 
@@ -67,12 +67,11 @@ static Obj *by_id(char *id)
 static void name_object(Obj *o)
 {
     static const char *const names[] = {0, "commit", "tree", "blob", "tag"};
-    char head[32], digits[20];
-    long k = 0, d = 0;
+    char head[32];
+    long k = 0;
     for (const char *t = names[o->type]; *t; t++) head[k++] = *t;
     head[k++] = ' ';
-    for (long v = o->n; v || !d; v /= 10) digits[d++] = (char)('0' + v % 10);
-    while (d) head[k++] = digits[--d];
+    k += dec_into(head + k, o->n);
     head[k++] = 0;
     Sha1 c;
     sha1_start(&c);
@@ -175,9 +174,9 @@ static int read_pack(char *pack, long n)
     g_objs_cap = (count + 1) * (long)sizeof(Obj);
     for (g_mask = 1023; g_mask < 2 * count; g_mask = g_mask * 2 + 1) {}
     g_table_cap = (g_mask + 1) * (long)sizeof(int);
-    g_arena = pk_map(ARENA);
-    g_objs = (Obj *)pk_map(g_objs_cap);
-    g_table = (int *)pk_map(g_table_cap);
+    g_arena = map_private(ARENA);
+    g_objs = (Obj *)map_private(g_objs_cap);
+    g_table = (int *)map_private(g_table_cap);
     g_at = 0;
     g_n = 0;
     if (!g_arena || !g_objs || !g_table) return bad("there is no memory to unpack it") != 0;
@@ -403,13 +402,6 @@ int git_version_parse(char *p, long n, long *v)
     return i == n;
 }
 
-static int version_cmp(long *a, long *b)
-{
-    for (int k = 0; k < 3; k++)
-        if (a[k] != b[k]) return a[k] < b[k] ? -1 : 1;
-    return 0;
-}
-
 /* The versions of the repository at `repo` (https://HOST/PATH), lowest first; *final_url is the
  * repository's address after redirects. 0 with *why when it cannot be asked or does not answer as git. */
 Vec *git_versions(Str *repo, Str **final_url, Str **why)
@@ -456,7 +448,7 @@ Vec *git_versions(Str *repo, Str **final_url, Str **why)
             return 0;
         }
         long is_plain = name[10] != 'v', k = 0;
-        while (k < out->n && version_cmp(((GitTag *)vec_get(out, k))->v, v)) k++;
+        while (k < out->n && ver_cmp(((GitTag *)vec_get(out, k))->v, v)) k++;
         if (k < out->n && (is_plain || !plain->data[k].i)) continue; /* the version is there already */
         GitTag *t = k < out->n ? vec_get(out, k) : alloc(sizeof(GitTag));
         for (int j = 0; j < 3; j++) t->v[j] = v[j];
@@ -473,7 +465,7 @@ Vec *git_versions(Str *repo, Str **final_url, Str **why)
         return 0;
     }
     for (long i = 1; i < out->n; i++) /* insertion sort: lowest first */
-        for (long j = i; j > 0 && version_cmp(((GitTag *)vec_get(out, j - 1))->v, ((GitTag *)vec_get(out, j))->v) > 0; j--) {
+        for (long j = i; j > 0 && ver_cmp(((GitTag *)vec_get(out, j - 1))->v, ((GitTag *)vec_get(out, j))->v) > 0; j--) {
             void *t = out->data[j].p;
             out->data[j].p = out->data[j - 1].p;
             out->data[j - 1].p = t;

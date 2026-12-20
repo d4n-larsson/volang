@@ -48,11 +48,6 @@ int is_hex_digit(int c)
     return (c >= '0' && c <= '9') || ((c | 32) >= 'a' && (c | 32) <= 'f');
 }
 
-int is_word_char(int c)
-{
-    return c == '_' || (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
-}
-
 /* The keyword token kind for the word, or T_IDENT. */
 int keyword_kind(char *p, long n)
 {

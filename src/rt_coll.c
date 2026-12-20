@@ -14,11 +14,6 @@ typedef struct CNode {
 
 #define PATH_MAX_DEPTH 128 /* the AVL height of 2^63 nodes is about 91 */
 
-typedef union {
-    long i;
-    double d;
-} Bits;
-
 /* ---- order ---- */
 
 static Coll *coll_active[32]; /* collections whose operation is calling a comparison function */

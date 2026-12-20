@@ -525,6 +525,23 @@
 #define OP_GT_PARAM (32)
 #define OP_GE_PARAM (33)
 
+/* A float's 64 bits in a long slot, and back: the value is not converted. */
+typedef union {
+    long i;
+    double d;
+} Bits;
+static inline double bits_to_double(long bits)
+{
+    Bits u = {bits};
+    return u.d;
+}
+static inline long double_to_bits(double d)
+{
+    Bits u;
+    u.d = d;
+    return u.i;
+}
+
 /* spec 031: integer arithmetic exactly as the VM does it, shared with constant folding (check_const.c) so
  * the two cannot drift. vo_int_op: 0 with the result in *r, 1 on overflow (R0001), 2 on division by zero
  * (R0002). vo_div and vo_rem give RISC-V's results where C leaves them undefined: x / -1, x % -1 (R13). */
@@ -2025,7 +2042,6 @@ extern void doc_print_module(Str *name, void *unused, Str *description);
 extern void doc_not_found(Str *name);
 extern void doc_summary(long items);
 extern int cmd_doc(void);
-extern long cstr_index_doc(char *s, int c);
 
 /* src/edit.c */
 extern void ed_add(long file, long start, long end, Str *new_text);
@@ -2276,7 +2292,10 @@ extern Closure *fn_closure(Node *fn);
 extern void run_test_body(Node *test);
 
 /* src/lex.c */
-extern int is_word_char(int c);
+static inline int is_word_char(int c)
+{
+    return c == '_' || (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+}
 extern int is_hex_digit(int c);
 extern int keyword_kind(char *p, long n);
 extern Token *lex(int file);
@@ -2403,11 +2422,18 @@ extern void fmt_report(Str *path, int changed);
 extern void write_file_safely(Str *path, Str *text);
 
 /* src/net.c */
+typedef struct SockAddrIn { /* struct sockaddr_in (net.c, serve.c) */
+    uint16_t family;
+    uint8_t port[2]; /* network order */
+    uint8_t addr[4];
+    uint8_t zero[8];
+} SockAddrIn;
 extern Variant *rt_http_exchange(Str *host, long port, Str *request);
 extern Variant *io_http_exchange(Str *host, long port, Str *request);
 
 /* src/num.c */
 extern void int_to_dec(SB *sb, long v);
+extern long dec_into(char *out, long v);
 extern Str *int_to_str(long v);
 extern int dec_to_int(char *p, long n, long *out);
 extern int int_literal_value(char *p, long n, long *out); /* spec 043: decimal, 0x, 0b */
@@ -2435,6 +2461,7 @@ extern Str *strict_str(Str *s, char *tmpl, Node *node);
 extern List *strict_args(List *l, Node *node);
 
 /* src/packages.c */
+extern int ver_cmp(long *a, long *b); /* MAJOR.MINOR.PATCH arrays: -1, 0, 1 */
 extern long pkg_manifest;
 extern Str * pkg_dir;
 extern Vec * pkg_entries;
@@ -2486,7 +2513,6 @@ extern long prop_gen(Type *t, long size, long depth);
 extern long prop_copy(long value, Type *t);
 extern long pg_nmembers(Type *t);
 extern Type *pg_member(Type *t, long i);
-extern Variant *pg_new_variant(long tag, long payload);
 extern long pg_coll_of(Type *t, List *xs, List *vs, int copy);
 extern Vec *prop_shrinks(long value, Type *t);
 extern int prop_run(Node *test, long item);
@@ -2793,6 +2819,7 @@ extern void vo_exit(int code) NORETURN;
 extern long sys_read(int fd, void *buf, long n);
 extern long sys_write(int fd, void *buf, long n);
 extern long sys_open(char *path, int flags);
+extern char *tmp_suffix(void);
 extern Str *tmp_path(Str *path, char *tag);
 extern long open_tmp(Str *tmp);
 extern long sys_close(int fd);
@@ -2818,6 +2845,7 @@ extern int (*lsp_finish)(int code);
 extern Str *write_captured;
 extern long write_capture;
 /* src/jsonrpc.c: shared by vo mcp and vo lsp */
+extern int js_starts(char *p, char *lit); /* p begins with lit */
 extern int utf8_seq(unsigned char *p, long n);
 extern char *js_ws(char *p);
 extern char *js_skip(char *p, int depth);
@@ -2847,6 +2875,8 @@ extern void sys_kill(long pid);
 extern void sys_die_with_parent(long parent);
 extern long sys_getpid(void);
 extern void *map_shared_try(long size, int shared); /* spec 055 */
+extern char *map_private(long n);
+extern void unmap_private(char *p, long n);
 extern long sys_pid_cache;
 extern int sys_alive(long pid);
 /* spec 016: tasks (src/task.c) */
@@ -2866,6 +2896,7 @@ extern long tr_task_end(void);
 extern void tr_flush(void);
 extern void tr_task_record(long index);
 /* spec 047: workers (src/workers.c) */
+extern int read_full(int fd, char *p, long n); /* n bytes from fd; 0 at EOF or an error */
 extern long worker_self; /* 1 in a worker's own process */
 extern long worker_op(Node *call, long a0, long a1, long a2);
 extern void worker_out(int fd, char *p, long n);
@@ -3000,6 +3031,7 @@ extern int rt_serve_stopping(long op);    /* spec 072: src/serve_workers.c */
 extern void rt_serve_rooms(void *f, long bytes, long rooms); /* spec 073: src/serve_workers.c */
 extern long rt_room_state(long op, long x, Node *call);       /* spec 073: src/task.c */
 /* spec 070: held event streams (src/held.c) */
+extern void held_line(SB *sb, long n); /* n in decimal, then a newline */
 extern long held_count(void);
 extern long held_poll_fd(void);
 #define HELD_MAX 4096 /* spec 070: rows of the held table (streams and, spec 071, conversations) */
@@ -3067,6 +3099,7 @@ extern void held_child_close(void);
 extern int held_in_test;
 extern void held_test_reset(void);
 extern void held_ws_test_reset(void); /* spec 071: src/held_ws.c */
+extern long held_number(Str *s, long *at); /* spec 071: the digits up to the next newline, which it passes */
 extern Str *held_ws_test_op(long op, Str *a, Str *b, int *bad);
 extern void held_test_add(Str *topics, Str *first);
 extern long held_test_publish(Str *topic, Str *text);
@@ -3085,8 +3118,6 @@ typedef struct TarFile {
     char *data; /* in the archive's buffer */
     long n;
 } TarFile;
-extern char *pk_map(long n);
-extern void pk_unmap(char *p, long n);
 extern int gzip_is(char *in, long n);
 extern int gzip_unpack(char *in, long n, char **out, long *out_n, long *cap, long limit, char **why);
 extern Variant *bytes_from_gzip(Str *b, long max); /* spec 085 */

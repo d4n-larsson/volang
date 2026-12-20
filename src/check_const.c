@@ -75,24 +75,6 @@ static void set_literal(Node *e, int kind, long value)
     e->flags = (uint16_t)((e->flags & NF_PAREN) | NF_CONST);
 }
 
-static double as_double(long bits)
-{
-    union {
-        long i;
-        double d;
-    } u = {bits};
-    return u.d;
-}
-
-static long as_bits(double d)
-{
-    union {
-        double d;
-        long i;
-    } u = {d};
-    return u.i;
-}
-
 /* E0333 at e for vo_int_op's status (1 overflow, 2 division by zero) when report is set. */
 static void arith_error(Node *e, int status, int report)
 {
@@ -129,7 +111,7 @@ int const_fold(Node *e, int report)
     int fb = const_fold(e->b.n, report);
     if (!fa || !fb) return 0;
     long op = e->d.i, x = e->a.n->a.i, y = e->b.n->a.i;
-    double dx = as_double(x), dy = as_double(y);
+    double dx = bits_to_double(x), dy = bits_to_double(y);
     switch (op) {
     case OP_ADD_INT:
     case OP_SUB_INT:
@@ -144,10 +126,10 @@ int const_fold(Node *e, int report)
         set_literal(e, N_INT, r);
         return 1;
     }
-    case OP_ADD_FLOAT: set_literal(e, N_FLOAT, as_bits(dx + dy)); return 1;
-    case OP_SUB_FLOAT: set_literal(e, N_FLOAT, as_bits(dx - dy)); return 1;
-    case OP_MUL_FLOAT: set_literal(e, N_FLOAT, as_bits(dx * dy)); return 1;
-    case OP_DIV_FLOAT: set_literal(e, N_FLOAT, as_bits(dx / dy)); return 1;
+    case OP_ADD_FLOAT: set_literal(e, N_FLOAT, double_to_bits(dx + dy)); return 1;
+    case OP_SUB_FLOAT: set_literal(e, N_FLOAT, double_to_bits(dx - dy)); return 1;
+    case OP_MUL_FLOAT: set_literal(e, N_FLOAT, double_to_bits(dx * dy)); return 1;
+    case OP_DIV_FLOAT: set_literal(e, N_FLOAT, double_to_bits(dx / dy)); return 1;
     case OP_CONCAT: {
         perm_begin(); /* the tree outlives every run and test */
         Str *s = str_concat(e->a.n->a.s, e->b.n->a.s);

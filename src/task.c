@@ -289,7 +289,7 @@ static long dec_value(Reader *r, Type *t)
     case TY_RESULT: {
         long tag = get_word(r);
         Type *pt = t->kind == TY_RESULT ? case_payload(t, tag) : pg_member(t, tag);
-        Variant *v = pg_new_variant(tag, 0);
+        Variant *v = make_result(tag, 0);
         dec_objs->data[slot].i = (long)v;
         if (pt) {
             long pay = dec_value(r, pt);

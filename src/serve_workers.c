@@ -63,7 +63,6 @@ static StopCounts sw_counts; /* spec 072: what the stop's cleanup did */
 static void worker_flush_events(void);
 static void sw_write_all_held(void);
 static void sw_held_answer(Worker *w, char *p, long len);
-static int read_full(int fd, char *p, long n);
 
 /* ---- spec 063 (research R1, R3): a handler in a worker takes its connection ---- */
 
@@ -170,7 +169,7 @@ static void sw_torn(Worker *w, long number, char *p, long len)
     SB *sb = sb_new();
     GC_ROOT(&sb);
     sb_cstr(sb, "\"worker\":");
-    sb_str(sb, int_to_str(number));
+    int_to_dec(sb, number);
     sb_cstr(sb, ",\"error\":");
     json_str_into(sb, text);
     Str *fields = sb_finish(sb);
@@ -339,18 +338,6 @@ Str *sw_held_op(long op, Str *a, Str *b, int *bad)
 static Str *sw_500(void)
 {
     return str_from_cstr("HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-}
-
-static int read_full(int fd, char *p, long n)
-{
-    while (n > 0) {
-        long r = sys_read(fd, p, n);
-        if (r == -4) continue;
-        if (r <= 0) return 0;
-        p += r;
-        n -= r;
-    }
-    return 1;
 }
 
 /* ---- the worker ---- */
@@ -593,6 +580,28 @@ static void sw_close(int *fd)
     *fd = -1;
 }
 
+/* Work for a free worker that is not a connection's request: a held message (kind 1) or a room call (3). */
+static void sw_send(Worker *w, long number, Str *d, long kind)
+{
+    long head[3] = {number, d->len, kind};
+    w->number = number;
+    w->conn = -1;
+    w->state = W_BUSY;
+    write_all(w->req, (char *)head, sizeof head);
+    write_all(w->req, d->data, d->len);
+}
+
+/* The worker has ended: its pipes closed (those still open), its slot free. */
+static void sw_gone(Worker *w)
+{
+    sw_close(&w->req);
+    sw_close(&w->ctl);
+    sw_close(&w->out);
+    sw_close(&w->err);
+    sw_close(&w->pair);
+    w->state = W_NONE;
+}
+
 static int sw_spawn(Worker *w, long listener)
 {
     int p[10];
@@ -694,11 +703,7 @@ static void sw_stop_all(int kill)
         int st;
         sys_wait(w->pid, &st);
         if (!kill) sw_output(w);
-        sw_close(&w->ctl);
-        sw_close(&w->out);
-        sw_close(&w->err);
-        w->state = W_NONE;
-        sw_close(&w->pair);
+        sw_gone(w);
     }
 }
 
@@ -752,12 +757,7 @@ static void sw_published(Worker *w, char *p, long len)
 static void sw_bg_close(void)
 {
     Worker *w = sw_bg;
-    sw_close(&w->req);
-    sw_close(&w->ctl);
-    sw_close(&w->out);
-    sw_close(&w->err);
-    sw_close(&w->pair);
-    w->state = W_NONE;
+    sw_gone(w);
 }
 
 /* The server stops, or its end is being handled: the process is ended without being waited for. */
@@ -866,9 +866,9 @@ static void sw_bg_round(long listener, int stopping)
         sb_cstr(sb, "\"error\":");
         json_str_into(sb, text);
         sb_cstr(sb, ",\"ran_s\":");
-        sb_str(sb, int_to_str(ran / 1000));
+        int_to_dec(sb, ran / 1000);
         sb_cstr(sb, ",\"again_s\":");
-        sb_str(sb, int_to_str(pause));
+        int_to_dec(sb, pause);
         Str *fields = sb_finish(sb);
         GC_ROOT(&fields);
         if (!quiet) rt_log_write(how ? 2 : 1, str_from_cstr("\"background_ended\""), fields);
@@ -1212,12 +1212,7 @@ static void sw_kill(Worker *w)
     sys_kill(w->pid);
     sys_wait(w->pid, &st);
     sw_output(w);
-    sw_close(&w->req);
-    sw_close(&w->ctl);
-    sw_close(&w->out);
-    sw_close(&w->err);
-    w->state = W_NONE;
-    sw_close(&w->pair);
+    sw_gone(w);
 }
 
 /* The drain's limit (spec 055): workers busy with a request (which 1), a delivery (2) or either (0) are
@@ -1246,12 +1241,7 @@ static long sw_cut_busy(int which)
             if (!which) hw_delivered(w->delivering, w->deliver_end, 0, str_from_cstr("the drain's limit ended the worker"));
             w->delivering = -1;
         } else if (!w->held) sv_reply_to(w->conn, str_from_cstr("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
-        sw_close(&w->req);
-        sw_close(&w->ctl);
-        sw_close(&w->out);
-        sw_close(&w->err);
-        w->state = W_NONE;
-        sw_close(&w->pair);
+        sw_gone(w);
         n++;
     }
     return n;
@@ -1326,14 +1316,9 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
                     long gen = 0;
                     Str *d = rm_take(room, &gen);
                     GC_ROOT(&d);
-                    long head[3] = {number, d->len, 3};
                     w->rooming = room;
                     w->room_gen = gen;
-                    w->number = number++;
-                    w->conn = -1;
-                    w->state = W_BUSY;
-                    write_all(w->req, (char *)head, sizeof head);
-                    write_all(w->req, d->data, d->len);
+                    sw_send(w, number++, d, 3);
                     GC_UNROOT(1);
                     busy++;
                     continue;
@@ -1343,13 +1328,8 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
                     w->delivering = hw_id(row);
                     Str *d = hw_take(row, &end);
                     GC_ROOT(&d);
-                    long head[3] = {number, d->len, 1};
                     w->deliver_end = end;
-                    w->number = number++;
-                    w->conn = -1;
-                    w->state = W_BUSY;
-                    write_all(w->req, (char *)head, sizeof head);
-                    write_all(w->req, d->data, d->len);
+                    sw_send(w, number++, d, 1);
                     GC_UNROOT(1);
                     busy++;
                     continue;
@@ -1513,12 +1493,7 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
             if (stop == 1) { /* a setup failed: the worker ends */
                 int st;
                 sys_wait(w->pid, &st);
-                sw_close(&w->req);
-                sw_close(&w->ctl);
-                sw_close(&w->out);
-                sw_close(&w->err);
-                w->state = W_NONE;
-                sw_close(&w->pair);
+                sw_gone(w);
                 if (starting) {
                     Variant *r = sw_finish(listener, 1, failure);
                     GC_UNROOT(1);
@@ -1536,11 +1511,7 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
                     char failed[] = "\0the worker ended in its teardown";
                     sw_torn(w, i + 1, failed, sizeof failed - 1);
                 }
-                sw_close(&w->req);
-                sw_close(&w->out);
-                sw_close(&w->err);
-                w->state = W_NONE;
-                sw_close(&w->pair);
+                sw_gone(w);
                 continue;
             }
             if (w->ctl < 0) { /* it ended without a word: its request answered 500, a new worker */
@@ -1561,11 +1532,7 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
                         w->delivering = -1;
                     } else if (!w->held) sv_reply_to(w->conn, sw_500());
                 }
-                sw_close(&w->req);
-                sw_close(&w->out);
-                sw_close(&w->err);
-                w->state = W_NONE;
-                sw_close(&w->pair);
+                sw_gone(w);
                 sv_note(msg("worker $1 ended unexpectedly; it was replaced", int_to_str(i + 1), 0, 0));
                 if (w->talking) { /* spec 063: its conversation ended with it */
                     w->talking = 0;

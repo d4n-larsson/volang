@@ -308,16 +308,6 @@ static int metric_before(Mx *r, long a, long b)
     return x->name_len < y->name_len;
 }
 
-static void long_into(SB *sb, long v)
-{
-    char d[24];
-    int k = 0;
-    unsigned long u = v < 0 ? -(unsigned long)v : (unsigned long)v;
-    do d[k++] = (char)('0' + u % 10); while (u /= 10);
-    if (v < 0) sb_byte(sb, '-');
-    while (k) sb_byte(sb, d[--k]);
-}
-
 static Str *render(Mx *r)
 {
     SB *sb = sb_new();
@@ -355,7 +345,7 @@ static Str *render(Mx *r)
                 sb_bytes(sb, m->name, m->name_len);
                 labels_into(sb, m, s, 0);
                 sb_byte(sb, ' ');
-                long_into(sb, s->v);
+                int_to_dec(sb, s->v);
                 sb_byte(sb, '\n');
                 continue;
             }
@@ -367,7 +357,7 @@ static Str *render(Mx *r)
                 sb_cstr(sb, "_bucket");
                 labels_into(sb, m, s, &le);
                 sb_byte(sb, ' ');
-                long_into(sb, cum);
+                int_to_dec(sb, cum);
                 sb_byte(sb, '\n');
             }
             sb_bytes(sb, m->name, m->name_len);
@@ -380,14 +370,14 @@ static Str *render(Mx *r)
             sb_cstr(sb, "_count");
             labels_into(sb, m, s, 0);
             sb_byte(sb, ' ');
-            long_into(sb, s->count);
+            int_to_dec(sb, s->count);
             sb_byte(sb, '\n');
         }
     }
     if (r->dropped) {
         sb_cstr(sb, "# HELP vo_metrics_dropped_series_total Series not kept: the registry holds 2048.\n"
                     "# TYPE vo_metrics_dropped_series_total counter\nvo_metrics_dropped_series_total ");
-        long_into(sb, r->dropped);
+        int_to_dec(sb, r->dropped);
         sb_byte(sb, '\n');
     }
     GC_UNROOT(1);

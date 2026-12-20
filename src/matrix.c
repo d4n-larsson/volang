@@ -39,22 +39,17 @@ enum {
     MX_LSQ,    /* least_squares: result[list[float]] */
 };
 
-typedef union {
-    long i;
-    double d;
-} MxBits;
-
 #define D(list) ((double *)(list)->data)
 
 static long mx_bits(double d)
 {
-    MxBits b = {.d = d};
+    Bits b = {.d = d};
     return b.i;
 }
 
 static int mx_finite(double d)
 {
-    MxBits b = {.d = d};
+    Bits b = {.d = d};
     return (b.i & 0x7FF0000000000000L) != 0x7FF0000000000000L;
 }
 

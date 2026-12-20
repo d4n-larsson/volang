@@ -31,25 +31,7 @@ enum { J_NULL, J_BOOL, J_INT, J_NUM, J_TEXT, J_ARRAY, J_OBJECT }; /* std.json's 
 
 static long jv(long tag, long pay)
 {
-    return (long)pg_new_variant(tag, pay);
-}
-
-static double as_dbl(long bits)
-{
-    union {
-        long i;
-        double d;
-    } u = {bits};
-    return u.d;
-}
-
-static long as_bits(double d)
-{
-    union {
-        double d;
-        long i;
-    } u = {d};
-    return u.i;
+    return (long)make_result(tag, pay);
 }
 
 /* The name of member i of a record or variant type. */
@@ -103,7 +85,7 @@ static long to_j(long v, Type *t, Node *call)
     switch (t->kind) {
     case TY_INT: r = jv(J_INT, v); break;
     case TY_FLOAT: {
-        double d = as_dbl(v);
+        double d = bits_to_double(v);
         r = d != d || d - d != 0 ? jv(J_NULL, 0) : jv(J_NUM, v); /* NaN, infinities: null */
         break;
     }
@@ -208,7 +190,7 @@ void json_quote(SB *sb, Str *s)
 
 static void jt_float(SB *sb, long bits)
 {
-    double d = as_dbl(bits);
+    double d = bits_to_double(bits);
     if (d != d || d - d != 0) sb_cstr(sb, "null"); /* (as to_json: NaN and infinities are null) */
     else sb_str(sb, std_float_text(bits));
 }
@@ -230,7 +212,7 @@ static void jt_value(SB *sb, long v, Type *t, Node *call)
     }
     GC_ROOT(&v);
     switch (t->kind) {
-    case TY_INT: sb_str(sb, int_to_str(v)); break;
+    case TY_INT: int_to_dec(sb, v); break;
     case TY_FLOAT: jt_float(sb, v); break;
     case TY_BOOL: sb_cstr(sb, v ? "true" : "false"); break;
     case TY_STR: json_quote(sb, (Str *)v); break;
@@ -297,7 +279,7 @@ static void jt_json(SB *sb, long j, Node *call)
     switch (tag) {
     case J_NULL: sb_cstr(sb, "null"); break;
     case J_BOOL: sb_cstr(sb, jj->pay.i ? "true" : "false"); break;
-    case J_INT: sb_str(sb, int_to_str(jj->pay.i)); break;
+    case J_INT: int_to_dec(sb, jj->pay.i); break;
     case J_NUM: jt_float(sb, jj->pay.i); break;
     case J_TEXT: json_quote(sb, jj->pay.s); break;
     case J_ARRAY:
@@ -493,11 +475,11 @@ static long annot_value(Node *e, Type *ft)
     if (neg) e = e->a.n;
     switch (e->kind) {
     case N_INT: return neg ? -e->a.i : e->a.i;
-    case N_FLOAT: return neg ? as_bits(-as_dbl(e->a.i)) : e->a.i;
+    case N_FLOAT: return neg ? double_to_bits(-bits_to_double(e->a.i)) : e->a.i;
     case N_BOOL: return e->a.i;
     case N_STR: return (long)e->a.s;
     case N_LIST: return (long)list_new(1);
-    case N_VCASE: return (long)pg_new_variant(member_index(ft->decl.n->b.v, e->b.n->a.s), 0);
+    case N_VCASE: return (long)make_result(member_index(ft->decl.n->b.v, e->b.n->a.s), 0);
     default: return 0;
     }
 }
@@ -514,13 +496,13 @@ static Node *annot(Node *field, char *name)
 static double annot_num(Node *a, long k, Type *ft)
 {
     long v = annot_value(vec_get(a->b.v, k), ft);
-    return ft->kind == TY_FLOAT ? as_dbl(v) : (double)v;
+    return ft->kind == TY_FLOAT ? bits_to_double(v) : (double)v;
 }
 
 /* A number of a limit as the reason shows it. */
 static Str *num_text(double d, Type *ft)
 {
-    return ft->kind == TY_FLOAT ? float_to_str(as_bits(d)) : int_to_str((long)d);
+    return ft->kind == TY_FLOAT ? float_to_str(double_to_bits(d)) : int_to_str((long)d);
 }
 
 /* The limits of field on its decoded value v; problems as limit problems. */
@@ -546,7 +528,7 @@ static void check_limits(Node *field, Type *ft, long v)
     }
     a = annot(field, "range");
     if (a) {
-        double d = ft->kind == TY_FLOAT ? as_dbl(v) : (double)v;
+        double d = ft->kind == TY_FLOAT ? bits_to_double(v) : (double)v;
         double lo = annot_num(a, 0, ft), hi = annot_num(a, 1, ft);
         if (d < lo) prob(1, "too_small", "at least $1", "#min", num_text(lo, ft), 0, 0);
         if (d > hi) prob(1, "too_large", "at most $1", "#max", num_text(hi, ft), 0, 0);
@@ -664,7 +646,7 @@ static long from_record(Map *obj, Type *t, long depth, int *ok)
             continue;
         }
         if (is_option(rt_concrete(pg_member(t, f)))) { /* spec 084: an absent Option is none, as null is */
-            rec->fields[f].i = (long)pg_new_variant(1, 0);
+            rec->fields[f].i = (long)make_result(1, 0);
             continue;
         }
         Str *key = by_name ? member_name(t, f) : json_key(t, f);
@@ -707,12 +689,12 @@ static long from_variant(long j, Type *t, long depth, int *ok)
         *ok = 0;
         return 0;
     }
-    if (!pt) return (long)pg_new_variant(c, 0);
+    if (!pt) return (long)make_result(c, 0);
     long base = jd_plen;
     path_key(name);
     long v = from_j(pay, pt, depth + 1, 0, ok);
     jd_plen = base;
-    return *ok ? (long)pg_new_variant(c, v) : 0;
+    return *ok ? (long)make_result(c, v) : 0;
 }
 
 static long from_j(long j, Type *t, long depth, int text_ok, int *ok)
@@ -732,9 +714,9 @@ static long from_j(long j, Type *t, long depth, int text_ok, int *ok)
     if (is_option(t)) { /* spec 076: null is none, any other value some of it (a nullable column too) */
         if (tag != J_NULL) {
             r = from_j(j, pg_member(t, 0), depth + 1, text_ok, ok);
-            r = *ok ? (long)pg_new_variant(0, r) : 0;
+            r = *ok ? (long)make_result(0, r) : 0;
         } else {
-            r = (long)pg_new_variant(1, 0);
+            r = (long)make_result(1, 0);
         }
         GC_UNROOT(1);
         return r;
@@ -749,7 +731,7 @@ static long from_j(long j, Type *t, long depth, int text_ok, int *ok)
         if (tag == J_INT) {
             r = jj->pay.i;
         } else if (tag == J_NUM) {
-            double d = as_dbl(jj->pay.i);
+            double d = bits_to_double(jj->pay.i);
             if (d == (double)(long)d && d > -9.2e18 && d < 9.2e18) r = (long)d;
             else if (d >= 9.2e18 || d <= -9.2e18) prob(0, "out_of_range", "out of range for int", 0, 0, 0, 0), *ok = 0;
             else prob(0, "not_integer", "not an integer", 0, 0, 0, 0), *ok = 0;
@@ -759,7 +741,7 @@ static long from_j(long j, Type *t, long depth, int text_ok, int *ok)
         break;
     case TY_FLOAT:
         if (tag == J_NUM) r = jj->pay.i;
-        else if (tag == J_INT) r = as_bits((double)jj->pay.i);
+        else if (tag == J_INT) r = double_to_bits((double)jj->pay.i);
         else wrong(t, tag), *ok = 0;
         break;
     case TY_BOOL:
@@ -846,7 +828,7 @@ static long text_value(Str *s, Type *t, int *ok)
 {
     if (t->kind == TY_VARIANT) {
         long c = member_index(t->decl.n->b.v, s);
-        if (c >= 0 && !pg_member(t, c)) return (long)pg_new_variant(c, 0);
+        if (c >= 0 && !pg_member(t, c)) return (long)make_result(c, 0);
         if (c >= 0) /* a case with a value, which a text cannot give: "unknown case" named it among the known */
             prob(0, "case_needs_value", "case \"$1\" needs a value, which a text cannot give", "case", s, 0, 0);
         else

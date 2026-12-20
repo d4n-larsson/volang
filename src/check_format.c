@@ -265,7 +265,7 @@ static void check_options(Ph *ph, Node *arg, Type *t)
     if (opt[0] == 'p') { /* `.Nf` as written */
         SB *sb = sb_new();
         sb_cstr(sb, "`.");
-        sb_str(sb, int_to_str(FS_PREC(s)));
+        int_to_dec(sb, FS_PREC(s));
         sb_cstr(sb, "f`");
         o = sb_finish(sb);
     }

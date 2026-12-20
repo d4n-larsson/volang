@@ -128,11 +128,6 @@ static void add_tmp(int lo, int hi)
     tmp[ntmp++] = hi;
 }
 
-static int is_word(int c)
-{
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
-}
-
 /* The shorthand \d \w \s (negated when upper case) into tmp. */
 static void add_shorthand(int e)
 {
@@ -256,7 +251,7 @@ static int parse_escape(int *shorthand, int in_class)
         return fail(s, pos, "E0320", M_UNSUPPORTED_ESC, s, pos);
     }
     if (e >= '1' && e <= '9') return fail(s, pos, "E0320", M_BACKREF, -1, -1);
-    if (e < 128 && is_word(e)) return fail(s, pos, "E0320", M_UNSUPPORTED_ESC, s, pos);
+    if (e < 128 && is_word_char(e)) return fail(s, pos, "E0320", M_UNSUPPORTED_ESC, s, pos);
     return e; /* an escaped metacharacter, punctuation or any other character: itself */
 }
 
@@ -367,7 +362,7 @@ static int parse_group(void)
             return fail(gs, pos + 2, "E0320", "Lookbehind is not supported: vo patterns run in linear time. Capture what comes before and check it in code.", -1, -1);
         } else if (c == '<') {
             long ns = ++pos;
-            while (pos < PN && is_word((unsigned char)P[pos])) pos++;
+            while (pos < PN && is_word_char((unsigned char)P[pos])) pos++;
             if (pos >= PN || P[pos] != '>' || pos == ns || (P[ns] >= '0' && P[ns] <= '9'))
                 return fail(gs, pos < PN ? pos + 1 : PN, "E0319",
                             "A group name is letters, digits and `_`, not starting with a digit: `(?<name>...)`.", -1, -1);
@@ -904,7 +899,7 @@ static int assert_holds(int kind, char *s, long n, long p)
     case A_BOL: return p == 0 || s[p - 1] == '\n';
     case A_EOL: return p == n || s[p] == '\n';
     default: {
-        int before = p > 0 && is_word((unsigned char)s[p - 1]), after = p < n && is_word((unsigned char)s[p]);
+        int before = p > 0 && is_word_char((unsigned char)s[p - 1]), after = p < n && is_word_char((unsigned char)s[p]);
         return (before != after) == (kind == A_WORD);
     }
     }
@@ -1137,7 +1132,7 @@ int re_repl_parse(char *r, long n, long ngroups_, char *names, long names_len, R
             }
         } else if (i < n && r[i] == '{') {
             long ns = ++i;
-            while (i < n && r[i] != '}' && is_word((unsigned char)r[i])) i++;
+            while (i < n && r[i] != '}' && is_word_char((unsigned char)r[i])) i++;
             if (i >= n || r[i] != '}' || i == ns) {
                 err->start = s;
                 err->end = i < n ? i + 1 : n;

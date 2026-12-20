@@ -70,7 +70,7 @@ static void w_internal(char *what)
 static Variant *w_err(long tag, Str *text)
 {
     GC_ROOT(&text);
-    Variant *e = pg_new_variant(tag, (long)text);
+    Variant *e = make_result(tag, (long)text);
     GC_ROOT(&e);
     Variant *r = make_result(1, (long)e);
     GC_UNROOT(2);
@@ -822,7 +822,7 @@ static void self_check(Node *call)
         rt_raise_c("R0007", "This link is not the one the worker's function was given.", call);
 }
 
-static int read_full(int fd, char *p, long n)
+int read_full(int fd, char *p, long n)
 {
     while (n > 0) {
         long r = sys_read(fd, p, n);

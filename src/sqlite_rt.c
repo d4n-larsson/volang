@@ -237,6 +237,20 @@ static Variant *err_result(Str *text)
 
 /* ---- the SQL tokenizer (shared with src/check_sqlite.c) ---- */
 
+/* A named or numbered parameter at [i, j) of the SQL. */
+static void scan_named(SqlScan *out, long i, long j)
+{
+    if (out->named_at < 0) {
+        out->named_at = i;
+        out->named_len = j - i;
+    }
+    if (out->named_count < 32) {
+        out->named_starts[out->named_count] = i;
+        out->named_lens[out->named_count] = j - i;
+    }
+    out->named_count++;
+}
+
 /* Scans one SQL text: counts `?` parameters, finds the first named or numbered parameter (:a @a $a
  * ?N) and where a second statement starts after a top-level `;`. Strings, quoted identifiers and
  * comments are skipped. */
@@ -294,15 +308,7 @@ void sql_scan(const char *s, long n, SqlScan *out)
             long j = i + 1;
             while (j < n && s[j] >= '0' && s[j] <= '9') j++;
             if (j > i + 1) {
-                if (out->named_at < 0) {
-                    out->named_at = i;
-                    out->named_len = j - i;
-                }
-                if (out->named_count < 32) {
-                    out->named_starts[out->named_count] = i;
-                    out->named_lens[out->named_count] = j - i;
-                }
-                out->named_count++;
+                scan_named(out, i, j);
             } else {
                 out->qmarks++;
             }
@@ -313,15 +319,7 @@ void sql_scan(const char *s, long n, SqlScan *out)
             ((s[i + 1] | 0x20) >= 'a' && (s[i + 1] | 0x20) <= 'z' ? 1 : s[i + 1] == '_')) {
             long j = i + 1;
             while (j < n && (((s[j] | 0x20) >= 'a' && (s[j] | 0x20) <= 'z') || (s[j] >= '0' && s[j] <= '9') || s[j] == '_')) j++;
-            if (out->named_at < 0) {
-                out->named_at = i;
-                out->named_len = j - i;
-            }
-            if (out->named_count < 32) {
-                out->named_starts[out->named_count] = i;
-                out->named_lens[out->named_count] = j - i;
-            }
-            out->named_count++;
+            scan_named(out, i, j);
             i = j;
             continue;
         }

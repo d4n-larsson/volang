@@ -117,16 +117,6 @@ static uint8_t *area_rest(long want, long *cap)
 
 /* ---- errors ---- */
 
-static void sb_long(SB *sb, long v)
-{
-    char buf[24];
-    int i = 23;
-    buf[i] = 0;
-    do buf[--i] = (char)('0' + v % 10);
-    while ((v /= 10));
-    sb_cstr(sb, buf + i);
-}
-
 static Variant *fail(SB *sb)
 {
     area_reset();
@@ -137,9 +127,9 @@ static Variant *too_large(long w, long h)
 {
     SB *sb = sb_new();
     sb_cstr(sb, "image_too_large: ");
-    sb_long(sb, w);
+    int_to_dec(sb, w);
     sb_cstr(sb, " by ");
-    sb_long(sb, h);
+    int_to_dec(sb, h);
     sb_cstr(sb, " pixels; at most 25000000 pixels and 16384 a side");
     return fail(sb);
 }
@@ -424,11 +414,11 @@ Variant *image_op(long op, Str *b, long box, Node *call)
     if (head.work > (uint64_t)AREA || (long)head.work + pxn + area_used > AREA) {
         SB *sb = sb_new();
         sb_cstr(sb, "image_too_large: ");
-        sb_long(sb, w);
+        int_to_dec(sb, w);
         sb_cstr(sb, " by ");
-        sb_long(sb, h);
+        int_to_dec(sb, h);
         sb_cstr(sb, " pixels need ");
-        sb_long(sb, (long)((head.work + (uint64_t)pxn + (uint64_t)area_used + (1 << 20) - 1) >> 20));
+        int_to_dec(sb, (long)((head.work + (uint64_t)pxn + (uint64_t)area_used + (1 << 20) - 1) >> 20));
         sb_cstr(sb, " MiB to read; at most 256 MiB");
         return fail(sb);
     }

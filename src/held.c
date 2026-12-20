@@ -143,9 +143,9 @@ void held_drop(long i, char *why)
     sb_cstr(sb, "\"request_id\":");
     json_str_into(sb, label);
     sb_cstr(sb, ",\"ms\":");
-    sb_str(sb, int_to_str(now - h_started[i]));
+    int_to_dec(sb, now - h_started[i]);
     sb_cstr(sb, ",\"events\":");
-    sb_str(sb, int_to_str(h_events[i]));
+    int_to_dec(sb, h_events[i]);
     sb_cstr(sb, ",\"end\":\"");
     sb_cstr(sb, why);
     sb_byte(sb, '"');
@@ -394,9 +394,9 @@ void held_test_reset(void)
     held_ws_test_reset(); /* spec 071 */
 }
 
-static void ht_line(SB *sb, long n)
+void held_line(SB *sb, long n)
 {
-    sb_str(sb, int_to_str(n));
+    int_to_dec(sb, n);
     sb_byte(sb, '\n');
 }
 
@@ -407,9 +407,9 @@ void held_test_add(Str *topics, Str *first)
     if (!ht_subs) ht_subs = sb_new();
     long count = 0;
     for (long i = 0; i < topics->len; i++) count += topics->data[i] == '\n';
-    ht_line(ht_subs, count);
+    held_line(ht_subs, count);
     sb_str(ht_subs, topics);
-    ht_line(ht_subs, first->len);
+    held_line(ht_subs, first->len);
     sb_str(ht_subs, first);
     GC_UNROOT(2);
 }
@@ -422,7 +422,7 @@ long held_test_publish(Str *topic, Str *text)
     if (!ht_pubs) ht_pubs = sb_new();
     sb_str(ht_pubs, topic);
     sb_byte(ht_pubs, '\n');
-    ht_line(ht_pubs, text->len);
+    held_line(ht_pubs, text->len);
     sb_str(ht_pubs, text);
     long n = 0, at = 0;
     SB *s = ht_subs;

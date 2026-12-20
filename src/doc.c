@@ -1055,7 +1055,7 @@ int cmd_doc(void)
         char *entry = ((char **)pos_args)[0];
         long n = cstr_len(entry);
         if (n > 3 && entry[n - 3] == '.' && entry[n - 2] == 'v' && entry[n - 1] == 'o') {
-            if (cstr_index_doc(((char **)pos_args)[1], '.') < 0)
+            if (cstr_index(((char **)pos_args)[1], '.') < 0)
                 return doc_program(entry, str_from_cstr(((char **)pos_args)[1]));
             long slash = n; /* the manifest is looked up from the entry's directory, as a check of it does */
             while (slash > 0 && entry[slash - 1] != '/') slash--;
@@ -1071,7 +1071,7 @@ int cmd_doc(void)
     Str *written = str_from_cstr(name); /* NAME as written, for the message */
     if (doc_starts(name, "std.")) { /* std.MODULE[.ITEM] */
         char *module = name + 4;
-        long dot = cstr_index_doc(module, '.');
+        long dot = cstr_index(module, '.');
         if (dot >= 0) { /* split at the dot: module word, item name */
             module[dot] = 0;
             if (doc_module(module, str_from_cstr(module + dot + 1)) > 0) {
@@ -1085,7 +1085,7 @@ int cmd_doc(void)
                 return 0;
             }
         }
-    } else if (cstr_index_doc(name, '.') >= 0) { /* a package module or item */
+    } else if (cstr_index(name, '.') >= 0) { /* a package module or item */
         long n = doc_package(written);
         if (n > 0) {
             doc_summary(n);
@@ -1097,13 +1097,6 @@ int cmd_doc(void)
     }
     doc_not_found(written);
     return 0;
-}
-
-long cstr_index_doc(char *s, int c)
-{
-    for (char *p = s; *p; p++)
-        if ((unsigned char)*p == c) return p - s;
-    return -1;
 }
 
 /* ---- spec 023: the doc record of a name (vo query type-at, vo doc ENTRY NAME) ---- */

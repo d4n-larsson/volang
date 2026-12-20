@@ -3,11 +3,6 @@
  * list_push's loops under qemu-user is gone (results.md records the speed before and after). */
 #include "vo.h"
 
-typedef union {
-    long i;
-    double d;
-} Bits;
-
 List *list_new(long cap)
 {
     if (!cap) cap = 4;

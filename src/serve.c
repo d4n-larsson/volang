@@ -28,13 +28,6 @@
 #define BODY_MAX (16L << 20) /* the body (413 above), as the client's response cap */
 #define READ_MS 10000        /* to receive a whole request (408 after) */
 
-typedef struct SockAddrIn {
-    uint16_t family;
-    uint8_t port[2]; /* network order */
-    uint8_t addr[4];
-    uint8_t zero[8];
-} SockAddrIn;
-
 static long sv_sig = -1;          /* signalfd for SIGINT and SIGTERM while serving */
 static long sv_conn = -1;         /* the index in sv_conns of the request being handled */
 static unsigned long sv_old_mask; /* the signal mask before serving */
@@ -754,7 +747,7 @@ static void sv_field(SB *sb, char *name, long n)
     sb_cstr(sb, ",\"");
     sb_cstr(sb, name);
     sb_cstr(sb, "\":");
-    sb_str(sb, int_to_str(n));
+    int_to_dec(sb, n);
 }
 
 /* The record a stopped server writes (research R11): the limit in force, requests answered while draining,
@@ -767,7 +760,7 @@ void sv_stopped(long drained, long cut, StopCounts *c)
     SB *sb = sb_new();
     GC_ROOT(&sb);
     sb_cstr(sb, "\"drain_s\":");
-    sb_str(sb, int_to_str(opt_drain));
+    int_to_dec(sb, opt_drain);
     sv_field(sb, "drained", drained);
     sv_field(sb, "cut_off", cut);
     if (c && c->cleanup) {

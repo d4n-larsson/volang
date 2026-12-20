@@ -371,12 +371,7 @@ static void o_cstr(SB *sb, char *s)
 static void o_dec(SB *sb, long v)
 {
     char buf[24];
-    long n = 0;
-    unsigned long u = v < 0 ? 0UL - (unsigned long)v : (unsigned long)v;
-    do buf[23 - n++] = (char)('0' + u % 10);
-    while ((u /= 10) && n < 23);
-    if (v < 0) buf[23 - n++] = '-';
-    o_bytes(sb, buf + 24 - n, n);
+    o_bytes(sb, buf, dec_into(buf, v));
 }
 
 static void norm(SB *sb, Node *n, Vec *names);

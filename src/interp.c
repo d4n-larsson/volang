@@ -328,11 +328,6 @@ long call_fn(Node *fn, Node *call, void *args, long *vals, void *closure)
     return r;
 }
 
-typedef union {
-    long i;
-    double d;
-} Bits;
-
 /* Structural equality (floats by IEEE rules). */
 int values_equal(long a, long b, Type *type)
 {
@@ -478,7 +473,7 @@ long clone_value(long v, Type *type, Node *call)
         Node *pt = member_at(type->decl.n->b.v, tag)->b.n; /* payload type node */
         if (!pt) break; /* a case without a value: nothing to copy */
         long p = clone_value(((Variant *)v)->pay.i, field_type_in(type, pt->type), call);
-        r = (long)pg_new_variant(tag, p);
+        r = (long)make_result(tag, p);
         break;
     }
     case TY_RESULT: {

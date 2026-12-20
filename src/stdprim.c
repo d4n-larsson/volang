@@ -267,9 +267,9 @@ static long floor_div_2_18(long x)
     return x >= 0 ? x >> 18 : -((-x + (1L << 18) - 1) >> 18);
 }
 
-/* The n significant decimal digits of |x| (x finite, not zero), rounded to nearest with ties to
- * even, written to out as ASCII; returns k with |x| about d1.d2...dn * 10^k. */
-long exact_digits(unsigned long bits, long n, char *out)
+/* |x| from its bits as the fraction N / D (bn_n, bn_d): N = m * 2^e or D = 2^-e. Returns the
+ * significand m, *exp the exponent e. */
+static unsigned long bn_load_double(unsigned long bits, long *exp)
 {
     long biased = (long)((bits >> 52) & 2047);
     unsigned long m = bits & ((1UL << 52) - 1); /* m * 2^e */
@@ -284,22 +284,27 @@ long exact_digits(unsigned long bits, long n, char *out)
         bn_shl(bn_n, e);
     else
         bn_shl(bn_d, -e);
-    long k = floor_div_2_18((bitlen64(m) - 1 + e) * 78913); /* log10(2) * 2^18, then corrected */
-    if (k >= 0)
-        bn_pow_mul(bn_d, 10, k);
-    else
-        bn_pow_mul(bn_n, 10, -k);
-    for (;;) { /* N >= 10 D: one more */
+    *exp = e;
+    return m;
+}
+
+/* D times 10 while N >= 10 D; returns how many times. */
+static long bn_scale_d(void)
+{
+    long k = 0;
+    for (;;) {
         bn_copy(bn_c, bn_d);
         bn_mul_small(bn_c, 10);
-        if (bn_cmp(bn_n, bn_c) < 0) break;
+        if (bn_cmp(bn_n, bn_c) < 0) return k;
         bn_mul_small(bn_d, 10);
         k++;
     }
-    while (bn_cmp(bn_n, bn_d) < 0) { /* N < D: one less */
-        bn_mul_small(bn_n, 10);
-        k--;
-    }
+}
+
+/* The n digits of N / D (N < 10 D) to out, each N / D (below 10), then N = 10 (N mod D); then rounded
+ * to nearest with ties to even. Returns 1 when 99..9 rounded up: out is all zeros, the caller adds the 1. */
+static int bn_digits_rounded(char *out, long n)
+{
     for (long i = 0; i < n; i++) {
         int d = 0;
         while (bn_cmp(bn_n, bn_d) >= 0) {
@@ -315,12 +320,31 @@ long exact_digits(unsigned long bits, long n, char *out)
     if (c > 0 || (c == 0 && ((out[n - 1] - '0') & 1))) {
         long i = n - 1;
         while (i >= 0 && out[i] == '9') out[i--] = '0';
-        if (i >= 0) {
-            out[i]++;
-        } else { /* 99..9 rounded up: 10..0, one more power of ten */
-            out[0] = '1';
-            k++;
-        }
+        if (i < 0) return 1;
+        out[i]++;
+    }
+    return 0;
+}
+
+/* The n significant decimal digits of |x| (x finite, not zero), rounded to nearest with ties to
+ * even, written to out as ASCII; returns k with |x| about d1.d2...dn * 10^k. */
+long exact_digits(unsigned long bits, long n, char *out)
+{
+    long e;
+    unsigned long m = bn_load_double(bits, &e);
+    long k = floor_div_2_18((bitlen64(m) - 1 + e) * 78913); /* log10(2) * 2^18, then corrected */
+    if (k >= 0)
+        bn_pow_mul(bn_d, 10, k);
+    else
+        bn_pow_mul(bn_n, 10, -k);
+    k += bn_scale_d();             /* N >= 10 D: one more */
+    while (bn_cmp(bn_n, bn_d) < 0) { /* N < D: one less */
+        bn_mul_small(bn_n, 10);
+        k--;
+    }
+    if (bn_digits_rounded(out, n)) { /* 99..9 rounded up: 10..0, one more power of ten */
+        out[0] = '1';
+        k++;
     }
     return k;
 }
@@ -332,50 +356,14 @@ long exact_digits(unsigned long bits, long n, char *out)
  * a 128-bit path for |x| < 2^64 and prec <= 19, as digits15_u128 does for str. */
 long exact_fixed(unsigned long bits, long prec, char *out)
 {
-    long biased = (long)((bits >> 52) & 2047);
-    unsigned long m = bits & ((1UL << 52) - 1); /* m * 2^e */
-    long e = -1074;
-    if (biased) {
-        m |= 1UL << 52;
-        e = biased - 1075;
-    }
-    bn_set(bn_n, m);
-    bn_set(bn_d, 1);
-    if (e >= 0)
-        bn_shl(bn_n, e);
-    else
-        bn_shl(bn_d, -e);
-    long k = 1; /* integer digits: D is scaled by 10^(k-1) so that N < 10 D */
-    for (;;) {
-        bn_copy(bn_c, bn_d);
-        bn_mul_small(bn_c, 10);
-        if (bn_cmp(bn_n, bn_c) < 0) break;
-        bn_mul_small(bn_d, 10);
-        k++;
-    }
+    long e;
+    bn_load_double(bits, &e);
+    long k = 1 + bn_scale_d(); /* integer digits: D is scaled by 10^(k-1) so that N < 10 D */
     long n = k + prec;
-    for (long i = 0; i < n; i++) { /* each digit: N / D (below 10), then N = 10 (N mod D) */
-        int d = 0;
-        while (bn_cmp(bn_n, bn_d) >= 0) {
-            bn_sub(bn_n, bn_d);
-            d++;
-        }
-        out[i] = (char)('0' + d);
-        bn_mul_small(bn_n, 10);
-    }
-    bn_copy(bn_c, bn_d); /* round: 10 R against 5 D */
-    bn_mul_small(bn_c, 5);
-    int c = bn_cmp(bn_n, bn_c);
-    if (c > 0 || (c == 0 && ((out[n - 1] - '0') & 1))) {
-        long i = n - 1;
-        while (i >= 0 && out[i] == '9') out[i--] = '0';
-        if (i >= 0) {
-            out[i]++;
-        } else { /* 99.99 rounded up: one more integer digit */
-            for (long j = n; j > 0; j--) out[j] = out[j - 1];
-            out[0] = '1';
-            k++;
-        }
+    if (bn_digits_rounded(out, n)) { /* 99.99 rounded up: one more integer digit */
+        for (long j = n; j > 0; j--) out[j] = out[j - 1];
+        out[0] = '1';
+        k++;
     }
     return k;
 }

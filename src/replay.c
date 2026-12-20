@@ -366,6 +366,18 @@ void rw_hex64(long v)
     if (rcd_fb) fbuf_write(rcd_fb, out, 16);
 }
 
+/* The start of a recording's first line, up to its seed. */
+static void rw_recording_head(long seed)
+{
+    rw("{\"v\":1,\"kind\":\"recording\",\"program\":");
+    char *program = ((char **)pos_args)[0];
+    rw_str(program, cstr_len(program), 0);
+    rw(",\"fingerprint\":\"");
+    rw_hex64(rp_fingerprint());
+    rw("\",\"seed\":");
+    rw_dec(seed);
+}
+
 /* With --record: opens the recording and writes its header; fixes the seed first (from the clock
  * when --seed was not given) so the header can name it. */
 void rcd_start(void)
@@ -375,13 +387,7 @@ void rcd_start(void)
     rcd_fb = fbuf_open((char *)opt_record);
     if (!rcd_fb) rcd_failed = 1;
     rcd_mode = 1;
-    rw("{\"v\":1,\"kind\":\"recording\",\"program\":");
-    char *program = ((char **)pos_args)[0];
-    rw_str(program, cstr_len(program), 0);
-    rw(",\"fingerprint\":\"");
-    rw_hex64(rp_fingerprint());
-    rw("\",\"seed\":");
-    rw_dec(opt_seed);
+    rw_recording_head(opt_seed);
     rw(",\"clock_ms\":");
     if (opt_clock_set)
         rw_dec(opt_clock);
@@ -1891,13 +1897,7 @@ void rt_begin(Node *test)
         rcd_fb = rt_fb && rt_fb->fd >= 0 ? rt_fb : 0;
         if (!rcd_fb) rcd_failed = 1;
         rcd_mode = 1;
-        rw("{\"v\":1,\"kind\":\"recording\",\"program\":");
-        char *program = ((char **)pos_args)[0];
-        rw_str(program, cstr_len(program), 0);
-        rw(",\"fingerprint\":\"");
-        rw_hex64(rp_fingerprint());
-        rw("\",\"seed\":");
-        rw_dec(opt_seed_set ? opt_seed : 1);
+        rw_recording_head(opt_seed_set ? opt_seed : 1);
         rw(",\"clock_ms\":");
         rw_dec(opt_clock_set ? opt_clock : 0);
         rw(",\"test\":");

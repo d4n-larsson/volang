@@ -14,11 +14,6 @@
 enum { O_PASS, O_DISCARD, O_FAIL, O_ERROR, O_TIMEOUT, O_OOM }; /* pr_try outcomes */
 enum { ST_PASS, ST_FAIL, ST_ERROR, ST_TIMEOUT };               /* test statuses (testrun.c) */
 
-typedef union {
-    long i;
-    double d;
-} Bits;
-
 static unsigned long pg_state; /* the generator (SplitMix64), separate from random_int's */
 long pr_args;                  /* List *: the arguments being generated or run */
 long pr_best;                  /* List *: the smallest failing arguments so far */
@@ -247,16 +242,6 @@ static long pg_small_cases(Type *t, long pick)
     return -1 - seen;
 }
 
-Variant *pg_new_variant(long tag, long payload)
-{
-    GC_ROOT(&payload);
-    Variant *v = alloc_obj(OBJ_VARIANT, VARIANT_SIZE);
-    GC_UNROOT(1);
-    v->tag = (long)(uint32_t)tag;
-    v->pay.i = payload;
-    return v;
-}
-
 /* A new value of type (research R7). depth bounds variant nesting. */
 long prop_gen(Type *t, long size, long depth)
 {
@@ -345,7 +330,7 @@ long prop_gen(Type *t, long size, long depth)
         long pay = 0;
         Type *pt = pg_member(t, c);
         if (pt) pay = prop_gen(pt, (long)((unsigned long)size >> 1), depth - 1);
-        return (long)pg_new_variant(c, pay);
+        return (long)make_result(c, pay);
     }
     default: return 0;
     }
@@ -438,7 +423,7 @@ long prop_copy(long value, Type *t)
         long pay = src->pay.i;
         Type *pt = pg_member(t, tag);
         if (pt) pay = prop_copy(pay, pt);
-        return (long)pg_new_variant(tag, pay);
+        return (long)make_result(tag, pay);
     }
     default: return value;
     }
@@ -650,7 +635,7 @@ Vec *prop_shrinks(long value, Type *t)
         Variant *v = (Variant *)value;
         long tag = (long)(uint32_t)v->tag;
         for (long c = 0; c < tag; c++)
-            if (!pg_member(t, c)) vec_push(out, pg_new_variant(c, 0));
+            if (!pg_member(t, c)) vec_push(out, make_result(c, 0));
         if (!v->pay.i) break;
         Type *pt = pg_member(t, tag); /* payload type */
         if (pt == t) { /* the payload is itself a value of this variant */
@@ -661,7 +646,7 @@ Vec *prop_shrinks(long value, Type *t)
                 if (pg_member(pt, f) == t) vec_push(out, ((Record *)v->pay.p)->fields[f].p);
         }
         cands = prop_shrinks(v->pay.i, pt);
-        for (long j = 0; j < cands->n; j++) vec_push(out, pg_new_variant(tag, cands->data[j].i));
+        for (long j = 0; j < cands->n; j++) vec_push(out, make_result(tag, cands->data[j].i));
         break;
     }
     default: break;
@@ -671,13 +656,6 @@ Vec *prop_shrinks(long value, Type *t)
 }
 
 /* ---- running a property (research R9, R10) ---- */
-
-static int pr_streq(char *a, char *b)
-{
-    for (; *a == *b; a++, b++)
-        if (!*a) return 1;
-    return 0;
-}
 
 /* One run of the property body on a deep copy of args, under the test runner's recovery point.
  * The outcome (O_*); a failure's expect node or runtime code goes to pr_kind. */
@@ -726,8 +704,8 @@ static int pr_try(Node *test, List *args)
     }
     char *code = (char *)rt_err_code;
     if (code == assume_code) return O_DISCARD;
-    if (pr_streq(code, "R0009")) return O_TIMEOUT;
-    if (pr_streq(code, "R0006")) return O_OOM;
+    if (cstr_eq(code, "R0009")) return O_TIMEOUT;
+    if (cstr_eq(code, "R0006")) return O_OOM;
     pr_kind = (long)code;
     return O_ERROR;
 }
@@ -755,7 +733,7 @@ static void pr_shrink(Node *test, int outcome, long kind)
                 return;
             }
             if (o != outcome) continue;
-            if (pr_kind != kind && !(outcome == O_ERROR && pr_streq((char *)pr_kind, (char *)kind))) continue;
+            if (pr_kind != kind && !(outcome == O_ERROR && cstr_eq((char *)pr_kind, (char *)kind))) continue;
             pr_best = pr_args; /* still fails the same way: the new best */
             pr_shrinks++;
             goto restart;

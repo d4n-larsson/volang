@@ -25,6 +25,17 @@ void int_to_dec(SB *sb, long v)
     sb_bytes(sb, start, buf + sizeof buf - start);
 }
 
+/* The decimal text of v at out (room for 20 bytes); returns its length. */
+long dec_into(char *out, long v)
+{
+    char buf[32];
+    char *start = dec_digits(buf + sizeof buf, magnitude(v));
+    if (v < 0) *--start = '-';
+    long n = buf + sizeof buf - start;
+    mem_copy(out, start, n);
+    return n;
+}
+
 /* The decimal text of v: digits on the stack, then one string (spec 004: one allocation, not a
  * builder's three). */
 Str *int_to_str(long v)
@@ -69,20 +80,6 @@ static const double pow10[23] = {
     1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,  1e8,  1e9,  1e10, 1e11,
     1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22,
 };
-
-static double bits_to_double(long bits)
-{
-    double d;
-    memcpy(&d, &bits, 8);
-    return d;
-}
-
-static long double_to_bits(double d)
-{
-    long bits;
-    memcpy(&bits, &d, 8);
-    return bits;
-}
 
 /* bits (an f64) times 10^k, applied in exact steps of at most 10^22. */
 long scale10(long bits, long k)

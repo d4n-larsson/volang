@@ -53,16 +53,11 @@ static void mg_diag(MgFile *f, char *code, long start, long end, Str *m)
 
 /* ---- names ---- */
 
-static int word_char(int c)
-{
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
-}
-
 static int set_name_ok(Str *s)
 {
     if (!s->len) return 0;
     for (long i = 0; i < s->len; i++)
-        if (!word_char((unsigned char)s->data[i])) return 0;
+        if (!is_word_char((unsigned char)s->data[i])) return 0;
     return 1;
 }
 
@@ -78,7 +73,7 @@ static long file_number(Str *s)
     long end = s->len - 4;
     if (end <= i + 1 || !mem_eq(s->data + end, ".sql", 4)) return -1;
     for (long k = i + 1; k < end; k++)
-        if (!word_char((unsigned char)s->data[k])) return -1;
+        if (!is_word_char((unsigned char)s->data[k])) return -1;
     return n;
 }
 
@@ -172,7 +167,7 @@ static char *content_problem(char *s, long n, long *at, long *end)
     for (long i = skip_space(s, n, 0); i < n;) {
         /* the start of a statement: its first word */
         long w = i;
-        while (w < n && word_char((unsigned char)s[w])) w++;
+        while (w < n && is_word_char((unsigned char)s[w])) w++;
         static char *const tx[] = {"begin", "commit", "rollback", "savepoint", "release", "start", "abort", 0};
         for (int k = 0; tx[k]; k++)
             if (w > i && word_is(s, n, i, w - i, tx[k])) {
@@ -207,10 +202,10 @@ static char *content_problem(char *s, long n, long *at, long *end)
                     return "This comment is not closed: the file ends inside it.";
                 }
                 i += 2;
-            } else if (c == '$' && (i == 0 || !word_char((unsigned char)s[i - 1]))) {
+            } else if (c == '$' && (i == 0 || !is_word_char((unsigned char)s[i - 1]))) {
                 long t = i + 1; /* $tag$ ... $tag$ (Postgres): tag empty or a name */
                 if (t < n && !(s[t] >= '0' && s[t] <= '9'))
-                    while (t < n && word_char((unsigned char)s[t])) t++;
+                    while (t < n && is_word_char((unsigned char)s[t])) t++;
                 if (t < n && s[t] == '$' && (t == i + 1 || !(s[i + 1] >= '0' && s[i + 1] <= '9'))) {
                     long tag = t + 1 - i, q = i, j = t + 1;
                     while (j + tag <= n && !mem_eq(s + j, s + i, tag)) j++;

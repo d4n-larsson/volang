@@ -79,12 +79,6 @@ Str *peer_text(const char *addr)
     return sb_finish(sb);
 }
 
-static char *pages(long n)
-{
-    long p = vo_syscall6(SYS_mmap, 0, n, 3 /* read, write */, 0x4022 /* private, anonymous, no reserve */, -1, 0);
-    return p < 0 && p > -4096 ? 0 : (char *)p;
-}
-
 /* `KIND: reason` as an err result. */
 static Variant *fail_s(char *kind, Str *reason)
 {
@@ -123,7 +117,7 @@ static long id_of(Entry *e)
 static Entry *entry_new(int kind, long fd, long effect, char *label, long n)
 {
     if (!tab) {
-        tab = (Entry *)pages(TCP_MAX * (long)sizeof(Entry));
+        tab = (Entry *)map_private(TCP_MAX * (long)sizeof(Entry));
         if (!tab) return 0;
     }
     for (long i = 0; i < TCP_MAX; i++) {
@@ -277,7 +271,7 @@ static int room(Entry *e, long need)
     }
     long cap = e->cap ? e->cap * 2 : PIECE;
     while (cap - have < need) cap *= 2;
-    char *b = pages(cap);
+    char *b = map_private(cap);
     if (!b) return 0;
     mem_copy(b, e->buf + e->pos, have);
     if (e->buf) vo_syscall2(SYS_munmap, (long)e->buf, e->cap);
@@ -334,7 +328,7 @@ static Variant *finish_handshake(Entry *e, int wait)
 /* Spec 130: keeps data, written before the handshake finished, to be sent when it does: 0, or the err. */
 static Variant *hold(Entry *e, Str *data)
 {
-    if (!e->held && !(e->held = pages(HELD))) return fail("other", "out of memory for the connection's buffer");
+    if (!e->held && !(e->held = map_private(HELD))) return fail("other", "out of memory for the connection's buffer");
     mem_copy(e->held + e->held_len, data->data, data->len);
     e->held_len += data->len;
     return 0;
@@ -1164,7 +1158,7 @@ static void ready_text(SB *sb, const char *ready, long from, long n)
 {
     for (long i = 0; i < n; i++)
         if (ready[from + i]) {
-            sb_str(sb, int_to_str(i));
+            int_to_dec(sb, i);
             sb_byte(sb, ',');
         }
 }

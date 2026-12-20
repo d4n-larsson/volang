@@ -21,13 +21,6 @@
 #define DNS_TRIES 3
 #define DNS_WAIT_MS 2000
 
-typedef struct SockAddrIn {
-    uint16_t family;
-    uint8_t port[2]; /* network order */
-    uint8_t addr[4];
-    uint8_t zero[8];
-} SockAddrIn;
-
 long net_timeout_next;
 long net_cap_ms;
 long net_capped;

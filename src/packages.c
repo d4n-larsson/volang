@@ -726,6 +726,18 @@ void pkg_write(void)
     write_file_safely(path, sb_finish(sb));
 }
 
+/* A package report in JSON, up to the opening quote of the hash. */
+static void pkg_json_head(SB *sb, char *change, Pkg *e)
+{
+    sb_cstr(sb, "{\"v\":1,\"kind\":\"package\",\"name\":");
+    json_str_into(sb, e->name);
+    sb_cstr(sb, ",\"change\":\"");
+    sb_cstr(sb, change);
+    sb_cstr(sb, "\",\"directory\":");
+    json_str_into(sb, e->raw);
+    sb_cstr(sb, ",\"hash\":\"");
+}
+
 /* `added NAME DIR HASH`, `updated NAME: OLD -> NEW`, `unchanged NAME`, `removed NAME`; or JSON. */
 void pkg_report(char *change, void *entry, Str *old_hash_text)
 {
@@ -733,13 +745,7 @@ void pkg_report(char *change, void *entry, Str *old_hash_text)
     Str *now = pkg_hash_text(e->pin); /* the hash now */
     SB *sb = sb_new();
     if (opt_json) {
-        sb_cstr(sb, "{\"v\":1,\"kind\":\"package\",\"name\":");
-        json_str_into(sb, e->name);
-        sb_cstr(sb, ",\"change\":\"");
-        sb_cstr(sb, change);
-        sb_cstr(sb, "\",\"directory\":");
-        json_str_into(sb, e->raw);
-        sb_cstr(sb, ",\"hash\":\"");
+        pkg_json_head(sb, change, e);
         sb_str(sb, now);
         if (old_hash_text) {
             sb_cstr(sb, "\",\"old_hash\":\"");
@@ -959,7 +965,7 @@ static int pkg_stage(Str *url, long *ver, Str *staging, Str **why)
         r = -2;
     }
     if (!r) r = pkg_write_files(staging, files, why);
-    pk_unmap(mapped, cap);
+    unmap_private(mapped, cap);
     return r;
 }
 
@@ -1126,13 +1132,7 @@ static void pkg_report_fetched(char *change, Pkg *e, Str *old_hash, Vec *before,
     SB *sb = sb_new();
     Vec *gained = before && now ? set_minus(now, before) : 0, *lost = before && now ? set_minus(before, now) : 0;
     if (opt_json) {
-        sb_cstr(sb, "{\"v\":1,\"kind\":\"package\",\"name\":");
-        json_str_into(sb, e->name);
-        sb_cstr(sb, ",\"change\":\"");
-        sb_cstr(sb, change);
-        sb_cstr(sb, "\",\"directory\":");
-        json_str_into(sb, e->raw);
-        sb_cstr(sb, ",\"hash\":\"");
+        pkg_json_head(sb, change, e);
         sb_str(sb, pkg_hash_text(e->pin));
         sb_byte(sb, '"');
         if (old_hash) {
@@ -1231,15 +1231,7 @@ static Str *with_pid(Str *path, char *tag)
 {
     /* one unpredictable suffix per process (the same name each time it is asked for): with the pid
        alone, a local process could create the staging directory first, as a link */
-    static char suffix[17];
-    if (!suffix[0]) {
-        unsigned char r[8] = {0};
-        vo_syscall3(SYS_getrandom, (long)r, 8, 0);
-        for (int i = 0; i < 8; i++) {
-            suffix[2 * i] = "0123456789abcdef"[r[i] >> 4];
-            suffix[2 * i + 1] = "0123456789abcdef"[r[i] & 15];
-        }
-    }
+    char *suffix = tmp_suffix();
     SB *sb = sb_new();
     sb_str(sb, path);
     sb_cstr(sb, tag);
@@ -1446,7 +1438,7 @@ static Sel *sel_new(Str *name, Str *source, long *ver, Str *target)
     return s;
 }
 
-static int ver_cmp(long *a, long *b)
+int ver_cmp(long *a, long *b)
 {
     for (int k = 0; k < 3; k++)
         if (a[k] != b[k]) return a[k] < b[k] ? -1 : 1;

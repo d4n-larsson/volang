@@ -441,7 +441,7 @@ void rec_via(Diag *d, SB *sb, void *entry, EffSet *old_set)
             sb_str(nb, msg("`$1` calls `$2`, which uses $3", e->name, fx_item_name(edge[1].n), effects));
             if (more) {
                 sb_cstr(nb, " (and ");
-                sb_str(nb, int_to_str(more));
+                int_to_dec(nb, more);
                 sb_cstr(nb, more == 1 ? " more call)" : " more calls)");
             }
             sb_byte(nb, '.');

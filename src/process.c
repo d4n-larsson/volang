@@ -217,6 +217,14 @@ static void child(int in, int out, int err, int ex, char *path, char **argv, cha
     for (;;) {}
 }
 
+/* The strings of a list as a NUL-ended array of C strings (each str's data is NUL-terminated). */
+static char **c_strings(List *l)
+{
+    char **a = alloc_bytes((l->len + 1) * 8);
+    for (long i = 0; i < l->len; i++) a[i] = ((Str *)l->data[i].p)->data;
+    return a;
+}
+
 /* Runs a checked program, in the directory dir_fd when it is not -1 (spec 057); the result text or err. */
 static Variant *rt_run(List *argv, Str *input, List *env, int raw, long dir_fd)
 {
@@ -231,12 +239,10 @@ static Variant *rt_run(List *argv, Str *input, List *env, int raw, long dir_fd)
         GC_UNROOT(4);
         return make_result(1, (long)str_from_cstr("not found"));
     }
-    char **av = alloc_bytes((argv->len + 1) * 8);
+    char **av = c_strings(argv);
     GC_ROOT(&av);
-    char **ev = alloc_bytes((env->len + 1) * 8);
+    char **ev = c_strings(env);
     GC_ROOT(&ev);
-    for (long i = 0; i < argv->len; i++) av[i] = ((Str *)argv->data[i].p)->data;
-    for (long i = 0; i < env->len; i++) ev[i] = ((Str *)env->data[i].p)->data;
     SB *out = sb_new(), *err = 0;
     GC_ROOT(&out);
     GC_ROOT(&err);
@@ -447,12 +453,10 @@ static Variant *rt_run_detached(List *argv, List *env)
         GC_UNROOT(3);
         return make_result(1, (long)str_from_cstr("not found"));
     }
-    char **av = alloc_bytes((argv->len + 1) * 8);
+    char **av = c_strings(argv);
     GC_ROOT(&av);
-    char **ev = alloc_bytes((env->len + 1) * 8);
+    char **ev = c_strings(env);
     GC_ROOT(&ev);
-    for (long i = 0; i < argv->len; i++) av[i] = ((Str *)argv->data[i].p)->data;
-    for (long i = 0; i < env->len; i++) ev[i] = ((Str *)env->data[i].p)->data;
     int pex[2] = {-1, -1};
     if (sys_pipe(pex) < 0) {
         GC_UNROOT(5);
@@ -578,18 +582,18 @@ static int mbuf_room(MBuf *b, long need)
     if (b->cap - b->len >= need) return 1;
     long cap = b->cap ? b->cap * 2 : 65536;
     while (cap - b->len < need) cap *= 2;
-    long p = vo_syscall6(SYS_mmap, 0, cap, 3 /* read, write */, 0x4022 /* private, anonymous, no reserve */, -1, 0);
-    if (p < 0 && p > -4096) return 0;
-    mem_copy((char *)p, b->p, b->len);
-    if (b->p) vo_syscall2(SYS_munmap, (long)b->p, b->cap);
-    b->p = (char *)p;
+    char *p = map_private(cap);
+    if (!p) return 0;
+    mem_copy(p, b->p, b->len);
+    unmap_private(b->p, b->cap);
+    b->p = p;
     b->cap = cap;
     return 1;
 }
 
 static void mbuf_free(MBuf *b)
 {
-    if (b->p) vo_syscall2(SYS_munmap, (long)b->p, b->cap);
+    unmap_private(b->p, b->cap);
     *b = (MBuf){0, 0, 0};
 }
 
@@ -729,12 +733,10 @@ Variant *io_proc_start(List *all, Str *input, List *env)
         GC_UNROOT(8);
         return make_result(0, p - procs);
     }
-    char **av = alloc_bytes((argv->len + 1) * 8);
+    char **av = c_strings(argv);
     GC_ROOT(&av);
-    char **ev = alloc_bytes((env->len + 1) * 8);
+    char **ev = c_strings(env);
     GC_ROOT(&ev);
-    for (long i = 0; i < argv->len; i++) av[i] = ((Str *)argv->data[i].p)->data;
-    for (long i = 0; i < env->len; i++) ev[i] = ((Str *)env->data[i].p)->data;
     int pin[2] = {-1, -1}, pout[2] = {-1, -1}, perr[2] = {-1, -1}, pex[2] = {-1, -1};
     long pid = -1;
     int failed = 0;

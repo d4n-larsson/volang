@@ -28,17 +28,6 @@ typedef struct Huff {
     short symbol[FIXLCODES];
 } Huff;
 
-char *pk_map(long n)
-{
-    long p = vo_syscall6(SYS_mmap, 0, n, 3 /* read, write */, 0x4022 /* private, anonymous, no reserve */, -1, 0);
-    return p < 0 && p > -4096 ? 0 : (char *)p;
-}
-
-void pk_unmap(char *p, long n)
-{
-    if (p) vo_syscall2(SYS_munmap, (long)p, n);
-}
-
 static int fail(Inf *s, char *why)
 {
     if (!s->why) s->why = why;
@@ -67,10 +56,10 @@ static int room(Inf *s, long need)
     long cap = s->cap ? s->cap : 1L << 20;
     while (cap < s->len + need) cap *= 2;
     if (cap > s->limit) cap = s->limit;
-    char *p = pk_map(cap);
+    char *p = map_private(cap);
     if (!p) return fail(s, "there is no memory to unpack it") + 1;
     mem_copy(p, s->out, s->len);
-    pk_unmap(s->out, s->cap);
+    unmap_private(s->out, s->cap);
     s->out = p;
     s->cap = cap;
     return 1;
@@ -331,7 +320,7 @@ int gzip_unpack(char *in, long n, char **out, long *out_n, long *cap, long limit
         if (s.at >= s.n) break;
     }
     if (s.why) {
-        pk_unmap(s.out, s.cap);
+        unmap_private(s.out, s.cap);
         *why = s.why;
         return s.over ? -2 : -1;
     }
@@ -386,6 +375,6 @@ Variant *bytes_from_gzip(Str *b, long max)
     if (r == -2) return make_result(1, (long)msg("more than $1 bytes", int_to_str(max), 0, 0));
     if (r) return make_result(1, (long)str_from_cstr(why));
     Str *s = str_new(out, n);
-    pk_unmap(out, cap);
+    unmap_private(out, cap);
     return make_result(0, (long)s);
 }

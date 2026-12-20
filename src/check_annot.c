@@ -13,15 +13,6 @@ static void bad(Node *at, char *tmpl, Str *a)
     ck_err("E0329", at, msg(tmpl, a, 0, 0));
 }
 
-static double as_double(long bits)
-{
-    union {
-        long i;
-        double d;
-    } u = {bits};
-    return u.d;
-}
-
 /* An int literal, possibly negated: 1 and *v, or 0. */
 static int lit_int(Node *e, long *v)
 {
@@ -43,7 +34,7 @@ static int lit_float(Node *e, double *v)
         e = e->a.n;
     }
     if (!e || e->kind != N_FLOAT) return 0;
-    *v = neg ? -as_double(e->a.i) : as_double(e->a.i);
+    *v = neg ? -bits_to_double(e->a.i) : bits_to_double(e->a.i);
     return 1;
 }
 

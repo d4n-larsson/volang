@@ -7,7 +7,6 @@
  * pointers in arrays of their own, which the collector scans as globals). */
 #include "vo.h"
 
-static long hw_number(Str *s, long *at);
 static long hw_count(Str *topics);
 static int hw_has(Str *topics, char *t, long n);
 static long hw_close_code(Str *frame);
@@ -136,17 +135,17 @@ static void hw_log_end(long i, char *why, long code)
     sb_cstr(sb, "\"request_id\":");
     json_str_into(sb, h_label[i] ? h_label[i] : str_new("", 0));
     sb_cstr(sb, ",\"id\":");
-    sb_str(sb, int_to_str(hw_id(i)));
+    int_to_dec(sb, hw_id(i));
     sb_cstr(sb, ",\"ms\":");
-    sb_str(sb, int_to_str(sys_clock_ms() - h_started[i]));
+    int_to_dec(sb, sys_clock_ms() - h_started[i]);
     sb_cstr(sb, ",\"received\":");
-    sb_str(sb, int_to_str(hw_received[i]));
+    int_to_dec(sb, hw_received[i]);
     sb_cstr(sb, ",\"sent\":");
-    sb_str(sb, int_to_str(hw_sent[i]));
+    int_to_dec(sb, hw_sent[i]);
     sb_cstr(sb, ",\"end\":\"");
     sb_cstr(sb, why);
     sb_cstr(sb, "\",\"code\":");
-    sb_str(sb, int_to_str(code));
+    int_to_dec(sb, code);
     Str *fields = sb_finish(sb);
     GC_ROOT(&fields);
     rt_log_no_request = 1;
@@ -204,7 +203,7 @@ static void hw_end(long i, char *reason, long code, Str *close_frame, int wait)
     GC_ROOT(&sb);
     sb_cstr(sb, reason);
     sb_byte(sb, '\n');
-    sb_str(sb, int_to_str(code));
+    int_to_dec(sb, code);
     sb_cstr(sb, "\n0\n");
     hw_queue_add(i, 'e', sb->ptr, sb->len);
     GC_UNROOT(2);
@@ -266,9 +265,9 @@ static void hw_closed_by_client(long i, char *p, long n)
     SB *sb = sb_new();
     GC_ROOT(&sb);
     sb_cstr(sb, "closed\n");
-    sb_str(sb, int_to_str(code));
+    int_to_dec(sb, code);
     sb_byte(sb, '\n');
-    sb_str(sb, int_to_str(reason->len));
+    int_to_dec(sb, reason->len);
     sb_byte(sb, '\n');
     sb_str(sb, reason);
     hw_queue_add(i, 'e', sb->ptr, sb->len);
@@ -494,7 +493,7 @@ int hw_hold(long fd, Str *spec, Str *first, long *id, char **why)
     GC_ROOT(&spec);
     GC_ROOT(&first);
     long at = 0;
-    long bound = hw_number(spec, &at), limit = hw_number(spec, &at);
+    long bound = held_number(spec, &at), limit = held_number(spec, &at);
     long p0 = at;
     while (at < spec->len && spec->data[at] != '\n') at++;
     Str *proto = str_new(spec->data + p0, at - p0);
@@ -505,7 +504,7 @@ int hw_hold(long fd, Str *spec, Str *first, long *id, char **why)
     Str *label = str_new(spec->data + l0, at - l0);
     GC_ROOT(&label);
     at++;
-    long count = hw_number(spec, &at), tlen = hw_number(spec, &at);
+    long count = held_number(spec, &at), tlen = held_number(spec, &at);
     if (at + tlen > spec->len) tlen = spec->len - at > 0 ? spec->len - at : 0;
     Str *text = str_new(spec->data + at, tlen);
     GC_ROOT(&text);
@@ -556,12 +555,12 @@ long hw_ready_oldest(long *stamp)
 /* Spec 073: row i's conversation as a delivery text begins: id, text, topics, protocol (each a line). */
 static void hw_conv_into(SB *sb, long i)
 {
-    sb_str(sb, int_to_str(hw_id(i)));
+    int_to_dec(sb, hw_id(i));
     sb_byte(sb, '\n');
-    sb_str(sb, int_to_str(hw_text[i] ? hw_text[i]->len : 0));
+    int_to_dec(sb, hw_text[i] ? hw_text[i]->len : 0);
     sb_byte(sb, '\n');
     if (hw_text[i]) sb_str(sb, hw_text[i]);
-    sb_str(sb, int_to_str(hw_count(h_topics[i])));
+    int_to_dec(sb, hw_count(h_topics[i]));
     sb_byte(sb, '\n');
     if (h_topics[i]) sb_str(sb, h_topics[i]);
     if (hw_proto[i]) sb_str(sb, hw_proto[i]);
@@ -660,7 +659,7 @@ static void hw_log_failed(long i, Str *error)
     sb_cstr(sb, "\"request_id\":");
     json_str_into(sb, h_label[i] ? h_label[i] : str_new("", 0));
     sb_cstr(sb, ",\"id\":");
-    sb_str(sb, int_to_str(hw_id(i)));
+    int_to_dec(sb, hw_id(i));
     sb_cstr(sb, ",\"error\":");
     json_str_into(sb, error ? error : str_new("", 0));
     Str *fields = sb_finish(sb);
@@ -702,7 +701,7 @@ void hw_delivered(long id, int end, int ok, Str *error)
 static long hw_id_of(Str *a)
 {
     long at = 0;
-    return a->len ? hw_number(a, &at) : -1;
+    return a->len ? held_number(a, &at) : -1;
 }
 
 /* An operation a worker or the background process asks for (research R5): 6 send (a: the id, b: the
@@ -717,7 +716,7 @@ int hw_op(long op, Str *a, Str *b, long *count)
     int what = 1;
     *count = 0;
     if (op == 7) {
-        long at = 0, left = hw_number(b, &at);
+        long at = 0, left = held_number(b, &at);
         Str *frame = str_new(b->data + at, b->len - at);
         GC_ROOT(&frame);
         for (long i = 0; i < HELD_MAX; i++) { /* ponytail: every row is scanned, as spec 070's publish */
@@ -752,7 +751,7 @@ int hw_op(long op, Str *a, Str *b, long *count)
 /* ---- shared helpers ---- */
 
 /* The decimal number at *at in s, ending at "\n" (passed); 0 for none. */
-static long hw_number(Str *s, long *at)
+long held_number(Str *s, long *at)
 {
     long n = 0;
     while (*at < s->len && s->data[*at] != '\n') {
@@ -843,12 +842,6 @@ void held_ws_test_reset(void)
     hr_n = 0;
 }
 
-static void ht_line(SB *sb, long n)
-{
-    sb_str(sb, int_to_str(n));
-    sb_byte(sb, '\n');
-}
-
 /* A new conversation with text and topics (names each followed by "\n"); its id, 0 when full. */
 static long ht_add(Str *text, Str *topics)
 {
@@ -863,7 +856,7 @@ static long ht_add(Str *text, Str *topics)
 /* The row of an open conversation id, or -1. */
 static long ht_open(Str *id)
 {
-    long at = 0, n = hw_number(id, &at);
+    long at = 0, n = held_number(id, &at);
     return n >= 1 && n <= ht_n && !ht_closed[n - 1] ? n - 1 : -1;
 }
 
@@ -884,8 +877,8 @@ static long ht_hold(Str *spec, Str *first)
     GC_ROOT(&spec);
     GC_ROOT(&first);
     long at = 0;
-    for (int k = 0; k < 5; k++) hw_number(spec, &at); /* bound, limit, protocol, label, count (unused here) */
-    long tlen = hw_number(spec, &at);
+    for (int k = 0; k < 5; k++) held_number(spec, &at); /* bound, limit, protocol, label, count (unused here) */
+    long tlen = held_number(spec, &at);
     if (at + tlen > spec->len) tlen = spec->len - at;
     Str *text = str_new(spec->data + at, tlen);
     GC_ROOT(&text);
@@ -899,12 +892,12 @@ static long ht_hold(Str *spec, Str *first)
         SB *sb = sb_new();
         ht_accepted = sb;
     }
-    ht_line(ht_accepted, id);
-    ht_line(ht_accepted, text->len);
+    held_line(ht_accepted, id);
+    held_line(ht_accepted, text->len);
     sb_str(ht_accepted, text);
-    ht_line(ht_accepted, hw_count(topics));
+    held_line(ht_accepted, hw_count(topics));
     sb_str(ht_accepted, topics);
-    ht_line(ht_accepted, first->len - head);
+    held_line(ht_accepted, first->len - head);
     sb_bytes(ht_accepted, first->data + head, first->len - head);
     GC_UNROOT(4);
     return id;
@@ -989,8 +982,8 @@ static Str *hr_test_op(long op, Str *a, Str *b, int *bad)
     long nlen = at, room = hr_find(a->data, nlen), bat = 0;
     hr_full = 0;
     if (op == 16 || op == 21) {
-        long tat = at + 1, tick = op == 16 ? hw_number(a, &tat) : 0;
-        long count = op == 16 ? hw_number(b, &bat) : -1;
+        long tat = at + 1, tick = op == 16 ? held_number(a, &tat) : 0;
+        long count = op == 16 ? held_number(b, &bat) : -1;
         if (room >= 0) {
             r = str_from_cstr("taken");
         } else {
@@ -999,7 +992,7 @@ static Str *hr_test_op(long op, Str *a, Str *b, int *bad)
             if (nr < 0) {
                 r = str_from_cstr("full");
             } else {
-                for (long m = 0; count < 0 ? bat < b->len : m < count; m++) hr_member(nr, hw_number(b, &bat), 1);
+                for (long m = 0; count < 0 ? bat < b->len : m < count; m++) hr_member(nr, held_number(b, &bat), 1);
                 if (op == 16) hr_state[nr] = str_new(b->data + bat, b->len - bat);
                 r = str_from_cstr("ok");
             }
@@ -1008,7 +1001,7 @@ static Str *hr_test_op(long op, Str *a, Str *b, int *bad)
         if (room < 0) {
             r = str_from_cstr("gone");
         } else {
-            long x = hw_number(b, &bat);
+            long x = held_number(b, &bat);
             if (op == 17 || op == 18) hr_member(room, x, op == 17);
             if (op == 19) {
                 while (hr_nmem[room]) hr_member(room, hr_mem[room][0], 0);
@@ -1024,10 +1017,10 @@ static Str *hr_test_op(long op, Str *a, Str *b, int *bad)
         SB *sb = sb_new();
         GC_ROOT(&sb);
         if (q >= 0) {
-            ht_line(sb, hr_open[q]);
-            ht_line(sb, hr_tick[q]);
-            ht_line(sb, hr_nmem[q]);
-            for (long k = 0; k < hr_nmem[q]; k++) ht_line(sb, hr_mem[q][k]);
+            held_line(sb, hr_open[q]);
+            held_line(sb, hr_tick[q]);
+            held_line(sb, hr_nmem[q]);
+            for (long k = 0; k < hr_nmem[q]; k++) held_line(sb, hr_mem[q][k]);
         }
         r = sb_finish(sb);
         GC_UNROOT(1);
@@ -1036,10 +1029,10 @@ static Str *hr_test_op(long op, Str *a, Str *b, int *bad)
         GC_ROOT(&sb);
         long n = 0;
         for (long k = 0; k < hr_n; k++) n += hr_state[k] != 0;
-        ht_line(sb, n);
+        held_line(sb, n);
         for (long k = 0; k < hr_n; k++)
             if (hr_state[k]) {
-                ht_line(sb, hr_state[k]->len);
+                held_line(sb, hr_state[k]->len);
                 sb_str(sb, hr_state[k]);
             }
         r = sb_finish(sb);
@@ -1073,7 +1066,7 @@ Str *held_ws_test_op(long op, Str *a, Str *b, int *bad)
         r = str_from_cstr("ok");
         break;
     case 7: { /* b: "left-out id\n" and the frame */
-        long at = 0, left = hw_number(b, &at), n = 0;
+        long at = 0, left = held_number(b, &at), n = 0;
         for (i = 0; i < ht_n; i++) {
             if (ht_closed[i] || i + 1 == left || !hw_has(ht_topics[i], a->data, a->len)) continue;
             ht_send(i, b->data + at, b->len - at);
@@ -1085,7 +1078,7 @@ Str *held_ws_test_op(long op, Str *a, Str *b, int *bad)
         }
         sb_str(ht_published, a);
         sb_byte(ht_published, '\n');
-        ht_line(ht_published, b->len - at);
+        held_line(ht_published, b->len - at);
         sb_bytes(ht_published, b->data + at, b->len - at);
         r = int_to_str(n);
         break;
@@ -1128,7 +1121,7 @@ Str *held_ws_test_op(long op, Str *a, Str *b, int *bad)
     }
     case 12: r = ht_accepted ? str_new(ht_accepted->ptr, ht_accepted->len) : str_new("", 0); break;
     case 13: {
-        long at = 0, n = hw_number(a, &at);
+        long at = 0, n = held_number(a, &at);
         r = n >= 1 && n <= ht_n && ht_sent[n - 1] ? str_new(ht_sent[n - 1]->ptr, ht_sent[n - 1]->len) : str_new("", 0);
         break;
     }
@@ -1150,15 +1143,15 @@ Str *held_ws_test_op(long op, Str *a, Str *b, int *bad)
         break;
     }
     case 15: {
-        long at = 0, n = hw_number(a, &at);
+        long at = 0, n = held_number(a, &at);
         if (n < 1 || n > ht_n) {
             r = str_new("", 0);
             break;
         }
         SB *sb = sb_new();
         GC_ROOT(&sb);
-        ht_line(sb, ht_closed[n - 1]);
-        ht_line(sb, hw_count(ht_topics[n - 1]));
+        held_line(sb, ht_closed[n - 1]);
+        held_line(sb, hw_count(ht_topics[n - 1]));
         sb_str(sb, ht_topics[n - 1]);
         r = sb_finish(sb);
         GC_UNROOT(1);

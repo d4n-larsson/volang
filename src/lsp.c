@@ -86,14 +86,9 @@ static void leave(int code)
 
 static char *pages_new(long n)
 {
-    long r = vo_syscall6(SYS_mmap, 0, n, 3 /* read, write */, 0x22 /* private, anonymous */, -1, 0);
-    if ((unsigned long)r >= (unsigned long)-4095L) leave(125);
-    return (char *)r;
-}
-
-static void pages_free(char *p, long n)
-{
-    if (p) vo_syscall2(SYS_munmap, (long)p, n);
+    char *p = map_private(n);
+    if (!p) leave(125);
+    return p;
 }
 
 static void buf_need(Buf *b, long extra)
@@ -103,7 +98,7 @@ static void buf_need(Buf *b, long extra)
     while (cap < b->len + extra + 1) cap *= 2;
     char *n = pages_new(cap);
     mem_copy(n, b->p, b->len);
-    pages_free(b->p, b->cap);
+    unmap_private(b->p, b->cap);
     b->p = n;
     b->cap = cap;
 }
@@ -122,29 +117,15 @@ static void buf_str(Buf *b, char *s)
 
 static void buf_drop(Buf *b)
 {
-    pages_free(b->p, b->cap);
+    unmap_private(b->p, b->cap);
     b->p = 0;
     b->len = b->cap = 0;
-}
-
-static long fmt_int(char *buf, long v)
-{
-    char t[24];
-    long n = 0, k = 0;
-    unsigned long u = v < 0 ? 0UL - (unsigned long)v : (unsigned long)v;
-    do {
-        t[n++] = (char)('0' + u % 10);
-        u /= 10;
-    } while (u);
-    if (v < 0) buf[k++] = '-';
-    while (n) buf[k++] = t[--n];
-    return k;
 }
 
 static void buf_int(Buf *b, long v)
 {
     char t[24];
-    buf_add(b, t, fmt_int(t, v));
+    buf_add(b, t, dec_into(t, v));
 }
 
 /* ---- sending (the server) ---- */
@@ -167,7 +148,7 @@ static void send_body(Buf *body)
 {
     char head[64] = "Content-Length: ";
     long k = cstr_len(head);
-    k += fmt_int(head + k, body->len);
+    k += dec_into(head + k, body->len);
     mem_copy(head + k, "\r\n\r\n", 4);
     send_all(head, k + 4);
     send_all(body->p, body->len);
@@ -285,7 +266,7 @@ static void doc_set(char *uri, char *path, char *text, long version)
     d->len = js_unescape(text, d->text);
     d->version = version;
     d->dirty = 1;
-    pages_free(old.map, old.map_len);
+    unmap_private(old.map, old.map_len);
 }
 
 static void all_dirty(void)
@@ -303,12 +284,6 @@ static long overlay(char *path, char **out)
     if (!d) return -1;
     *out = d->text;
     return d->len;
-}
-
-static void sb_int(SB *sb, long v)
-{
-    char t[24];
-    sb_bytes(sb, t, fmt_int(t, v));
 }
 
 /* The text of a file a record names: the editor's, the loaded one, or the disk's; 0 when unreadable. */
@@ -391,9 +366,9 @@ static void sb_position(SB *o, Str *file, char *pos)
     char *text = text_of(file, &len);
     if (line < 1) line = 1;
     sb_cstr(o, "{\"line\":");
-    sb_int(o, line - 1);
+    int_to_dec(o, line - 1);
     sb_cstr(o, ",\"character\":");
-    sb_int(o, text ? col_to_char(text, len, line_at(text, len, line - 1), col) : col - 1);
+    int_to_dec(o, text ? col_to_char(text, len, line_at(text, len, line - 1), col) : col - 1);
     sb_cstr(o, "}");
 }
 
@@ -466,7 +441,7 @@ static void sb_uri(SB *o, Str *path)
 static void sb_frame(SB *o, SB *body)
 {
     sb_cstr(o, "Content-Length: ");
-    sb_int(o, body->len);
+    int_to_dec(o, body->len);
     sb_cstr(o, "\r\n\r\n");
     sb_bytes(o, body->ptr, body->len);
 }
@@ -513,9 +488,9 @@ static char *target_word(void)
     SB *sb = sb_new();
     sb_cstr(sb, rq_path);
     sb_byte(sb, ':');
-    sb_int(sb, line + 1);
+    int_to_dec(sb, line + 1);
     sb_byte(sb, ':');
-    sb_int(sb, text ? char_to_col(text, len, line_at(text, len, line), character) : character + 1);
+    int_to_dec(sb, text ? char_to_col(text, len, line_at(text, len, line), character) : character + 1);
     return sb_finish(sb)->data;
 }
 
@@ -602,7 +577,7 @@ static void finish_diagnostics(Vec *recs, SB *o)
         sb_uri(b, file);
         if (d) {
             sb_cstr(b, ",\"version\":");
-            sb_int(b, d->version);
+            int_to_dec(b, d->version);
         }
         sb_cstr(b, ",\"diagnostics\":[");
         long n = 0;
@@ -866,11 +841,11 @@ static void finish_format(SB *o)
         }
     }
     sb_cstr(b, "[{\"range\":{\"start\":{\"line\":");
-    sb_int(b, line);
+    int_to_dec(b, line);
     sb_cstr(b, ",\"character\":0},\"end\":{\"line\":");
-    sb_int(b, end_line);
+    int_to_dec(b, end_line);
     sb_cstr(b, ",\"character\":");
-    sb_int(b, end_char);
+    int_to_dec(b, end_char);
     sb_cstr(b, "}},\"newText\":");
     json_str_into(b, str_new(new->data + a, ne - a));
     sb_cstr(b, "}]}");
@@ -894,9 +869,9 @@ static void sb_offset(SB *o, char *text, long len, long off)
         i += n;
     }
     sb_cstr(o, "{\"line\":");
-    sb_int(o, line);
+    int_to_dec(o, line);
     sb_cstr(o, ",\"character\":");
-    sb_int(o, units);
+    int_to_dec(o, units);
     sb_cstr(o, "}");
 }
 
@@ -905,7 +880,7 @@ static void sb_symbol(SB *b, FileRec *f, Str *name, long kind, Node *whole, long
     sb_cstr(b, "{\"name\":");
     json_str_into(b, name && name->len ? name : str_from_cstr("?"));
     sb_cstr(b, ",\"kind\":");
-    sb_int(b, kind);
+    int_to_dec(b, kind);
     sb_cstr(b, ",\"range\":{\"start\":");
     sb_offset(b, f->text, f->len, whole->start);
     sb_cstr(b, ",\"end\":");
@@ -1492,7 +1467,7 @@ static void did_close(char *params)
     if (!d) return;
     char entry[PATH_CAP];
     mem_copy(entry, d->entry, PATH_CAP);
-    pages_free(d->map, d->map_len);
+    unmap_private(d->map, d->map_len);
     *d = docs[--ndocs];
     char keep = *js_skip(uri, 0);
     *js_skip(uri, 0) = 0;
@@ -1603,7 +1578,7 @@ int cmd_lsp(void)
             mem_copy(msg, inb.p + body, len);
             in_pos = body + len;
             handle(msg);
-            pages_free(msg, len + 1);
+            unmap_private(msg, len + 1);
             continue;
         }
         if (in_eof) return 1; /* the editor went away without the closing exchange */

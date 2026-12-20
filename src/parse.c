@@ -1806,31 +1806,48 @@ static void p_modules_of(int file)
     }
 }
 
-/* scope: the file whose imports name modules in the clause (a budget in vo.spec reads as the entry file's
- * text: bug sweep 2, finding 41, `uses net(conf.host)` was E0212 there). */
-Node *parse_uses_only(int file, Token *toks, int scope)
+/* The parser's state, kept while it parses other tokens (a clause of vo.spec, an example line). */
+typedef struct {
+    long file, pos, err, hard;
+    Token *toks;
+    char *text;
+    Vec *modules, *imports;
+} PSaved;
+
+/* Saves the state to *s, then parses toks of file from the start, with the modules of scope's imports. */
+static void p_save_switch(PSaved *s, int file, Token *toks, int scope)
 {
-    long file0 = cur_file, pos0 = p_pos, err0 = p_err, hard0 = p_hard;
-    Token *toks0 = p_toks;
-    char *text0 = p_text;
+    *s = (PSaved){cur_file, p_pos, p_err, p_hard, p_toks, p_text, p_modules, p_module_imports};
     cur_file = file;
     p_toks = toks;
     p_text = file_get(file)->text;
     p_pos = 0;
     p_err = 0;
     p_hard = 0;
-    Vec *modules0 = p_modules, *imports0 = p_module_imports;
     p_modules_of(scope);
+}
+
+static void p_restore(PSaved *s)
+{
+    cur_file = s->file;
+    p_pos = s->pos;
+    p_err = s->err;
+    p_hard = s->hard;
+    p_toks = s->toks;
+    p_text = s->text;
+    p_modules = s->modules;
+    p_module_imports = s->imports;
+}
+
+/* scope: the file whose imports name modules in the clause (a budget in vo.spec reads as the entry file's
+ * text: bug sweep 2, finding 41, `uses net(conf.host)` was E0212 there). */
+Node *parse_uses_only(int file, Token *toks, int scope)
+{
+    PSaved saved;
+    p_save_switch(&saved, file, toks, scope);
     Node *n = parse_uses();
     if (p_failed() || p_kind()) n = 0;
-    p_modules = modules0;
-    p_module_imports = imports0;
-    cur_file = file0;
-    p_toks = toks0;
-    p_text = text0;
-    p_pos = pos0;
-    p_err = err0;
-    p_hard = hard0;
+    p_restore(&saved);
     return n;
 }
 
@@ -1840,17 +1857,8 @@ Node *parse_uses_only(int file, Token *toks, int scope)
  * reported). The parser's state is left as it was. */
 Node *parse_example_only(int file, Token *toks, long start, long end)
 {
-    long file0 = cur_file, pos0 = p_pos, err0 = p_err, hard0 = p_hard;
-    Token *toks0 = p_toks;
-    char *text0 = p_text;
-    cur_file = file;
-    p_toks = toks;
-    p_text = file_get(file)->text;
-    p_pos = 0;
-    p_err = 0;
-    p_hard = 0;
-    Vec *modules0 = p_modules, *imports0 = p_module_imports;
-    p_modules_of(file); /* the file's modules, as when it was parsed */
+    PSaved saved;
+    p_save_switch(&saved, file, toks, file); /* the file's modules, as when it was parsed */
     Node *n = 0;
     /* spec 091: statements first, up to the last `;` outside brackets (std's form, spec 014) */
     long semi = -1, depth = 0;
@@ -1898,14 +1906,7 @@ Node *parse_example_only(int file, Token *toks, long start, long end)
         diag_add("E0605", SEV_ERROR, file, start, end,
                  str_from_cstr("An example is `EXPR is VALUE`: an expression, the word `is`, and the value it gives, after any statements (`let b = ...; f(b) is 4`)."));
     }
-    p_modules = modules0;
-    p_module_imports = imports0;
-    cur_file = file0;
-    p_toks = toks0;
-    p_text = text0;
-    p_pos = pos0;
-    p_err = err0;
-    p_hard = hard0;
+    p_restore(&saved);
     return n;
 }
 

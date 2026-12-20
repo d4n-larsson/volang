@@ -42,7 +42,7 @@ static int is_hex(char c)
     return is_digit(c) || ((c | 32) >= 'a' && (c | 32) <= 'f');
 }
 
-static int starts(char *p, char *lit)
+int js_starts(char *p, char *lit)
 {
     while (*lit)
         if (*p++ != *lit++) return 0;
@@ -98,8 +98,8 @@ char *js_skip(char *p, int depth)
             p = js_ws(p + 1);
         }
     }
-    if (starts(p, "true") || starts(p, "null")) return p + 4;
-    if (starts(p, "false")) return p + 5;
+    if (js_starts(p, "true") || js_starts(p, "null")) return p + 4;
+    if (js_starts(p, "false")) return p + 5;
     if (*p == '-') p++;
     if (*p == '0') {
         p++;
