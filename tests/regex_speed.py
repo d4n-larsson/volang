@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Spec 025 SC-002 and SC-003: std.regex runs in linear time.
 
-SC-002: patterns that make backtracking engines take exponential time, on 100,000 and 200,000
-characters: each under 1 s, and doubling the text at most 2.5 times the time.
+SC-002: patterns that make backtracking engines take exponential time: each under 1 s, and doubling
+the text at most 2.5 times the time. The spec's 100,000 and 200,000 characters take about 20 ms, mostly
+process start, so a pause of the machine of 20 ms decided the ratio (the nightly gate failed at 2.8x);
+the texts are 1,000,000 and 2,000,000 characters, where the matching is most of the time (1.85x).
 SC-003: all matches of a date-and-level pattern in 10 MB of generated log lines: under 2 s.
-Figures are the median of 3 runs of `vo run`, process start included. Needs an idle machine: not in
-`make test`, in `make gate`.
+Figures are the fastest of 5 runs of `vo run`, process start included: a busy machine only adds time,
+so the fastest run is the closest to the program's own. Not in `make test`; in `make gate`.
 """
 import os
-import statistics
 import subprocess
 import sys
 import tempfile
@@ -57,13 +58,13 @@ fn main() -> result[void] uses console, file.read("logs/") {{
 
 def timed(path, cwd=None):
     ts = []
-    for _ in range(3):
+    for _ in range(5):
         t0 = time.perf_counter()
         p = subprocess.run([VO, "run", path], capture_output=True, cwd=cwd)
         ts.append(time.perf_counter() - t0)
         if p.returncode != 0:
             sys.exit(f"regex_speed: {path} exited {p.returncode}: {p.stderr.decode(errors='replace')[:2000]}")
-    return statistics.median(ts), p.stdout.decode().strip()
+    return min(ts), p.stdout.decode().strip()
 
 
 def main():
@@ -72,14 +73,14 @@ def main():
     try:
         for pattern, unit, last in PATHOLOGICAL:
             times = []
-            for n in (100000, 200000):
+            for n in (1_000_000, 2_000_000):
                 path = os.path.join(tmp, f"p{n}.vo")
                 open(path, "w").write(program(pattern, unit, last, n))
                 t, _ = timed(path)
                 times.append(t)
             ok = times[0] < 1.0 and times[1] < 1.0 and times[1] <= 2.5 * times[0]
             fails += not ok
-            print(f"{'ok  ' if ok else 'FAIL'} {pattern}: {times[0]:.3f} s for 100,000, {times[1]:.3f} s for 200,000"
+            print(f"{'ok  ' if ok else 'FAIL'} {pattern}: {times[0]:.3f} s for 1,000,000, {times[1]:.3f} s for 2,000,000"
                   f" ({times[1] / times[0]:.2f}x)")
         lines = []
         size = 0

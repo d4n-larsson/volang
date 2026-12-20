@@ -79,7 +79,7 @@ Static warnings: `test "t" { print("x"); }` gives W0602, and `expect_eq(3, 3)` g
 ## 5. Scale and gates
 
 ```sh
-python3 tests/test_scale.py      # SC-001: 200 tests / 20 files listed < 1 s, every id selects exactly one; SC-004 coverage overhead <= 1.5x
+python3 tests/test_scale.py      # SC-001: 200 tests / 20 files listed < 1 s, every id selects exactly one; SC-004 coverage overhead <= 2x
 python3 tests/mutate_eval.py     # SC-005: each fixture's boundary change survives weak tests, is caught by the full ones; examples < 60 s each
 make test && make gate           # everything, including 20 repeated runs of the new cases
 make instrumented

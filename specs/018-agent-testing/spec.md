@@ -379,7 +379,11 @@ warning has a case.
   character, length), a golden case shows the operands or the path. On two 10,000-element lists that
   differ in one element, the reported path is that element's.
 - **SC-004**: Coverage on a fixture with known gaps lists exactly those gaps: no missing and no extra
-  entries. A suite runs at most 1.5 times slower with coverage than without.
+  entries. A suite runs at most 1.5 times slower with coverage than without. *Amended 2026-12-20: at
+  most 2 times.* Spec 125 made the plain VM faster (fused instructions), and the one point per block
+  entry that coverage adds now weighs more in a tight loop: 1.55-1.62x on a fast CPU at every loop size,
+  so the nightly gate failed on some runners and passed on others (1.06x to 1.54x for the same commit).
+  Coverage itself did not get slower; the profile build shows the fused instructions are kept with it.
 - **SC-005**: On a fixture set of programs, each with a known boundary and tests that miss it, mutation
   testing reports that boundary's change as surviving for every program, and as caught once the missing
   test is added (amended in planning, research R14: the bench2 reference solutions keep their logic in

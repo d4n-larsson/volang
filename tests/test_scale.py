@@ -2,8 +2,9 @@
 """Spec 018 SC-001 and SC-004: listing and selecting tests at scale, and the cost of coverage.
 
 SC-001: 200 tests and properties in 20 files are listed in under 1 s, and every listed identifier
-selects exactly that test. SC-004: running the tests with --coverage takes at most 1.5 times as long
-as without, on a compute-heavy suite (the median of 5 runs of each).
+selects exactly that test. SC-004: running the tests with --coverage takes at most 2 times as long
+as without, on a compute-heavy suite (the median of 5 runs of each). It was 1.5 until spec 125 made
+the plain VM faster: a fast CPU now measures 1.55-1.62x (spec 018, SC-004 amended 2026-12-20).
 """
 import json
 import os
@@ -97,10 +98,10 @@ def main():
         open(os.path.join(d, "heavy.vo"), "w").write(HEAVY)
         plain = statistics.median(run(["test", "heavy.vo"], d)[1] for _ in range(5))
         cov = statistics.median(run(["test", "--coverage", "heavy.vo"], d)[1] for _ in range(5))
-        ok = cov <= plain * 1.5
+        ok = cov <= plain * 2.0
         bad += not ok
         print(f"test_scale: coverage overhead {cov / plain:.2f}x ({plain:.3f} s without, {cov:.3f} s with; "
-              f"limit 1.5x){'' if ok else ' FAILED'}")
+              f"limit 2x){'' if ok else ' FAILED'}")
     finally:
         shutil.rmtree(d)
     return 1 if bad else 0
