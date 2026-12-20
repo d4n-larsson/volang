@@ -4078,6 +4078,114 @@ fn double(x: int) -> int {
 }
 ```
 
+## E0606 old_of_ret
+
+`old(...)` in an `ensures` reads `ret`.
+
+Fixable: no
+
+`old(e)` is `e` as it was when the function started, before the body ran, so there is no return value yet. Compare `ret` itself with the old values it depends on.
+
+### Example
+
+```vo
+fn next(xs: list[int]) -> int
+    ensures old(ret) == old(len(xs)) {
+    push(xs, 0);
+    return len(xs) - 1;
+}
+
+fn main() uses console {
+    print(str(next([1, 2])));
+}
+```
+
+### Fixed
+
+```vo
+fn next(xs: list[int]) -> int
+    ensures ret == old(len(xs)) {
+    push(xs, 0);
+    return len(xs) - 1;
+}
+
+fn main() uses console {
+    print(str(next([1, 2])));
+}
+```
+
+## E0607 old_misplaced
+
+`old(...)` is inside another `old(...)` or inside an anonymous function.
+
+Fixable: no
+
+`old(e)` is evaluated once, when the function starts. Inside another `old(...)` it is already at entry, so write the inner expression alone. An anonymous function runs later, maybe many times, so it cannot hold an `old(...)`: compute the old value in the condition itself.
+
+### Example
+
+```vo
+fn grow(xs: list[int])
+    ensures old(old(len(xs))) < len(xs) {
+    push(xs, 0);
+}
+
+fn main() uses console {
+    let xs = [1];
+    grow(xs);
+    print(str(len(xs)));
+}
+```
+
+### Fixed
+
+```vo
+fn grow(xs: list[int])
+    ensures old(len(xs)) < len(xs) {
+    push(xs, 0);
+}
+
+fn main() uses console {
+    let xs = [1];
+    grow(xs);
+    print(str(len(xs)));
+}
+```
+
+## E0608 old_outside_ensures
+
+`old(...)` is called outside an `ensures` condition, and nothing is named `old`.
+
+Fixable: no
+
+`old(e)` is the value of `e` when the function started, for an `ensures` to compare with the value at the end. In a `requires` or a body nothing has changed yet: use `e` itself. Outside `ensures`, `old` is an ordinary name, so a function or local named `old` is called as usual.
+
+### Example
+
+```vo
+fn half(n: int) -> int
+    requires old(n) >= 0 {
+    return n / 2;
+}
+
+fn main() uses console {
+    print(str(half(4)));
+}
+```
+
+### Fixed
+
+```vo
+fn half(n: int) -> int
+    requires n >= 0 {
+    return n / 2;
+}
+
+fn main() uses console {
+    print(str(half(4)));
+}
+```
+
 ## W0604 example_not_read
 
 `vo edit` could not read an example line, so the edit did not reach it.

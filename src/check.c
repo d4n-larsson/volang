@@ -1407,6 +1407,44 @@ static void check_clause_vec(Vec *conds, Fx *fx)
     }
 }
 
+static Fx *ck_old_fx;   /* spec 134: the function whose `ensures` is being checked, or 0 */
+static Sym *ck_ret_sym; /* ... and its `ret`, or 0 */
+static long ck_in_old;  /* checking the argument of an `old(...)` */
+void *ck_old_ret;       /* ck_ret_sym while ck_in_old: `ret` there is E0606 (check_ident_as) */
+
+/* Spec 134: a call `old(e)`. In an `ensures`: e's value at entry, in a frame slot of its own (FX_OLDS:
+ * the call, then its slot), compiled by c_prologue; the call stays an N_CALL with neither builtin id
+ * nor callee. Elsewhere, when nothing is named `old`: E0608. 0: an ordinary call of something named `old`. */
+Type *check_old(Node *call, Type *expected)
+{
+    if (!ck_old_fx) {
+        if (scope_find(call->a.n->a.s)) return 0;
+        Fx *fx = (Fx *)ck_fx; /* as report_undefined: no W0201/W0501 from what the call would have used */
+        if (fx) fx->holes = 1;
+        ck_err("E0608", call->a.n,
+               str_from_cstr("`old(...)` is the value as it was when the function started: it works only in `ensures`."));
+        check_args_untyped(call);
+        return t_error;
+    }
+    if (ck_in_old || ck_depth) {
+        ck_err("E0607", call,
+               str_from_cstr(ck_in_old ? "`old(...)` inside `old(...)`: the inner one is already the value at entry."
+                                       : "`old(...)` inside an anonymous function: move it outside, to the condition itself."));
+        check_args_untyped(call);
+        return t_error;
+    }
+    if (!check_argc(call, 1)) return t_error;
+    ck_in_old = 1;
+    ck_old_ret = ck_ret_sym;
+    Type *t = check_expr(vec_get(call->b.v, 0), expected);
+    ck_in_old = 0;
+    ck_old_ret = 0;
+    if (!ck_old_fx->olds) ck_old_fx->olds = vec_new();
+    vec_push(ck_old_fx->olds, call);
+    vec_push(ck_old_fx->olds, (void *)ck_locals++);
+    return t;
+}
+
 /* Contract clauses (spec 005 research R14, R15), after the parameters are bound: each a pure
  * `bool`. `ensures` also sees `ret` (slot FX_RETSLOT), in a scope popped before the body. */
 static void check_clauses(Node *fn)
@@ -1416,8 +1454,10 @@ static void check_clauses(Node *fn)
     if (!fx) return;
     check_clause_vec(fx->requires_, fx);
     Vec *ensures = fx->ensures;
+    fx->olds = 0;
     if (!ensures) return;
     Sym *saved = ck_scope;
+    ck_ret_sym = 0;
     if (!ty_is(fn->type, TY_VOID)) { /* `ret`: a name at the first `ensures` condition */
         Node *ret = alloc(NODE_SIZE);
         ret->kind = N_NAME;
@@ -1429,8 +1469,11 @@ static void check_clauses(Node *fn)
         Sym *s = new_local(ret, ck_ret, 0);
         s->flags |= SYF_USED;
         fx->retslot = s->slot;
+        ck_ret_sym = s;
     }
+    ck_old_fx = fx;
     check_clause_vec(ensures, fx);
+    ck_old_fx = 0;
     scope_leave(saved);
 }
 

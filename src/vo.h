@@ -332,7 +332,8 @@
 #define FX_HOLES (104) /* 1 when the body or a clause has a hole or an undefined name: no W0201/W0501 */
 #define FX_RETSLOT (112) /* slot of `ret` (read only when FX_ENSURES and a return type) */
 #define FX_CLAUSE_AT (120) /* source offset of the first contract clause, or 0 */
-#define FX_SIZE (128)
+#define FX_OLDS (128) /* spec 134: vec of `old(e)` calls in `ensures`, each followed by its slot | 0 */
+#define FX_SIZE (136)
 
 /* ---- effect bits and effect sets (effects.c) ---- */
 #define EF_CONSOLE (1)
@@ -1103,6 +1104,7 @@ struct Fx {
     long holes;
     long retslot;
     long clause_at;
+    Vec *olds;
 };
 CHECK_OFFSET(Fx, tparams, FX_TPARAMS);
 CHECK_OFFSET(Fx, uses, FX_USES);
@@ -1120,6 +1122,7 @@ CHECK_OFFSET(Fx, ensures, FX_ENSURES);
 CHECK_OFFSET(Fx, holes, FX_HOLES);
 CHECK_OFFSET(Fx, retslot, FX_RETSLOT);
 CHECK_OFFSET(Fx, clause_at, FX_CLAUSE_AT);
+CHECK_OFFSET(Fx, olds, FX_OLDS);
 CHECK_SIZE(Fx, FX_SIZE);
 
 /* effect sets */
@@ -1531,6 +1534,9 @@ extern void mark_terminates(Node *node);
 extern int terminates(Node *node);
 extern void check_stmt(Node *st);
 extern void check_cond(Node *expr);
+extern Type *check_old(Node *call, Type *expected); /* spec 134 */
+extern void check_args_untyped(Node *call);
+extern void *ck_old_ret;                             /* spec 134: the `ret` symbol while checking an `old(e)` */
 extern void check_match(Node *match);
 extern long count_members(Vec *v);
 extern Node *member_at(Vec *v, long index);

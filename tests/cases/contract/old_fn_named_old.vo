@@ -1,0 +1,12 @@
+fn old(n: int) -> int {
+    return n * 10;
+}
+
+fn twice(xs: list[int]) -> int
+    ensures ret == old(len(xs)) * 20 {
+    return old(len(xs)) * 2;
+}
+
+fn main() uses console {
+    print(str(twice([1, 2])));
+}

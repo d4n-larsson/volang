@@ -32,6 +32,7 @@ static Vec *c_ens;        /* spec 005: jumps to the `ensures` epilogue, or 0 (no
 static Vec *c_reqj;       /* `requires` jumps taken when a condition is false (spec 125: a Vec per clause) */
 static long c_retslot;    /* the `ret` slot (bytes), or -1 (no return type) */
 static long c_exitslot;   /* the slot holding the exit node for R0013 (bytes) */
+static Vec *c_olds;       /* spec 134: the function's `old(e)` calls, each followed by its slot (FX_OLDS), or 0 */
 
 static long *c_app;       /* per local slot: the owner slot (bytes) of a `var` built by appending, or 0 */
 static long c_app_n;      /* its length: the function's locals */
@@ -229,12 +230,43 @@ static Fx *c_fx_of(Node *decl)
     return decl->a.n->b.fx;
 }
 
+/* Spec 134: each `old(e)` of the function's `ensures`, after the `requires` passed: e into its slot,
+ * deep-copied (clone) unless its type holds nothing that can change, so the body cannot change it. */
+static void c_snapshots(Vec *olds)
+{
+    c_olds = olds;
+    for (long i = 0; olds && i < olds->n; i += 2) {
+        Node *call = vec_get(olds, i);
+        long slot = (long)vec_get(olds, i + 1) * 8;
+        Node *e = vec_get(call->b.v, 0);
+        long k = e->type->kind;
+        if (k == TY_INT || k == TY_FLOAT || k == TY_BOOL || k == TY_STR || k == TY_BYTES) {
+            c_mov(slot, cexpr(e, slot), call);
+            continue;
+        }
+        Node *copy = alloc(NODE_SIZE); /* clone(e), reported at the `old(...)` (R0005) */
+        *copy = *call;
+        copy->d.i = B_CLONE;
+        c_mov(slot, cexpr(copy, slot), call);
+    }
+}
+
+/* The slot (bytes) of an `old(e)` call of the function being compiled. */
+static long c_old_slot(Node *call)
+{
+    for (long i = 0; c_olds && i < c_olds->n; i += 2)
+        if (vec_get(c_olds, i) == call) return (long)vec_get(c_olds, i + 1) * 8;
+    c_unsupported();
+    return 0;
+}
+
 /* One jump per `requires`, taken when it is false (to a stub after the code); the epilogue state
  * when the function has `ensures`. A function without contracts gets nothing. */
 static void c_prologue(Node *decl)
 {
     c_ens = 0;
     c_reqj = 0;
+    c_olds = 0;
     Fx *fx = c_fx_of(decl);
     if (!fx || (!fx->requires_ && !fx->ensures)) return;
     c_exitslot = c_new_temp();
@@ -243,6 +275,7 @@ static void c_prologue(Node *decl)
     for (long i = 0; fx->requires_ && i < fx->requires_->n; i++) {
         vec_push(c_reqj, ccond(vec_get(fx->requires_, i)));
     }
+    if (fx->ensures) c_snapshots(fx->olds);
     c_in_contract = 0;
     if (!fx->ensures) return;
     c_ens = vec_new();
@@ -1162,6 +1195,7 @@ long cexpr(Node *node, long dst)
     }
     case N_CALL: {
         long id = node->d.i;
+        if (!id && !node->c.n) return c_old_slot(node); /* spec 134: `old(e)`, checked: neither builtin nor callee */
         if (!id) return ccall(node, dst, OPC_CALL, 0, mark);
         Vec *args = node->b.v;
         if (id == BI_EXPECT) return cexpect(node, dst, mark); /* spec 018 */

@@ -208,10 +208,54 @@ error: invalid int: x
 error: a quantity cannot be zero
 ```
 
-**Conditions see the current values.** An `ensures` reads the parameters as they are at the exit. A list,
-map or record passed in is shared, so if the body changed it, the condition sees the change. There is
-no way to refer to the value a parameter had on entry. When that matters, compute it in the body and
-return it.
+## Values at entry: `old`
+
+An `ensures` reads the parameters as they are at the exit. A list, map or record passed in is shared,
+so if the body changed it, the condition sees the change. To compare with how things were before the
+body ran, write `old(e)`: the value of `e` when the function started, right after the `requires` passed.
+That is how a contract says what a function does to its arguments:
+
+```vo
+record Account {
+    balance: int;
+}
+
+fn deposit(a: Account, amount: int)
+    requires amount > 0
+    ensures a.balance == old(a.balance) + amount {
+    set a.balance = a.balance + amount;
+}
+
+# Append x to xs.
+fn add(xs: list[int], x: int)
+    ensures len(xs) == old(len(xs)) + 1 and xs[len(xs) - 1] == x {
+    push(xs, x);
+}
+
+fn main() uses console {
+    let a = new Account { balance: 100 };
+    deposit(a, 5);
+    let xs = [1, 2];
+    add(xs, 3);
+    print(str(a.balance) + " " + str(len(xs)));
+}
+```
+
+```output
+105 3
+```
+
+When the `ensures` fails, the trace shows each `old(...)` beside the parameters, such as
+`old(a.balance): int = 100`.
+
+Each `old(e)` is computed on every call, so keep it small. A list, map or record is copied deeply
+(as [`clone`](../reference/builtins.md) does), because otherwise the body's changes would show in the
+copy too. `old(len(xs))` keeps one number, while `old(xs)` copies the whole list.
+
+`old` works only in `ensures` ([E0608](../errors/E0608.md) elsewhere). It cannot read `ret`, which has no
+value yet ([E0606](../errors/E0606.md)), and it cannot be inside another `old` or an anonymous function
+([E0607](../errors/E0607.md)). Outside `ensures`, `old` is an ordinary name: a parameter or a function
+can still be called `old`.
 
 ## Contracts through function values
 

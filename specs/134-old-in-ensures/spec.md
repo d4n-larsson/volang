@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-20
 
-**Status**: Draft
+**Status**: Implemented (2026-12-20; not released)
 
 **Input**: comparing vo's contracts with Rattle's (Anthropic, research preview, 2026-12-17). Rattle's
 `ensures` names a mutated argument before and after the call:
@@ -46,8 +46,9 @@ see is reachable from a parameter.
   aren't copied. The copy costs time proportional to the value on every call, so the docs point to the
   cheap form: `old(len(xs))` saves one `int`, while `len(old(xs))` copies the whole list.
 - **D4. What `e` may contain.** Anything an `ensures` condition may contain, except two things.
-  `ret` is a new E0606 (`old_of_ret`): there is no return value at entry. A nested `old(...)` is a new
-  E0607 (`nested_old`). In a `requires` or a function body, a call `old(...)` where `old` names nothing
+  `ret` is a new E0606 (`old_of_ret`): there is no return value at entry. An `old(...)` inside another,
+  or inside an anonymous function (which runs later, in a frame of its own), is a new E0607
+  (`old_misplaced`; the draft said `nested_old` and missed the anonymous function). In a `requires` or a function body, a call `old(...)` where `old` names nothing
   is E0608 (`old_outside_ensures`) instead of the usual unknown-name error, and its message says where
   `old` works. Purity is already enforced (E0603) and covers `e`.
 - **D5. No warning for `old(n)` on a scalar parameter.** Parameters are read-only, so `old(n)` is
@@ -132,3 +133,26 @@ balance to `amount` fails at the closing `}` with R0013, and the report shows th
 - `old` in `prop` bodies or `check` statements. A test can take its own `clone` before calling.
 - Loop invariants and type invariants (Rattle has both). They would be separate specs if a program
   asks for them.
+
+## Results (2026-12-20)
+
+- Checker (`src/check.c`): `check_old`, called from `check_call_inner` for a call named `old`. While
+  `check_clauses` checks the `ensures`, it records the call and a new slot (`ck_locals++`, so the body never
+  reuses it) in `Fx.olds` (FX_OLDS). `check_ident_as` reports E0606 for the `ret` symbol inside `old(...)`.
+  A checked `old(...)` stays an N_CALL with neither builtin id nor callee, so every AST walker treats it as
+  a call of its argument (no 16-bit node flag was free).
+- Compiler (`src/compile.c`): `c_snapshots`, in `c_prologue` after the `requires` jumps, compiles each
+  argument into its slot, through a copy of the call as `clone` unless the type is `int`, `float`, `bool`,
+  `str` or `bytes`. `cexpr` reads the slot. With no `old`, the loop emits nothing, so other functions
+  compile as before (SC-003).
+- Trace (`src/vm.c`, `frame_locals`): on R0013, each `old(...)` by its source text. The name is a new
+  string while `fl_add` allocates, so it is rooted: `--stress 1` caught that (the first version freed it).
+- Cases: `tests/cases/contract/old_*` (record, list/map/generic/error exit, the copy, a cycle, the
+  diagnostics, `old` as a parameter and as a function, `vo test`'s cause). `old_cycle` runs stress at 64,
+  as `clone/cycle` does: a 50,000-deep copy with a collection on every allocation times out.
+- Docs: the reference's Contracts bullet. To stay under 15,200 tokens, `(vo fmt puts them there)` and the
+  R0012 trace note went, Records points to References instead of repeating it, and References copies with
+  `clone(xs)` instead of `slice(xs, 0, len(xs))`. Catalog entries E0606 to E0608 (`contracts/codes.md`),
+  the site's contracts guide (a section that replaces "there is no way to refer to the value a parameter
+  had on entry"), and CHANGELOG.
+- `make test` passes, and `tests/run.sh --stress 1 tests/cases/contract` passes.

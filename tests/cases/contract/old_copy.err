@@ -1,0 +1,7 @@
+old_copy.vo:4:1: runtime error[R0013]: Postcondition `xs == old(xs)` of `unchanged` does not hold.
+   4 | }
+     | ^
+trace:
+  at unchanged (old_copy.vo:4:1)
+      xs: list[int] = [1, 2, 1], old(xs): list[int] = [1, 2]
+  at main (old_copy.vo:7:5)

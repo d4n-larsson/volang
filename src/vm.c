@@ -1409,6 +1409,15 @@ static void fl_stmt(Vec *vec, Node *stmt, long off)
     }
 }
 
+/* 1 when the runtime error being reported (rt_err_code) is the given one. */
+static int err_is(const char *want)
+{
+    char *code = (char *)rt_err_code;
+    for (long i = 0; i < 5; i++)
+        if (!code || code[i] != want[i]) return 0;
+    return 1;
+}
+
 /* The parameters (and an anonymous function's captures) of a frame, then its locals visible at
  * the node pos, in declaration order: a vec of Local. */
 static Vec *frame_locals(Frame *frame, Node *pos)
@@ -1427,6 +1436,18 @@ static Vec *frame_locals(Frame *frame, Node *pos)
             Capture *c = vec_get(caps, i);
             fl_add(vec, c->sym->name, c->sym->type, c->inner);
         }
+    }
+    Fx *fx = fn->kind == N_FN && fn->a.n ? fn->a.n->b.fx : 0;
+    if (fx && fx->olds && err_is("R0013")) { /* spec 134: the `old(...)` values, named by their text */
+        Str *name = 0;
+        GC_ROOT(&name); /* (fl_add allocates) */
+        for (long i = 0; i < fx->olds->n; i += 2) {
+            Node *call = vec_get(fx->olds, i);
+            FileRec *f = file_get((int)call->file);
+            name = str_new(f->text + call->start, call->end - call->start);
+            fl_add(vec, name, call->type, (long)vec_get(fx->olds, i + 1));
+        }
+        GC_UNROOT(1);
     }
     if (pos) fl_block(vec, fn->kind == N_TEST ? fn->b.n : fn->d.n, pos->start); /* the body's bindings */
     GC_UNROOT(1);

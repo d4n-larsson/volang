@@ -1,0 +1,8 @@
+fn unchanged(xs: list[int])
+    ensures xs == old(xs) {
+    push(xs, 1);
+}
+
+fn main() {
+    unchanged([1, 2]);
+}

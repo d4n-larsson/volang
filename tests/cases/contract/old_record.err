@@ -1,0 +1,8 @@
+old_record.vo:9:1: runtime error[R0013]: Postcondition `a.balance == old(a.balance) + amount` of `deposit` does not hold.
+   9 | }
+     | ^
+trace:
+  at deposit (old_record.vo:9:1)
+      a: Account = new Account { balance: 7 }, amount: int = 7, old(a.balance): int = 5
+  at main (old_record.vo:15:5)
+      a: Account = new Account { balance: 7 }

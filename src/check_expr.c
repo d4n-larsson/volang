@@ -218,7 +218,7 @@ Type *check_arg(Node *call, long i, Type *expected)
 }
 
 /* Checks every argument without an expected type. */
-static void check_args_untyped(Node *call)
+void check_args_untyped(Node *call)
 {
     long n = call->b.v->n;
     for (long i = 0; i < n; i++) check_arg(call, i, 0);
@@ -687,6 +687,10 @@ Type *check_call(Node *call, Type *expected)
 static Type *check_call_inner(Node *call, Type *expected)
 {
     Str *name = call->a.n->a.s;
+    if (str_eq_cstr(name, "old")) { /* spec 134 */
+        Type *t = check_old(call, expected);
+        if (t) return t;
+    }
     Sym *s = scope_find(name);
     if (s && (s->flags & SYF_SHADOW)) s = 0; /* spec 056: `len(xs)` beside a local `len` (E0203) is the builtin */
     if (s) {
@@ -878,6 +882,10 @@ Type *check_ident(Node *node)
 Type *check_ident_as(Node *node, Type *expected)
 {
     Sym *s = scope_find(node->a.s);
+    if (s && s == ck_old_ret) { /* spec 134 */
+        ck_err("E0606", node, str_from_cstr("`ret` has no value when the function starts: `old(...)` cannot read it."));
+        return t_error;
+    }
     if (s) {
         node->b.sym = s;
         rename_use(s, node);

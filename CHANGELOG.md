@@ -12,6 +12,13 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
     The handshake happens in the connection's first reads and writes, as on an accepted TLS connection.
   - `tcp.start_tls_pinned(c, pin, timeout_ms)`: `start_tls` with `connect_pinned`'s check of the
     server's certificate, returning once the TLS hello is sent.
+- `old(e)` in an `ensures`: the value of `e` when the function started, so a contract can say what a
+  function does to its arguments (spec 134): `ensures a.balance == old(a.balance) + amount`.
+  - Evaluated once per call, after the `requires` pass. A list, map or record is deep-copied, so prefer
+    `old(len(xs))` to `old(xs)`.
+  - A failing `ensures` shows each `old(...)` in its trace, beside the parameters.
+  - New errors: E0606 (`old(ret)`), E0607 (`old` inside `old` or an anonymous function) and E0608
+    (`old(...)` outside `ensures`). `old` is not a keyword: elsewhere it is an ordinary name.
 
 ## 0.38.0
 

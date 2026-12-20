@@ -1,0 +1,16 @@
+record Account {
+    balance: int;
+}
+
+fn deposit(a: Account, amount: int)
+    requires amount > 0
+    ensures a.balance == old(a.balance) + amount {
+    set a.balance = amount;
+}
+
+fn main() uses console {
+    let a = new Account { balance: 0 };
+    deposit(a, 5);
+    print(str(a.balance));
+    deposit(a, 7);
+}

@@ -1,0 +1,19 @@
+old_errors.vo:2:14: error[E0608]: `old(...)` is the value as it was when the function started: it works only in `ensures`.
+   2 |     requires old(n) > 0
+     |              ^^^
+old_errors.vo:3:13: error[E0603]: A contract condition must be pure, but this one needs console.
+   3 |     ensures old(ret) > 0 and old(old(n)) == 0 and pos(map([1], fn(x) => x + old(n))) and old(noisy(n)) > 0 {
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+old_errors.vo:3:17: error[E0606]: `ret` has no value when the function starts: `old(...)` cannot read it.
+   3 |     ensures old(ret) > 0 and old(old(n)) == 0 and pos(map([1], fn(x) => x + old(n))) and old(noisy(n)) > 0 {
+     |                 ^^^
+old_errors.vo:3:34: error[E0607]: `old(...)` inside `old(...)`: the inner one is already the value at entry.
+   3 |     ensures old(ret) > 0 and old(old(n)) == 0 and pos(map([1], fn(x) => x + old(n))) and old(noisy(n)) > 0 {
+     |                                  ^^^^^^
+old_errors.vo:3:77: error[E0607]: `old(...)` inside an anonymous function: move it outside, to the condition itself.
+   3 |     ensures old(ret) > 0 and old(old(n)) == 0 and pos(map([1], fn(x) => x + old(n))) and old(noisy(n)) > 0 {
+     |                                                                             ^^^^^^
+old_errors.vo:4:13: error[E0608]: `old(...)` is the value as it was when the function started: it works only in `ensures`.
+   4 |     let x = old(n);
+     |             ^^^
+6 errors, 0 warnings

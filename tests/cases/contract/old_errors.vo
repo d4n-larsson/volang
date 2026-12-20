@@ -1,0 +1,19 @@
+fn f(n: int) -> int
+    requires old(n) > 0
+    ensures old(ret) > 0 and old(old(n)) == 0 and pos(map([1], fn(x) => x + old(n))) and old(noisy(n)) > 0 {
+    let x = old(n);
+    return x;
+}
+
+fn pos(xs: list[int]) -> bool {
+    return len(xs) > 0;
+}
+
+fn noisy(n: int) -> int uses console {
+    print("n");
+    return n;
+}
+
+fn main() uses console {
+    print(str(f(1)));
+}

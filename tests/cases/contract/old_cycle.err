@@ -1,0 +1,8 @@
+old_cycle.vo:6:49: runtime error[R0005]: Stack exhausted: the value is too deeply nested (or cyclic) to copy.
+   6 |     ensures len(n.next) == old(len(n.next)) and old(n) == n {
+     |                                                 ^^^^^^
+trace:
+  at link (old_cycle.vo:6:49)
+      n: Node = new Node { next: [new Node { next: [new Node { next: [new Node { next: [new Node { next: [new Node { next: [new Node { next: [new Node { next: [new Node { next: [new Node { next: [new Node { next: [ne...
+  at main (old_cycle.vo:12:5)
+      n: Node = new Node { next: [new Node { next: [new Node { next: [new Node { next: [new Node { next: [new Node { next: [new Node { next: [new Node { next: [new Node { next: [new Node { next: [new Node { next: [ne...

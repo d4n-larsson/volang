@@ -1,0 +1,11 @@
+import std.text;
+
+fn swap(old: str, new_text: str) -> str
+    ensures len(ret) == len(new_text) and old != "" {
+    return new_text;
+}
+
+fn main() uses console {
+    print(swap("a", "b"));
+    print(text.replace("abc", "b", "x"));
+}

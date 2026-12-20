@@ -159,12 +159,12 @@ hi ana
 
 ### Contracts
 
-`requires COND` and `ensures COND` clauses come after `uses`, each on its own line (`vo fmt` puts them there), any number of each:
+`requires COND` and `ensures COND` clauses come after `uses`, each on its own line, any number of each:
 
-- `requires` conditions see the parameters and are checked on every call, before the body. A false one is R0012 at the call, with the trace starting at the caller.
-- `ensures` conditions also see `ret`, the returned value (only in functions with a return type; a parameter named `ret` is E0203). They are checked on every exit: `return`, a `try` that passes an error on, and the end of a function without a return type. A false one is R0013 at that exit.
-- Conditions are `bool` and pure (E0603); they never change a function's effects.
-- Calls through function values and builtins such as `map` are checked too, in `vo run` and `vo test`. Functions without contracts run exactly as fast as before.
+- `requires` conditions see the parameters and are checked on every call, before the body. A false one is R0012 at the call.
+- `ensures` conditions also see `ret`, the returned value (a parameter named `ret` is E0203), and are checked on every exit: `return`, a `try` that passes an error on, and the end of a function without a return type. A false one is R0013 at that exit.
+- In an `ensures`, `old(e)` is `e` at entry, after the `requires`: `a.balance == old(a.balance) + n`. Lists, maps and records are deep-copied each call: prefer `old(len(xs))`. Not around `ret` (E0606), nested or in an anonymous function (E0607), or outside `ensures` (E0608).
+- Conditions are `bool` and pure (E0603); they never change a function's effects. Calls through function values and builtins such as `map` are checked too, in `vo run` and `vo test`.
 
 ```vo
 fn isqrt(n: int) -> int
@@ -189,7 +189,7 @@ fn main() uses console {
 
 ### Records
 
-A record is a named set of fields, each ending with `;`. Create one with `new Name { field: value, ... }`, every field once (E0305 if one is missing), in any order; without fields, `new Name {}`. Annotations on the lines above a field limit what `from_json` and std.web accept: `@size(min, max)` (characters of a `str`, items of a list or map), `@range(min, max)` (`int`, `float`), `@pattern("re")` (the whole `str`), `@default(v)` (the field may be absent: a literal or constant, an enum-like case or `[]`), `@header("Name")` (std.web input), `@json("key")` (its JSON key) (E0329). Read `p.x`; write `set p.x = v;`. Records are references: a copied variable, an argument or a list element points to the same record; `clone(r)` copies one.
+A record is a named set of fields, each ending with `;`. Create one with `new Name { field: value, ... }`, every field once (E0305 if one is missing), in any order; without fields, `new Name {}`. Annotations on the lines above a field limit what `from_json` and std.web accept: `@size(min, max)` (characters of a `str`, items of a list or map), `@range(min, max)` (`int`, `float`), `@pattern("re")` (the whole `str`), `@default(v)` (the field may be absent: a literal or constant, an enum-like case or `[]`), `@header("Name")` (std.web input), `@json("key")` (its JSON key) (E0329). Read `p.x`; write `set p.x = v;`. Records are shared, not copied (see References); `clone(r)` copies one.
 
 ```vo
 record Point {
@@ -783,7 +783,7 @@ fn main() {
 
 **Maps**: no map literal: create with `new map[str, int]`. A record key (`map[Cell, str]`) replaces a key glued together from text. `set m[k] = v;` inserts or updates. `m[k]` reads, stopping with R0004 if the key is missing: check `has(m, k)` first. `remove(m, k)` deletes. `keys(m)` lists keys in insertion order; updating an existing key keeps its position. `len(m)` counts entries.
 
-**References**: lists, maps and records are shared, not copied, by assignment, by passing them to a function and by storing them in another collection. `let` only stops rebinding the name; the contents can still change. Copy a list with `slice(xs, 0, len(xs))`.
+**References**: lists, maps and records are shared, not copied, by assignment, by passing them to a function and by storing them in another collection. `let` only stops rebinding the name; the contents can still change. `clone(xs)` copies one.
 
 ```vo
 fn add_one(xs: list[int]) {
@@ -797,7 +797,7 @@ fn main() uses console {
     let alias = xs;
     set alias[0] = 9;
     print(str(len(xs)) + " " + str(xs[0]));
-    let copy = slice(xs, 0, len(xs));
+    let copy = clone(xs);
     push(copy, 5);
     print(str(len(xs)) + " " + str(len(copy)));
     let grid = [[1, 2], [3, 4]];

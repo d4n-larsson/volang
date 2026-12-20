@@ -1,0 +1,13 @@
+record Node {
+    next: list[Node];
+}
+
+fn link(n: Node)
+    ensures len(n.next) == old(len(n.next)) and old(n) == n {
+}
+
+fn main() {
+    let n = new Node { next: [] };
+    push(n.next, n);
+    link(n);
+}

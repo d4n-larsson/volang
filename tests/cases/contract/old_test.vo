@@ -1,0 +1,15 @@
+record Account {
+    balance: int;
+}
+
+fn deposit(a: Account, amount: int)
+    requires amount > 0
+    ensures a.balance == old(a.balance) + amount {
+    set a.balance = amount;
+}
+
+test "deposit adds" {
+    let a = new Account { balance: 100 };
+    deposit(a, 5);
+    expect_eq(a.balance, 105);
+}

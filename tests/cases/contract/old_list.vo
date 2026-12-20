@@ -1,0 +1,48 @@
+fn add(xs: list[int], x: int)
+    ensures len(xs) == old(len(xs)) + 1 and xs[len(xs) - 1] == x {
+    push(xs, x);
+}
+
+fn drop(m: map[str, int], k: str)
+    ensures not has(m, k) and len(m) <= old(len(m)) {
+    remove(m, k);
+}
+
+fn append[T](xs: list[T], x: T)
+    ensures len(xs) == old(len(xs)) + 1 and old(xs) != xs {
+    push(xs, x);
+}
+
+fn take(m: map[str, int], k: str) -> result[int]
+    ensures len(m) == old(len(m)) - 1 or (not ok_of(ret) and len(m) == old(len(m))) {
+    if not has(m, k) {
+        return err("no " + k);
+    }
+    let v = m[k];
+    remove(m, k);
+    return ok(v);
+}
+
+fn ok_of(r: result[int]) -> bool {
+    match r {
+        case ok(v) {
+            return true;
+        }
+        case err(e) {
+            return false;
+        }
+    }
+}
+
+fn main() uses console {
+    let xs = [1, 2];
+    add(xs, 3);
+    let m = new map[str, int];
+    set m["a"] = 1;
+    set m["b"] = 2;
+    drop(m, "a");
+    let ys = [[1], [2]];
+    append(ys, [3]);
+    print(str(len(xs)) + " " + str(len(m)) + " " + str(len(ys)));
+    print(str(value_or(take(m, "b"), -1)) + " " + str(value_or(take(m, "b"), -1)));
+}
