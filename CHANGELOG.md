@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.39.0
 
 - TLS through a relay, for peers that can't be dialed (spec 133). Both peers dial the relay, and TLS runs
   end to end over the connections it joins:
