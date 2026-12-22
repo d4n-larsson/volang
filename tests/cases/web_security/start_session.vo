@@ -1,0 +1,212 @@
+# Signing a browser in without a password (spec 135): an application that proved who the browser is
+# another way (here a callback that stands in for OpenID Connect) calls start_session and gets the same
+# session, cookie and events as the sign-in form. An unknown or disabled account is refused, the old
+# session ends, a foreign next is kept on the site, and an account with password_hash "" can't sign in by
+# password.
+import std.bytes;
+import std.http;
+import std.option;
+import std.security;
+import std.web;
+
+const weak = "pbkdf2-sha256$1$c2FsdA==$VawEblbjCJ/sFpHCJUS2BflBhSFt3gRl5oudV8INrLw=";
+
+record Store {
+    sessions: map[str, security.Session];
+    events: list[str];
+    now: int;
+    drawn: int;
+}
+
+record Who {
+    @header("X-Identity")
+    @default("")
+    identity: str;
+}
+
+fn find_account(st: Store, name: str) -> result[option.Option[security.Account]] {
+    if name == "ada" {
+        return ok(
+            option.Option.some(new security.Account {
+                name: "ada",
+                password_hash: weak,
+                roles: ["admin"],
+                enabled: true
+            })
+        );
+    }
+    if name == "old" {
+        return ok(
+            option.Option.some(new security.Account {
+                name: "old",
+                password_hash: weak,
+                roles: new list[str],
+                enabled: false
+            })
+        );
+    }
+    if name == "gus" {
+        return ok(
+            option.Option.some(new security.Account {
+                name: "gus",
+                password_hash: "",
+                roles: new list[str],
+                enabled: true
+            })
+        );
+    }
+    return ok(option.Option.none);
+}
+
+fn the_browser(st: Store) -> security.Browser[Store] {
+    return new security.Browser {
+        find_account: find_account,
+        keep: fn(s, x) {
+            set s.sessions[x.key] = x;
+            return ok();
+        },
+        find: fn(s, key) {
+            if has(s.sessions, key) {
+                return ok(option.Option.some(s.sessions[key]));
+            }
+            return ok(option.Option.none);
+        },
+        end: fn(s, key) {
+            remove(s.sessions, key);
+            return ok();
+        },
+        random: fn(n) {
+            set st.drawn = st.drawn + 1;
+            let xs = new list[int];
+            for i in 0..n {
+                push(xs, (st.drawn * 16 + i) % 256);
+            }
+            return bytes.from_ints(xs);
+        },
+        sign_in: "/sign-in",
+        sign_out: "/sign-out",
+        lifetime_ms: 3600000,
+        origin: ""
+    };
+}
+
+fn notes(st: Store, input: Who) -> result[http.Response] {
+    let user = try security.require_user(input.identity);
+    return ok(web.json_reply(200, "notes of " + user.name));
+}
+
+fn app(st: Store) -> web.App[Store] {
+    let b = the_browser(st);
+    let p = new security.Policy {
+        rules: [
+            security.rule("/sign-in", security.Access.anyone),
+            security.rule("/sign-out", security.Access.anyone),
+            security.rule("/callback/{who}", security.Access.anyone),
+            security.rule("/notes", security.Access.signed_in)
+        ],
+        ways: [security.browser(b)],
+        now: fn() => st.now,
+        on_event: fn(s, e) {
+            push(
+                s.events,
+                e.kind + " " + e.name + " " + e.method + " " + e.path + " (" + e.reason + ")"
+            );
+        }
+    };
+    let routes = security.browser_routes(b, p);
+    # Stands in for an OpenID Connect callback: the name is whoever the checked ID token said.
+    push(routes, web.on_request(
+        "GET",
+        "/callback/{who}",
+        fn(s, r, vars) => security.start_session(b, p, s, r, vars["who"], option.or_else(
+            http.request_header(r, "X-Next"),
+            "/"
+        ))
+    ));
+    push(routes, web.on_get("/notes", notes));
+    return new web.App {
+        routes: routes,
+        steps: [security.secure(p)],
+        errors: new list[web.ErrorStatus]
+    };
+}
+
+fn send(st: Store, path: str, cookie: str) -> http.Response {
+    return send_next(st, path, "", cookie);
+}
+
+fn send_next(st: Store, path: str, next: str, cookie: str) -> http.Response {
+    let r = web.request("GET", path, "");
+    if next != "" {
+        push(r.headers, new http.Header { name: "X-Next", value: next });
+    }
+    push(r.headers, new http.Header { name: "Accept", value: "text/html" });
+    if cookie != "" {
+        push(r.headers, new http.Header { name: "Cookie", value: "__Host-session=" + cookie });
+    }
+    return web.handle_request(app(st), st, r);
+}
+
+fn header(r: http.Response, name: str) -> str {
+    for h in r.headers {
+        if h.name == name {
+            return h.value;
+        }
+    }
+    return "-";
+}
+
+fn show(what: str, r: http.Response) uses console {
+    print(
+        what + ": " + str(r.status) + " Location=" + header(r, "Location") + " Set-Cookie=" + header(r, "Set-Cookie")
+    );
+}
+
+fn cookie_of(r: http.Response) -> str {
+    match web.read_cookie(header(r, "Set-Cookie"), "__Host-session") {
+        case some(v) {
+            return v;
+        }
+        case none {
+            return "";
+        }
+    }
+}
+
+fn main() uses console {
+    let st = new Store {
+        sessions: new map[str, security.Session],
+        events: new list[str],
+        now: 1000000,
+        drawn: 0
+    };
+    let first = send_next(st, "/callback/gus", "/notes", "");
+    show("callback", first);
+    let c = cookie_of(first);
+    print(
+        "stored keys: " + str(len(st.sessions)) + ", the value is not a key: " + str(not has(
+            st.sessions,
+            c
+        ))
+    );
+    show("page with the cookie", send(st, "/notes", c));
+    show("unknown account", send_next(st, "/callback/nobody", "/notes", ""));
+    show("disabled account", send_next(st, "/callback/old", "/notes", ""));
+    show("foreign next", send_next(st, "/callback/ada", "//evil.example", ""));
+    let again = send_next(st, "/callback/gus", "/notes", c);
+    show("again", again);
+    show("the old cookie", send(st, "/notes", c));
+    show("the new cookie", send(st, "/notes", cookie_of(again)));
+    print("sessions kept: " + str(len(st.sessions)));
+    let r = web.request("POST", "/sign-in", "");
+    set r.body = "name=gus&password=anything&next=%2Fnotes";
+    push(r.headers, new http.Header {
+        name: "Content-Type",
+        value: "application/x-www-form-urlencoded"
+    });
+    push(r.headers, new http.Header { name: "Sec-Fetch-Site", value: "same-origin" });
+    show("gus by password", web.handle_request(app(st), st, r));
+    for e in st.events {
+        print("event: " + e);
+    }
+}

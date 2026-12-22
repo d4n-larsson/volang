@@ -4,6 +4,13 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- `security.start_session(b, p, ctx, r, name, next)`: signs a browser in with the same session and cookie
+  as `browser_routes`' password form, for a sign-in proved another way, such as an OpenID Connect
+  callback (spec 135). The account must exist and be enabled. An account with `password_hash: ""` signs
+  in only this way.
+
 ## 0.39.0
 
 - TLS through a relay, for peers that can't be dialed (spec 133). Both peers dial the relay, and TLS runs

@@ -1179,7 +1179,7 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.image | `image_info`, `fit(b, max_w, max_h, "jpeg")`: uploads made small, upright, metadata-free |
 | std.log | JSON log records (`log`): `log_info`, `log_warn`, `logged()` in tests; secret-like names redacted |
 | std.metrics | `counter`, `gauge`, `histogram`; `add_to`, `set_to`, `observe` (`log`); `metrics_text` |
-| std.security | access control for `std.web`: `policy`, `rule`, `secure`, ways `tokens`, `basic`, `browser(b)` (session cookie); `require_user` |
+| std.security | access control for `std.web`: `policy`, `rule`, `secure`, ways `tokens`, `basic`, `browser(b)` (session cookie, `start_session`); `require_user` |
 | std.lists | `has_item`, `index_of`, `reversed`, `sum`, `group_by`, ... |
 | std.sse | event streams: `read_events` (net) calls `f` per event; `serve_events` answers with one (serve), `subscribe`: the server holds it; `publish(topic, e)` reaches a topic's streams |
 | std.websocket | `ws_connect` (net), `ws_accept` (serve); `send_text`, `receive_message`, `close_socket` on a `Socket[E]`; `ws_hold`: the server holds it, messages to `serve_held`'s function; rooms: state kept per room, a tick |

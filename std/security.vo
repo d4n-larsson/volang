@@ -33,7 +33,7 @@ export record User {
 export record Account {
     # The name.
     name: str;
-    # What std.crypto.hash_password made from the password.
+    # What std.crypto.hash_password made from the password; "" for an account that signs in only by start_session (no password matches it).
     password_hash: str;
     # The roles the user gets.
     roles: list[str];
@@ -878,7 +878,7 @@ export record Session {
     expires_ms: int;
 }
 
-# Signing in browsers with a session cookie: the application's functions over its context (accounts as for basic and sign_in_route; sessions kept, found by key and ended in its own storage), the paths, the lifetime and the origin. The frontend serves the sign-in page. browser(b) is the way for the policy and browser_routes(b, p) the routes.
+# Signing in browsers with a session cookie: the application's functions over its context (accounts as for basic and sign_in_route; sessions kept, found by key and ended in its own storage), the paths, the lifetime and the origin. The frontend serves the sign-in page. browser(b) is the way for the policy and browser_routes(b, p) the routes. A sign-in that isn't a password (OpenID Connect, a link by mail) starts the same session with start_session.
 #     len(browser_routes(new Browser[int] { find_account: fn(n, name) => ok(Option.none), keep: fn(n, s) => ok(), find: fn(n, key) => ok(Option.none), end: fn(n, key) => ok(), random: fn(k) => from_text("0123456789abcdef"), sign_in: "/sign-in", sign_out: "/sign-out", lifetime_ms: 3600000, origin: "" }, policy(new list[Rule], new list[Way[int]], fn() => 0))) is 2
 export record Browser[C, E: effects] {
     # The account of a name, as for basic and sign_in_route; looked up again on every request.
@@ -1027,7 +1027,12 @@ fn sign_in_form[C, E: effects](b: Browser[C, uses E], p: Policy[C, uses E], ctx:
     if o.outdated {
         p.on_event(ctx, browser_event("outdated_hash", "the stored hash is weaker than hash_password makes now", o.user.name, b.sign_in, now));
     }
-    match web.read_cookie(f.cookies, cookie_name(b.origin)) {
+    return new_session(b, p, ctx, o.user.name, f.cookies, next, "POST", b.sign_in, now);
+}
+
+fn new_session[C, E: effects](b: Browser[C, uses E], p: Policy[C, uses E], ctx: C, name: str, cookies: str, next: str, method: str, path: str, now: int) -> result[http.Response] uses E {
+    # For the sign-in form and start_session: ends the old session, keeps a new one, answers 303 with its cookie.
+    match web.read_cookie(cookies, cookie_name(b.origin)) {
         case some(old) {
             # A new value at every sign-in: a value someone set in the browser before never becomes a session.
             try b.end(ctx, session_key(old));
@@ -1041,11 +1046,37 @@ fn sign_in_form[C, E: effects](b: Browser[C, uses E], p: Policy[C, uses E], ctx:
     }
     let value = bytes.to_hex(raw);
     # ponytail: a fixed lifetime from signing in; renewing on use would cost a write per request.
-    try b.keep(ctx, new Session { key: session_key(value), name: o.user.name, expires_ms: now + b.lifetime_ms });
-    p.on_event(ctx, browser_event("signed_in", "", o.user.name, b.sign_in, now));
+    try b.keep(ctx, new Session { key: session_key(value), name: name, expires_ms: now + b.lifetime_ms });
+    p.on_event(ctx, new Event { kind: "signed_in", reason: "", name: name, method: method, path: path, at_ms: now });
     let c = session_cookie(b.origin, value);
     set c.max_age_ms = b.lifetime_ms;
     return web.with_cookie(see_other(next), c);
+}
+
+# Signs a browser in as name when the application has proved who it is some other way than a password, such as an OpenID Connect callback that checked the state, the nonce and the ID token's claims: the same session, cookie and events as the sign-in form, answering 303 to next (local_path keeps it on this site). r is the request being answered: its old session ends, and its method and path go into the events. The account must exist and be enabled, as on every later request; else err("unauthorized: ...") and a "refused" event. An account that signs in only this way has password_hash "", which no password matches. Checking that the request comes from the sign-in this browser started (the OAuth state) is the caller's job.
+#     start_session(new Browser[int] { find_account: fn(n, name) => ok(Option.none), keep: fn(n, s) => ok(), find: fn(n, key) => ok(Option.none), end: fn(n, key) => ok(), random: fn(k) => from_text("0123456789abcdef"), sign_in: "/sign-in", sign_out: "/sign-out", lifetime_ms: 3600000, origin: "" }, policy(new list[Rule], new list[Way[int]], fn() => 0), 0, request("GET", "/auth/callback", ""), "ada", "/") == err("unauthorized: unknown account") is true
+export fn start_session[C, E: effects](b: Browser[C, uses E], p: Policy[C, uses E], ctx: C, r: http.Request, name: str, next: str) -> result[http.Response] uses E
+    requires browser_fits(b)
+{
+    let now = p.now();
+    var reason = "unknown account";
+    match try b.find_account(ctx, name) {
+        case some(a) {
+            if a.enabled {
+                set reason = "";
+            } else {
+                set reason = "disabled account";
+            }
+        }
+        case none {
+        }
+    }
+    if reason != "" {
+        p.on_event(ctx, new Event { kind: "refused", reason: reason, name: name, method: r.method, path: r.path, at_ms: now });
+        return err("unauthorized: " + reason);
+    }
+    let cookies = option.or_else(http.request_header(r, "Cookie"), "");
+    return new_session(b, p, ctx, name, cookies, local_path(next), r.method, r.path, now);
 }
 
 fn sign_out_form[C, E: effects](b: Browser[C, uses E], p: Policy[C, uses E], ctx: C, f: SignOutForm) -> result[http.Response] uses E {

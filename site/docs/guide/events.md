@@ -202,6 +202,12 @@ arrive in the order published.
 Nothing is kept for a topic, so a client that connects again does not get what it missed, only the
 events in `first`. Load the state at connect (the count above) and pass it there.
 
+The topics are chosen when the client connects. A topic per group goes on reaching someone removed
+from the group until they connect again. When membership can change while a stream is open, give each
+client only its own user's topic (and the topics everyone may read), and publish a group's event to the
+topic of each member, looked up when the event is sent. Whoever is a member at that moment gets it, and
+no stream has to leave a topic. The same holds for the held WebSocket conversations below.
+
 The server looks after the streams it holds: a quiet stream gets a comment line every 25 seconds, a
 client that has gone or takes nothing for 30 seconds is dropped, and every stream ends at once when
 the server stops. It holds at most `max_held` streams (0 means 1,000; at most 4,096) and answers 503
