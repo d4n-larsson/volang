@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.41.0
 
 - `security.end_session(b, p, ctx, r, answer)`: signs a browser out and answers with `answer`, for a
   sign-out of the application's own, such as a fetch that expects 204 (spec 136). The counterpart of
