@@ -79,7 +79,7 @@ main.vo:3:21: error[E0301]: Expected `str`, found `int`.
   fix: replace with `str(n)`
 1 error, 0 warnings
 $ vo explain --json E0301
-{"v":1,"kind":"explain","code":"E0301","name":"type_mismatch","fixable":true,"text":"## E0301 type_mismatch\n\nAn expression has a different type than the one required.\n\nFixable: sometimes\n\nvo has no implicit conversions, so a value must have exactly the type that is expected. The diagnostic gives `expected` and `found`. Change the value, or convert it with `str(...)`, `int(...)` or `float(...)`; the fix offers the conversion when there is one.\n\n### Example\n\n```vo\nfn main() uses console {\n    let n: int = \"five\";\n    print(str(n));\n}\n```\n\n### Fixed\n\n```vo\nfn main() uses console {\n    let n: int = 5;\n    print(str(n));\n}\n```\n\n"}
+{"v":1,"kind":"explain","code":"E0301","name":"type_mismatch","fixable":true,"text":"## E0301 type_mismatch\n\nAn expression has a different type than the one required.\n\nFixable: sometimes\n\nvo has no implicit conversions, so a value must have exactly the type that is expected. The diagnostic gives `expected` and `found`. Change the value, or convert it with `str(...)`, `int(...)` or `float(...)`; the fix offers the conversion when there is one. When the two types print the same, a type parameter in them belongs to another function or type with the same name; the message says which.\n\n### Example\n\n```vo\nfn main() uses console {\n    let n: int = \"five\";\n    print(str(n));\n}\n```\n\n### Fixed\n\n```vo\nfn main() uses console {\n    let n: int = 5;\n    print(str(n));\n}\n```\n\n"}
 ```
 
 Here the diagnostic has a fix, `str(n)`, so the entry only confirms it. `vo explain E0301` prints the same

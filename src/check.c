@@ -281,13 +281,87 @@ Diag *ck_err1(char *code, Node *node, char *tmpl, Str *arg)
     return ck_err(code, node, msg(tmpl, arg, 0, 0));
 }
 
-/* E0301 "Expected `X`, found `Y`." with expected/found set. */
+/* Spec 138: two parameters, a's and b's at the same place, that are named alike but are not the same
+ * (they belong to different functions or types), as out[0] and out[1]; 1 when there is such a pair. */
+static int alike_params(Type *a, Type *b, Type **out, long depth)
+{
+    if (!a || !b || a == b || a->kind != b->kind || depth > 32) return 0;
+    switch (a->kind) {
+    case TY_PARAM:
+        if (!str_eq(ty_param_name(a), ty_param_name(b))) return 0;
+        out[0] = a;
+        out[1] = b;
+        return 1;
+    case TY_LIST:
+    case TY_RESULT:
+    case TY_MAP:
+    case TY_OMAP:
+    case TY_OSET:
+    case TY_PQUEUE:
+    case TY_DEQUE:
+        return alike_params(a->a.t, b->a.t, out, depth + 1) || alike_params(a->b.t, b->b.t, out, depth + 1);
+    case TY_FUNC:
+        if (a->a.v->n != b->a.v->n) return 0;
+        for (long i = 0; i < a->a.v->n; i++)
+            if (alike_params(vec_get(a->a.v, i), vec_get(b->a.v, i), out, depth + 1)) return 1;
+        if (alike_params(a->b.t, b->b.t, out, depth + 1)) return 1;
+        a = ty_make(TY_EFFSET, 0, 0, a->decl.es);
+        b = ty_make(TY_EFFSET, 0, 0, b->decl.es);
+        return alike_params(a, b, out, depth + 1);
+    case TY_RECORD:
+    case TY_VARIANT:
+        if (a->decl.n != b->decl.n || !a->b.v || !b->b.v || a->b.v->n != b->b.v->n) return 0;
+        for (long i = 0; i < a->b.v->n; i++)
+            if (alike_params(vec_get(a->b.v, i), vec_get(b->b.v, i), out, depth + 1)) return 1;
+        return 0;
+    case TY_EFFSET:
+        for (long i = 0; i < es_evar_count(a->decl.es); i++) {
+            Type *p = vec_get(a->decl.es->evars, i);
+            if (es_has_evar(b->decl.es, p)) continue;
+            for (long k = 0; k < es_evar_count(b->decl.es); k++) {
+                Type *q = vec_get(b->decl.es->evars, k);
+                if (!es_has_evar(a->decl.es, q) && alike_params(p, q, out, depth + 1)) return 1;
+            }
+        }
+        return 0;
+    default:
+        return 0;
+    }
+}
+
+/* The name of the function or type that declares a type parameter. */
+static Str *param_owner(Type *param)
+{
+    Node *decl = param->decl.n;
+    return decl && decl->a.n && decl->a.n->a.s ? decl->a.n->a.s : str_from_cstr("?");
+}
+
+/* E0301 "Expected `X`, found `Y`." with expected/found set. When the two print the same, the message
+ * says which parameter differs (spec 138). */
 Diag *ck_mismatch(Node *node, Type *expected, Type *found)
 {
     Str *e = ty_name(expected);
     Str *f = ty_name(found);
-    Diag *d = ck_err("E0301", node, msg("Expected `$1`, found `$2`.", e, f, 0));
+    GC_ROOT(&e);
+    GC_ROOT(&f);
+    Str *m;
+    Type *pair[2] = {0, 0};
+    if (!str_eq(e, f)) {
+        m = msg("Expected `$1`, found `$2`.", e, f, 0);
+    } else if (alike_params(expected, found, pair, 0)) {
+        SB *sb = sb_new();
+        GC_ROOT(&sb);
+        sb_str(sb, msg("Expected `$1`, found a type that prints the same, but `$2` in it is ", e, ty_param_name(pair[0]), 0));
+        sb_str(sb, msg("`$1`'s, not `$2`'s (the parameter of another function or type with the same name).",
+                       param_owner(pair[1]), param_owner(pair[0]), 0));
+        m = sb_finish(sb);
+        GC_UNROOT(1);
+    } else {
+        m = msg("Expected `$1`, found a type that prints the same but is not the same type.", e, 0, 0);
+    }
+    Diag *d = ck_err("E0301", node, m);
     diag_set_ef(d, e, f);
+    GC_UNROOT(2);
     return d;
 }
 

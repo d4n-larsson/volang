@@ -1,0 +1,44 @@
+# Spec 138: a type's effect argument with two effect parameters (`uses D, X`, with fixed effects or
+# without) passed from one generic function to another binds them one to one; a parameter bound by an
+# earlier argument is taken out first, and the type can come back from a helper.
+record Box[C, E: effects] {
+    f: fn(C) -> int uses E;
+}
+
+record Ctx[D: effects] {
+    look: fn() -> int uses D;
+}
+
+# the vopodium shape: fixed effects and two parameters
+fn take[D: effects, X: effects](b: Box[Ctx[uses D], uses clock, entropy, D, X]) -> int {
+    return 1;
+}
+
+fn make[D: effects, X: effects]() -> int {
+    let b: Box[Ctx[uses D], uses clock, entropy, D, X] = new Box { f: fn(c) => 1 };
+    return take(b);
+}
+
+# X bound by an earlier argument; D takes the rest
+fn both[D: effects, X: effects](g: fn() -> int uses X, b: Box[int, uses D, X]) -> int uses X {
+    return g();
+}
+
+fn make_both[D: effects, X: effects](g: fn() -> int uses X) -> int uses X {
+    let b: Box[int, uses D, X] = new Box { f: fn(c) => 1 };
+    return both(g, b);
+}
+
+# returning one from a helper
+fn helper[D: effects, X: effects]() -> Box[Ctx[uses D], uses clock, entropy, D, X] {
+    return new Box { f: fn(c) => 1 };
+}
+
+fn use_helper[D: effects, X: effects]() -> int {
+    let b: Box[Ctx[uses D], uses clock, entropy, D, X] = helper();
+    return take(b);
+}
+
+fn main() uses console {
+    print(str(make() + make_both(fn() => 2) + use_helper()));
+}

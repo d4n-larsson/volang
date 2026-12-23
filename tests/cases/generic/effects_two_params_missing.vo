@@ -1,0 +1,17 @@
+# Spec 138: a fixed effect the value's set lacks is still refused.
+record Box[C, E: effects] {
+    f: fn(C) -> int uses E;
+}
+
+fn take[D: effects, X: effects](b: Box[int, uses clock, D, X]) -> int {
+    return 1;
+}
+
+fn make[D: effects, X: effects]() -> int {
+    let b: Box[int, uses D, X] = new Box { f: fn(c) => 1 };
+    return take(b);
+}
+
+fn main() uses console {
+    print(str(make()));
+}

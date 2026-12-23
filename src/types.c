@@ -362,6 +362,85 @@ Vec *ty_subst_vec(Vec *types, Node *owner, Vec *args)
     return out;
 }
 
+/* Takes the effect parameter ev out of set (in place). */
+static void drop_evar(EffSet *set, Type *ev)
+{
+    for (long i = 0; set->evars && i < set->evars->n; i++)
+        if (vec_get(set->evars, i) == ev) {
+            for (long k = i + 1; k < set->evars->n; k++) set->evars->data[k - 1] = set->evars->data[k];
+            set->evars->n--;
+            return;
+        }
+}
+
+/* The set's effect parameters that belong to owner and are not bound yet, in the order they are declared. */
+static Vec *open_evars(EffSet *p, Node *owner, Type **bindings)
+{
+    Vec *open = vec_new();
+    GC_ROOT(&open);
+    for (long i = 0; i < es_evar_count(p); i++) {
+        Type *ev = vec_get(p->evars, i);
+        if (ev->decl.n != owner || bindings[ev->a.i]) continue;
+        long at = open->n; /* insertion by declared index */
+        while (at > 0 && ((Type *)vec_get(open, at - 1))->a.i > ev->a.i) at--;
+        vec_push(open, ev);
+        for (long k = open->n - 1; k > at; k--) open->data[k] = open->data[k - 1];
+        open->data[at].t = ev;
+    }
+    GC_UNROOT(1);
+    return open;
+}
+
+/* Spec 055 (research R9), generalized by spec 138: a written set `uses W, Q..., P...` (fixed effects W,
+ * other owners' parameters Q, owner's parameters P) against a value's set S. W, Q and the P already bound
+ * must be in S; what is left of S goes to the unbound P. One unbound P takes all of it. Several take one
+ * of the leftover parameters each, in order, and the last one takes the rest too (`uses D, X` against
+ * `uses D2, X2` binds D to D2 and X to X2). ponytail: in order, not by use; a later argument that needs
+ * another split gets E0502 when it is checked again. */
+static int unify_effset(EffSet *p, EffSet *s, Node *owner, Type **bindings)
+{
+    unsigned long w = p->mask | p->any;
+    if (vec_len(p->scopes) || vec_len(s->scopes) || ((s->mask | s->any) & w) != w) return 0;
+    EffSet *rest = es_new((long)(s->mask & ~w));
+    GC_ROOT(&rest);
+    rest->any = s->any & ~w;
+    rest->evars = vec_new();
+    for (long i = 0; i < es_evar_count(s); i++) vec_push(rest->evars, vec_get(s->evars, i));
+    int ok = 1;
+    for (long i = 0; ok && i < es_evar_count(p); i++) {
+        Type *ev = vec_get(p->evars, i);
+        if (ev->decl.n != owner) { /* another owner's parameter: S has it */
+            ok = es_has_evar(s, ev);
+            if (ok) drop_evar(rest, ev);
+            continue;
+        }
+        Type *bound = bindings[ev->a.i];
+        if (!bound) continue;
+        ok = bound->kind == TY_EFFSET && !vec_len(bound->decl.es->scopes) && es_covers(s, bound->decl.es);
+        if (ok) rest = es_minus(rest, bound->decl.es);
+    }
+    Vec *open = ok ? open_evars(p, owner, bindings) : 0;
+    GC_ROOT(&open);
+    EffSet *mine = 0;
+    GC_ROOT(&mine);
+    if (ok && !open->n) ok = es_is_empty(rest); /* everything is bound: S must have nothing more */
+    for (long i = 0; ok && open && i < open->n; i++) {
+        Type *ev = vec_get(open, i);
+        mine = rest;
+        if (i < open->n - 1) { /* one leftover parameter, or none */
+            mine = es_new(0);
+            if (es_evar_count(rest)) {
+                Type *q = vec_get(rest->evars, 0);
+                es_add_evar(mine, q);
+                drop_evar(rest, q);
+            }
+        }
+        bindings[ev->a.i] = ty_make(TY_EFFSET, 0, 0, mine);
+    }
+    GC_UNROOT(3);
+    return ok;
+}
+
 /* Matches type against pattern, binding owner's parameters (bindings[index]; effect parameters bind
  * to effect sets). 1 when they match; errors match anything. */
 int ty_unify(Type *pattern, Type *t, Node *owner, Type **bindings)
@@ -420,23 +499,7 @@ int ty_unify(Type *pattern, Type *t, Node *owner, Type **bindings)
                 return *slot == t;
             }
         }
-        /* spec 055 (research R9): `uses W, E` (a step with its own effects) against a set S that has W:
-           E is S without W. When S lacks some of W the types do not match (reported by the caller). */
-        EffSet *s = t->decl.es;
-        unsigned long w = p->mask | p->any;
-        if (es_evar_count(p) == 1 && w && !vec_len(p->scopes) && !vec_len(s->scopes) && ((s->mask | s->any) & w) == w) {
-            Type *ev = vec_get(p->evars, 0);
-            if (ev->decl.n == owner && !es_has_evar(s, ev)) {
-                EffSet *rest = es_new((long)(s->mask & ~w));
-                rest->any = s->any & ~w;
-                rest->evars = s->evars;
-                Type *r = ty_make(TY_EFFSET, 0, 0, rest);
-                Type **slot = &bindings[ev->a.i];
-                if (!*slot) *slot = r;
-                return *slot == r;
-            }
-        }
-        return 0; /* (equal interned sets matched above) */
+        return unify_effset(p, t->decl.es, owner, bindings);
     }
     default:
         return 0;

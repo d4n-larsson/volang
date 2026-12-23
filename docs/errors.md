@@ -1517,7 +1517,7 @@ An expression has a different type than the one required.
 
 Fixable: sometimes
 
-vo has no implicit conversions, so a value must have exactly the type that is expected. The diagnostic gives `expected` and `found`. Change the value, or convert it with `str(...)`, `int(...)` or `float(...)`; the fix offers the conversion when there is one.
+vo has no implicit conversions, so a value must have exactly the type that is expected. The diagnostic gives `expected` and `found`. Change the value, or convert it with `str(...)`, `int(...)` or `float(...)`; the fix offers the conversion when there is one. When the two types print the same, a type parameter in them belongs to another function or type with the same name; the message says which.
 
 ### Example
 

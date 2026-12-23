@@ -1,0 +1,5 @@
+effects_two_params_missing.vo:12:17: error[E0301]: Expected `Box[int, uses clock, D, X]`, found `Box[int, uses D, X]`.
+  12 |     return take(b);
+     |                 ^
+  expected `Box[int, uses clock, D, X]`, found `Box[int, uses D, X]`
+1 error, 0 warnings

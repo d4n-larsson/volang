@@ -4,6 +4,14 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- A type whose effect argument has two or more effect parameters, such as `Box[int, uses D, X]`, can be
+  passed from one generic function to another (spec 138). It was refused with E0301 naming two types that
+  print the same. The parameters bind one to one, in the order they are declared, after those an earlier
+  argument already bound.
+- E0301 says which type parameter differs when the expected and the found type print the same.
+
 ## 0.41.0
 
 - `security.end_session(b, p, ctx, r, answer)`: signs a browser out and answers with `answer`, for a
