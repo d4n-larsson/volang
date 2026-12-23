@@ -9,6 +9,10 @@ the old cookie: 303 Location=/sign-in?next=%2Fnotes Set-Cookie=__Host-session=; 
 the new cookie: 200 Location=- Set-Cookie=-
 sessions kept: 2
 gus by password: 303 Location=/sign-in?failed=1&next=%2Fnotes Set-Cookie=-
+sign out: 204 Location=- Set-Cookie=__Host-session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax
+the signed-out cookie: 303 Location=/sign-in?next=%2Fnotes Set-Cookie=__Host-session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax
+sign out, no session: 204 Location=- Set-Cookie=__Host-session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax
+sessions kept: 1
 event: signed_in gus GET /callback/gus ()
 event: refused nobody GET /callback/nobody (unknown account)
 event: refused old GET /callback/old (disabled account)
@@ -16,3 +20,5 @@ event: signed_in ada GET /callback/ada ()
 event: signed_in gus GET /callback/gus ()
 event: refused  GET /notes (unknown session)
 event: refused gus POST /sign-in (wrong password)
+event: signed_out gus POST /auth/sign-out ()
+event: refused  GET /notes (unknown session)

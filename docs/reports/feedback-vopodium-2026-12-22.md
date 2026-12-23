@@ -19,6 +19,19 @@ sign-in, groups and live chat. Its agent listed what was hard. Each item below w
       group takes effect at once, with no `leave_topic`. Done, in the SSE section, pointing to the held
       conversations.
 
+## After trying start_session (2026-12-23)
+
+The vopodium agent looked at switching and kept its own session code for now.
+
+- [x] **No end_session.** A sign-out answering 204 to a fetch had to hash the cookie itself. Spec 136.
+- [ ] **The app's own user data through the session** (id, nickname, group): today a request would need
+      three lookups where jackeman's one join does it. A design question, open. The agent would switch
+      once this and end_session are done.
+- **A cookie name of the app's choosing.** Switching signs out every live user. A new `Browser` field
+      breaks hand-written `new Browser { ... }`; not done.
+- **`identity_of(r)`**: one line in the app; not done.
+- The review doesn't report an unused sign-in path: it only checks that the rules let anyone post to it.
+
 ## Maybe, after a second use case
 
 - **An OIDC helper** (authorization URL with state and nonce, code exchange, claim checks). vopodium's

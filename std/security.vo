@@ -878,7 +878,7 @@ export record Session {
     expires_ms: int;
 }
 
-# Signing in browsers with a session cookie: the application's functions over its context (accounts as for basic and sign_in_route; sessions kept, found by key and ended in its own storage), the paths, the lifetime and the origin. The frontend serves the sign-in page. browser(b) is the way for the policy and browser_routes(b, p) the routes. A sign-in that isn't a password (OpenID Connect, a link by mail) starts the same session with start_session.
+# Signing in browsers with a session cookie: the application's functions over its context (accounts as for basic and sign_in_route; sessions kept, found by key and ended in its own storage), the paths, the lifetime and the origin. The frontend serves the sign-in page. browser(b) is the way for the policy and browser_routes(b, p) the routes. A sign-in that isn't a password (OpenID Connect, a link by mail) starts the same session with start_session, and end_session ends one with the answer the application chooses.
 #     len(browser_routes(new Browser[int] { find_account: fn(n, name) => ok(Option.none), keep: fn(n, s) => ok(), find: fn(n, key) => ok(Option.none), end: fn(n, key) => ok(), random: fn(k) => from_text("0123456789abcdef"), sign_in: "/sign-in", sign_out: "/sign-out", lifetime_ms: 3600000, origin: "" }, policy(new list[Rule], new list[Way[int]], fn() => 0))) is 2
 export record Browser[C, E: effects] {
     # The account of a name, as for basic and sign_in_route; looked up again on every request.
@@ -1080,13 +1080,26 @@ export fn start_session[C, E: effects](b: Browser[C, uses E], p: Policy[C, uses 
 }
 
 fn sign_out_form[C, E: effects](b: Browser[C, uses E], p: Policy[C, uses E], ctx: C, f: SignOutForm) -> result[http.Response] uses E {
-    match web.read_cookie(f.cookies, cookie_name(b.origin)) {
+    return closed_session(b, p, ctx, f.cookies, "POST", b.sign_out, see_other(b.sign_in));
+}
+
+# Signs a browser out and answers with answer, for a sign-out of the application's own (a fetch that expects 204, an app whose sign-in is another site's redirect): the session of r's cookie ends and a "signed_out" event says whose it was, and answer gets a Set-Cookie that removes the cookie. A request with no session, or an unknown or expired one, gets the same answer. The counterpart of start_session; browser_routes' sign-out does the same and answers 303 to the sign-in page.
+#     value_or(end_session(new Browser[int] { find_account: fn(n, name) => ok(Option.none), keep: fn(n, s) => ok(), find: fn(n, key) => ok(Option.none), end: fn(n, key) => ok(), random: fn(k) => from_text("0123456789abcdef"), sign_in: "/sign-in", sign_out: "/sign-out", lifetime_ms: 3600000, origin: "" }, policy(new list[Rule], new list[Way[int]], fn() => 0), 0, request("POST", "/auth/sign-out", ""), no_content()), no_content()).headers[0].value is "__Host-session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax"
+export fn end_session[C, E: effects](b: Browser[C, uses E], p: Policy[C, uses E], ctx: C, r: http.Request, answer: http.Response) -> result[http.Response] uses E
+    requires browser_fits(b)
+{
+    return closed_session(b, p, ctx, option.or_else(http.request_header(r, "Cookie"), ""), r.method, r.path, answer);
+}
+
+fn closed_session[C, E: effects](b: Browser[C, uses E], p: Policy[C, uses E], ctx: C, cookies: str, method: str, path: str, answer: http.Response) -> result[http.Response] uses E {
+    # For the sign-out route and end_session: ends the cookie's session, if any, and removes the cookie.
+    match web.read_cookie(cookies, cookie_name(b.origin)) {
         case some(value) {
             let key = session_key(value);
             match try b.find(ctx, key) {
                 case some(s) {
                     try b.end(ctx, key);
-                    p.on_event(ctx, browser_event("signed_out", "", s.name, b.sign_out, p.now()));
+                    p.on_event(ctx, new Event { kind: "signed_out", reason: "", name: s.name, method: method, path: path, at_ms: p.now() });
                 }
                 case none {
                 }
@@ -1097,7 +1110,7 @@ fn sign_out_form[C, E: effects](b: Browser[C, uses E], p: Policy[C, uses E], ctx
     }
     let gone = session_cookie(b.origin, "");
     set gone.max_age_ms = 0;
-    return web.with_cookie(see_other(b.sign_in), gone);
+    return web.with_cookie(answer, gone);
 }
 
 fn session_cookie(origin: str, value: str) -> web.Cookie {

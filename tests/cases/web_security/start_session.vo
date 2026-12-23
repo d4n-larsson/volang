@@ -2,7 +2,7 @@
 # another way (here a callback that stands in for OpenID Connect) calls start_session and gets the same
 # session, cookie and events as the sign-in form. An unknown or disabled account is refused, the old
 # session ends, a foreign next is kept on the site, and an account with password_hash "" can't sign in by
-# password.
+# password. end_session (spec 136) signs out with the application's own answer, here 204 to a fetch.
 import std.bytes;
 import std.http;
 import std.option;
@@ -102,6 +102,7 @@ fn app(st: Store) -> web.App[Store] {
             security.rule("/sign-in", security.Access.anyone),
             security.rule("/sign-out", security.Access.anyone),
             security.rule("/callback/{who}", security.Access.anyone),
+            security.rule("/auth/sign-out", security.Access.anyone),
             security.rule("/notes", security.Access.signed_in)
         ],
         ways: [security.browser(b)],
@@ -123,6 +124,11 @@ fn app(st: Store) -> web.App[Store] {
             "/"
         ))
     ));
+    push(routes, web.on_request(
+        "POST",
+        "/auth/sign-out",
+        fn(s, r, vars) => security.end_session(b, p, s, r, web.no_content())
+    ));
     push(routes, web.on_get("/notes", notes));
     return new web.App {
         routes: routes,
@@ -141,6 +147,15 @@ fn send_next(st: Store, path: str, next: str, cookie: str) -> http.Response {
         push(r.headers, new http.Header { name: "X-Next", value: next });
     }
     push(r.headers, new http.Header { name: "Accept", value: "text/html" });
+    if cookie != "" {
+        push(r.headers, new http.Header { name: "Cookie", value: "__Host-session=" + cookie });
+    }
+    return web.handle_request(app(st), st, r);
+}
+
+fn sign_out(st: Store, cookie: str) -> http.Response {
+    let r = web.request("POST", "/auth/sign-out", "");
+    push(r.headers, new http.Header { name: "Sec-Fetch-Site", value: "same-origin" });
     if cookie != "" {
         push(r.headers, new http.Header { name: "Cookie", value: "__Host-session=" + cookie });
     }
@@ -206,6 +221,11 @@ fn main() uses console {
     });
     push(r.headers, new http.Header { name: "Sec-Fetch-Site", value: "same-origin" });
     show("gus by password", web.handle_request(app(st), st, r));
+    let fresh = cookie_of(again);
+    show("sign out", sign_out(st, fresh));
+    show("the signed-out cookie", send(st, "/notes", fresh));
+    show("sign out, no session", sign_out(st, ""));
+    print("sessions kept: " + str(len(st.sessions)));
     for e in st.events {
         print("event: " + e);
     }
