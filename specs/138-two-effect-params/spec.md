@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Status**: Implemented (2026-12-23; not released)
+**Status**: Implemented (2026-12-23; released in 0.42.0; D1 narrowed by spec 139)
 
 **Input**: The vopodium agent switched jackeman to std.security's browser sessions (vo 0.41.0). Passing
 a `security.Browser[store.Ctx[uses D], uses clock, serve, entropy, D, X]` from one generic function to

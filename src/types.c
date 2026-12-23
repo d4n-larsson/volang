@@ -393,10 +393,12 @@ static Vec *open_evars(EffSet *p, Node *owner, Type **bindings)
 
 /* Spec 055 (research R9), generalized by spec 138: a written set `uses W, Q..., P...` (fixed effects W,
  * other owners' parameters Q, owner's parameters P) against a value's set S. W, Q and the P already bound
- * must be in S; what is left of S goes to the unbound P. One unbound P takes all of it. Several take one
- * of the leftover parameters each, in order, and the last one takes the rest too (`uses D, X` against
- * `uses D2, X2` binds D to D2 and X to X2). ponytail: in order, not by use; a later argument that needs
- * another split gets E0502 when it is checked again. */
+ * must be in S; what is left of S goes to the unbound P. When P is the set's only parameter it takes all of
+ * it (spec 055). Otherwise the unbound P match only when what is left is as many parameters and nothing
+ * else, one each, in order (`uses D, X` against `uses D2, X2` binds D to D2 and X to X2); any other split
+ * is a guess (fixed effects left over may belong to any of them), so they stay open for the other
+ * arguments to bind (spec 139). ponytail: in order, not by use; a later argument that needs another split
+ * gets E0502 when it is checked again. */
 static int unify_effset(EffSet *p, EffSet *s, Node *owner, Type **bindings)
 {
     unsigned long w = p->mask | p->any;
@@ -424,18 +426,15 @@ static int unify_effset(EffSet *p, EffSet *s, Node *owner, Type **bindings)
     EffSet *mine = 0;
     GC_ROOT(&mine);
     if (ok && !open->n) ok = es_is_empty(rest); /* everything is bound: S must have nothing more */
+    int lone = es_evar_count(p) == 1;
+    if (ok && open->n && !lone) ok = !rest->mask && !rest->any && es_evar_count(rest) == open->n;
     for (long i = 0; ok && open && i < open->n; i++) {
-        Type *ev = vec_get(open, i);
         mine = rest;
-        if (i < open->n - 1) { /* one leftover parameter, or none */
+        if (!lone) { /* one leftover parameter each */
             mine = es_new(0);
-            if (es_evar_count(rest)) {
-                Type *q = vec_get(rest->evars, 0);
-                es_add_evar(mine, q);
-                drop_evar(rest, q);
-            }
+            es_add_evar(mine, vec_get(rest->evars, i));
         }
-        bindings[ev->a.i] = ty_make(TY_EFFSET, 0, 0, mine);
+        bindings[((Type *)vec_get(open, i))->a.i] = ty_make(TY_EFFSET, 0, 0, mine);
     }
     GC_UNROOT(3);
     return ok;

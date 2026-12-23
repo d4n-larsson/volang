@@ -1,0 +1,33 @@
+import std.lists;
+
+# Spec 139: a third effect parameter (S) that only function arguments determine. The expected result type
+# leaves a fixed effect (serve) over that may belong to S or not: S stays open, and the functions bind it.
+record Route[C, E: effects] {
+    f: fn(C) -> int uses E;
+}
+
+record Ctx[D: effects] {
+    look: fn() -> int uses D;
+}
+
+fn routes[D: effects, X: effects, S: effects](
+    exchange: fn() -> int uses X,
+    start: fn(Ctx[uses D]) -> int uses S
+) -> list[Route[Ctx[uses D], uses clock, D, S, X]] {
+    return [new Route { f: fn(c) => start(c) }];
+}
+
+fn app[D: effects, X: effects](
+    exchange: fn() -> int uses X,
+    go: fn() -> int uses clock, serve, D, X
+) -> int {
+    let rs: list[Route[Ctx[uses D], uses clock, serve, D, X]] = lists.concat(
+        routes(exchange, fn(c) => go()),
+        routes(exchange, fn(c) => go())
+    );
+    return len(rs);
+}
+
+fn main() uses console {
+    print(str(app(fn() => 1, fn() => 2)));
+}
