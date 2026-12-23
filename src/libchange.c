@@ -89,6 +89,9 @@ static const LibChange rows[] = {
     /* spec 124: the client's address on a served request */
     {"http", "Request.peer", LC_ADDED, "peer", "\"\"", "0.32.0", 0},
     {"http", "BytesRequest.peer", LC_ADDED, "peer", "\"\"", "0.32.0", 0},
+    /* spec 137: the application's own data about a user, from its account on every request */
+    {"security", "User.data", LC_ADDED, "data", "\"\"", "0.41.0", 0},
+    {"security", "Account.data", LC_ADDED, "data", "\"\"", "0.41.0", 0},
     {0, 0, 0, 0, 0, 0, 0},
 };
 

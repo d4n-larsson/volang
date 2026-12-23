@@ -1,0 +1,97 @@
+# The application's own data about a user (spec 137): what find_account gives in Account.data reaches the
+# operation in User.data on every request, here by HTTP Basic, and the operation decodes it. A token
+# carries only the name and roles, so its user's data is "", and X-Identity written before data existed
+# still reads as a user.
+import std.bytes;
+import std.http;
+import std.json;
+import std.option;
+import std.security;
+import std.web;
+
+const weak = "pbkdf2-sha256$1$c2FsdA==$VawEblbjCJ/sFpHCJUS2BflBhSFt3gRl5oudV8INrLw=";
+const key = "0123456789abcdef0123456789abcdef";
+
+record Who {
+    @header("X-Identity")
+    @default("")
+    identity: str;
+}
+
+record Member {
+    group: int;
+}
+
+record Store {
+    group: int;
+}
+
+fn find_account(st: Store, name: str) -> result[option.Option[security.Account]] {
+    if name == "ada" {
+        return ok(
+            option.Option.some(new security.Account {
+                name: "ada",
+                password_hash: weak,
+                roles: new list[str],
+                enabled: true,
+                data: "{\"group\":" + str(st.group) + "}"
+            })
+        );
+    }
+    return ok(option.Option.none);
+}
+
+fn me(st: Store, input: Who) -> result[http.Response] {
+    let user = try security.require_user(input.identity);
+    if user.data == "" {
+        return ok(web.json_reply(200, user.name + ", no data"));
+    }
+    let m: Member = try json.from_json(try json.parse_json(user.data));
+    return ok(web.json_reply(200, user.name + " in group " + str(m.group)));
+}
+
+fn app() -> web.App[Store] {
+    let p = security.policy(
+        [security.rule("/me", security.Access.signed_in)],
+        [security.basic(find_account), security.tokens([bytes.from_text(key)])],
+        fn() => 1000000
+    );
+    return new web.App {
+        routes: [web.on_get("/me", me)],
+        steps: [security.secure(p)],
+        errors: new list[web.ErrorStatus]
+    };
+}
+
+fn get(st: Store, authorization: str) -> str {
+    let r = web.request("GET", "/me", "");
+    push(r.headers, new http.Header { name: "Authorization", value: authorization });
+    let resp = web.handle_request(app(), st, r);
+    return str(resp.status) + " " + resp.body;
+}
+
+fn main() uses console {
+    let st = new Store { group: 7 };
+    let basic = "Basic " + bytes.to_base64(bytes.from_text("ada:passwd"));
+    print("basic: " + get(st, basic));
+    set st.group = 9;
+    print("basic, after a move: " + get(st, basic));
+    match security.issue_token(
+        bytes.from_text(key),
+        new security.User { name: "ada", roles: new list[str], data: "{\"group\":9}" },
+        1000000,
+        600
+    ) {
+        case ok(token) {
+            print("token: " + get(st, "Bearer " + token));
+        }
+        case err(e) {
+            print("issue_token: " + e);
+        }
+    }
+    let old = option.or_else(
+        security.current_user("{\"name\":\"ada\",\"roles\":[\"admin\"]}"),
+        new security.User { name: "", roles: new list[str], data: "-" }
+    );
+    print("old X-Identity: " + old.name + " " + old.roles[0] + " data \"" + old.data + "\"");
+}

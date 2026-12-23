@@ -55,7 +55,7 @@ fn answer(f: list[str]) -> result[str] {
     if f[0] == "issue" {
         let roles: list[str] = try json.from_json(try json.parse_json(f[4]));
         let name: str = try json.from_json(try json.parse_json(f[3]));
-        return security.issue_token(key, new security.User { name: name, roles: roles }, try parse_int(f[1]), try parse_int(f[2]));
+        return security.issue_token(key, new security.User { name: name, roles: roles, data: "" }, try parse_int(f[1]), try parse_int(f[2]));
     }
     match security.check_token([key], try parse_int(f[1]), f[2]) {
         case ok(user) {
@@ -84,7 +84,7 @@ import std.web;
 
 fn find_account(n: int, name: str) -> result[option.Option[security.Account]] {
     if name == "col" {
-        return ok(option.Option.some(new security.Account { name: "col", password_hash: "pbkdf2-sha256$600000$UzaawpluQd/9+wjqxK7k5g==$T77DFP1a//H/wGSMrDAzacBRzngTQcTM4Nma4jsUNWw=", roles: new list[str], enabled: true }));
+        return ok(option.Option.some(new security.Account { name: "col", password_hash: "pbkdf2-sha256$600000$UzaawpluQd/9+wjqxK7k5g==$T77DFP1a//H/wGSMrDAzacBRzngTQcTM4Nma4jsUNWw=", roles: new list[str], enabled: true, data: "" }));
     }
     return ok(option.Option.none);
 }
@@ -136,7 +136,7 @@ fn main() -> result[void] uses console, clock {
     let rules = [security.rule("/health", security.Access.anyone), security.rule("/admin", security.Access.any_role(["admin"])), security.rule("/", security.Access.signed_in)];
     let plain = new web.App { routes: routes, steps: new list[web.Step[int, uses clock]], errors: new list[web.ErrorStatus] };
     let app = new web.App { routes: routes, steps: [security.secure(security.policy(rules, ways, fn() => now_ms()))], errors: new list[web.ErrorStatus] };
-    let token = try security.issue_token(key, new security.User { name: "ada", roles: ["admin", "user"] }, now_ms(), 3600);
+    let token = try security.issue_token(key, new security.User { name: "ada", roles: ["admin", "user"], data: "" }, now_ms(), 3600);
     let r = web.with_header(web.request("GET", "/me", ""), "Authorization", "Bearer " + token);
     var bad = 0;
     let t0 = now_ms();
@@ -202,7 +202,7 @@ import std.web;
 
 fn find_account(n: int, name: str) -> result[option.Option[security.Account]] {
     if name == "col" {
-        return ok(option.Option.some(new security.Account { name: "col", password_hash: "pbkdf2-sha256$600000$UzaawpluQd/9+wjqxK7k5g==$T77DFP1a//H/wGSMrDAzacBRzngTQcTM4Nma4jsUNWw=", roles: new list[str], enabled: true }));
+        return ok(option.Option.some(new security.Account { name: "col", password_hash: "pbkdf2-sha256$600000$UzaawpluQd/9+wjqxK7k5g==$T77DFP1a//H/wGSMrDAzacBRzngTQcTM4Nma4jsUNWw=", roles: new list[str], enabled: true, data: "" }));
     }
     return ok(option.Option.none);
 }
@@ -380,7 +380,7 @@ def group_tokens(d):
     at = N
     wrong = []
     for i, (n, r, t) in enumerate(theirs):
-        want = "ok " + json.dumps({"name": n, "roles": r}, separators=(",", ":"), ensure_ascii=False)
+        want = "ok " + json.dumps({"name": n, "roles": r, "data": ""}, separators=(",", ":"), ensure_ascii=False)
         if out[at + i] != want:
             wrong.append(f"{out[at + i]!r} want {want!r}")
     case(f"tokens/{N} issued here are accepted by the module (SC-002)", not wrong, f"{len(wrong)}: {wrong[:2]}")

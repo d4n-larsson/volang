@@ -9,6 +9,13 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - `security.end_session(b, p, ctx, r, answer)`: signs a browser out and answers with `answer`, for a
   sign-out of the application's own, such as a fetch that expects 204 (spec 136). The counterpart of
   `start_session`; `browser_routes`' sign-out does the same and answers 303.
+- `Account.data` and `User.data`: the application's own text about a user, such as JSON with its id and
+  group (spec 137). `find_account` fills it, and operations get it in `User.data` on every request
+  signed in by a password, Basic or a browser session. A token carries only the name and roles, so its
+  user's `data` is `""`.
+- **What may change a program written for 0.40.0:** every `new security.Account { ... }` and
+  `new security.User { ... }` needs the new field (E0214, whose fix adds `data: ""`). The `X-Identity`
+  JSON now has a `"data"` key, and `current_user` still reads it without one.
 
 ## 0.40.0
 

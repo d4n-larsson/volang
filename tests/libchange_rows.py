@@ -69,6 +69,12 @@ ADDED = {
     "BytesRequest.peer": ('import std.bytes;\nimport std.http;\n\nfn main() uses console {\n'
                           '    let r = new http.BytesRequest { method: "GET", path: "/", query: "", headers: new list[http.Header], body: bytes.from_text("") };\n'
                           '    print(r.path);\n}\n'),
+    "User.data": ('import std.security;\n\nfn main() uses console {\n'
+                  '    let u = new security.User { name: "ada", roles: new list[str] };\n'
+                  '    print(u.name);\n}\n'),
+    "Account.data": ('import std.security;\n\nfn main() uses console {\n'
+                     '    let a = new security.Account { name: "ada", password_hash: "", roles: new list[str], enabled: true };\n'
+                     '    print(a.name);\n}\n'),
 }
 
 # A lookup row: (imports, the parameter, the call's arguments, the element type).

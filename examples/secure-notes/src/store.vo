@@ -28,13 +28,15 @@ export fn new_store() -> Store {
                 name: "ada",
                 password_hash: "pbkdf2-sha256$600000$vsqYPqmCMPYqyL8onNauTg==$2HblZhpsfIQY/Iuv8jPWxyKt+RnxbxDJ1+vQ+GZrvgI=",
                 roles: ["admin"],
-                enabled: true
+                enabled: true,
+                data: ""
             },
             new security.Account {
                 name: "bo",
                 password_hash: "pbkdf2-sha256$600000$JHYIxSZdk6ODb4GRlgJqEw==$2UN9Xlv7xIMaLnA3Akcy0IgjR+84+WrizeRpof9gzzo=",
                 roles: new list[str],
-                enabled: true
+                enabled: true,
+                data: ""
             }
         ]
     };

@@ -7,6 +7,7 @@
 # The step passes the user on in the request header X-Identity, which clients cannot set. An
 # operation declares `@header("X-Identity") @default("") identity: str;` in its input and calls
 # current_user(identity), require_user(identity) or require_role(identity, roles).
+# A user's data is the application's own text about them (Account.data), looked up on every request.
 # `decide` is the same decision as a pure function; `describe` and `review` apply it to an
 # application's routes. Tests sign in with `test_users()` in the policy and `as_user(request, user)`.
 import std.bytes;
@@ -20,16 +21,19 @@ const unknown_account_hash = "pbkdf2-sha256$600000$uhjvqUkG1yFEktgBPBuNqQ==$PVcP
 const test_header = "X-Test-User";
 
 # A signed-in caller: what an operation gets from current_user, require_user and require_role.
-#     new User { name: "ada", roles: ["admin"] }.name is "ada"
+#     new User { name: "ada", roles: ["admin"], data: "" }.name is "ada"
 export record User {
     # The name the caller signed in with.
     name: str;
     # The caller's roles, compared exactly; may be empty.
     roles: list[str];
+    # The application's own data about the caller: the Account's data, looked up on this request (signing in with a password, basic, a browser session). "" from a token, which carries only the name and roles.
+    @default("")
+    data: str;
 }
 
 # What the application knows about a name whose password is to be checked (see basic, sign_in_route).
-#     new Account { name: "ada", password_hash: "", roles: new list[str], enabled: true }.enabled is true
+#     new Account { name: "ada", password_hash: "", roles: new list[str], enabled: true, data: "" }.enabled is true
 export record Account {
     # The name.
     name: str;
@@ -39,6 +43,8 @@ export record Account {
     roles: list[str];
     # false refuses the account as if the password were wrong.
     enabled: bool;
+    # The application's own data about the user, such as JSON its operations decode with std.json.from_json: what they get in User.data. find is called on every request, so it is never older than the request; "" for none.
+    data: str;
 }
 
 # Who may make the requests a rule matches.
@@ -159,8 +165,8 @@ export fn policy[C, E: effects](
 
 # What the rules say about a request by caller (Option.none: nobody is signed in). Pure: the step made by secure answers exactly this.
 #     decide([rule("/admin", Access.any_role(["admin"]))], "GET", "/admin/users", Option.none) == Decision.sign_in_needed is true
-#     decide([rule("/admin", Access.any_role(["admin"]))], "GET", "/admin/users", Option.some(new User { name: "bo", roles: ["user"] })) == Decision.forbidden is true
-#     decide([rule("/admin", Access.any_role(["admin"]))], "GET", "/administrator", Option.some(new User { name: "ada", roles: ["admin"] })) == Decision.forbidden is true
+#     decide([rule("/admin", Access.any_role(["admin"]))], "GET", "/admin/users", Option.some(new User { name: "bo", roles: ["user"], data: "" })) == Decision.forbidden is true
+#     decide([rule("/admin", Access.any_role(["admin"]))], "GET", "/administrator", Option.some(new User { name: "ada", roles: ["admin"], data: "" })) == Decision.forbidden is true
 #     decide([rule_for(["GET"], "/notes/{id}", Access.anyone)], "HEAD", "/notes/7", Option.none) == Decision.allowed is true
 export fn decide(rules: list[Rule], method: str, path: str, caller: option.Option[User]) -> Decision {
     let at = deciding(rules, method, path);
@@ -505,7 +511,7 @@ export fn header_key[C, E: effects](
 }
 
 # The way of signing in for tests: a request made with as_user is handled as that user, without credentials. Only an application whose policy lists it has it, and review reports it.
-#     handle_request(new App[int] { routes: new list[Route[int]], steps: [secure(policy([rule("/", Access.signed_in)], [test_users()], fn() => 0))], errors: new list[ErrorStatus] }, 0, as_user(request("GET", "/", ""), new User { name: "ada", roles: new list[str] })).status is 404
+#     handle_request(new App[int] { routes: new list[Route[int]], steps: [secure(policy([rule("/", Access.signed_in)], [test_users()], fn() => 0))], errors: new list[ErrorStatus] }, 0, as_user(request("GET", "/", ""), new User { name: "ada", roles: new list[str], data: "" })).status is 404
 export fn test_users[C, E: effects]() -> Way[C, uses E] {
     return new Way {
         name: "test_users",
@@ -535,7 +541,7 @@ export fn test_users[C, E: effects]() -> Way[C, uses E] {
 }
 
 # The request as made by user, for an application whose policy accepts test_users().
-#     len(as_user(new Request { method: "GET", path: "/", query: "", headers: new list[Header], body: "", peer: "" }, new User { name: "ada", roles: ["admin"] }).headers) is 1
+#     len(as_user(new Request { method: "GET", path: "/", query: "", headers: new list[Header], body: "", peer: "" }, new User { name: "ada", roles: ["admin"], data: "" }).headers) is 1
 export fn as_user(r: http.Request, user: User) -> http.Request {
     return web.with_header(r, test_header, user_json(user));
 }
@@ -594,13 +600,13 @@ fn checked[C, E: effects](
     # and the account enabled.
     var hash = unknown_account_hash;
     var reason = "unknown name";
-    var user = new User { name: name, roles: new list[str] };
+    var user = new User { name: name, roles: new list[str], data: "" };
     var enabled = false;
     match try find_account(ctx, name) {
         case some(a) {
             set hash = a.password_hash;
             set reason = "wrong password";
-            set user = new User { name: a.name, roles: a.roles };
+            set user = new User { name: a.name, roles: a.roles, data: a.data };
             set enabled = a.enabled;
         }
         case none {
@@ -617,7 +623,7 @@ fn checked[C, E: effects](
 }
 
 # The user of a name and password, for a sign-in operation of the application's own: the account find gives is checked with std.crypto.verify_password. An unknown name, a wrong password and a disabled account give the same err("unauthorized: invalid credentials") after the same work; an error of find is passed on.
-#     password_user(0, fn(n, name) => ok(Option.some(new Account { name: "ada", password_hash: "pbkdf2-sha256$1$c2FsdA==$VawEblbjCJ/sFpHCJUS2BflBhSFt3gRl5oudV8INrLw=", roles: ["admin"], enabled: true })), "ada", "passwd") == ok(new User { name: "ada", roles: ["admin"] }) is true
+#     password_user(0, fn(n, name) => ok(Option.some(new Account { name: "ada", password_hash: "pbkdf2-sha256$1$c2FsdA==$VawEblbjCJ/sFpHCJUS2BflBhSFt3gRl5oudV8INrLw=", roles: ["admin"], enabled: true, data: "" })), "ada", "passwd") == ok(new User { name: "ada", roles: ["admin"], data: "" }) is true
 export fn password_user[C, E: effects](
     ctx: C,
     find_account: fn(C, str) -> result[option.Option[Account]] uses E,
@@ -647,7 +653,7 @@ fn keys_fit(key_list: list[bytes]) -> bool {
 }
 
 # A signed token (a JWT, HMAC-SHA256) saying who user is until lifetime_s seconds after now_ms: claims sub (the name), roles, iat and exp. The key (32 bytes or more, R0012 otherwise) is a secret of the application, such as std.crypto.random_bytes(32) kept in its settings.
-#     issue_token(from_text("0123456789abcdef0123456789abcdef"), new User { name: "ada", roles: ["admin"] }, 900000, 600) == ok("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZGEiLCJyb2xlcyI6WyJhZG1pbiJdLCJpYXQiOjkwMCwiZXhwIjoxNTAwfQ.vwNTJ6snKKuxPLAgS1RJgLNS5ZtHENgAGJRR5ws8dAQ") is true
+#     issue_token(from_text("0123456789abcdef0123456789abcdef"), new User { name: "ada", roles: ["admin"], data: "" }, 900000, 600) == ok("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZGEiLCJyb2xlcyI6WyJhZG1pbiJdLCJpYXQiOjkwMCwiZXhwIjoxNTAwfQ.vwNTJ6snKKuxPLAgS1RJgLNS5ZtHENgAGJRR5ws8dAQ") is true
 export fn issue_token(key: bytes, user: User, now: int, lifetime_s: int) -> result[str]
     requires key_fits(key)
     requires lifetime_s > 0
@@ -732,7 +738,7 @@ fn token_user(part: str, now_s: int) -> result[User] {
     if exp <= now_s {
         return err("expired");
     }
-    return ok(new User { name: name, roles: roles });
+    return ok(new User { name: name, roles: roles, data: "" });
 }
 
 # Signing in with `Authorization: Bearer TOKEN`, a token of issue_token (or any JWT of that form) signed with one of the keys in key_list: list a new key first and keep the old one while its tokens live. Keys are 32 bytes or more (R0012 otherwise).
@@ -962,7 +968,7 @@ fn session_user[C, E: effects](b: Browser[C, uses E], ctx: C, value: str, now: i
                     if not a.enabled {
                         return err("unauthorized: disabled account");
                     }
-                    return ok(new User { name: a.name, roles: a.roles });
+                    return ok(new User { name: a.name, roles: a.roles, data: a.data });
                 }
             }
         }
@@ -1131,8 +1137,8 @@ fn see_other(location: str) -> http.Response {
 
 # The user the step passed on in X-Identity (the input field `@header("X-Identity") @default("") identity: str;`), or Option.none when nobody is signed in. A bare name, as std.web.bearer_auth passes on, is a user without roles.
 #     is_some(current_user("")) is false
-#     or_else(current_user("{\"name\":\"ada\",\"roles\":[\"admin\"]}"), new User { name: "", roles: new list[str] }).roles[0] is "admin"
-#     or_else(current_user("ada"), new User { name: "", roles: new list[str] }).name is "ada"
+#     or_else(current_user("{\"name\":\"ada\",\"roles\":[\"admin\"]}"), new User { name: "", roles: new list[str], data: "" }).roles[0] is "admin"
+#     or_else(current_user("ada"), new User { name: "", roles: new list[str], data: "" }).name is "ada"
 export fn current_user(identity: str) -> option.Option[User] {
     if identity == "" {
         return option.Option.none;
@@ -1151,7 +1157,7 @@ export fn current_user(identity: str) -> option.Option[User] {
         case err(_) {
         }
     }
-    return option.Option.some(new User { name: identity, roles: new list[str] });
+    return option.Option.some(new User { name: identity, roles: new list[str], data: "" });
 }
 
 # The signed-in user, or err("unauthorized: sign in"), which std.web answers 401: `let user = try require_user(input.identity);`.
@@ -1180,8 +1186,8 @@ export fn require_role(identity: str, roles: list[str]) -> result[User] {
 }
 
 # Whether the user has the role (compared exactly).
-#     has_role(new User { name: "ada", roles: ["admin"] }, "admin") is true
-#     has_role(new User { name: "ada", roles: ["admin"] }, "Admin") is false
+#     has_role(new User { name: "ada", roles: ["admin"], data: "" }, "admin") is true
+#     has_role(new User { name: "ada", roles: ["admin"], data: "" }, "Admin") is false
 export fn has_role(user: User, role: str) -> bool {
     for r in user.roles {
         if r == role {

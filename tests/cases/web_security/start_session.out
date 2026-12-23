@@ -1,6 +1,7 @@
 callback: 303 Location=/notes Set-Cookie=__Host-session=101112131415161718191a1b1c1d1e1f; Path=/; Max-Age=3600; Secure; HttpOnly; SameSite=Lax
 stored keys: 1, the value is not a key: true
 page with the cookie: 200 Location=- Set-Cookie=-
+  "notes of gus, data {\"group\":7}"
 unknown account: 401 Location=- Set-Cookie=-
 disabled account: 401 Location=- Set-Cookie=-
 foreign next: 303 Location=/ Set-Cookie=__Host-session=202122232425262728292a2b2c2d2e2f; Path=/; Max-Age=3600; Secure; HttpOnly; SameSite=Lax

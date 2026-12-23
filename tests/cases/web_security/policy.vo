@@ -20,7 +20,7 @@ fn removed(n: int, input: Id) -> result[http.Response] {
 
 fn key_user(n: int, key: str) -> result[security.User] {
     if key == "k1" {
-        return ok(new security.User { name: "svc", roles: new list[str] });
+        return ok(new security.User { name: "svc", roles: new list[str], data: "" });
     }
     if key == "boom" {
         return err("the database is down");
@@ -86,9 +86,9 @@ fn decision(d: security.Decision) -> str {
 
 fn main() uses console {
     let a = app(rules());
-    let user = new security.User { name: "bo", roles: ["user"] };
-    let editor = new security.User { name: "eve", roles: ["editor"] };
-    let admin = new security.User { name: "ada", roles: ["admin"] };
+    let user = new security.User { name: "bo", roles: ["user"], data: "" };
+    let editor = new security.User { name: "eve", roles: ["editor"], data: "" };
+    let admin = new security.User { name: "ada", roles: ["admin"], data: "" };
     let callers = [user, editor, admin];
     let requests = [
         web.request("GET", "/health", ""),

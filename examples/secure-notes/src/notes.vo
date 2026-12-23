@@ -156,11 +156,11 @@ fn fixed_random(n: int) -> bytes {
 }
 
 fn ada() -> security.User {
-    return new security.User { name: "ada", roles: ["admin"] };
+    return new security.User { name: "ada", roles: ["admin"], data: "" };
 }
 
 fn bo() -> security.User {
-    return new security.User { name: "bo", roles: new list[str] };
+    return new security.User { name: "bo", roles: new list[str], data: "" };
 }
 
 fn call(

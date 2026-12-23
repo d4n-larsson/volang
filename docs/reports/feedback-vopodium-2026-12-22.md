@@ -24,9 +24,9 @@ sign-in, groups and live chat. Its agent listed what was hard. Each item below w
 The vopodium agent looked at switching and kept its own session code for now.
 
 - [x] **No end_session.** A sign-out answering 204 to a fetch had to hash the cookie itself. Spec 136.
-- [ ] **The app's own user data through the session** (id, nickname, group): today a request would need
-      three lookups where jackeman's one join does it. A design question, open. The agent would switch
-      once this and end_session are done.
+- [x] **The app's own user data through the session** (id, nickname, group): a request needed three
+      lookups where jackeman's one join does it. Spec 137: `Account.data`, looked up on every request
+      and passed on in `User.data` (two lookups; never in tokens).
 - **A cookie name of the app's choosing.** Switching signs out every live user. A new `Browser` field
       breaks hand-written `new Browser { ... }`; not done.
 - **`identity_of(r)`**: one line in the app; not done.

@@ -77,8 +77,8 @@ fn show(label: str, a: web.App[int], r: http.Request) uses console {
 
 fn main() uses console {
     let a = app([security.test_users()]);
-    let ada = new security.User { name: "ada", roles: ["admin"] };
-    let bo = new security.User { name: "bo", roles: new list[str] };
+    let ada = new security.User { name: "ada", roles: ["admin"], data: "" };
+    let bo = new security.User { name: "bo", roles: new list[str], data: "" };
     let forged = "{\"name\":\"root\",\"roles\":[\"admin\"]}";
     show("the user", a, security.as_user(web.request("GET", "/whoami", ""), ada));
     show("no roles", a, security.as_user(web.request("GET", "/whoami", ""), bo));

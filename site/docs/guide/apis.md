@@ -251,7 +251,7 @@ fn main() uses console {
     let ways: list[security.Way[int]] = [security.test_users()];
     let p = security.policy(rules(), ways, fn() => 0);
     let app = new web.App { routes: routes, steps: [security.secure(p)], errors: new list[web.ErrorStatus] };
-    let bo = new security.User { name: "bo", roles: ["user"] };
+    let bo = new security.User { name: "bo", roles: ["user"], data: "" };
     for rt in routes {
         let r = web.request("GET", rt.pattern, "");
         let nobody = web.handle_request(app, 0, r).status;
@@ -282,6 +282,10 @@ review: test_users is accepted
 `X-Identity`, which a client cannot set. An operation declares the field as `Caller` does above and
 calls `require_user(identity)` (401 when nobody is signed in), `require_role(identity, roles)` (403
 without one of them) or `current_user(identity)` (an `Option[User]`, for routes open to anyone).
+A `User` has a `name`, `roles` and `data`: the text your `find_account` put in the `Account`'s `data`,
+such as JSON with the user's id and group, decoded with `json.from_json`. The account is looked up on
+every request, so `data` is never older than the request. Tokens carry only the name and roles; their
+users' `data` is `""`.
 Rules by route cannot say "only the owner". That check is an `if` in the operation, with `has_role(user,
 "admin")` for the exception, answered with `err("forbidden: not your note")`.
 
@@ -372,6 +376,11 @@ fn browsers[E: effects](random: fn(int) -> bytes uses E) -> Browser[Store, E] {
   use, such as `"https://notes.example"`.
 - **Ending sessions**: sign-out ends the session in storage, so a copied cookie stops working at once;
   a session also ends when its lifetime is over, and the account is looked up on every request.
+- **Another way of proving who it is**, such as "Sign in with Google": after your callback has checked
+  the provider's answer (the state, the nonce, the ID token's claims), `start_session(b, p, ctx, r, name,
+  next)` makes the same session and cookie as the form. The account must exist and be enabled; one with
+  `password_hash: ""` can't sign in with a password. `end_session(b, p, ctx, r, answer)` signs out with
+  the answer you choose, such as `web.no_content()` for a `fetch`.
 - **Events**: signing in, refusals (`wrong password`, `expired`, `cross-site`, ...) and signing out go to
   the policy's `on_event`, never with a password or a cookie value. Nothing limits repeated guessing;
   count the `refused` events by name to slow or lock an account.

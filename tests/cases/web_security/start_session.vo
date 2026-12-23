@@ -2,7 +2,7 @@
 # another way (here a callback that stands in for OpenID Connect) calls start_session and gets the same
 # session, cookie and events as the sign-in form. An unknown or disabled account is refused, the old
 # session ends, a foreign next is kept on the site, and an account with password_hash "" can't sign in by
-# password. end_session (spec 136) signs out with the application's own answer, here 204 to a fetch.
+# password. The account's data reaches the operation in User.data (spec 137). end_session (spec 136) signs out with the application's own answer, here 204 to a fetch.
 import std.bytes;
 import std.http;
 import std.option;
@@ -31,7 +31,8 @@ fn find_account(st: Store, name: str) -> result[option.Option[security.Account]]
                 name: "ada",
                 password_hash: weak,
                 roles: ["admin"],
-                enabled: true
+                enabled: true,
+                data: ""
             })
         );
     }
@@ -41,7 +42,8 @@ fn find_account(st: Store, name: str) -> result[option.Option[security.Account]]
                 name: "old",
                 password_hash: weak,
                 roles: new list[str],
-                enabled: false
+                enabled: false,
+                data: ""
             })
         );
     }
@@ -51,7 +53,8 @@ fn find_account(st: Store, name: str) -> result[option.Option[security.Account]]
                 name: "gus",
                 password_hash: "",
                 roles: new list[str],
-                enabled: true
+                enabled: true,
+                data: "{\"group\":7}"
             })
         );
     }
@@ -92,7 +95,7 @@ fn the_browser(st: Store) -> security.Browser[Store] {
 
 fn notes(st: Store, input: Who) -> result[http.Response] {
     let user = try security.require_user(input.identity);
-    return ok(web.json_reply(200, "notes of " + user.name));
+    return ok(web.json_reply(200, "notes of " + user.name + ", data " + user.data));
 }
 
 fn app(st: Store) -> web.App[Store] {
@@ -204,7 +207,9 @@ fn main() uses console {
             c
         ))
     );
-    show("page with the cookie", send(st, "/notes", c));
+    let page = send(st, "/notes", c);
+    show("page with the cookie", page);
+    print("  " + page.body);
     show("unknown account", send_next(st, "/callback/nobody", "/notes", ""));
     show("disabled account", send_next(st, "/callback/old", "/notes", ""));
     show("foreign next", send_next(st, "/callback/ada", "//evil.example", ""));

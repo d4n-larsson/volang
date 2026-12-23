@@ -235,6 +235,14 @@ def program(imports, effects, call, void, test_only, ret=None, fns=()):
     return f"{head}\nfn probe(){uses} {{\n    {stmt}\n}}\n"
 
 
+def above_annotations(lines, i):
+    """The line above line i and the annotations right above it (vo doc reads a comment there too)."""
+    i -= 1
+    while i > 0 and lines[i].strip().startswith("@"):
+        i -= 1
+    return lines[i]
+
+
 def main():
     t0 = time.time()
     listing = doc()
@@ -331,8 +339,8 @@ def main():
                 continue
             if inside and line.startswith("}"):
                 inside = None
-            elif inside and line.strip() not in ("", "}") and not line.strip().startswith("#") \
-                    and not lines[i - 1].strip().startswith("#"):
+            elif inside and line.strip() not in ("", "}") and not line.strip().startswith(("#", "@")) \
+                    and not above_annotations(lines, i).strip().startswith("#"):
                 failures.append(f"std/{os.path.basename(path)}:{i + 1}: `{inside}.{line.strip().rstrip(';')}` "
                                 "has no comment (hover shows none)")
 

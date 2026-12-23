@@ -1,0 +1,4 @@
+basic: 200 "ada in group 7"
+basic, after a move: 200 "ada in group 9"
+token: 200 "ada, no data"
+old X-Identity: ada admin data ""

@@ -25,13 +25,13 @@ record Who {
 
 fn find_account(st: Store, name: str) -> result[option.Option[security.Account]] {
     if name == "ada" {
-        return ok(option.Option.some(new security.Account { name: "ada", password_hash: weak, roles: ["admin"], enabled: true }));
+        return ok(option.Option.some(new security.Account { name: "ada", password_hash: weak, roles: ["admin"], enabled: true, data: "" }));
     }
     if name == "old" {
-        return ok(option.Option.some(new security.Account { name: "old", password_hash: weak, roles: new list[str], enabled: false }));
+        return ok(option.Option.some(new security.Account { name: "old", password_hash: weak, roles: new list[str], enabled: false, data: "" }));
     }
     if name == "bo" {
-        return ok(option.Option.some(new security.Account { name: "bo", password_hash: weak, roles: new list[str], enabled: true }));
+        return ok(option.Option.some(new security.Account { name: "bo", password_hash: weak, roles: new list[str], enabled: true, data: "" }));
     }
     return ok(option.Option.none);
 }
