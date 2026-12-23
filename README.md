@@ -175,7 +175,7 @@ of every success criterion are in `specs/*/results.md`.
 
 ## Status
 
-vo 0.42.0, output schema 1, built through spec 138. [`docs/roadmap.md`](docs/roadmap.md) has the status of
+vo 0.42.1, output schema 1, built through spec 139. [`docs/roadmap.md`](docs/roadmap.md) has the status of
 each spec, and two bug sweeps of the toolchain and library are behind it.
 
 The standard library covers JSON, time (with the time zone database built in), text, regular expressions,

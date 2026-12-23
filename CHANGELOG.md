@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.42.1
 
 - A generic call whose effect parameter only function arguments determine, next to others that the
   expected type binds, checks again as it did in 0.41.0 (spec 139). 0.42.0 gave it the expected type's
