@@ -92,3 +92,28 @@ The study again, three rounds:
 The largest that remain are `json_reply` (9.3% in kvitter, 5.5% in vopodium), `rewrite` (7.0%), `match_path`
 (6.4%, 1.6%), `data_row` (3.9%) and `extras_by_race` (3.2%), then many small ones.
 The limits listed for phase 1 apply here too.
+
+# Results, phase 3: after the collector change
+
+Measured on 2026-12-27, the same services, traffic and study as before, four alternated rounds. **Before** is `c349a8c0`
+(phase 2's "after"). **Now** is 0.42.2, whose collections no longer read the program's own syntax and types. **Now,
+spec 140's rule** also leaves out functions that call function values, as a real cache would have to.
+
+| | kvitter before | now | now, 140's rule | vopodium before | now | now, 140's rule |
+|---|---|---|---|---|---|---|
+| Worker CPU in repeated calls | 68–70% | 64–67% | 63–64% | 31–33% | 19–21% | 15–18% |
+| **Less keys and copies (a ceiling)** | 42–43% | **31–33%** | **31–32%** | 17–18% | **10%** | **8%** |
+| `mark_range` (collections) | 22–23% | 1–2% | 1–2% | 19–20% | 1–2% | 1–2% |
+
+"Before" gives phase 2's figures again, so the three can be compared.
+
+- **A third of the saving was collection.** A repeated call allocates, and collections were dear. They no longer are.
+- **What is left in kvitter is spread out**: `json_reply` 9%, `rewrite` 5%, `time_of` 3%, `data_row` 3%, then
+  under 2% each. `json_reply` and `data_row` repeat because five users read the same 60 posts. In real traffic
+  they repeat less.
+- **It is still a ceiling**, for the reasons listed in phase 1, except for function values, which the third column settles.
+- In time, the ceiling is about 0.3 ms of a request in kvitter and 0.07 ms in vopodium.
+
+**Decision (2026-12-27): closed.** A cache across requests needs keys by contents, copies in and out, a memory bound per
+worker and rules for what may be kept. For services like vopodium that buys at most 8%. In kvitter the largest
+part that does not depend on the traffic is `rewrite`, whose SQL is constant: the package can keep that itself.

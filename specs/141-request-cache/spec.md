@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-27
 
-**Status**: Draft. Phase 1 is measured ([results](results.md)); whether to go on is open
+**Status**: Closed (2026-12-27): after the collector change a cache would save at most 31–32% of CPU in kvitter and 8% in vopodium, see [results.md](results.md)
 
 **Input**: the follow-up to spec 140. A service does the same work for one request after another: it
 renders the same rows, parses the same settings, formats the same dates. bench2's programs run once and
