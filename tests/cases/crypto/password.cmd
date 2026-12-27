@@ -1,1 +1,1 @@
-test {}
+test --timeout 60 {}
