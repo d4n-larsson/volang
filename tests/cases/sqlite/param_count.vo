@@ -1,0 +1,28 @@
+# The wrong number of values for a statement made at run time: the error names both numbers.
+import std.sqlite;
+
+fn asked(db: sqlite.Database, text: str, values: list[sqlite.Value]) -> str {
+    match sqlite.parse_sql(text) {
+        case ok(st) {
+            match sqlite.query(db, st, values) {
+                case ok(rows) {
+                    return str(len(rows)) + " rows";
+                }
+                case err(e) {
+                    return e;
+                }
+            }
+        }
+        case err(e) {
+            return e;
+        }
+    }
+}
+
+fn main() uses console {
+    let db = sqlite.open_memory();
+    let one = sqlite.Value.integer(1);
+    print(asked(db, "select ?", [one]));
+    print(asked(db, "select ?, ?", [one]));
+    print(asked(db, "select 1", [one, one, one]));
+}

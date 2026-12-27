@@ -286,6 +286,7 @@ gc-check: all oracle
 	python3 tests/diff_engines.py --stress --count 1000 --seed 2
 	VO_BIN=$(abspath build-stress/vo) python3 tests/steps.py
 	VO_BIN=$(abspath build-stress/vo) VO_GC_STRESS=1 python3 tests/steps.py
+	VO_BIN=$(abspath build-stress/vo) python3 tests/run_scripts.py "sqlite_fuzz.py --count 1000" "held.py --quick" "held_ws.py --quick" "teardown.py --quick" "rooms.py --quick"
 
 # The comparison engine (spec 004): the tree-walking interpreter from the last commit before the
 # bytecode engine, for speed figures and differential testing. Built once; `clean` keeps it.

@@ -14,6 +14,16 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   `--coverage` or `--mutate`.
 - `sqlite.row_as` and `query_as` are faster: a row whose columns are the record's fields, each of its type,
   becomes the record directly. Reading 200,000 rows took 0.12 s instead of 0.22 s. Errors are the same.
+- Collections no longer read through the program's own syntax and types, which hold nothing the collector
+  needs. A server with little live data gains most: 17% less CPU per request in one, whose collections read
+  37 MB to manage 160 KB.
+- Fixed: a server's first WebSocket conversation or event stream could get other bytes of the server's
+  memory in place of the answer, when a collection came at that moment.
+- Fixed: a server could end with R0006 when several WebSocket clients sent large messages at once under a small
+  `--max-memory`. Messages still arriving now count toward the quarter of the limit that waiting messages may
+  use; past it, clients in the middle of a large message wait their turn.
+- Fixed: `sqlite` could end the program with a false R0006 instead of returning the error about the wrong number of
+  parameters, and `std.terminal`'s size could be wrong, when a collection came at that moment.
 - The reference no longer says that a function without `uses` always gives the same result: `std.workers`
   needs no effect, and its answers depend on other processes and on time.
 

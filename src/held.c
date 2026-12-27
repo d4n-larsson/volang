@@ -241,7 +241,11 @@ int held_send(long i, Str *text, long at)
  * then fd is the caller's still. */
 long held_add(long fd, int kind, long bound, Str *label, Str *topics, Str *first, long events, char **why)
 {
+    GC_ROOT(&label); /* (the tables are made at the first call: a collection there freed what is sent below) */
+    GC_ROOT(&topics);
+    GC_ROOT(&first);
     held_init();
+    GC_UNROOT(3);
     if (bound > h_limit) bound = h_limit;
     if (h_kinds[kind] >= bound || h_n >= h_limit) {
         *why = "busy";
@@ -273,8 +277,10 @@ long held_add(long fd, int kind, long bound, Str *label, Str *topics, Str *first
     h_events[i] = events;
     if (i >= h_hi) h_hi = i + 1;
     h_n++;
+    GC_ROOT(&first); /* (the gauge allocates too) */
     sv_gauge_set();
     held_send(i, first, 0);
+    GC_UNROOT(1);
     return i;
 }
 

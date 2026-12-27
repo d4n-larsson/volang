@@ -43,13 +43,19 @@ static char hw_end_done[HELD_MAX];  /* its end was delivered: the row is free on
 static long hw_received[HELD_MAX], hw_sent[HELD_MAX];
 static long hw_ready_n;             /* rows waiting for a worker */
 static long hw_all_bytes;           /* what all hw_queue hold not yet taken: at most a quarter of the memory
-                                     * limit, as held.c's output (ponytail: hw_in and hw_parts not counted;
-                                     * each is bounded by its row's message limit) */
+                                     * limit, as held.c's output */
+static long hw_in_n[HELD_MAX];      /* what the row's hw_in and hw_parts hold (hw_count_in) */
+static long hw_in_all;              /* what all rows' do; with hw_all_bytes under the same quarter */
+static long hw_first = -1;          /* the row that may finish its message when the unfinished ones fill it */
+static int hw_squeezed;             /* a row is paused for the memory all rows hold */
 
-/* Row i may take more from its client: few enough messages wait, for it and for all. */
+/* Row i may take more from its client: few enough messages wait, for it and for all. When unfinished
+ * messages fill the memory, clients in the middle of a large one wait, but for hw_first once the queues
+ * are empty (else none could finish). */
 static int hw_room(long i)
 {
-    return hw_queued[i] < QUEUE_MSGS && hw_queue_bytes[i] < QUEUE_BYTES && hw_all_bytes < gc_limit / 4;
+    if (hw_queued[i] >= QUEUE_MSGS || hw_queue_bytes[i] >= QUEUE_BYTES || hw_all_bytes >= gc_limit / 4) return 0;
+    return hw_in_n[i] <= READ_ROUND || hw_all_bytes + hw_in_all < gc_limit / 4 || (i == hw_first && !hw_all_bytes);
 }
 
 /* Row i's client is read again (after back-pressure, or to hear the answer to our close). */
@@ -58,6 +64,29 @@ static void hw_resume(long i)
     if (h_reading[i] || h_fd[i] < 0) return;
     h_reading[i] = 1;
     held_ctl(EPOLL_CTL_MOD, i, h_waiting[i] != 0);
+}
+
+/* The rows paused for the memory all rows hold are read again, those with room now. */
+static void hw_resume_squeezed(void)
+{
+    if (!hw_squeezed) return;
+    hw_squeezed = 0;
+    for (long i = 0; i < HELD_MAX; i++) {
+        if (h_kind[i] != 2 || h_reading[i] || hw_ended[i] || h_fd[i] < 0) continue;
+        if (hw_first < 0 && hw_in_n[i]) hw_first = i;
+        if (hw_room(i)) hw_resume(i);
+        else hw_squeezed = 1;
+    }
+}
+
+/* Row i's hw_in or hw_parts changed: counted again. */
+static void hw_count_in(long i)
+{
+    long n = (hw_in[i] ? hw_in[i]->cap : 0) + (hw_parts[i] ? hw_parts[i]->cap : 0), was = hw_in_n[i];
+    hw_in_n[i] = n;
+    hw_in_all += n - was;
+    if (!n && i == hw_first) hw_first = -1;
+    if (n < was) hw_resume_squeezed();
 }
 
 /* Row i's waiting messages are dropped. */
@@ -109,6 +138,7 @@ static void hw_queue_add(long i, char kind, char *p, long n)
     if (kind != 'e') hw_received[i]++;
     if (kind != 'e' && h_reading[i] && !hw_room(i)) { /* R4: back-pressure */
         h_reading[i] = 0;
+        hw_squeezed = 1;
         if (h_fd[i] >= 0) held_ctl(EPOLL_CTL_MOD, i, h_waiting[i] != 0);
     }
     hw_mark_ready(i);
@@ -162,6 +192,7 @@ static void hw_release(long i)
     hw_ready_at[i] = 0;
     hw_text[i] = hw_proto[i] = 0;
     hw_in[i] = hw_parts[i] = 0;
+    hw_count_in(i);
     hw_queue_clear(i);
     hw_in_room[i] = 0;
     hw_gen[i]++;
@@ -192,6 +223,7 @@ static void hw_end(long i, char *reason, long code, Str *close_frame, int wait)
         held_close_row(i);
     }
     hw_in[i] = hw_parts[i] = 0;
+    hw_count_in(i);
     hw_part_kind[i] = 0;
     /* closed by the server: the messages not yet handled are dropped (else they come before the end) */
     if (drop && hw_queue[i]) {
@@ -374,8 +406,8 @@ static int hw_parse(long i)
     return 1;
 }
 
-/* held.c: row i is readable, or its client hung up (hup). */
-void hw_readable(long i, int hup)
+/* What row i's client sent is taken, or its hang-up (hup). */
+static void hw_read(long i, int hup)
 {
     char buf[16384];
     long total = 0;
@@ -402,6 +434,19 @@ void hw_readable(long i, int hup)
         if (!hw_parse(i)) return;
     }
     if (hup && h_fd[i] >= 0) hw_drop(i, "client_gone");
+}
+
+/* held.c: row i is readable, or its client hung up (hup). */
+void hw_readable(long i, int hup)
+{
+    hw_read(i, hup);
+    hw_count_in(i);
+    if (h_kind[i] != 2 || h_fd[i] < 0 || !h_reading[i] || hw_ended[i]) return;
+    if (hw_first < 0 && hw_in_n[i] > READ_ROUND) hw_first = i;
+    if (hw_room(i)) return;
+    hw_squeezed = 1;
+    h_reading[i] = 0;
+    held_ctl(EPOLL_CTL_MOD, i, h_waiting[i] != 0);
 }
 
 /* held.c, once a second (R8): a ping when nothing was heard from the client for 25 s (and none was sent
@@ -647,6 +692,7 @@ Str *hw_take(long i, int *end)
     Str *r = sb_finish(sb);
     GC_UNROOT(2);
     if (!hw_ended[i] && hw_room(i)) hw_resume(i);
+    hw_resume_squeezed();
     return r;
 }
 

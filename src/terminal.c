@@ -229,10 +229,14 @@ static Variant *term_size(void)
     } else {
         Winsize w = {0};
         if (!t_running && (vo_syscall3(SYS_ioctl, 1, TIOCGWINSZ, (long)&w) >= 0 ||
-                           vo_syscall3(SYS_ioctl, 0, TIOCGWINSZ, (long)&w) >= 0))
-            v = msg("ok $1 $2", int_to_str(w.rows), int_to_str(w.cols), 0);
-        else
+                           vo_syscall3(SYS_ioctl, 0, TIOCGWINSZ, (long)&w) >= 0)) {
+            Str *rows = int_to_str(w.rows); /* (rooted while the other is made) */
+            GC_ROOT(&rows);
+            v = msg("ok $1 $2", rows, int_to_str(w.cols), 0);
+            GC_UNROOT(1);
+        } else {
             v = str_from_cstr("err not a terminal");
+        }
         GC_ROOT(&v);
         term_rec("size", v);
         GC_UNROOT(1);

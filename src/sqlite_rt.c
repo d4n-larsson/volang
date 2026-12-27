@@ -701,9 +701,13 @@ static sqlite3_stmt *prepare(Slot *s, Str *text, int *rc, Node *call)
 static Str *bind(sqlite3_stmt *st, List *params)
 {
     int want = sqlite3_bind_parameter_count(st);
-    if (want != params->len)
-        return msg("the statement has $1 parameter(s) and the list has $2", int_to_str(want),
-                   int_to_str(params->len), 0);
+    if (want != params->len) { /* (a number's text is rooted while the other is made) */
+        Str *has = int_to_str(want);
+        GC_ROOT(&has);
+        Str *m = msg("the statement has $1 parameter(s) and the list has $2", has, int_to_str(params->len), 0);
+        GC_UNROOT(1);
+        return m;
+    }
     for (long i = 0; i < params->len; i++) {
         Variant *v = params->data[i].p;
         int k = (int)i + 1;
