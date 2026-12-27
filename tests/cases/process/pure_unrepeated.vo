@@ -1,0 +1,31 @@
+# Spec 140 (D2): having no effects is not enough to be remembered. `started()` needs none and its
+# answer changes: `asked` reads it, `asked_far` through two more functions, `asked_by` in a generic one.
+import std.process;
+
+fn asked(extra: int) -> int {
+    return len(process.started()) + extra;
+}
+
+fn one_more(extra: int) -> int {
+    return asked(extra);
+}
+
+fn asked_far(extra: int) -> int {
+    return one_more(extra);
+}
+
+fn plus[T](x: T, extra: int) -> int {
+    return asked(extra);
+}
+
+fn asked_by(extra: int) -> int {
+    return plus("x", extra);
+}
+
+test "each call looks again" uses process("xdg-open") {
+    expect_eq(asked(0) + asked_far(0) + asked_by(0), 0);
+    expect(process.start_detached("xdg-open", ["a"], new list[str]) == ok());
+    expect_eq(asked(0), 1);
+    expect_eq(asked_far(0), 1);
+    expect_eq(asked_by(0), 1);
+}

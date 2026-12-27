@@ -1,0 +1,16 @@
+# Spec 140: only returned results are remembered. A call that fails reports as it did, after calls of the
+# same function that succeeded.
+fn product(a: int, n: int) -> int {
+    var r = 1;
+    for _ in 0..n {
+        set r = r * a;
+    }
+    return r;
+}
+
+fn main() uses console {
+    for _ in 0..3 {
+        print(str(product(10, 18)));
+    }
+    print(str(product(10, 19)));
+}

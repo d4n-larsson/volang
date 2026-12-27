@@ -11,7 +11,9 @@ For every program, input, argument list and environment:
 **Exceptions:**
 - **Memory figures** in `--mem-stats` and the `in_use` field of R0006 may differ, and stay deterministic (FR-011).
 - **Timing:** with `--timeout`, the step at which time runs out depends on the clock, as it does today.
-- **Recursion depth:** see the last section.
+- **Recursion depth:** see the last section. Since spec 140, a call whose result is remembered makes no
+  frames, so a recursion that stopped with R0005 can finish, and `--timeout` counts fewer steps. Neither
+  ever happens the other way: R0005 is never shallower.
 
 ## Evaluation order
 

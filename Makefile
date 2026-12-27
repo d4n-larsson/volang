@@ -390,6 +390,7 @@ gate: gate-step
 	@echo "== gate: web_speed" && python3 tests/web_speed.py
 	@echo "== gate: speed" && $(MAKE) -s ARCH=riscv64 && \
 	  python3 tests/speed.py --baseline build-asm/vo --new $(RV_BUILD)/vo --max-geomean 1.10
+	@echo "== gate: remembered calls (spec 140)" && $(MAKE) -s PROFILE=1 && python3 tests/pure_calls.py
 	@echo "== gate: VM speed against the baseline (spec 125)" && $(MAKE) -s baseline && \
 	  python3 tests/speed.py --vm --baseline build-base/vo
 	@echo "== gate: passed"

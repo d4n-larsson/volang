@@ -1,0 +1,12 @@
+# Calls and returns with arguments that never repeat: every node of a binary tree by its number. (Spec
+# 140: `fib` repeats its arguments, so since then it measures remembered results, not calls.)
+fn node(depth: int, id: int) -> int {
+    if depth == 0 {
+        return id % 7;
+    }
+    return node(depth - 1, id * 2) + node(depth - 1, id * 2 + 1);
+}
+
+fn main() uses console {
+    print(str(node(24, 1)));
+}

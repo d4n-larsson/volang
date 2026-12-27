@@ -1,0 +1,16 @@
+# Spec 140 (D8): the one new difference. Without remembered results this recursion is 1,000,000 calls
+# deep at its end and stops with R0005; each step finds the one before it.
+fn down(n: int) -> int {
+    if n <= 0 {
+        return 0;
+    }
+    return down(n - 1) + 1;
+}
+
+fn main() uses console {
+    var last = 0;
+    for i in 1..1001 {
+        set last = down(i * 1000);
+    }
+    print(str(last));
+}

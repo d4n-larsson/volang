@@ -145,7 +145,7 @@ def bench2():
     return ok
 
 
-VM_BOUND = ("fib", "int_loop", "closures_generics", "list_work", "records", "text_scan")  # spec 125 SC-001
+VM_BOUND = ("calls", "int_loop", "closures_generics", "list_work", "records", "text_scan")  # spec 125 SC-001 (spec 140: calls for fib, whose results are remembered)
 
 
 def baseline(base, max_geo=None, max_one=None):

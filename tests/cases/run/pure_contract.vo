@@ -1,0 +1,15 @@
+# Spec 140: a remembered result passed its contracts; arguments that break one still stop.
+fn root(n: int) -> int
+    requires n >= 0
+    ensures ret * ret <= n {
+    var r = 0;
+    while (r + 1) * (r + 1) <= n {
+        set r = r + 1;
+    }
+    return r;
+}
+
+fn main() uses console {
+    print(str(root(99)) + " " + str(root(99)) + " " + str(root(100)));
+    print(str(root(0 - 1)));
+}

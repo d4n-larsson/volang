@@ -1,0 +1,30 @@
+import std.workers;
+
+fn work(n: int) -> int {
+    var t = 0;
+    for i in 0..n {
+        set t = (t + i) % 7;
+    }
+    return t;
+}
+
+fn in_time(n: int) -> bool {
+    match workers.with_deadline(30, fn() => work(n)) {
+        case ok(v) {
+            return v >= 0;
+        }
+        case err(_) {
+            return false;
+        }
+    }
+}
+
+fn main() uses console {
+    var yes = 0;
+    for i in 0..30 {
+        if in_time(3000000) {
+            set yes = yes + 1;
+        }
+    }
+    print(str(yes) + " of 30 in time");
+}

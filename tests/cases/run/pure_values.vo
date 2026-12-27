@@ -1,0 +1,66 @@
+# Spec 140: remembered results are the right ones. -0.0 is not 0.0, up to four parameters count, and
+# functions that differ only in their name don't share results. Strings are never remembered.
+fn twice(x: float) -> float {
+    var r = 0.0;
+    for _ in 0..1 {
+        set r = x * 2.0;
+    }
+    return r;
+}
+
+fn thrice(x: float) -> float {
+    var r = 0.0;
+    for _ in 0..1 {
+        set r = x * 3.0;
+    }
+    return r;
+}
+
+fn sum(a: int, b: int, c: bool, d: int) -> int {
+    var t = b;
+    for i in a..d {
+        if c {
+            set t = t + i;
+        }
+    }
+    return t;
+}
+
+fn stars(s: str) -> str {
+    var out = "";
+    for c in s {
+        set out = out + c + "*";
+    }
+    return out;
+}
+
+fn mix(a: int, b: str, c: bool, d: int) -> str {
+    var out = b;
+    for i in a..d {
+        set out = out + str(i) + str(c);
+    }
+    return out;
+}
+
+fn main() uses console {
+    for _ in 0..3 {
+        print(str(twice(0.0)) + " " + str(twice(-0.0)) + " " + str(twice(1.5)) + " " + str(thrice(1.5)));
+        print(str(sum(1, 2, true, 5)) + " " + str(sum(1, 2, false, 5)) + " " + str(sum(1, 3, true, 5)) + " " + str(sum(1, 2, true, 6)) + " " + str(sum(2, 2, true, 5)));
+    }
+    var key = "a";
+    for i in 0..3 {
+        var got = stars(key);
+        set got = got + "!";
+        print(got + " " + stars("a" + "b") + " " + stars(key));
+        set key = key + "b";
+    }
+    let long = join(map([1, 2, 3, 4, 5, 6, 7, 8, 9], fn(i) => str(i) + "-"), "");
+    print(
+        str(stars(long + "x") == stars(long + "y")) + " " + str(stars(long + "x") == stars(long + "x"))
+    );
+    for _ in 0..2 {
+        print(
+            mix(1, "p", true, 3) + " " + mix(1, "p", false, 3) + " " + mix(1, "q", true, 3) + " " + mix(1, "p", true, 4) + " " + mix(2, "p", true, 4)
+        );
+    }
+}

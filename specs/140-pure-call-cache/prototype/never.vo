@@ -1,0 +1,15 @@
+fn mix(a: int, b: int) -> int {
+    return step(a) + b;
+}
+
+fn step(a: int) -> int {
+    return a % 1000;
+}
+
+fn main() uses console {
+    var t = 0;
+    for i in 0..20000000 {
+        set t = (t + mix(i, 1)) % 1000003;
+    }
+    print(str(t));
+}

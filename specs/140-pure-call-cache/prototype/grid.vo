@@ -1,0 +1,10 @@
+fn paths(r: int, c: int) -> int {
+    if r == 0 or c == 0 {
+        return 1;
+    }
+    return (paths(r - 1, c) + paths(r, c - 1)) % 1000007;
+}
+
+fn main() uses console {
+    print(str(paths(13, 13)));
+}

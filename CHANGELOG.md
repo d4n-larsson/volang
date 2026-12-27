@@ -4,6 +4,17 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- The results of pure calls are remembered (spec 140). A function without effects that takes one to four
+  numbers or bools and returns one, called again with the same arguments, answers from a table: `fib(38)`
+  takes 1 ms instead of 1 s. Nothing to turn on. A function whose arguments don't repeat stops being
+  remembered after a few thousand calls. Programs that don't repeat such calls run as fast as before.
+  A recursion that stopped with R0005 can now finish when its calls repeat. Not under `--trace`,
+  `--coverage` or `--mutate`.
+- The reference no longer says that a function without `uses` always gives the same result: `std.workers`
+  needs no effect, and its answers depend on other processes and on time.
+
 ## 0.42.1
 
 - A generic call whose effect parameter only function arguments determine, next to others that the

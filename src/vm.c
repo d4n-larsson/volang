@@ -156,7 +156,7 @@ static const char *const prof_names[OPC_COUNT] = {
     "rem_int_k", "eq_int", "ne_int", "jlt", "jle", "jgt", "jge", "jeq", "jne", "jlt_k", "jle_k", "jgt_k",
     "jge_k", "jeq_k", "jne_k", "for_step", "for_list_step", "call_fast", "len", "push", "has",
     "call_generic", "not_compiled", "index_coll", "set_index_coll", "snapshot", "new_coll", "cover",
-    "index_bytes", "append", "join", "for_str", "for_str_step", "for_value", "jeq_str_k", "jne_str_k", "hof_init", "hof_step"
+    "index_bytes", "append", "join", "for_str", "for_str_step", "for_value", "jeq_str_k", "jne_str_k", "hof_init", "hof_step", "call_pure", "ret_pure"
 };
 #define PROF_SLOTS 1024
 static void *prof_key[PROF_SLOTS];
@@ -247,7 +247,20 @@ static void vm_profile_report(void)
     prof_num(prof_pushes);
     prof_put(", \"pushes_generic\": ");
     prof_num(prof_pushes_generic);
-    prof_put("}\n");
+    prof_put(", \"remembered\": {"); /* spec 140: per function: hits, misses, 1 while it still pays */
+    first = 1;
+    for (CompiledFn *f = c_all_fns(); f; f = f->next)
+        if (f->hits + f->misses) {
+            prof_put(first ? "\"" : ", \"");
+            prof_put(f->decl->a.n->a.s->data);
+            prof_put("\": [");
+            prof_num(f->hits);
+            prof_put(", ");
+            prof_num(f->misses);
+            prof_put(f->credit > 0 ? ", 1]" : ", 0]");
+            first = 0;
+        }
+    prof_put("}}\n");
     prof_buf[prof_len] = 0;
     out_cstr(2, prof_buf);
 }
@@ -323,6 +336,7 @@ long vm_run(void *start)
         &&op_for_str, &&op_for_str_step, /* spec 042 */
         &&op_for_value, /* spec 046 */
         &&op_jeq_str_k, &&op_jne_str_k, &&op_hof_init, &&op_hof_step, /* spec 125 */
+        &&op_call_pure, &&op_ret_pure, /* spec 140 */
     };
     if (!start) {
         for (int i = 0; i < OPC_COUNT; i++) vm_ops[i] = vm_ops_trace[i] = ops[i];
@@ -609,7 +623,8 @@ return_r: /* return r from the current frame */
     vsp = (long)frame;
     if (!frame->rpc) return r; /* the frame vm_run was entered with */
     pc = frame->rpc;
-    x = frame->rdst;
+    x = *(int *)&frame->rdst; /* (spec 140: the upper half may hold a tag; read as an int, one load on these
+                                  little-endian machines: `(int)frame->rdst` cost returns 5%) */
     frame = frame->parent;
     slots = frame->slots;
     SL(x) = r;
@@ -1002,6 +1017,36 @@ op_trace_ret:
 op_trace_try:
     if (*(uint32_t *)&((Variant *)SL(pc->b))->tag) tr_return(frame, SL(pc->b)); /* an err: the function returns it */
     goto op_try;
+
+    /* ---- spec 140: calls whose results are remembered (src/pure_calls.c). These two jump into no other
+       handler: a jump from here into op_call_fast or op_ret made every plain call 5% slower, by the code
+       the C compiler then gave those. ---- */
+op_call_pure: /* the result, or the call; it counts as a step either way */
+    if (((CompiledFn *)pc->c.p)->credit <= 0) { /* its budget is gone: a plain call for good */
+        pc->handler = vm_ops[OPC_CALL_FAST];
+        goto *pc->handler;
+    }
+    nf = pure_call(pc, frame);
+    if (nf) {
+        cur_frame = (long)nf;
+        frame = nf;
+        slots = frame->slots;
+        STEP_FAST;
+        pc = frame->code->code;
+        PROF_COUNT(prof_calls, 1);
+        PROF(pc->handler);
+        goto *pc->handler;
+    }
+    if (!pure_found) goto *vm_ops[OPC_CALL_FAST]; /* the frame does not fit (R0005) */
+    STEP_FAST;
+    STORE(pure_val);
+op_ret_pure: /* a tagged frame's result is remembered (an untagged rdst is a slot, or -1) */
+    if (frame->code->credit <= 0) {
+        pc->handler = vm_ops[OPC_RET];
+        goto *pc->handler;
+    }
+    if (frame->rdst < -1) pure_call_store(frame, pc->b < 0 ? 0 : SL(pc->b));
+    goto *vm_ops[OPC_RET];
 
 op_not_compiled:
     vm_not_compiled();

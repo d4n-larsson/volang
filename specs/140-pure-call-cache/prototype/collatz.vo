@@ -1,0 +1,20 @@
+fn chain(n: int) -> int {
+    if n == 1 {
+        return 1;
+    }
+    if n % 2 == 0 {
+        return 1 + chain(n / 2);
+    }
+    return 1 + chain(3 * n + 1);
+}
+
+fn main() uses console {
+    var best = 0;
+    for i in 1..300000 {
+        let c = chain(i);
+        if c > best {
+            set best = c;
+        }
+    }
+    print(str(best));
+}

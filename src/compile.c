@@ -143,9 +143,15 @@ void compile_program(void)
         }
     }
     c_link_calls();
+    pure_calls_link(c_fns); /* spec 140 */
 }
 
 #ifdef VO_PROFILE
+CompiledFn *c_all_fns(void)
+{
+    return c_fns;
+}
+
 /* Spec 125 (D6, build-profile only): the bytes of the code region in use. */
 long c_code_bytes(void)
 {
@@ -213,6 +219,11 @@ void compile_fn(Node *decl)
     cf->decl = decl;
     cf->declared = decl->kind == N_FN && decl->a.n && decl->a.n->b.fx ? decl->a.n->b.fx->declared : 0;
     cf->next = c_fns;
+    cf->credit = 0;
+    cf->repeats = cf->decided = 0;
+#ifdef VO_PROFILE
+    cf->hits = cf->misses = 0;
+#endif
     c_fns = cf;
     for (long i = 0; i < c_fix->n; i++) { /* code offsets in I_C become addresses */
         Instr *ins = (Instr *)((char *)code + c_fix->data[i].i);

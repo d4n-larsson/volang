@@ -1,0 +1,31 @@
+fn leap(y: int) -> bool {
+    return y % 4 == 0 and (y % 100 != 0 or y % 400 == 0);
+}
+
+fn day_number(y: int, m: int, d: int) -> int {
+    var n = d;
+    for k in 1970..y {
+        set n = n + 365;
+        if leap(k) {
+            set n = n + 1;
+        }
+    }
+    for k in 1..m {
+        if k == 2 {
+            set n = n + 28;
+        } else if k == 4 or k == 6 or k == 9 or k == 11 {
+            set n = n + 30;
+        } else {
+            set n = n + 31;
+        }
+    }
+    return n;
+}
+
+fn main() uses console {
+    var t = 0;
+    for row in 0..300000 {
+        set t = (t + day_number(2026, 1 + row * 7 % 12, 1 + row * 13 % 28)) % 1000003;
+    }
+    print(str(t));
+}

@@ -1,0 +1,7 @@
+pure_error.vo:6:17: runtime error[R0001]: Integer overflow.
+   6 |         set r = r * a;
+     |                 ^^^^^
+trace:
+  at product (pure_error.vo:6:17)
+      a: int = 10, n: int = 19, r: int = 1000000000000000000
+  at main (pure_error.vo:15:15)

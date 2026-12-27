@@ -1,0 +1,5 @@
+pure_contract.vo:14:15: runtime error[R0012]: Precondition `n >= 0` of `root` does not hold.
+  14 |     print(str(root(0 - 1)));
+     |               ^^^^^^^^^^^
+trace:
+  at main (pure_contract.vo:14:15)

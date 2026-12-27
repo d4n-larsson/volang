@@ -138,6 +138,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [131](../specs/131-path-resolution/) | Resolve a scoped path once, and each scope once | **Implemented** |
 | [132](../specs/132-udp/) | `std.udp`, datagrams for asking a router to forward a port | **Implemented** |
 | [133](../specs/133-tls-through-relay/) | TLS through a relay | **Implemented** |
+| [140](../specs/140-pure-call-cache/) | Results of pure calls remembered | **Implemented** ([results](../specs/140-pure-call-cache/results.md)) |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code

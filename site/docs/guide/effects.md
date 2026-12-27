@@ -18,7 +18,8 @@ fn save(r: Report) -> result[void] uses console, file.write("out/") { ... }
 and the checker reports any function that does not declare everything it does, directly or through the
 functions it calls. A function with no `uses` clause is **pure**. It computes its result from its
 arguments and nothing else, so it cannot print, read a file or look at the clock, and it returns the
-same result every time it is called with the same arguments.
+same result every time it is called with the same arguments. The exception is a function that talks to
+workers (`std.workers`): that needs no effect, but what a worker answers, and when, can differ.
 
 The declarations are also checked while the program runs. A file path computed at run time, for
 example, must lie inside the directories the function declared. And `vo.effects` records every

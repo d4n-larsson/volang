@@ -697,7 +697,11 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define CF_DECL (32) /* N_FN, N_LAMBDA or N_TEST node */
 #define CF_DECLARED (40) /* spec 125: a named function's declared effect set (FX_DECLARED), or 0 */
 #define CF_NEXT (48) /* spec 125: the function compiled before it (the link pass walks them) */
-#define CF_HDR (56)
+#ifdef VO_PROFILE
+#define CF_HDR (88)
+#else
+#define CF_HDR (72)
+#endif
 /* opcodes: indexes into vm_ops (src/vm.c). Slot operands are byte offsets (slot * 8) from FR_SLOTS. */
 /* OPC_ADD_INT .. OPC_GE_STR are OP_ADD_INT .. OP_GE_STR + 1, in the same order. */
 #define OPC_MOV (0) /* a = b */
@@ -779,7 +783,9 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define OPC_JNE_STR_K (97) /* spec 125: if str a != that literal: pc = c */
 #define OPC_HOF_INIT (98) /* spec 125: map/filter/fold (c: the builtin) in the VM: the state in slots from b (chof), then the first call */
 #define OPC_HOF_STEP (99) /* spec 125: f's result taken, then the next call, or a = the result */
-#define OPC_COUNT (100)
+#define OPC_CALL_PURE (100) /* spec 140: CALL_FAST of a function whose results are remembered (src/pure_calls.c) */
+#define OPC_RET_PURE (101) /* spec 140: RET in such a function */
+#define OPC_COUNT (102)
 /* generic call-site record (permanent): rt_targs and rt_es_subst results for the last caller */
 #define GS_DECL (0) /* the callee */
 #define GS_VALID (8) /* 1 once filled */
@@ -1340,7 +1346,15 @@ struct CompiledFn {
     Node *decl;
     EffSet *declared;
     CompiledFn *next;
+    /* spec 140 (src/pure_calls.c) */
+    long credit; /* what remembering its results may still lose, in steps; 0 or less: they are not */
+    int repeats; /* same arguments, same result, and nothing else done */
+    int decided;
+#ifdef VO_PROFILE
+    long hits, misses;
+#endif
 };
+#define PURE_ARGS 4 /* parameters a remembered function can have */
 CHECK_OFFSET(CompiledFn, code, CF_CODE);
 CHECK_OFFSET(CompiledFn, n, CF_N);
 CHECK_OFFSET(CompiledFn, slots, CF_SLOTS);
@@ -3277,6 +3291,16 @@ extern EffSet *rt_es_subst(EffSet *set, Node *owner, Vec *args);
 
 /* src/vm.c */
 extern void * vm_ops[];
+/* spec 140 (src/pure_calls.c) */
+extern int pure_found;
+extern long pure_val;
+extern Frame *pure_call(Instr *pc, Frame *frame);
+extern void pure_call_store(Frame *f, long r);
+extern void pure_calls_link(CompiledFn *fns);
+extern int builtin_repeats(long id);
+#ifdef VO_PROFILE
+extern CompiledFn *c_all_fns(void);
+#endif
 extern void * vm_ops_trace[];
 extern long tr_on;
 extern long rt_reporting;

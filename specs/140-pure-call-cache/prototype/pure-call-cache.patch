@@ -1,0 +1,254 @@
+diff --git a/src/compile.c b/src/compile.c
+index 95565615..7cb0c268 100644
+--- a/src/compile.c
++++ b/src/compile.c
+@@ -99,6 +99,55 @@ static void c_fn_end(Node *decl);
+ /* Spec 125 (research R3.1): each direct call gets its callee's compiled code in I_C instead of the
+  * declaration, so a call reads it from the instruction rather than through the declaration's FX
+  * record. A callee left without code (c_fail) is called through OPC_CALL, which takes the declaration. */
++CallMemo *call_memo_tab;
++CompiledFn *c_fns_all(void) { return c_fns; }
++
++static int memo_scalar(Type *t)
++{
++    return t && (t->kind == TY_INT || t->kind == TY_BOOL || t->kind == TY_FLOAT);
++}
++
++/* Proven pure by the checker: no effect required or declared, no effect or type parameters. */
++static int memo_pure(CompiledFn *cf)
++{
++    Fx *fx = cf->decl->kind == N_FN && cf->decl->a.n ? cf->decl->a.n->b.fx : 0;
++    if (!fx || (fx->tparams && fx->tparams->n) || fx->holes) return 0;
++    EffSet *s[2] = {fx->required, fx->declared};
++    for (int i = 0; i < 2; i++)
++        if (s[i] && (s[i]->mask || (s[i]->scopes && s[i]->scopes->n) || (s[i]->evars && s[i]->evars->n))) return 0;
++    return 1;
++}
++
++/* A body with neither a loop nor a call costs less than a lookup. */
++static int memo_worth(CompiledFn *cf)
++{
++    void **o = c_ops;
++    for (Instr *i = cf->code; i < cf->code + cf->n; i++) {
++        if (i->c.i >= (long)cf->code && i->c.i <= (long)i) return 1;
++        if (i->handler == o[OPC_CALL] || i->handler == o[OPC_CALL_FAST] || i->handler == o[OPC_CALL_MEMO] ||
++            i->handler == o[OPC_CALL_GENERIC] || i->handler == o[OPC_CALL_VALUE]) return 1;
++    }
++    return 0;
++}
++
++static void memo_consider(CompiledFn *cf, Type *ret)
++{
++    if (cf->pure) return; /* decided */
++    cf->pure = memo_pure(cf) ? 1 : -1;
++    if (cf->pure < 0 || tr_on || cov_on || opt_mutate || !cf->nparams || cf->nparams > 3 || !memo_scalar(ret)) return;
++    Vec *ps = cf->decl->b.v;
++    for (long i = 0; i < ps->n; i++)
++        if (!memo_scalar(((Node *)vec_get(ps, i))->type)) return;
++    if (!memo_worth(cf)) return;
++    if (!call_memo_tab) { /* in the code region: never scanned, and pages are touched only when used */
++        char *p = c_code_alloc(MEMO_SLOTS * (long)sizeof(CallMemo) + 64);
++        call_memo_tab = (CallMemo *)(((unsigned long)p + 63) & ~63UL);
++    }
++    cf->credit = MEMO_CREDIT;
++    for (Instr *i = cf->code; i < cf->code + cf->n; i++)
++        if (i->handler == ((void **)c_ops)[OPC_RET]) i->handler = ((void **)c_ops)[OPC_RET_MEMO];
++}
++
+ static void c_link_calls(void)
+ {
+     void *fast = ((void **)c_ops)[OPC_CALL_FAST];
+@@ -106,7 +155,11 @@ static void c_link_calls(void)
+         for (Instr *ins = f->code; ins < f->code + f->n; ins++)
+             if (ins->handler == fast) {
+                 CompiledFn *callee = ins->c.n->a.n->b.fx->code;
+-                if (callee) ins->c.p = callee;
++                if (callee) {
++                    ins->c.p = callee;
++                    memo_consider(callee, ins->node->type);
++                    if (callee->credit) ins->handler = ((void **)c_ops)[OPC_CALL_MEMO];
++                }
+                 else ins->handler = ((void **)c_ops)[OPC_CALL];
+             }
+ }
+@@ -213,6 +266,7 @@ void compile_fn(Node *decl)
+     cf->decl = decl;
+     cf->declared = decl->kind == N_FN && decl->a.n && decl->a.n->b.fx ? decl->a.n->b.fx->declared : 0;
+     cf->next = c_fns;
++    cf->credit = cf->hits = cf->misses = cf->pure = 0;
+     c_fns = cf;
+     for (long i = 0; i < c_fix->n; i++) { /* code offsets in I_C become addresses */
+         Instr *ins = (Instr *)((char *)code + c_fix->data[i].i);
+diff --git a/src/vm.c b/src/vm.c
+index 5abca26e..87947f2d 100644
+--- a/src/vm.c
++++ b/src/vm.c
+@@ -156,14 +156,14 @@ static const char *const prof_names[OPC_COUNT] = {
+     "rem_int_k", "eq_int", "ne_int", "jlt", "jle", "jgt", "jge", "jeq", "jne", "jlt_k", "jle_k", "jgt_k",
+     "jge_k", "jeq_k", "jne_k", "for_step", "for_list_step", "call_fast", "len", "push", "has",
+     "call_generic", "not_compiled", "index_coll", "set_index_coll", "snapshot", "new_coll", "cover",
+-    "index_bytes", "append", "join", "for_str", "for_str_step", "for_value", "jeq_str_k", "jne_str_k", "hof_init", "hof_step"
++    "index_bytes", "append", "join", "for_str", "for_str_step", "for_value", "jeq_str_k", "jne_str_k", "hof_init", "hof_step", "call_memo", "ret_memo"
+ };
+ #define PROF_SLOTS 1024
+ static void *prof_key[PROF_SLOTS];
+ static int prof_op[PROF_SLOTS];
+ static long prof_ops[OPC_COUNT + 1], prof_pairs[OPC_COUNT + 1][OPC_COUNT + 1];
+ static int prof_last = OPC_COUNT;
+-static long prof_calls, prof_returns, prof_zeroed;
++static long prof_calls, prof_returns, prof_zeroed, prof_pure;
+ 
+ static unsigned long prof_at(void *h)
+ {
+@@ -247,7 +247,24 @@ static void vm_profile_report(void)
+     prof_num(prof_pushes);
+     prof_put(", \"pushes_generic\": ");
+     prof_num(prof_pushes_generic);
+-    prof_put("}\n");
++    prof_put(", \"pure_calls\": ");
++    prof_num(prof_pure);
++    prof_put(", \"memo\": {");
++    first = 1;
++    for (CompiledFn *f = c_fns_all(); f; f = f->next)
++        if (f->hits + f->misses) {
++            prof_put(first ? "\"" : ", \"");
++            prof_put(f->decl->a.n->a.s->data);
++            prof_put("\": [");
++            prof_num(f->hits);
++            prof_put(", ");
++            prof_num(f->misses);
++            prof_put(", ");
++            prof_num(f->credit > 0);
++            prof_put("]");
++            first = 0;
++        }
++    prof_put("}}\n");
+     prof_buf[prof_len] = 0;
+     out_cstr(2, prof_buf);
+ }
+@@ -290,6 +307,14 @@ static void vm_profile_report(void)
+ 
+ /* Runs the compiled function of a frame made by vm_push until that frame returns; the result.
+  * vm_run(0) publishes the handlers (vm_init). */
++/* Direct-mapped and lossy: a collision only costs a recomputation. Multiplicative (golden ratio) hashing. */
++static inline CallMemo *call_memo_at(CompiledFn *cf, long *k)
++{
++    unsigned long h = (unsigned long)cf >> 3;
++    for (long i = 0; i < cf->nparams; i++) h = (h ^ (unsigned long)k[i]) * 0x9E3779B97F4A7C15UL, h ^= h >> 32;
++    return &call_memo_tab[h & (MEMO_SLOTS - 1)];
++}
++#define MEMO_AT(cf, k) call_memo_at((cf), (k))
+ __attribute__((noinline, noclone))
+ long vm_run(void *start)
+ {
+@@ -323,6 +348,7 @@ long vm_run(void *start)
+         &&op_for_str, &&op_for_str_step, /* spec 042 */
+         &&op_for_value, /* spec 046 */
+         &&op_jeq_str_k, &&op_jne_str_k, &&op_hof_init, &&op_hof_step, /* spec 125 */
++        &&op_call_memo, &&op_ret_memo,
+     };
+     if (!start) {
+         for (int i = 0; i < OPC_COUNT; i++) vm_ops[i] = vm_ops_trace[i] = ops[i];
+@@ -601,6 +627,20 @@ op_call_builtin: {
+ }
+ 
+     /* return b (b < 0: 0): pop the frame; back to the caller's next instruction, or out of vm_run */
++op_ret_memo:
++    cf = frame->code;
++    if (cf->credit > 0) {
++        CallMemo *e = MEMO_AT(cf, (long *)slots);
++        long same = !e->cf;
++        for (long k = 0; k < 3; k++) {
++            long v = k < cf->nparams ? ((long *)slots)[k] : 0;
++            same &= e->k[k] == v;
++            e->k[k] = v;
++        }
++        e->pad[1] = same && steps > e->pad[0] ? steps - e->pad[0] : 1; /* (evicted meanwhile: at least one) */
++        e->cf = cf;
++        e->val = pc->b < 0 ? 0 : SL(pc->b);
++    } else pc->handler = vm_ops[OPC_RET];
+ op_ret:
+     r = pc->b < 0 ? 0 : SL(pc->b);
+ return_r: /* return r from the current frame */
+@@ -913,6 +953,27 @@ op_for_list_step:
+     /* CALL of a named, non-generic function (spec 004 US1): the frame of vm_push, set up inline. c is
+        the callee's compiled code (spec 125: linked by compile_program; a callee without code is an
+        OPC_CALL). A frame that does not fit (R0005) takes op_call's path. */
++op_call_memo: {
++    cf = pc->c.p;
++    long *k = &SL(pc->b);
++    if (cf->credit <= 0) { /* it did not pay: this call site is a plain CALL_FAST from now on */
++        pc->handler = vm_ops[OPC_CALL_FAST];
++        goto op_call_fast;
++    }
++    CallMemo *e = MEMO_AT(cf, k);
++    if (e->cf == cf && e->k[0] == k[0] && (cf->nparams < 2 || e->k[1] == k[1]) && (cf->nparams < 3 || e->k[2] == k[2])) {
++        cf->credit += e->pad[1]; /* the calls and loop steps this result took to compute */
++        if (cf->credit > MEMO_CREDIT_MAX) cf->credit = MEMO_CREDIT_MAX;
++        PROF_COUNT(cf->hits, 1);
++        STEP_FAST;
++        STORE(e->val);
++    }
++    cf->credit--;
++    PROF_COUNT(cf->misses, 1);
++    e->cf = 0; /* pending: the key and the step count at the call, for the cost */
++    for (long i = 0; i < 3; i++) e->k[i] = i < cf->nparams ? k[i] : 0;
++    e->pad[0] = steps;
++}
+ op_call_fast: {
+     cf = pc->c.p;
+     decl = cf->decl;
+@@ -923,6 +984,7 @@ op_call_fast: {
+     long *dst = (long *)nf->slots, *src = &SL(pc->b);
+     for (long n = cf->nparams; n; n--) *dst++ = *src++; /* the parameters, then zeros */
+     PROF_COUNT(prof_zeroed, end - dst);
++    PROF_COUNT(prof_pure, cf->pure > 0);
+     while (dst < end) *dst++ = 0;
+     nf->parent = frame;
+     nf->fn = decl;
+diff --git a/src/vo.h b/src/vo.h
+index 2e724613..d6102268 100644
+--- a/src/vo.h
++++ b/src/vo.h
+@@ -697,7 +697,7 @@ static inline int vo_int_op(long op, long x, long y, long *r)
+ #define CF_DECL (32) /* N_FN, N_LAMBDA or N_TEST node */
+ #define CF_DECLARED (40) /* spec 125: a named function's declared effect set (FX_DECLARED), or 0 */
+ #define CF_NEXT (48) /* spec 125: the function compiled before it (the link pass walks them) */
+-#define CF_HDR (56)
++#define CF_HDR (88)
+ /* opcodes: indexes into vm_ops (src/vm.c). Slot operands are byte offsets (slot * 8) from FR_SLOTS. */
+ /* OPC_ADD_INT .. OPC_GE_STR are OP_ADD_INT .. OP_GE_STR + 1, in the same order. */
+ #define OPC_MOV (0) /* a = b */
+@@ -779,7 +779,9 @@ static inline int vo_int_op(long op, long x, long y, long *r)
+ #define OPC_JNE_STR_K (97) /* spec 125: if str a != that literal: pc = c */
+ #define OPC_HOF_INIT (98) /* spec 125: map/filter/fold (c: the builtin) in the VM: the state in slots from b (chof), then the first call */
+ #define OPC_HOF_STEP (99) /* spec 125: f's result taken, then the next call, or a = the result */
+-#define OPC_COUNT (100)
++#define OPC_CALL_MEMO (100) /* CALL_FAST of a pure function of scalars: the memo table first */
++#define OPC_RET_MEMO (101) /* RET that also stores the result in the memo table */
++#define OPC_COUNT (102)
+ /* generic call-site record (permanent): rt_targs and rt_es_subst results for the last caller */
+ #define GS_DECL (0) /* the callee */
+ #define GS_VALID (8) /* 1 once filled */
+@@ -1340,7 +1342,21 @@ struct CompiledFn {
+     Node *decl;
+     EffSet *declared;
+     CompiledFn *next;
++    long credit; /* memo: what it may still lose; 0 = off for good (or never eligible) */
++    long hits, misses, pure;
+ };
++#define MEMO_SLOTS (65536)
++#define MEMO_CREDIT (4096)
++#define MEMO_CREDIT_MAX (16384)
++typedef struct CallMemo {
++    CompiledFn *cf;
++    long k[3];
++    long val;
++    long pad[3];
++} CallMemo; /* one cache line */
++extern CallMemo *call_memo_tab;
++extern CompiledFn *c_fns_all(void);
++
+ CHECK_OFFSET(CompiledFn, code, CF_CODE);
+ CHECK_OFFSET(CompiledFn, n, CF_N);
+ CHECK_OFFSET(CompiledFn, slots, CF_SLOTS);
