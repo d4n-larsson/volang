@@ -8,14 +8,15 @@
  * kind OBJ_FREE and links to the next free slot through its first payload word. The mark bit is
  * OBJ_MARK in the kind word, set only during a collection.
  *
- * Roots (research R4): the value stack, the C root stack (GC_ROOT), the globals (vo_data_begin ..
- * _end: the platform file starts .data, the linker script ends .bss) and the permanent arena. No native stack or
- * register is scanned, so retention is the same on every platform. Every word that points into an
+ * Roots (research R4): the value stack, the C root stack (GC_ROOT) and the globals (vo_data_begin ..
+ * _end: the platform file starts .data, the linker script ends .bss). No native stack or
+ * register is scanned, so retention is the same on every platform. Nor is the permanent arena, which can be
+ * far larger than the live data (syntax, types, embedded files): nothing in it may be the only thing that
+ * points to a heap object, and the stress build checks that at every collection (perm_check). Every word that points into an
  * allocated object (interior pointers too) keeps it alive.
  * ponytail: object contents are scanned conservatively and can retain garbage that a stale word
  * happens to point at; deterministic thanks to the fixed map. Precise layouts per kind would fix it.
- * ponytail: the whole permanent arena is scanned at every collection (a few MiB for typical
- * programs); a remembered set of perm objects written at run time would avoid it. */
+ */
 #include "vo.h"
 
 /* The instrumented build (VO_ASAN, spec 008 T064): this file is compiled without ASan's checks, since
@@ -568,6 +569,21 @@ static void gc_selfcheck(void)
 }
 #endif
 
+#ifdef GC_STRESS_BUILD
+/* After marking: T0003 when a word of the permanent arena points to an object that is about to be freed.
+ * Two small numbers side by side (a line and a column) can look like an address in the heap's first
+ * page: those are not counted. */
+static void perm_check(void)
+{
+    for (unsigned long *w = (unsigned long *)ADDR_PERM; w < (unsigned long *)arena_ptr; w++) {
+        if (*w < ADDR_HEAP || *w >= PAGE_START(heap_top) || (uint32_t)*w < 4096) continue;
+        char *obj = gc_find((long)*w);
+        if (obj && (unsigned long)obj == *w && !(HDR_KIND(obj) & OBJ_MARK))
+            internal_error("error[T0003]: internal error: only the permanent arena points to a heap object\n");
+    }
+}
+#endif
+
 /* One full mark-sweep. */
 long gc_busy; /* spec 013 (H10): 1 during a collection: rt_poll does not raise then */
 
@@ -583,9 +599,6 @@ void gc_collect(void)
 #ifndef GC_FAULT_GLOBALS
     mark_range((unsigned long *)vo_data_begin, (unsigned long *)_end);
 #endif
-#ifndef GC_FAULT_PERM
-    mark_range((unsigned long *)ADDR_PERM, (unsigned long *)arena_ptr);
-#endif
 #ifndef GC_FAULT_ROOTS
     for (long i = 0; i < gc_roots_n; i++) { /* each entry is the address of a C local holding a reference */
         unsigned long *r = gc_roots[i];
@@ -598,6 +611,9 @@ void gc_collect(void)
         ms_overflow = 0;
         rescan_marked();
     }
+#ifdef GC_STRESS_BUILD
+    perm_check();
+#endif
     sweep();
     gc_total += gc_since;
     gc_since = 0;

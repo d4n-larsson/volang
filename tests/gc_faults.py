@@ -9,9 +9,9 @@ failed there) over tests/gc/edge and tests/cases/run, func and generic.
 SC-004's kinds and the fault that removes each: locals -> VSTACK, captured values -> CLOSURE,
 list elements -> LISTBUF, map entries -> MAPARR, record fields -> RECORD, variant payloads ->
 VARIANT, builtin temporaries -> ROOTS (the C root stack; spec 008 removed
-native-stack scanning, research R4), error or failure data -> GLOBALS. PERM (runtime caches)
-is extra: nothing on the heap is reachable only from the permanent arena today, so its row is
-informational and does not fail the script.
+native-stack scanning, research R4), error or failure data -> GLOBALS.
+The permanent arena is no root: every stress build checks at each collection that nothing on the heap is
+reachable only from it (src/gc.c, perm_check).
 """
 import os
 import re
@@ -22,8 +22,7 @@ import sys
 print = functools.partial(print, flush=True)  # one line per kind as soon as it is known
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KINDS = ["VSTACK", "ROOTS", "GLOBALS", "LISTBUF", "MAPARR", "RECORD", "VARIANT", "CLOSURE", "PERM"]
-INFORMATIONAL = {"PERM"}
+KINDS = ["VSTACK", "ROOTS", "GLOBALS", "LISTBUF", "MAPARR", "RECORD", "VARIANT", "CLOSURE"]
 WIDER = ["tests/gc/edge", "tests/cases/run", "tests/cases/func", "tests/cases/generic"]
 
 
@@ -60,8 +59,6 @@ def main():
             where = "corpus"
         if fails:
             print(f"ok   {kind}: caught by {len(fails)} case(s) in {where}, first {fails[0]}")
-        elif kind in INFORMATIONAL:
-            print(f"info {kind}: no case depends on it (nothing on the heap is reachable only from there)")
         else:
             print(f"FAIL {kind}: no case noticed the missing scan")
             missed += 1
