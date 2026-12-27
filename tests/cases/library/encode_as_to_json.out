@@ -1,0 +1,10 @@
+true {"x":-3,"y-axis":15000000000.0}
+true [{"x":-3,"y-axis":15000000000.0},{"x":0,"y-axis":null}]
+true []
+true "dot"
+true ["dot",{"at":{"x":-3,"y-axis":15000000000.0}},{"many":[{"x":-3,"y-axis":15000000000.0},{"x":0,"y-axis":null}]}]
+true "quote \" slash \\ line \n tab \t å 😀"
+true -0.0
+true 9223372036854775807
+true {"name":"all","on":true,"data":"AP8H","shapes":["dot",{"at":{"x":-3,"y-axis":15000000000.0}}],"by_name":{"z":{"first":1,"second":null},"a \"q\"":{"first":2,"second":3}},"nested":{"first":{"first":"a","second":"b"},"second":{"first":"a","second":"b"}},"none":null,"raw":{"b":null,"a":[1,2.5,"x"]}}
+[1,null]

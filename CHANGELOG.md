@@ -4,6 +4,14 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- `json.encode` writes the text directly and takes about a third of the time. A NaN inside a `Json` value made by
+  hand is now `null` in its place; before, the whole text was `null`.
+- JSON answers and requests, `from_json`, `==`, `clone` and `sqlite.row_as` go over a record's fields once. They
+  searched from the first field for each one, so records with many fields, or comments between them, were slow:
+  reading JSON into records of 40 fields with comments takes a sixth of the time, and `clone` of them as well.
+
 ## 0.42.2
 
 - The results of pure calls are remembered (spec 140). A function without effects that takes one to four

@@ -72,9 +72,7 @@ static long trunc_rv(double d)
 /* The number of fields of a record type or cases of a variant type. */
 long pg_nmembers(Type *t)
 {
-    long n = 0;
-    while (member_at(t->decl.n->b.v, n)) n++;
-    return n;
+    return count_members(t->decl.n->b.v);
 }
 
 /* Field i's type (records) or case i's payload type, 0 when it has none (variants). */

@@ -1,0 +1,87 @@
+# encode writes a value's text directly; it is the text of write_json(to_json(v)) for every kind of value.
+import std.bytes;
+import std.json;
+import std.option;
+
+record Point {
+    # comments between the fields are no fields
+    x: int;
+    # the key is not the field's name
+    @json("y-axis")
+    y: float;
+}
+
+variant Shape {
+    dot;
+    # a case with a value
+    at(Point);
+    many(list[Point]);
+}
+
+record Pair[T] {
+    first: T;
+    # between
+    second: option.Option[T];
+}
+
+record All {
+    name: str;
+    on: bool;
+    data: bytes;
+    shapes: list[Shape];
+    by_name: map[str, Pair[int]];
+    nested: Pair[Pair[str]];
+    none: option.Option[option.Option[int]];
+    raw: json.Json;
+}
+
+fn same[T: json](v: T) uses console {
+    let text = json.encode(v);
+    match json.write_json(json.to_json(v)) {
+        case ok(s) {
+            print(str(s == text) + " " + text);
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}
+
+fn main() uses console {
+    let zero = 0.0;
+    let p = new Point { x: -3, y: 1.5e10 };
+    let odd = new Point { x: 0, y: zero / zero };
+    same(p);
+    same([p, odd]);
+    same(new list[int]);
+    same(Shape.dot);
+    same([Shape.dot, Shape.at(p), Shape.many([p, odd])]);
+    same("quote \" slash \\ line \n tab \t å 😀");
+    same(-0.0);
+    same(9223372036854775807);
+    let members = new map[str, json.Json];
+    set members["b"] = json.Json.null;
+    set members["a"] = json.Json.array([
+        json.Json.integer(1),
+        json.Json.number(2.5),
+        json.Json.text("x")
+    ]);
+    let raw = json.Json.object(members);
+    let absent: option.Option[int] = option.Option.none;
+    let inner = new Pair[str] { first: "a", second: option.Option.some("b") };
+    let by_name = new map[str, Pair[int]];
+    set by_name["z"] = new Pair[int] { first: 1, second: option.Option.none };
+    set by_name["a \"q\""] = new Pair[int] { first: 2, second: option.Option.some(3) };
+    same(new All {
+        name: "all",
+        on: true,
+        data: bytes.from_ints([0, 255, 7]),
+        shapes: [Shape.dot, Shape.at(p)],
+        by_name: by_name,
+        nested: new Pair[Pair[str]] { first: inner, second: option.Option.some(inner) },
+        none: option.Option.some(absent),
+        raw: raw
+    });
+    # a NaN in a Json made by hand: write_json refuses it, encode writes null in its place
+    print(json.encode([json.Json.integer(1), json.Json.number(zero / zero)]));
+}

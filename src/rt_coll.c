@@ -67,8 +67,8 @@ long record_cmp(long a, long b, Type *t)
     POLL(1);
     check_stack((Node *)cur_node); /* nested records */
     Vec *fields = t->decl.n->b.v;
-    for (long i = 0;; i++) {
-        Node *m = member_at(fields, i);
+    for (long i = 0, at = 0;; i++) {
+        Node *m = next_member(fields, &at);
         if (!m) return 0;
         long r = value_cmp(((Record *)a)->fields[i].i, ((Record *)b)->fields[i].i, field_type_in(t, m->b.n->type));
         if (r) return r;

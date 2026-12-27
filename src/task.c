@@ -169,8 +169,10 @@ static void enc_value(SB *sb, long value, Type *t)
         return;
     }
     case TY_RECORD: {
-        long n = pg_nmembers(t);
-        for (long i = 0; i < n; i++) enc_value(sb, ((Record *)value)->fields[i].i, pg_member(t, i));
+        long at = 0;
+        Node *m;
+        for (long i = 0; (m = next_member(t->decl.n->b.v, &at)); i++)
+            enc_value(sb, ((Record *)value)->fields[i].i, field_type_in(t, m->b.n->type));
         return;
     }
     case TY_VARIANT:
@@ -279,8 +281,8 @@ static long dec_value(Reader *r, Type *t)
         long n = pg_nmembers(t);
         Record *rec = alloc_obj(OBJ_RECORD, n * 8);
         dec_objs->data[slot].i = (long)rec;
-        for (long i = 0; i < n; i++) {
-            long v = dec_value(r, pg_member(t, i));
+        for (long i = 0, at = 0; i < n; i++) {
+            long v = dec_value(r, field_type_in(t, next_member(t->decl.n->b.v, &at)->b.n->type));
             rec->fields[i].i = v;
         }
         return (long)rec;

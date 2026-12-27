@@ -92,8 +92,8 @@ static void render_bytes(SB *sb, Str *b)
 static void render_fields(SB *sb, Record *r, Type *type)
 {
     sb_cstr(sb, " { ");
-    for (long i = 0;; i++) {
-        Node *m = member_at(type->decl.n->b.v, i);
+    for (long i = 0, at = 0;; i++) {
+        Node *m = next_member(type->decl.n->b.v, &at);
         if (!m) break;
         if (i) sb_cstr(sb, ", ");
         sb_str(sb, m->a.n->a.s);

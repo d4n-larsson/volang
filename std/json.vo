@@ -397,8 +397,8 @@ export fn quote(s: str) -> str {
     return value_or(write_json(Json.text(s)), "");
 }
 
-# v as JSON text, write_json(to_json(v)) (spec 117); it cannot fail, as to_json writes NaN and the infinities as null.
+# v as JSON text: write_json(to_json(v)) without the Json in between. It cannot fail: NaN and the infinities are null.
 #     encode([1, 2]) is "[1,2]"
 export fn encode[T: json](v: T) -> str {
-    return value_or(write_json(to_json(v)), "null");
+    return __json_text(v);
 }

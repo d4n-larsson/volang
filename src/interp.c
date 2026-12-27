@@ -367,8 +367,8 @@ int values_equal(long a, long b, Type *type)
     }
     case TY_RECORD: {
         Vec *fields = type->decl.n->b.v;
-        for (long i = 0;; i++) {
-            Node *m = member_at(fields, i);
+        for (long i = 0, at = 0;; i++) {
+            Node *m = next_member(fields, &at);
             if (!m) return 1;
             Type *ft = field_type_in(type, m->b.n->type);
             if (!values_equal(((Record *)a)->fields[i].i, ((Record *)b)->fields[i].i, ft)) return 0;
@@ -455,12 +455,11 @@ long clone_value(long v, Type *type, Node *call)
     }
     case TY_RECORD: {
         Vec *fields = type->decl.n->b.v;
-        long n = 0;
-        while (member_at(fields, n)) n++;
+        long n = count_members(fields), at = 0;
         Record *out = alloc_obj(OBJ_RECORD, n * 8);
         GC_ROOT(&out);
         for (long i = 0; i < n; i++) {
-            Type *ft = field_type_in(type, member_at(fields, i)->b.n->type);
+            Type *ft = field_type_in(type, next_member(fields, &at)->b.n->type);
             long f = clone_value(((Record *)v)->fields[i].i, ft, call);
             out->fields[i].i = f;
         }

@@ -1184,6 +1184,17 @@ Node *member_at(Vec *v, long index)
     return 0;
 }
 
+/* The non-comment member at or after *at, which moves past it; 0 at the end. A loop over all the members
+ * uses this: member_at in a loop walks them again for each. */
+Node *next_member(Vec *v, long *at)
+{
+    while (*at < v->n) {
+        Node *m = v->data[(*at)++].n;
+        if (m->kind != N_COMMENT) return m;
+    }
+    return 0;
+}
+
 /* Index of the member with this name, or -1. */
 long member_index(Vec *v, Str *name)
 {

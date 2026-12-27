@@ -1571,6 +1571,7 @@ extern void *ck_old_ret;                             /* spec 134: the `ret` symb
 extern void check_match(Node *match);
 extern long count_members(Vec *v);
 extern Node *member_at(Vec *v, long index);
+extern Node *next_member(Vec *v, long *at);
 extern long member_index(Vec *v, Str *name);
 extern Str *case_name(Type *scrutinee, long index);
 extern Type *case_payload(Type *scrutinee, long index);

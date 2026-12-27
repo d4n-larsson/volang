@@ -43,11 +43,11 @@ static Str *member_name(Type *t, long i)
 
 static Node *annot(Node *field, char *name);
 
-/* Spec 084: the JSON key of field i of a record type: its `@json` text, else its name. */
-static Str *json_key(Type *t, long i)
+/* Spec 084: the JSON key of a record type's field: its `@json` text, else its name. */
+static Str *field_key(Node *field)
 {
-    Node *a = annot(member_at(t->decl.n->b.v, i), "json");
-    return a ? ((Node *)vec_get(a->b.v, 0))->a.s : member_name(t, i);
+    Node *a = annot(field, "json");
+    return a ? ((Node *)vec_get(a->b.v, 0))->a.s : field->a.n->a.s;
 }
 
 /* Whether t is the standard library's variant `name` of the module file `file`. */
@@ -124,10 +124,11 @@ static long to_j(long v, Type *t, Node *call)
     case TY_RECORD: {
         Map *out = map_new();
         GC_ROOT(&out);
-        long n = pg_nmembers(t);
-        for (long i = 0; i < n; i++) {
-            long e = to_j(((Record *)v)->fields[i].i, pg_member(t, i), call);
-            map_set(out, (long)json_key(t, i), e, t_str);
+        long at = 0;
+        Node *m;
+        for (long i = 0; (m = next_member(t->decl.n->b.v, &at)); i++) {
+            long e = to_j(((Record *)v)->fields[i].i, field_type_in(t, m->b.n->type), call);
+            map_set(out, (long)field_key(m), e, t_str);
         }
         r = jv(J_OBJECT, (long)out);
         GC_UNROOT(1);
@@ -241,16 +242,19 @@ static void jt_value(SB *sb, long v, Type *t, Node *call)
         sb_byte(sb, '}');
         break;
     }
-    case TY_RECORD:
+    case TY_RECORD: {
         sb_byte(sb, '{');
-        for (long i = 0; i < pg_nmembers(t); i++) {
+        long at = 0;
+        Node *m;
+        for (long i = 0; (m = next_member(t->decl.n->b.v, &at)); i++) {
             if (i) sb_byte(sb, ',');
-            json_quote(sb, json_key(t, i));
+            json_quote(sb, field_key(m));
             sb_byte(sb, ':');
-            jt_value(sb, ((Record *)v)->fields[i].i, pg_member(t, i), call);
+            jt_value(sb, ((Record *)v)->fields[i].i, field_type_in(t, m->b.n->type), call);
         }
         sb_byte(sb, '}');
         break;
+    }
     case TY_VARIANT: {
         long tag = (long)(uint32_t)((Variant *)v)->tag;
         Type *pt = pg_member(t, tag);
@@ -603,24 +607,28 @@ static long from_record(Map *obj, Type *t, long depth, int *ok)
     GC_ROOT(&seen);
     long base = jd_plen;
     int by_name = depth == 0 && (jd_mode & (1 | 8)); /* settings, a row: the fields' own names (spec 084) */
+    long next = 0, next_at = 0;
     for (long i = 0; i < obj->used; i++) { /* the keys, in document order */
         MapEntry *me = &obj->entries[i];
         if (!me->live) continue;
         Str *key = me->key.s;
+        Node *field = 0;
         long f = -1;
-        for (long k = 0; k < n && f < 0; k++)
-            if (str_eq(by_name ? member_name(t, k) : json_key(t, k), key)) f = k;
+        for (long k = 0; f < 0 && k < n; k++) { /* from the field after the last one: keys mostly come in order */
+            if (!(field = next_member(t->decl.n->b.v, &next_at))) next_at = next = 0, field = next_member(t->decl.n->b.v, &next_at);
+            if (str_eq(by_name ? field->a.n->a.s : field_key(field), key)) f = next;
+            next++;
+        }
         if (f < 0 && (jd_mode & 32)) continue; /* from_json_lenient: skipped, its value not read */
         if (f >= 0 && (jd_mode & 32) && (uint32_t)((Variant *)obj->entries[i].val.i)->tag == J_NULL &&
-            annot(member_at(t->decl.n->b.v, f), "default"))
+            annot(field, "default"))
             continue; /* spec 094: in a lenient read, null for a field with @default is absent: the default */
         path_key(key);
         if (f < 0) {
             prob(0, "unknown_field", "unknown field", 0, 0, 0, 0);
             *ok = 0;
         } else {
-            Node *field = member_at(t->decl.n->b.v, f);
-            Type *ft = rt_concrete(pg_member(t, f));
+            Type *ft = rt_concrete(field_type_in(t, field->b.n->type));
             int text_ok = (jd_mode & 1) && depth == 0 && !str_eq_cstr(key, "body");
             if ((jd_mode & 8) && depth == 0) text_ok |= 2; /* a row's column */
             int fok = 1;
@@ -638,19 +646,20 @@ static long from_record(Map *obj, Type *t, long depth, int *ok)
         }
         jd_plen = base;
     }
-    for (long f = 0; f < n; f++) { /* the fields not given: their default, none, or missing */
+    long at = 0;
+    Node *field;
+    for (long f = 0; (field = next_member(t->decl.n->b.v, &at)); f++) { /* the fields not given: their default, none, or missing */
         if (seen[f]) continue;
-        Node *field = member_at(t->decl.n->b.v, f);
         Node *d = annot(field, "default");
         if (d) {
-            rec->fields[f].i = annot_value(vec_get(d->b.v, 0), rt_concrete(pg_member(t, f)));
+            rec->fields[f].i = annot_value(vec_get(d->b.v, 0), rt_concrete(field_type_in(t, field->b.n->type)));
             continue;
         }
-        if (is_option(rt_concrete(pg_member(t, f)))) { /* spec 084: an absent Option is none, as null is */
+        if (is_option(rt_concrete(field_type_in(t, field->b.n->type)))) { /* spec 084: an absent Option is none, as null is */
             rec->fields[f].i = (long)make_result(1, 0);
             continue;
         }
-        Str *key = by_name ? member_name(t, f) : json_key(t, f);
+        Str *key = by_name ? field->a.n->a.s : field_key(field);
         jp_push(key->data, key->len, 1);
         prob(0, "missing", "missing", 0, 0, 0, 0);
         jd_plen = base;
@@ -871,10 +880,11 @@ static long web_record(long j, Type *t, int *ok)
     GC_ROOT(&headers);
     GC_ROOT(&body);
     int has_body_field = 0;
+    long at = 0;
     for (long f = 0; f < n; f++) {
-        Node *field = member_at(t->decl.n->b.v, f);
+        Node *field = next_member(t->decl.n->b.v, &at);
         Str *name = field->a.n->a.s;
-        Type *ft = rt_concrete(pg_member(t, f));
+        Type *ft = rt_concrete(field_type_in(t, field->b.n->type));
         Node *h = annot(field, "header");
         int fok = 1, given = 1;
         long v = 0;
@@ -968,7 +978,8 @@ List *json_fields(Node *call)
     List *out = list_new(4);
     if (t->kind != TY_RECORD) return out;
     GC_ROOT(&out);
-    for (long i = 0; i < pg_nmembers(t); i++) list_push(out, (long)member_name(t, i));
+    long at = 0;
+    for (Node *m; (m = next_member(t->decl.n->b.v, &at));) list_push(out, (long)m->a.n->a.s);
     GC_UNROOT(1);
     return out;
 }
@@ -1010,12 +1021,13 @@ static Record *row_record(Record *row, Type *t)
     GC_ROOT(&rec);
     unsigned long seen = 0;
     int ok = 1;
-    for (long i = 0; ok && i < n; i++) {
-        long f = i; /* (a query mostly names its columns in the fields' order) */
-        if (!str_eq(member_name(t, f), cols->data[i].p))
-            for (f = 0; f < n && !str_eq(member_name(t, f), cols->data[i].p); f++) {}
-        if (f == n || seen >> f & 1 || member_at(members, f)->c.v) ok = 0;
-        else ok = row_field(vals->data[i].p, rt_concrete(pg_member(t, f)), &rec->fields[f].i);
+    long f = 0, at = 0;
+    for (long i = 0; ok && i < n; i++, f++) {
+        Node *m = next_member(members, &at); /* (a query mostly names its columns in the fields' order) */
+        if (!m || !str_eq(m->a.n->a.s, cols->data[i].p))
+            for (f = at = 0; (m = next_member(members, &at)) && !str_eq(m->a.n->a.s, cols->data[i].p); f++) {}
+        if (!m || seen >> f & 1 || m->c.v) ok = 0;
+        else ok = row_field(vals->data[i].p, rt_concrete(field_type_in(t, m->b.n->type)), &rec->fields[f].i);
         if (ok) seen |= 1UL << f;
     }
     GC_UNROOT(1);

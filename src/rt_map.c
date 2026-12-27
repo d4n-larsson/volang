@@ -64,8 +64,8 @@ static unsigned long fnv_key(unsigned long h, long key, Type *type)
     }
     case TY_RECORD: {
         Vec *fields = type->decl.n->b.v;
-        for (long i = 0;; i++) {
-            Node *m = member_at(fields, i);
+        for (long i = 0, at = 0;; i++) {
+            Node *m = next_member(fields, &at);
             if (!m) return h;
             h = fnv_key(h, ((Record *)key)->fields[i].i, field_type_in(type, m->b.n->type));
         }
