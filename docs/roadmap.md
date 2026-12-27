@@ -140,6 +140,8 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [133](../specs/133-tls-through-relay/) | TLS through a relay | **Implemented** |
 | [140](../specs/140-pure-call-cache/) | Results of pure calls remembered | **Implemented** ([results](../specs/140-pure-call-cache/results.md)) |
 | [141](../specs/141-request-cache/) | Caching across requests | Measured ([results](../specs/141-request-cache/results.md)); decision open |
+| [142](../specs/142-loop-closed-forms/) | Loops as algebra | Closed: the count found no loop that qualifies |
+| [143](../specs/143-rollups/) | Totals that follow their rows | Waiting: no program needs it yet |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code
