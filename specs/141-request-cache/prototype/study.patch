@@ -1,0 +1,407 @@
+diff --git a/src/pure_calls.c b/src/pure_calls.c
+index 9b58c0c2..fab434fe 100644
+--- a/src/pure_calls.c
++++ b/src/pure_calls.c
+@@ -137,7 +137,7 @@ static int pc_code_repeats(CompiledFn *f)
+             if (!g || !g->repeats) return 0;
+         } else if (pc_is(i, OPC_CALL_BUILTIN)) {
+             if (!builtin_repeats(i->node->d.i)) return 0;
+-        } else if (pc_is(i, OPC_CALL_VALUE) || pc_is(i, OPC_HOF_INIT) || pc_is(i, OPC_CALL)) {
++        } else if (pc_is(i, OPC_CALL)) {
+             return 0; /* a function value: its function is not known; OPC_CALL: a function without code */
+         }
+     }
+@@ -193,6 +193,7 @@ void pure_calls_link(CompiledFn *fns)
+         for (CompiledFn *f = fns; f; f = f->next)
+             if (f->repeats && !pc_code_repeats(f)) f->repeats = 0, changed = 1;
+     }
++    if (study_on()) return;
+     for (CompiledFn *f = fns; f; f = f->next)
+         for (Instr *i = f->code; i < f->code + f->n; i++)
+             if (pc_is(i, OPC_CALL_FAST)) {
+diff --git a/src/serve_workers.c b/src/serve_workers.c
+index b3407867..cdceb812 100644
+--- a/src/serve_workers.c
++++ b/src/serve_workers.c
+@@ -380,6 +380,7 @@ static void sw_worker_end(void) NORETURN;
+ static void sw_worker_end(void)
+ {
+     sw_run_teardown();
++    study_end();
+     vo_syscall1(SYS_exit_group, 0);
+     __builtin_unreachable();
+ }
+@@ -450,9 +451,10 @@ static void worker_run(Worker *w, int *p, long listener, long parent)
+     sw_state = v->pay.i;
+     char has = sw_teardown != 0; /* spec 072 (R3): the server learns that the stop cleans up */
+     task_send(TW_READY, &has, 1);
++    study_start();
+     for (;;) {
+         long head[3]; /* number, length, kind (spec 071: 0 a request, 1 a held conversation's delivery) */
+-        if (!read_full(req, (char *)head, sizeof head)) vo_syscall1(SYS_exit_group, 0); /* the server stops */
++        if (!read_full(req, (char *)head, sizeof head)) study_end(), vo_syscall1(SYS_exit_group, 0); /* the server stops */
+         if (head[2] == 2) sw_worker_end(); /* spec 072: the stop's teardown phase: the teardown, then the end */
+         Str *raw = str_new("", 0);
+         if (head[1] > 0) {
+@@ -462,6 +464,7 @@ static void worker_run(Worker *w, int *p, long listener, long parent)
+         }
+         GC_ROOT(&raw);
+         rt_request_seed(head[0]); /* R8 */
++        study_req();
+         if (head[2] == 1) { /* spec 071 (research R4): the message function, through std.websocket's closure */
+             if (rcd_mode == 1) {
+                 rcd_event(EVK_HELD_DELIVERY, 0, -1, raw, 0);
+diff --git a/src/study.c b/src/study.c
+new file mode 100644
+index 00000000..67baa9fd
+--- /dev/null
++++ b/src/study.c
+@@ -0,0 +1,266 @@
++/* Spec 141 phase 1 (study build only, not for the tree as it is): in a worker, (a) where its CPU time
++ * goes, by SIGPROF samples of the program counter; (b) in the profile build, how much of the VM's work
++ * calls of repeatable functions did whose arguments, by contents, this worker had seen return before.
++ * Written to $VO_STUDY/<pid>.json when the worker ends. Counts and names only. */
++#include "vo.h"
++
++#define TEXT0 0x400000UL
++#define BUCKETS (1 << 18) /* 64 bytes each: 16 MiB of code */
++static long *st_hist;
++static char *st_dir;
++static long st_samples, st_hash, st_rep;
++static volatile int in_hash;
++static void *volatile skip;
++long st_req;
++
++typedef struct { void (*handler)(int, void *, void *); unsigned long flags; void (*restorer)(void); unsigned long mask; } Act;
++extern void vo_sigreturn(void);
++
++__attribute__((unused)) static void on_prof(int sig, void *info, void *uc)
++{
++    (void)sig, (void)info;
++    unsigned long pc = (unsigned long)((long *)uc)[5 + 16]; /* uc_flags, link, stack(3), gregs[REG_RIP = 16] */
++    unsigned long b = (pc - TEXT0) >> 6;
++    st_samples++;
++    if (in_hash) { st_hash++; return; } /* the study's own work */
++    if (skip) st_rep++; /* in a call whose arguments were seen before */
++    if (b < BUCKETS) st_hist[b]++;
++}
++
++#if 1
++#define SEEN (1 << 20)
++typedef struct { unsigned long fp; long req; } Seen;
++typedef struct { void *nf; unsigned long fp; long ops; } Open;
++static Seen *seen;
++static Open *open_;
++static long skip0, skip_same;
++static long tsc0, mono0;
++long st_ops;
++static long st_calls, st_pure, st_ok, st_hits, st_saved;
++static CompiledFn *skip_cf;
++
++static unsigned long mix(unsigned long h, unsigned long x) { h = (h ^ x) * 0x9E3779B97F4A7C15UL; return h ^ h >> 32; }
++static int bad;
++static long size;
++
++static unsigned long hv(unsigned long h, long v, Type *t, int depth)
++{
++    if (bad) return h;
++    t = rt_concrete(t);
++    if (!t || depth > 40 || size > 200000) { bad = 1; return h; }
++    size++;
++    switch (t->kind) {
++    case TY_INT: case TY_BOOL: case TY_FLOAT: case TY_VOID: return mix(h, (unsigned long)v);
++    case TY_STR: case TY_BYTES: {
++        Str *s = (Str *)v;
++        size += s->len >> 4;
++        long i = 0;
++        for (; i + 8 <= s->len; i += 8) { unsigned long w; __builtin_memcpy(&w, s->data + i, 8); h = mix(h, w); }
++        for (; i < s->len; i++) h = (h ^ (unsigned char)s->data[i]) * 0x100000001b3UL;
++        return mix(h, (unsigned long)s->len);
++    }
++    case TY_LIST: {
++        List *l = (List *)v;
++        for (long i = 0; i < l->len; i++) h = hv(h, l->data[i].i, t->a.t, depth + 1);
++        return mix(h, (unsigned long)l->len);
++    }
++    case TY_MAP: {
++        Map *m = (Map *)v;
++        for (long i = 0; i < m->used; i++)
++            if (m->entries[i].live) h = hv(hv(h, m->entries[i].key.i, t->a.t, depth + 1), m->entries[i].val.i, t->b.t, depth + 1);
++        return mix(h, (unsigned long)m->count);
++    }
++    case TY_RECORD: {
++        Vec *f = t->decl.n->b.v;
++        for (long i = 0;; i++) {
++            Node *m = member_at(f, i);
++            if (!m) return mix(h, (unsigned long)i);
++            h = hv(h, ((Record *)v)->fields[i].i, field_type_in(t, m->b.n->type), depth + 1);
++        }
++    }
++    case TY_VARIANT: {
++        long tag = (long)(uint32_t)((Variant *)v)->tag;
++        Node *pt = member_at(t->decl.n->b.v, tag)->b.n;
++        h = mix(h, (unsigned long)tag);
++        return pt ? hv(h, ((Variant *)v)->pay.i, field_type_in(t, pt->type), depth + 1) : h;
++    }
++    case TY_RESULT: {
++        long tag = (long)(uint32_t)((Variant *)v)->tag;
++        Type *pt = tag ? (t->b.t ? t->b.t : t_str) : t->a.t;
++        h = mix(h, (unsigned long)tag);
++        return pt && pt->kind != TY_VOID ? hv(h, ((Variant *)v)->pay.i, pt, depth + 1) : h;
++    }
++    default: bad = 1; return h; /* functions, ordered collections */
++    }
++}
++
++
++/* Per function, in cycles: making keys, copying results (a walk over them stands for it: too low), and
++ * the calls a hit would have skipped. A function that costs more than it saves is dropped, as spec 140's
++ * budget would, so that calls inside it get their turn. */
++typedef struct { CompiledFn *cf; long key, copy, saved, hits, tries, off; } Per;
++#define PERS 8192
++static Per *per;
++static unsigned long skip_t0;
++#define TSC() __builtin_ia32_rdtsc()
++
++static Per *per_of(CompiledFn *cf)
++{
++    unsigned long i = mix(0, (unsigned long)cf) & (PERS - 1);
++    while (per[i].cf && per[i].cf != cf) i = (i + 1) & (PERS - 1);
++    per[i].cf = cf;
++    return &per[i];
++}
++
++void study_call(CompiledFn *cf, Frame *nf)
++{
++    st_calls++;
++    if (skip || !st_dir || !cf->repeats || !cf->nparams || cf->decl->kind != N_FN) return;
++    in_hash = 1;
++    if (!seen) {
++        seen = c_code_alloc(SEEN * (long)sizeof(Seen)), open_ = c_code_alloc(65536 * (long)sizeof(Open));
++        per = c_code_alloc(PERS * (long)sizeof(Per));
++    }
++    Per *p = per_of(cf);
++    if (p->off) { in_hash = 0; return; }
++    unsigned long t0 = TSC(), h = (unsigned long)cf;
++    st_pure++, p->tries++;
++    Vec *ps = cf->decl->b.v;
++    bad = 0, size = 0;
++    for (long i = 0; i < ps->n; i++) h = hv(h, nf->slots[i].i, ((Node *)vec_get(ps, i))->type, 0);
++    p->key += (long)(TSC() - t0);
++    if (p->key + p->copy - p->saved > 3000000) p->off = 1;
++    if (bad) { p->off = 1, in_hash = 0; return; } /* (a function value or a collection: never a key) */
++    st_ok++;
++    Seen *s = &seen[h & (SEEN - 1)];
++    if (s->fp == h) {
++        st_hits++, p->hits++;
++        skip_cf = cf, skip0 = st_ops, skip_same = s->req == st_req;
++        in_hash = 0;
++        skip_t0 = TSC();
++        skip = nf;
++        return;
++    }
++    Open *o = &open_[(unsigned long)nf >> 3 & 0xFFFF];
++    o->nf = nf, o->fp = h;
++    in_hash = 0;
++}
++
++static void copy_cost(CompiledFn *cf, long r)
++{
++    Node *rt = cf->decl->c.n;
++    in_hash = 1;
++    unsigned long t0 = TSC();
++    bad = 0, size = 0;
++    if (rt) hv(0, r, rt->type, 0);
++    Per *p = per_of(cf);
++    p->copy += (long)(TSC() - t0);
++    if (bad) p->off = 1;
++    in_hash = 0;
++}
++
++void study_ret(Frame *f, long r)
++{
++    if (skip) {
++        if (skip != f) return;
++        per_of(skip_cf)->saved += (long)(TSC() - skip_t0);
++        st_saved += st_ops - skip0;
++        skip = 0;
++        cur_frame = (long)f; /* (its type arguments, for rt_concrete) */
++        copy_cost(skip_cf, r);
++        cur_frame = (long)f->parent;
++        return;
++    }
++    if (!open_) return;
++    Open *o = &open_[(unsigned long)f >> 3 & 0xFFFF];
++    if (o->nf == f) {
++        Seen *s = &seen[o->fp & (SEEN - 1)];
++        s->fp = o->fp, s->req = st_req, o->nf = 0;
++        cur_frame = (long)f;
++        copy_cost(f->code, r);
++        cur_frame = (long)f->parent;
++    }
++}
++#endif
++
++int study_on(void)
++{
++    for (char **e = (char **)envp; *e; e++)
++        if (mem_eq(*e, "VO_STUDY=", 9)) return 1;
++    return 0;
++}
++
++void study_req(void)
++{
++    if (st_req && st_req % 100 == 0) study_end(); /* (a test's server is killed at its end) */
++    st_req++;
++#if 1
++    skip = 0; /* (a handler's runtime error leaves it set) */
++#endif
++}
++
++void study_start(void)
++{
++    for (char **e = (char **)envp; *e; e++)
++        if (mem_eq(*e, "VO_STUDY=", 9)) st_dir = *e + 9;
++    if (!st_dir) return;
++    st_hist = c_code_alloc(BUCKETS * 8L);
++    long m[2];
++    vo_syscall2(SYS_clock_gettime, 1, (long)m);
++    mono0 = m[0] * 1000000 + m[1] / 1000, tsc0 = (long)TSC();
++#ifdef VO_PROFILE
++    st_ops = st_calls = 0;
++#else
++    Act a = {on_prof, 0x04000000UL | 0x10000000UL | 4UL, vo_sigreturn, 0}; /* RESTORER, RESTART, SIGINFO */
++    vo_syscall4(SYS_rt_sigaction, 27, (long)&a, 0, 8);
++    long it[4] = {0, 1000, 0, 1000};
++    vo_syscall3(38, 2, (long)it, 0); /* setitimer(ITIMER_PROF) */
++#endif
++}
++
++static SB *num(SB *sb, char *k, long v) { sb_cstr(sb, k); int_to_dec(sb, v); return sb; }
++
++void study_end(void)
++{
++    if (!st_dir) return;
++#ifndef VO_PROFILE
++#endif
++    long ts[2];
++    vo_syscall2(SYS_clock_gettime, 2, (long)ts);
++    SB *sb = sb_new();
++    num(sb, "{\"cpu_us\":", ts[0] * 1000000 + ts[1] / 1000);
++    num(sb, ",\"requests\":", st_req);
++    num(num(num(sb, ",\"samples\":", st_samples), ",\"hash\":", st_hash), ",\"rep\":", st_rep);
++    long m[2];
++    vo_syscall2(SYS_clock_gettime, 1, (long)m);
++    num(num(sb, ",\"mono_us\":", m[0] * 1000000 + m[1] / 1000 - mono0), ",\"tsc\":", (long)TSC() - tsc0);
++    num(sb, ",\"ops\":", st_ops), num(sb, ",\"saved_ops\":", st_saved), num(sb, ",\"calls\":", st_calls);
++    sb_cstr(sb, ",\"fns\":{\"\":[0,0,0,0,0,0]");
++    for (int i = 0; per && i < PERS; i++)
++        if (per[i].tries) {
++            Per *p = &per[i];
++            sb_cstr(sb, ",\"");
++            sb_str(sb, file_get((int)p->cf->decl->file)->path);
++            sb_cstr(sb, ":");
++            sb_str(sb, p->cf->decl->a.n->a.s);
++            num(num(num(num(num(num(sb, "\":[", p->key), ",", p->copy), ",", p->saved), ",", p->hits), ",", p->tries), ",", p->off);
++            sb_cstr(sb, "]");
++        }
++    sb_cstr(sb, "}");
++    sb_cstr(sb, ",\"hist\":{\"0\":0");
++    for (long i = 0; i < BUCKETS; i++)
++        if (st_hist[i]) num(num(sb, ",\"", (long)(TEXT0 + ((unsigned long)i << 6))), "\":", st_hist[i]);
++    sb_cstr(sb, "}}\n");
++    SB *p = sb_new();
++    sb_cstr(p, st_dir);
++    num(p, "/", vo_syscall0(39));
++    sb_cstr(p, ".json");
++    sb_byte(p, 0);
++    long fd = vo_syscall4(SYS_openat, -100, (long)p->ptr, 0x241, 0644);
++    long at = 0;
++    while (at < sb->len) {
++        long n = vo_syscall3(SYS_write, fd, (long)(sb->ptr + at), sb->len - at);
++        if (n <= 0) break;
++        at += n;
++    }
++}
+diff --git a/src/vm.c b/src/vm.c
+index 6dc21a0f..add8e2ed 100644
+--- a/src/vm.c
++++ b/src/vm.c
+@@ -183,6 +183,7 @@ static void prof_hit(void *h)
+     unsigned long i = prof_at(h);
+     int o = prof_key[i] ? prof_op[i] : OPC_COUNT;
+     prof_ops[o]++;
++    st_ops++;
+     prof_pairs[prof_last][o]++;
+     prof_last = o;
+ }
+@@ -273,6 +274,13 @@ static void vm_profile_report(void)
+ 
+ #define SL(off) (*(long *)((char *)slots + (off)))
+ #define SD(off) (*(double *)((char *)slots + (off)))
++#if 1
++#define STUDY_CALL(f) study_call((f)->code, f)
++#define STUDY_RET(f) study_ret(f, r)
++#else
++#define STUDY_CALL(f)
++#define STUDY_RET(f)
++#endif
+ #define NEXT                \
+     do {                    \
+         pc++;               \
+@@ -597,6 +605,7 @@ enter: /* nf: the callee's new frame; return here to the next instruction */
+     tick(pc->node); /* the call counts as a step (in the callee's frame) */
+     pc = frame->code->code;
+     PROF_COUNT(prof_calls, 1);
++    STUDY_CALL(frame);
+     PROF(pc->handler);
+     goto *pc->handler;
+ 
+@@ -619,6 +628,7 @@ op_ret:
+     r = pc->b < 0 ? 0 : SL(pc->b);
+ return_r: /* return r from the current frame */
+     PROF_COUNT(prof_returns, 1);
++    STUDY_RET(frame);
+     cur_frame = (long)frame->parent;
+     vsp = (long)frame;
+     if (!frame->rpc) return r; /* the frame vm_run was entered with */
+@@ -905,6 +915,7 @@ hof_next: { /* pc: HOF_STEP. The next call of f, which returns here, or the resu
+     tick(pc->node); /* the call counts as a step (call_value) */
+     pc = frame->code->code;
+     PROF_COUNT(prof_calls, 1);
++    STUDY_CALL(frame);
+     PROF(pc->handler);
+     goto *pc->handler;
+ }
+@@ -1004,6 +1015,7 @@ inline_enter: /* nf set up inline: run it; the call counts as a step */
+     STEP_FAST; /* (pc is still the call: its node) */
+     pc = frame->code->code;
+     PROF_COUNT(prof_calls, 1);
++    STUDY_CALL(frame);
+     PROF(pc->handler);
+     goto *pc->handler;
+ 
+@@ -1034,6 +1046,7 @@ op_call_pure: /* the result, or the call; it counts as a step either way */
+         STEP_FAST;
+         pc = frame->code->code;
+         PROF_COUNT(prof_calls, 1);
++    STUDY_CALL(frame);
+         PROF(pc->handler);
+         goto *pc->handler;
+     }
+diff --git a/src/vo.h b/src/vo.h
+index 1f5de51b..f4bcc727 100644
+--- a/src/vo.h
++++ b/src/vo.h
+@@ -3344,4 +3344,11 @@ long vo_syscall4(long n, long a, long b, long c, long d);
+ long vo_syscall5(long n, long a, long b, long c, long d, long e);
+ long vo_syscall6(long n, long a, long b, long c, long d, long e, long f);
+ 
++extern long st_ops, st_req;
++extern void study_call(CompiledFn *cf, Frame *nf);
++extern void study_ret(Frame *f, long r);
++extern int study_on(void);
++extern void study_req(void);
++extern void study_start(void);
++extern void study_end(void);
+ #endif

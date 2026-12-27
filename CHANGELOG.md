@@ -12,6 +12,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   remembered after a few thousand calls. Programs that don't repeat such calls run as fast as before.
   A recursion that stopped with R0005 can now finish when its calls repeat. Not under `--trace`,
   `--coverage` or `--mutate`.
+- `sqlite.row_as` and `query_as` are faster: a row whose columns are the record's fields, each of its type,
+  becomes the record directly. Reading 200,000 rows took 0.12 s instead of 0.22 s. Errors are the same.
 - The reference no longer says that a function without `uses` always gives the same result: `std.workers`
   needs no effect, and its answers depend on other processes and on time.
 

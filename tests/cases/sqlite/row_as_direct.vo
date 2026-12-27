@@ -1,0 +1,75 @@
+# row_as makes a plain row's record directly and leaves the rest to json's rules: both give the same.
+import std.json;
+import std.option;
+import std.sqlite;
+
+record Plain {
+    id: int;
+    title: str;
+    score: float;
+    done: bool;
+    bib: option.Option[int];
+    owner: option.Option[str];
+}
+
+record Limited {
+    @range(1, 5)
+    id: int;
+    @default("none")
+    title: str;
+}
+
+fn plain(st: sqlite.Statement) -> str {
+    let found: result[list[Plain]] = sqlite.query_as(sqlite.open_memory(), st, []);
+    match found {
+        case ok(rows) {
+            return json.encode(rows);
+        }
+        case err(e) {
+            return "err: " + e;
+        }
+    }
+}
+
+fn limited(st: sqlite.Statement) -> str {
+    let found: result[list[Limited]] = sqlite.query_as(sqlite.open_memory(), st, []);
+    match found {
+        case ok(rows) {
+            return json.encode(rows);
+        }
+        case err(e) {
+            return "err: " + e;
+        }
+    }
+}
+
+fn main() uses console {
+    print(plain(sqlite.sql(
+        "select 1 as id, 'a' as title, 0.5 as score, 1 as done, 7 as bib, 'anna' as owner"
+    )));
+    print(plain(sqlite.sql(
+        "select null as owner, null as bib, 0 as done, 2 as score, '' as title, -9223372036854775807 as id"
+    )));
+    print(plain(sqlite.sql(
+        "select 1 as id, 'a' as title, 0.5 as score, 2 as done, 7 as bib, 'anna' as owner"
+    )));
+    print(plain(sqlite.sql(
+        "select 1 as id, null as title, 0.5 as score, 1 as done, 'x' as bib, x'00' as owner"
+    )));
+    print(plain(sqlite.sql(
+        "select 1.0 as id, 'a' as title, 0.5 as score, 1 as done, 7.5 as bib, 'anna' as owner"
+    )));
+    print(plain(sqlite.sql(
+        "select 1 as id, 1 as id, 0.5 as score, 1 as done, 7 as bib, 'anna' as owner"
+    )));
+    print(plain(sqlite.sql(
+        "select 1 as id, 'a' as titel, 0.5 as score, 1 as done, 7 as bib, 'anna' as owner"
+    )));
+    print(plain(sqlite.sql("select 1 as id, 'a' as title, 0.5 as score, 1 as done")));
+    print(plain(sqlite.sql(
+        "select 1 as id, 'a' as title, 0.5 as score, 1 as done, 7 as bib, 'anna' as owner, 3 as more"
+    )));
+    print(limited(sqlite.sql("select 3 as id, 'a' as title")));
+    print(limited(sqlite.sql("select 9 as id, 'a' as title")));
+    print(limited(sqlite.sql("select 3 as id")));
+}

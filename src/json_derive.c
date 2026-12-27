@@ -19,6 +19,7 @@
  * A BLOB column comes as an array of one text, its base64 (std.sqlite's row_as): a `bytes` field takes it, a
  * `str` field does not. mode bit 16 (row_as): a `bytes` field takes only that, not a text (bug sweep 2,
  * finding 36: a BLOB filled a `str` field with base64, and base64 TEXT a `bytes` field).
+ * mode bit 64 (row_as): j is the Row itself; err("") when it takes the other modes (row_record).
  * mode bit 32 (std.json's from_json_lenient, spec 084): a key the record does not declare is skipped, at
  * every depth.
  * Spec 084: a record field's JSON key is its `@json` text, else its name, both ways; the top-level record
@@ -972,10 +973,66 @@ List *json_fields(Node *call)
     return out;
 }
 
+/* The field a column's value gives directly, or 0 when it takes from_record's rules to say (another type,
+ * a blob, null for no Option). v's cases are std.sqlite's Value: integer, real, text, blob, null. */
+static int row_field(Variant *v, Type *t, long *out)
+{
+    long tag = (long)(uint32_t)v->tag;
+    if (t->kind == TY_VARIANT && is_option(t)) {
+        if (tag == 4) return *out = (long)make_result(1, 0), 1;
+        long x;
+        if (!row_field(v, rt_concrete(pg_member(t, 0)), &x)) return 0;
+        return *out = (long)make_result(0, x), 1; /* (x is a scalar, or a text the row holds) */
+    }
+    *out = v->pay.i;
+    switch (t->kind) {
+    case TY_INT: return tag == 0;
+    case TY_BOOL: return tag == 0 && (v->pay.i == 0 || v->pay.i == 1);
+    case TY_STR: return tag == 2;
+    case TY_FLOAT:
+        if (tag == 0) *out = double_to_bits((double)v->pay.i);
+        return tag <= 1;
+    default: return 0;
+    }
+}
+
+/* mode bit 64 (row_as): the record T of a std.sqlite Row without a Json in between, when every column is
+ * a field of its name and type and no field has an annotation; else 0, and row_as goes the long way,
+ * which has the rules and the errors. The row is rooted: the caller's frame holds it. */
+static Record *row_record(Record *row, Type *t)
+{
+    if (t->kind != TY_RECORD) return 0;
+    List *cols = row->fields[0].p, *vals = row->fields[1].p;
+    Vec *members = t->decl.n->b.v;
+    long n = pg_nmembers(t);
+    if (cols->len != n || vals->len != n || n > 64) return 0;
+    Record *rec = alloc_obj(OBJ_RECORD, n * 8);
+    GC_ROOT(&rec);
+    unsigned long seen = 0;
+    int ok = 1;
+    for (long i = 0; ok && i < n; i++) {
+        long f = i; /* (a query mostly names its columns in the fields' order) */
+        if (!str_eq(member_name(t, f), cols->data[i].p))
+            for (f = 0; f < n && !str_eq(member_name(t, f), cols->data[i].p); f++) {}
+        if (f == n || seen >> f & 1 || member_at(members, f)->c.v) ok = 0;
+        else ok = row_field(vals->data[i].p, rt_concrete(pg_member(t, f)), &rec->fields[f].i);
+        if (ok) seen |= 1UL << f;
+    }
+    GC_UNROOT(1);
+    return ok ? rec : 0;
+}
+
 /* result[T] for `__from_json(j, mode)`: T from the call's type. */
 Variant *json_from(long j, long mode, Node *call)
 {
     Type *t = rt_concrete(call->type)->a.t;
+    if (mode & 64) {
+        long rec = (long)row_record((Record *)j, rt_concrete(t));
+        GC_ROOT(&rec);
+        Variant *direct = make_result(!rec, rec ? rec : (long)str_new("", 0));
+        GC_UNROOT(1);
+        return direct;
+    }
     jd_probs = list_new(4);
     jd_mode = mode;
     jd_plen = 0;

@@ -1,0 +1,12 @@
+[{"id":1,"title":"a","score":0.5,"done":true,"bib":7,"owner":"anna"}]
+[{"id":-9223372036854775807,"title":"","score":2.0,"done":false,"bib":null,"owner":null}]
+err: done: expected boolean, got number
+err: title: expected string, got null; bib: expected integer, got string; owner: expected TEXT, got a BLOB
+err: bib: not an integer
+err: id: the row has two columns of this name
+err: titel: unknown field; title: missing
+[{"id":1,"title":"a","score":0.5,"done":true,"bib":null,"owner":null}]
+err: more: unknown field
+[{"id":3,"title":"a"}]
+err: id: at most 5
+[{"id":3,"title":"none"}]
