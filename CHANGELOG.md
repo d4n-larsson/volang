@@ -4,6 +4,45 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## 0.44.0
+
+A sweep for bugs in what changed since 0.13 found 76; 74 are fixed. The most important:
+
+- **Fixed, memory:** a program that passes `vo check` could crash or corrupt its memory when it compared, rendered or copied generic
+  records; so could a matrix with an absurdly large size, which now stops with R0006.
+- **Fixed, servers under clients that do not behave:** connections that flood pongs, never read their answers, send
+  empty messages or never finish a large one could stop a server from answering, end it with R0006, or hold up its stop
+  past `--drain` and past a second signal. A worker killed at the wrong moment could hang the server.
+- **Fixed, stopping an HTTPS server:** the answers it was sending were cut off. They are now sent whole, within the
+  drain. A 413 or 431 no longer gets lost over HTTPS, and a clean stop ends a TLS read.
+- **Fixed, SQLite:** a text or blob too large for SQLite's memory was stored as NULL with `ok`; now it is an `err`. A
+  repeated `select *` gave values under the wrong names after the table changed. A migration that stopped with a runtime
+  error made every later transaction fail. `Changes.changed` is 0 for a statement that changes no row.
+- **Fixed, credentials:** `Set-Cookie` and `--redact` headers could stay in clear in test recordings when a head came
+  in pieces or after a 1xx answer. Record such tests again, and look through recordings you have shared. After a failed `start_tls`
+  nothing can be written in plain text: the connection is `closed`.
+- **Fixed, sign-in:** signing in with an old session's cookie removed the new session. A rule whose path ends in `/`
+  covers what is below it; before, it matched nothing, and the next rule decided. An account without a password no longer
+  answers faster than an unknown name. `start_session` keeps the account's name, not the one it was given.
+- **Fixed, `vo test`:** it could crash when two tests use an `entry:` path, and the end of the input, TLS pairs and UDP
+  names carried over from one test to the next. A damaged recording is T0008, not a crash.
+- **Fixed, tools:** `vo edit` works in programs with a `tests/` folder; `vo impact` and `vo check` no longer crash on some
+  diffs and failed imports; the E0402 fix no longer joins two patterns.
+- **Fixed, library:** `parse_time`, `resolve_url` and others give an `err` for text that is not ASCII, where they stopped
+  the program; `start_of` and `end_of` are right up to year 9999; `html_unescape`, `path.clean`, `glob_match` and
+  `from_base64url` are fast on hostile text. F1 to F5 work on the Linux console.
+- `security.current_user` now says that a check for `web.bearer_auth` must not pass on a name its users choose
+  freely: a name that is a user in JSON is read as that user, with its roles.
+- **What may change a program written for 0.43.0:**
+  - A file scope that leaves the repository, or would read as an anchor (`./home:x`), is refused (E0506), and `entry:..` counts as wider than `entry:`.
+  - `value_or` on a `result[void]` is E0301.
+  - `pragma foreign_keys` in a migration file is refused. It did nothing there, so rebuilding a table deleted the rows that refer to it.
+  - `embed` in a file of `tests/` is relative to that file, as documented.
+  - `tcp.serve_tls` with the pair of a running HTTPS server is `err(invalid)`: load the pair again with `http.tls`.
+  - A test that uses UDP and is not the first to do so must be recorded again.
+
+The whole list is in [`docs/reports/bug-sweep-2026-12-28.md`](docs/reports/bug-sweep-2026-12-28.md).
+
 ## 0.43.0
 
 - `json.encode` writes the text directly and takes about a third of the time. A NaN inside a `Json` value made by
