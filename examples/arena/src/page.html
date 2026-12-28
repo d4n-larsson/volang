@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arena</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; --ink: #e8ecf4; --dim: #9aa5b8; --floor: #171c26; --edge: #2c3546; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: #0d1017; color: var(--ink);
+    font: 16px/1.4 system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 48px; padding: 8px 16px; }
+  h1 { margin: 0; font-size: 18px; }
+  #scores { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none;
+    font-variant-numeric: tabular-nums; }
+  #scores i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 50%; }
+  #scores .me { font-weight: 700; }
+  main { position: relative; flex: 1; min-height: 0; margin: 0 16px; }
+  canvas { display: block; width: 100%; height: 100%; }
+  form { position: absolute; inset: 0; margin: auto; width: min(320px, 100%); height: fit-content; padding: 24px;
+    display: grid; gap: 12px; background: var(--floor); border: 1px solid var(--edge); border-radius: 8px; }
+  form[hidden] { display: none; }
+  label { font-weight: 600; }
+  input, button { width: 100%; padding: 10px 12px; font: inherit; border-radius: 6px; }
+  input { color: var(--ink); background: #0d1017; border: 1px solid #55627a; }
+  button { color: #10131a; background: #ffd166; border: 0; font-weight: 700; cursor: pointer; }
+  :focus-visible { outline: 3px solid #7cc4ff; outline-offset: 2px; }
+  #note { margin: 0; color: #ffb4a8; }
+  #note:empty { display: none; }
+  footer { padding: 8px 16px 12px; color: var(--dim); font-size: 14px; }
+</style>
+<header>
+  <h1>Arena</h1>
+  <ul id="scores" aria-label="Scores"></ul>
+</header>
+<main>
+  <canvas id="view" aria-label="The arena"></canvas>
+  <form id="door">
+    <label for="name">Your name</label>
+    <input id="name" name="name" required maxlength="12" pattern="[A-Za-z0-9]{1,12}" title="1 to 12 letters and digits"
+      autocomplete="nickname" autofocus>
+    <button>Join</button>
+    <p id="note" role="alert"></p>
+  </form>
+</main>
+<footer>Move with WASD or the arrow keys. Aim with the mouse; click or hold space to fire. Three hits put a player down.</footer>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const canvas = $("view"), g = canvas.getContext("2d"), form = $("door");
+const colors = ["#ffd166", "#5cc8ff", "#ff7b6b", "#7ddf8a", "#c79bff", "#ff9f45", "#f58ad0", "#b9c4d6"];
+const TURN = Math.PI * 2 / 65536;
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let ws = null, arena = null, me = -1, names = {}, frames = [], clock = null, shown = null, sparks = [], scoreText = "";
+
+// ---- what the server says (src/wire.vo) ----
+
+function readFrame(buffer) {
+  const d = new DataView(buffer), f = { tick: d.getUint32(0), players: [], shots: [] };
+  let at = 5;
+  for (let n = d.getUint8(4); n > 0; n--, at += 10)
+    f.players.push({ slot: d.getUint8(at), x: d.getUint16(at + 1) / 64, y: d.getUint16(at + 3) / 64,
+      aim: d.getUint16(at + 5) * TURN, health: d.getUint8(at + 7), score: d.getUint16(at + 8) });
+  for (; at < buffer.byteLength; at += 7)
+    f.shots.push({ slot: d.getUint8(at), x: d.getUint16(at + 1) / 64, y: d.getUint16(at + 3) / 64,
+      aim: d.getUint16(at + 5) * TURN });
+  return f;
+}
+
+function onFrame(f) {
+  // When tick 0 would have arrived: the earliest seen, let go slowly, so one late frame does not move the clock.
+  const start = performance.now() - f.tick * arena.tick_ms;
+  clock = clock === null || start - clock > 250 ? start : Math.min(clock + 0.05, start);
+  frames.push(f);
+  if (frames.length > 30) frames.shift();
+}
+
+function onText(m) {
+  if (m.kind === "hello") arena = m;
+  else if (m.kind === "roster") names = Object.fromEntries(m.players.map((p) => [p.slot, p.name]));
+  else if (m.kind === "you") { me = m.slot; form.hidden = true; canvas.focus(); }
+  else if (m.kind === "full") close("The arena is full. Try again when someone leaves.");
+}
+
+function close(why) {
+  const old = ws;
+  ws = null;
+  if (old) old.close();
+  me = -1; names = {}; frames = []; clock = shown = null; sparks = []; held.clear(); sent = "";
+  $("note").textContent = why;
+  form.hidden = false;
+  $("name").focus();
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (ws) return;
+  $("note").textContent = "";
+  const s = ws = new WebSocket(location.origin.replace("http", "ws") + "/play?name=" + $("name").value);
+  s.binaryType = "arraybuffer";
+  s.onopen = () => s.send("join");
+  s.onmessage = (m) => {
+    if (s !== ws) return;
+    if (typeof m.data === "string") onText(JSON.parse(m.data)); else onFrame(readFrame(m.data));
+  };
+  s.onclose = () => { if (s === ws) close("The connection to the server ended. Join again."); };
+});
+
+// ---- what the player does ----
+
+const keys = { KeyW: 1, ArrowUp: 1, KeyS: 2, ArrowDown: 2, KeyA: 4, ArrowLeft: 4, KeyD: 8, ArrowRight: 8, Space: 16 };
+const held = new Set();
+let pointer = null, aim = 0, sent = "";
+
+addEventListener("keydown", (e) => {
+  if (me < 0 || !(e.code in keys) || e.ctrlKey || e.metaKey || e.altKey) return;
+  held.add(e.code);
+  e.preventDefault();
+});
+addEventListener("keyup", (e) => held.delete(e.code));
+addEventListener("blur", () => held.clear());
+canvas.addEventListener("pointermove", (e) => { pointer = { x: e.offsetX, y: e.offsetY }; });
+canvas.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  pointer = { x: e.offsetX, y: e.offsetY };
+  held.add("Pointer");
+  canvas.setPointerCapture(e.pointerId);
+});
+for (const end of ["pointerup", "pointercancel"]) canvas.addEventListener(end, () => held.delete("Pointer"));
+
+function sendInput(self) {
+  if (!ws || me < 0 || ws.readyState !== 1) return;
+  let b = 0;
+  for (const k of held) b |= k === "Pointer" ? 16 : keys[k];
+  if (pointer && self) {
+    const v = view();
+    aim = Math.atan2((pointer.y - v.top) / v.scale - self.y, (pointer.x - v.left) / v.scale - self.x);
+  } else if (!pointer && b & 15) { // no mouse yet: point where the player walks
+    const dx = (b >> 3 & 1) - (b >> 2 & 1), dy = (b >> 1 & 1) - (b & 1);
+    if (dx || dy) aim = Math.atan2(dy, dx);
+  }
+  const a = Math.round(aim / TURN) & 65535, now = b + ":" + a;
+  if (now === sent) return;
+  sent = now;
+  ws.send(new Uint8Array([b, a >> 8, a & 255]));
+}
+
+// ---- drawing ----
+
+function view() { // the arena in the window, in CSS pixels: whole, centered, its proportions kept
+  const w = canvas.clientWidth, h = canvas.clientHeight, a = arena || { width: 960, height: 540 };
+  const scale = Math.min(w / a.width, h / a.height);
+  return { scale, left: (w - a.width * scale) / 2, top: (h - a.height * scale) / 2, width: a.width, height: a.height };
+}
+
+// The arena two ticks ago, between the two frames around that moment: players move smoothly at any frame rate.
+function moment() {
+  if (!frames.length) return null;
+  const t = (performance.now() - clock) / arena.tick_ms - 2;
+  while (frames.length > 2 && frames[1].tick <= t) frames.shift();
+  const a = frames[0], b = frames[1] || a, span = b.tick - a.tick;
+  const k = span ? Math.max(0, Math.min(1, (t - a.tick) / span)) : 0;
+  const players = a.players.map((p) => {
+    const q = b.players.find((o) => o.slot === p.slot);
+    if (!q || Math.hypot(q.x - p.x, q.y - p.y) > 60) return p; // gone, or back at a starting place
+    const turn = ((q.aim - p.aim) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+    return { ...p, x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k, aim: p.aim + turn * k };
+  });
+  const ahead = arena.shot_speed * span * k;
+  const shots = a.shots.map((s) => ({ ...s, x: s.x + Math.cos(s.aim) * ahead, y: s.y + Math.sin(s.aim) * ahead }));
+  if (shown && shown !== a)
+    for (const p of a.players) {
+      const was = shown.players.find((o) => o.slot === p.slot);
+      if (was && p.health < was.health) burst(p, p.health ? 8 : 26);
+    }
+  shown = a;
+  return { players, shots };
+}
+
+function burst(p, n) {
+  if (calm) return;
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 2 * Math.PI, v = 1 + Math.random() * 3;
+    sparks.push({ x: p.x, y: p.y, dx: Math.cos(a) * v, dy: Math.sin(a) * v, color: colors[p.slot], born: performance.now() });
+  }
+}
+
+function disc(x, y, r, color) {
+  g.fillStyle = color;
+  g.beginPath();
+  g.arc(x, y, r, 0, 2 * Math.PI);
+  g.fill();
+}
+
+function drawPlayer(p) {
+  const r = arena.radius;
+  if (!p.health) {
+    g.strokeStyle = colors[p.slot];
+    g.globalAlpha = 0.45;
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(p.x - 8, p.y - 8); g.lineTo(p.x + 8, p.y + 8);
+    g.moveTo(p.x + 8, p.y - 8); g.lineTo(p.x - 8, p.y + 8);
+    g.stroke();
+    g.globalAlpha = 1;
+    return;
+  }
+  g.save();
+  g.translate(p.x, p.y);
+  g.rotate(p.aim);
+  g.fillStyle = "#e8ecf4";
+  g.fillRect(r * 0.4, -4, r + 2, 8);
+  g.restore();
+  disc(p.x, p.y, r, colors[p.slot]);
+  if (p.slot === me) {
+    g.strokeStyle = "#fff";
+    g.lineWidth = 2.5;
+    g.stroke();
+  }
+  const dots = p.y < 30 ? p.y + r + 24 : p.y - r - 9, label = p.y > arena.height - 34 ? p.y - r - 18 : p.y + r + 15;
+  for (let i = 0; i < 3; i++) disc(p.x - 9 + i * 9, dots, 3, i < p.health ? "#e8ecf4" : "#465169");
+  g.fillStyle = "#c6cfde";
+  g.textAlign = "center";
+  g.fillText(names[p.slot] || "", p.x, label);
+}
+
+function drawScores(players) {
+  const rows = [...players].sort((a, b) => b.score - a.score || a.slot - b.slot);
+  const text = rows.map((p) => p.slot + ":" + names[p.slot] + ":" + p.score).join() + me;
+  if (text === scoreText) return;
+  scoreText = text;
+  $("scores").replaceChildren(...rows.map((p) => {
+    const li = document.createElement("li"), dot = document.createElement("i");
+    dot.style.background = colors[p.slot];
+    if (p.slot === me) li.className = "me";
+    li.append(dot, (names[p.slot] || "") + " " + p.score);
+    return li;
+  }));
+}
+
+function draw() {
+  requestAnimationFrame(draw);
+  const ratio = devicePixelRatio || 1, w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const v = view(), now = moment() || { players: [], shots: [] };
+  const self = now.players.find((p) => p.slot === me);
+  sendInput(self);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, w, h);
+  g.setTransform(v.scale * ratio, 0, 0, v.scale * ratio, v.left * ratio, v.top * ratio);
+  g.font = "600 12px system-ui, sans-serif";
+  g.save();
+  g.beginPath();
+  g.roundRect(0, 0, v.width, v.height, 8);
+  g.fillStyle = "#171c26";
+  g.fill();
+  g.clip();
+  g.fillStyle = "#212939";
+  for (let x = 30; x < v.width; x += 60) for (let y = 30; y < v.height; y += 60) g.fillRect(x - 1, y - 1, 2, 2);
+  g.lineWidth = 4;
+  g.lineCap = "round";
+  for (const s of now.shots) {
+    g.strokeStyle = colors[s.slot];
+    g.beginPath();
+    g.moveTo(s.x, s.y);
+    g.lineTo(s.x - Math.cos(s.aim) * 12, s.y - Math.sin(s.aim) * 12);
+    g.stroke();
+  }
+  g.fillStyle = "#3a465c";
+  for (const b of arena ? arena.walls : []) { g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 4); g.fill(); }
+  for (const p of now.players) drawPlayer(p);
+  sparks = sparks.filter((s) => performance.now() - s.born < 450);
+  for (const s of sparks) {
+    const age = performance.now() - s.born;
+    g.globalAlpha = 1 - age / 450;
+    disc(s.x + s.dx * age / 16, s.y + s.dy * age / 16, 2.5, s.color);
+  }
+  g.globalAlpha = 1;
+  if (self && !self.health) {
+    g.fillStyle = "#e8ecf4";
+    g.textAlign = "center";
+    g.font = "700 28px system-ui, sans-serif";
+    g.fillText("You are down. Back in two seconds.", v.width / 2, 200);
+  }
+  g.restore();
+  drawScores(now.players);
+}
+draw();
+</script>
+</html>

@@ -24,6 +24,8 @@ def inline(text):
     """The text with its simple constants written out as literals (a value, or NAME + "lit")."""
     values = {}
     for m in CONST.finditer(text):
+        if m.group(0).startswith("export"):  # other files use it by name: it stays
+            continue
         name, first, _, second = m.groups()
         if first[0].isalpha() and first not in ("true", "false"):
             if first not in values:

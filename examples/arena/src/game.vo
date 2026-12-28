@@ -1,0 +1,410 @@
+# The game, with no effects: players move and shoot in an arena with walls, one `step` per tick. The same
+# world and the same buttons give the same next world, so the rules are tested without a server.
+import std.bits;
+import std.math;
+
+# The arena's size. Every length is in its units; the page scales them to the window.
+export const width = 960;
+export const height = 540;
+
+# Half a player's width.
+export const radius = 14;
+
+# How far a shot flies in one tick.
+export const shot_speed = 16;
+
+# How many can play at once.
+export const max_players = 8;
+const full_health = 3;
+const walk_speed = 6.0;
+
+# A diagonal step is as long as a straight one: 1 / sqrt(2).
+const diagonal_part = 0.7071;
+const reload_ticks = 8;
+const down_ticks = 60;
+const shot_ticks = 50;
+
+# The bits of `Player.buttons`.
+const key_up = 1;
+const key_down = 2;
+const key_left = 4;
+const key_right = 8;
+const key_fire = 16;
+
+# A full turn of `aim`, which a message carries in two bytes.
+const full_turn = 65536;
+
+# A wall: its top left corner and its size.
+export record Wall {
+    x: int;
+    y: int;
+    w: int;
+    h: int;
+}
+
+# One player.
+export record Player {
+    # The conversation the player's messages come from.
+    id: int;
+    name: str;
+    # The lowest number that was free, 0 to 7: the player's color, and who a shot belongs to.
+    slot: int;
+    x: float;
+    y: float;
+    # Where the player points: 0 is right, 16384 is down.
+    aim: int;
+    # What the player holds down.
+    buttons: int;
+    health: int;
+    # Ticks until the next shot may leave.
+    reload: int;
+    # Ticks until the player is back, 0 while playing.
+    away: int;
+    score: int;
+}
+
+# A shot in the air.
+export record Shot {
+    x: float;
+    y: float;
+    aim: int;
+    # The slot of the player who fired it.
+    slot: int;
+    # Ticks it still flies.
+    ticks: int;
+}
+
+# The whole game at one tick.
+export record World {
+    tick: int;
+    players: list[Player];
+    shots: list[Shot];
+}
+
+# An arena nobody is in.
+#     len(empty().players) is 0
+export fn empty() -> World {
+    return new World { tick: 0, players: new list[Player], shots: new list[Shot] };
+}
+
+# The walls, the same in every arena.
+#     len(walls()) is 5
+export fn walls() -> list[Wall] {
+    return [
+        new Wall { x: 440, y: 230, w: 80, h: 80 },
+        new Wall { x: 180, y: 120, w: 30, h: 130 },
+        new Wall { x: 750, y: 290, w: 30, h: 130 },
+        new Wall { x: 270, y: 400, w: 140, h: 30 },
+        new Wall { x: 550, y: 110, w: 140, h: 30 }
+    ];
+}
+
+fn overlaps(at: float, low: int, size: int, reach: float) -> bool {
+    return at > float(low) - reach and at < float(low + size) + reach;
+}
+
+fn in_wall(walls_now: list[Wall], x: float, y: float) -> bool {
+    for w in walls_now {
+        if overlaps(x, w.x, w.w, 0.0) and overlaps(y, w.y, w.h, 0.0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+# Where a step of `by` along one axis ends: at the arena's edge or at a wall's side at the latest.
+fn stopped(at: float, by: float, size: int, lows: list[int], sizes: list[int]) -> float {
+    let reach = float(radius);
+    var to = min(max(at + by, reach), float(size) - reach);
+    for i, low in lows {
+        if overlaps(to, low, sizes[i], reach) {
+            if by > 0.0 {
+                set to = float(low) - reach;
+            } else {
+                set to = float(low + sizes[i]) + reach;
+            }
+        }
+    }
+    return to;
+}
+
+fn holds(p: Player, button: int) -> bool {
+    return bits.bit_and(p.buttons, button) != 0;
+}
+
+fn axis(p: Player, less: int, more: int) -> float {
+    var by = 0.0;
+    if holds(p, less) {
+        set by = by - walk_speed;
+    }
+    if holds(p, more) {
+        set by = by + walk_speed;
+    }
+    return by;
+}
+
+# One axis after the other, so a player slides along a wall instead of sticking to it.
+fn walk(p: Player, walls_now: list[Wall]) {
+    var dx = axis(p, key_left, key_right);
+    var dy = axis(p, key_up, key_down);
+    if dx != 0.0 and dy != 0.0 {
+        set dx = dx * diagonal_part;
+        set dy = dy * diagonal_part;
+    }
+    let reach = float(radius);
+    if dx != 0.0 {
+        let beside = filter(walls_now, fn(w) => overlaps(p.y, w.y, w.h, reach));
+        set p.x = stopped(p.x, dx, width, map(beside, fn(w) => w.x), map(beside, fn(w) => w.w));
+    }
+    if dy != 0.0 {
+        let beside = filter(walls_now, fn(w) => overlaps(p.x, w.x, w.w, reach));
+        set p.y = stopped(p.y, dy, height, map(beside, fn(w) => w.y), map(beside, fn(w) => w.h));
+    }
+}
+
+fn angle(aim: int) -> float {
+    return float(aim) * 6.283185307179586 / float(full_turn);
+}
+
+# The square of the distance, which compares like the distance and needs no root.
+fn apart(ax: float, ay: float, bx: float, by: float) -> float {
+    return (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
+}
+
+# Puts p at the starting place farthest from everyone else who is playing.
+fn place(w: World, p: Player) {
+    let xs = [60.0, 900.0, 900.0, 60.0, 480.0, 480.0, 60.0, 900.0];
+    let ys = [60.0, 480.0, 60.0, 480.0, 60.0, 480.0, 270.0, 270.0];
+    var best = -1.0;
+    for i, x in xs {
+        var nearest = 1e9;
+        for other in w.players {
+            if other.id != p.id and other.away == 0 {
+                set nearest = min(nearest, apart(x, ys[i], other.x, other.y));
+            }
+        }
+        if nearest > best {
+            set best = nearest;
+            set p.x = x;
+            set p.y = ys[i];
+        }
+    }
+    set p.health = full_health;
+    set p.away = 0;
+}
+
+fn free_slot(w: World) -> int {
+    for slot in 0..max_players {
+        if not any(w.players, fn(p) => p.slot == slot) {
+            return slot;
+        }
+    }
+    return max_players;
+}
+
+# Puts a new player in the arena; false when it is full.
+export fn enter(w: World, id: int, name: str) -> bool {
+    if len(w.players) >= max_players {
+        return false;
+    }
+    let p = new Player {
+        id: id,
+        name: name,
+        slot: free_slot(w),
+        x: 0.0,
+        y: 0.0,
+        aim: 0,
+        buttons: 0,
+        health: full_health,
+        reload: 0,
+        away: 0,
+        score: 0
+    };
+    place(w, p);
+    push(w.players, p);
+    return true;
+}
+
+# Takes a player out, with the shots they fired: the next player may get the same slot.
+export fn leave(w: World, id: int) {
+    for p in filter(w.players, fn(q) => q.id == id) {
+        set w.shots = filter(w.shots, fn(s) => s.slot != p.slot);
+    }
+    set w.players = filter(w.players, fn(q) => q.id != id);
+}
+
+# What a player holds down and where they point, until they say otherwise.
+export fn steer(w: World, id: int, buttons: int, aim: int) {
+    for p in w.players {
+        if p.id == id {
+            set p.buttons = buttons;
+            set p.aim = aim;
+        }
+    }
+}
+
+# Whether s hits a player, who loses a point of health; the last one is a point for the shooter.
+fn hits(w: World, s: Shot) -> bool {
+    let reach = float(radius) + 3.0;
+    for p in w.players {
+        if p.slot != s.slot and p.away == 0 and apart(p.x, p.y, s.x, s.y) < reach * reach {
+            set p.health = p.health - 1;
+            if p.health == 0 {
+                set p.away = down_ticks;
+                for shooter in w.players {
+                    if shooter.slot == s.slot {
+                        set shooter.score = shooter.score + 1;
+                    }
+                }
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+fn fly(w: World, walls_now: list[Wall]) {
+    let flying = new list[Shot];
+    for s in w.shots {
+        set s.x = s.x + math.cos(angle(s.aim)) * float(shot_speed);
+        set s.y = s.y + math.sin(angle(s.aim)) * float(shot_speed);
+        set s.ticks = s.ticks - 1;
+        let inside = s.x > 0.0 and s.x < float(width) and s.y > 0.0 and s.y < float(height);
+        if s.ticks > 0 and inside and not in_wall(walls_now, s.x, s.y) and not hits(w, s) {
+            push(flying, s);
+        }
+    }
+    set w.shots = flying;
+}
+
+fn shoot(w: World, p: Player) {
+    if p.reload > 0 {
+        set p.reload = p.reload - 1;
+    }
+    if holds(p, key_fire) and p.reload == 0 {
+        set p.reload = reload_ticks;
+        push(w.shots, new Shot { x: p.x, y: p.y, aim: p.aim, slot: p.slot, ticks: shot_ticks });
+    }
+}
+
+# One tick: the shots fly, then each player walks and fires, or waits to come back.
+export fn step(w: World) {
+    let walls_now = walls();
+    set w.tick = w.tick + 1;
+    fly(w, walls_now);
+    for p in w.players {
+        if p.away == 0 {
+            walk(p, walls_now);
+            shoot(w, p);
+        } else if p.away == 1 {
+            place(w, p);
+        } else {
+            set p.away = p.away - 1;
+        }
+    }
+}
+
+fn steps(w: World, n: int) {
+    for _ in 0..n {
+        step(w);
+    }
+}
+
+# Ann (id 1) at the left and bo (id 2) at the right of a free line, ann pointing at bo.
+fn duel() -> World {
+    let w = empty();
+    let _ = enter(w, 1, "ann");
+    let _ = enter(w, 2, "bo");
+    for p in w.players {
+        set p.x = float(100 * p.id);
+        set p.y = 40.0;
+    }
+    return w;
+}
+
+test "players start far apart, each with a slot of their own" {
+    let w = empty();
+    for id in 1..9 {
+        expect(enter(w, id, "p"));
+    }
+    expect(not enter(w, 9, "late"));
+    expect_eq(map(w.players, fn(p) => p.slot), [0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(apart(w.players[0].x, w.players[0].y, w.players[1].x, w.players[1].y) > 500.0 * 500.0);
+    leave(w, 3);
+    expect(enter(w, 9, "late"));
+    expect_eq(w.players[7].slot, 2);
+}
+
+test "a diagonal step is no longer than a straight one" {
+    let w = duel();
+    steer(w, 1, key_right, 0);
+    steer(w, 2, key_right + key_down, 0);
+    step(w);
+    expect_eq(w.players[0].x, 106.0);
+    expect(abs(apart(w.players[1].x, w.players[1].y, 200.0, 40.0) - 36.0) < 0.01);
+}
+
+test "a wall stops a player, who slides along it" {
+    let w = duel();
+    set w.players[0].x = 160.0;
+    set w.players[0].y = 200.0;
+    steer(w, 1, key_right + key_down, 0);
+    step(w);
+    step(w);
+    expect_eq(w.players[0].x, 166.0);
+    expect(w.players[0].y > 205.0);
+}
+
+test "three hits put a player down, and they come back with full health" {
+    let w = duel();
+    steer(w, 1, key_fire, 0);
+    steps(w, 8);
+    expect_eq(w.players[1].health, 2);
+    steps(w, 15);
+    expect_eq(w.players[1].away, down_ticks - 1);
+    expect_eq(w.players[0].score, 1);
+    steer(w, 1, 0, 0);
+    steps(w, down_ticks);
+    expect_eq(w.players[1].away, 0);
+    expect_eq(w.players[1].health, full_health);
+    expect_eq(w.shots, new list[Shot]);
+}
+
+test "a wall stops a shot" {
+    let w = duel();
+    set w.players[0].y = 180.0;
+    set w.players[1].x = 300.0;
+    set w.players[1].y = 180.0;
+    steer(w, 1, key_fire, 0);
+    steps(w, 30);
+    expect_eq(w.players[1].health, full_health);
+}
+
+test "the shots of a player who leaves go with them" {
+    let w = duel();
+    steer(w, 1, key_fire, 0);
+    step(w);
+    expect_eq(len(w.shots), 1);
+    leave(w, 1);
+    expect_eq(len(w.shots), 0);
+    expect_eq(map(w.players, fn(p) => p.name), ["bo"]);
+}
+
+prop "whatever the players press, they stay in the arena and out of the walls" (
+    first: list[int],
+    second: list[int]
+) {
+    let w = duel();
+    let walls_now = walls();
+    for i, press in first {
+        steer(w, 1, bits.bit_and(press, 31), bits.bit_and(press, 65535));
+        if i < len(second) {
+            steer(w, 2, bits.bit_and(second[i], 31), bits.bit_and(second[i], 65535));
+        }
+        steps(w, 20);
+        for p in w.players {
+            expect(p.x >= 14.0 and p.x <= 946.0 and p.y >= 14.0 and p.y <= 526.0);
+            expect(not in_wall(walls_now, p.x, p.y));
+        }
+    }
+}

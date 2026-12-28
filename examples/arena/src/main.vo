@@ -1,0 +1,23 @@
+# A shooting game for two to eight players in the browser. The server runs the game; the page only sends
+# what the player presses and draws what the server says.
+#   vo run src/main.vo            serve on port 8094 until Ctrl-C, then open http://localhost:8094
+#   vo test src/main.vo           the rules, the messages and the room, without a server
+#   vo replay recordings/demo.jsonl     a saved game, offline (from the example's folder)
+import arena;
+import std.web;
+import std.websocket;
+
+# This machine only; "0.0.0.0:8094" lets others on the network play.
+const address = "8094";
+
+fn setup() -> result[int] {
+    return ok(0);
+}
+
+fn main() -> result[void] uses console, serve(address) {
+    print("play on http://localhost:8094 (Ctrl-C stops)");
+    return web.serve_app_held(address, 2, setup, arena.app(), websocket.with_rooms(
+        arena.on_message,
+        arena.on_room
+    ));
+}

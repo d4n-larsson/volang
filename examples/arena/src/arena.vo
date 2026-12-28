@@ -1,0 +1,257 @@
+# The arena on the server: GET / is the page, GET /play?name=NAME the player's WebSocket. "join" puts a
+# player in the room `arena`, whose state is the game's World; the room's tick is the game's clock.
+import game;
+import std.bytes;
+import std.http;
+import std.web;
+import std.websocket;
+import wire;
+
+const room_name = "arena";
+
+# The page, inside the program.
+const page = embed("page.html");
+
+# The player's name from the query `name=NAME`: 1 to 12 letters and digits, else "".
+#     player_name("name=ann") is "ann"
+#     player_name("name=a%20b") is ""
+export fn player_name(query: str) -> str {
+    if len(query) < 6 or len(query) > 17 or slice(query, 0, 5) != "name=" {
+        return "";
+    }
+    let name = slice(query, 5, len(query));
+    for c in name {
+        if not ((c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9")) {
+            return "";
+        }
+    }
+    return name;
+}
+
+fn show_page(_c: int, _r: http.Request, _vars: map[str, str]) -> result[http.Response] {
+    return ok(web.text_reply(200, "text/html; charset=utf-8", page));
+}
+
+# Only the page this server sent may connect: its origin is the host the request names.
+fn own_origins(r: http.Request) -> list[str] {
+    match http.request_header(r, "host") {
+        case some(host) {
+            return ["http://" + host, "https://" + host];
+        }
+        case none {
+            return new list[str];
+        }
+    }
+}
+
+fn play(_c: int, r: http.Request, _vars: map[str, str]) -> result[http.Response] uses serve {
+    let name = player_name(r.query);
+    if name == "" {
+        return err("bad_request: name is 1 to 12 letters and digits");
+    }
+    let options = new websocket.HoldOptions {
+        origins: own_origins(r),
+        protocols: new list[str],
+        max_message: 16,
+        max_held: 64
+    };
+    return ok(websocket.ws_hold(r, options, ["door"], name, [
+        websocket.Message.text(wire.hello())
+    ]));
+}
+
+export fn app() -> web.App[int, uses serve] {
+    return web.web_app([
+        web.on_request("GET", "/", show_page),
+        web.on_request("GET", "/play", play)
+    ]);
+}
+
+# Sends m to one player; one who left meanwhile is no error.
+fn tell(id: websocket.HeldId, m: str) uses serve {
+    match websocket.send_to(id, websocket.Message.text(m)) {
+        case ok(), err(_) {
+        }
+    }
+}
+
+fn announce(m: websocket.Message) uses serve {
+    match websocket.publish_held(room_name, m) {
+        case ok(_), err(_) {
+        }
+    }
+}
+
+# A player outside the arena: "join" lets them in. The first one opens the room, which then stays.
+export fn on_message(_c: int, c: websocket.HeldConversation, m: websocket.Incoming) -> result[void]
+    uses serve {
+    if m != websocket.Incoming.text("join") {
+        return ok();
+    }
+    match websocket.open_room(room_name, game.empty(), [c.id], wire.tick_ms) {
+        case ok(_) {
+            return ok();
+        }
+        case err(e) {
+            if e != websocket.RoomError.taken {
+                return err(websocket.room_error_text(e));
+            }
+        }
+    }
+    return map_err(
+        websocket.join_room(new websocket.Room { name: room_name }, c.id),
+        websocket.room_error_text
+    );
+}
+
+# A tick that came late is made up for, up to this many steps at once.
+const most_steps = 5;
+
+# The room function: one event at a time, with the world; what it returns is the next world.
+export fn on_room(
+    _c: int,
+    room: websocket.Room,
+    w: game.World,
+    e: websocket.RoomEvent
+) -> result[game.World] uses serve {
+    match e {
+        case tick(t) {
+            for _ in 0..min(1 + t.skipped, most_steps) {
+                game.step(w);
+            }
+            announce(websocket.Message.binary(wire.frame(w)));
+        }
+        case message(said) {
+            match said.message {
+                case binary(b) {
+                    match wire.input(b) {
+                        case ok(held) {
+                            game.steer(w, said.from.id.value, held.buttons, held.aim);
+                        }
+                        case err(_) {
+                        }
+                    }
+                }
+                case text(_) {
+                }
+            }
+        }
+        case joined(who) {
+            let entered = game.enter(w, who.id.value, who.text);
+            tell(who.id, wire.seat(w, who.id.value));
+            if entered {
+                try map_err(websocket.set_tick(room, wire.tick_ms), websocket.room_error_text);
+                announce(websocket.Message.text(wire.roster(w)));
+            } else {
+                try map_err(websocket.leave_room(room, who.id), websocket.room_error_text);
+            }
+        }
+        case left(who) {
+            try out(room, w, who);
+        }
+        case gone(g) {
+            try out(room, w, g.who);
+        }
+        case closing(_) {
+        }
+    }
+    return ok(w);
+}
+
+# A player left. An empty arena does not tick, so it costs nothing until someone joins.
+fn out(room: websocket.Room, w: game.World, who: websocket.HeldConversation) -> result[void]
+    uses serve {
+    game.leave(w, who.id.value);
+    if len(w.players) == 0 {
+        try map_err(websocket.set_tick(room, 0), websocket.room_error_text);
+    }
+    announce(websocket.Message.text(wire.roster(w)));
+    return ok();
+}
+
+fn get(path: str, query: str, headers: list[http.Header]) -> http.Request {
+    return new http.Request {
+        method: "GET",
+        path: path,
+        query: query,
+        headers: headers,
+        body: "",
+        peer: ""
+    };
+}
+
+# The world after an event; a failed call would leave it as it was.
+fn after(w: game.World, room: websocket.Room, e: websocket.RoomEvent) -> game.World uses serve {
+    return value_or(on_room(0, room, w, e), w);
+}
+
+test "the page is served, and a name must be letters and digits" uses serve {
+    let none = new list[http.Header];
+    expect_eq(web.handle_request(app(), 0, get("/", "", none)).status, 200);
+    expect_eq(web.handle_request(app(), 0, get("/play", "name=<b>", none)).status, 400);
+}
+
+test "only the server's own page may open the conversation" {
+    let r = get("/play", "name=ann", [new http.Header { name: "Host", value: "localhost:8094" }]);
+    expect_eq(own_origins(r), ["http://localhost:8094", "https://localhost:8094"]);
+}
+
+test "the first player opens the room with an empty world" uses serve {
+    let ann = websocket.scripted_held("ann", ["door"]);
+    expect(on_message(0, ann, websocket.Incoming.text("join")) == ok());
+    let opened: list[game.World] = websocket.room_opened();
+    expect_eq(opened, [game.empty()]);
+}
+
+test "a player joins, presses fire, and the next tick shows the shot" uses serve {
+    let ann = websocket.scripted_held("ann", ["door"]);
+    let room = websocket.scripted_room(room_name, [ann.id]);
+    let w1 = after(game.empty(), room, websocket.RoomEvent.joined(ann));
+    expect_eq(websocket.held_sent(ann.id), [
+        websocket.Message.text(wire.seat(w1, ann.id.value)),
+        websocket.Message.text(wire.roster(w1))
+    ]);
+    let press = websocket.Message.binary(bytes.from_ints([16, 0, 0]));
+    let w2 = after(w1, room, websocket.RoomEvent.message { from: ann, message: press });
+    let w3 = after(w2, room, websocket.RoomEvent.tick { at_ms: 0, skipped: 2 });
+    expect_eq(w3.tick, 3);
+    expect_eq(len(w3.shots), 1);
+    let sent = websocket.held_sent(ann.id);
+    expect_eq(sent[len(sent) - 1], websocket.Message.binary(wire.frame(w3)));
+}
+
+test "a ninth player is told the arena is full and leaves the room" uses serve {
+    let w = game.empty();
+    for id in 101..109 {
+        let _ = game.enter(w, id, "p");
+    }
+    let late = websocket.scripted_held("late", ["door"]);
+    let room = websocket.scripted_room(room_name, [late.id]);
+    let next = after(w, room, websocket.RoomEvent.joined(late));
+    expect_eq(len(next.players), 8);
+    expect_eq(websocket.held_sent(late.id), [
+        websocket.Message.text("{\"kind\":\"full\",\"slot\":-1}")
+    ]);
+    expect_eq(websocket.room_state(room), ok(new websocket.RoomState {
+        members: new list[websocket.HeldId],
+        tick_ms: 0,
+        open: true
+    }));
+}
+
+test "the clock stops when the last player leaves" uses serve {
+    let ann = websocket.scripted_held("ann", ["door"]);
+    let room = websocket.scripted_room(room_name, [ann.id]);
+    let w1 = after(game.empty(), room, websocket.RoomEvent.joined(ann));
+    let w2 = after(
+        w1,
+        room,
+        websocket.RoomEvent.gone { who: ann, why: websocket.Ending.client_gone }
+    );
+    expect_eq(len(w2.players), 0);
+    expect_eq(websocket.room_state(room), ok(new websocket.RoomState {
+        members: [ann.id],
+        tick_ms: 0,
+        open: true
+    }));
+}

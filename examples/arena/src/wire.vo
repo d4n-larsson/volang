@@ -1,0 +1,162 @@
+# What the server and the page say to each other. What changes every tick is a binary message of a few
+# bytes per player; what changes seldom is JSON text. Numbers of two bytes are big-endian.
+import game;
+import std.bytes;
+import std.json;
+import std.math;
+
+# How long a tick lasts, in ms: 30 a second.
+export const tick_ms = 33;
+
+# Positions are sent in 64ths of a unit, so 960 units fit in two bytes.
+const per_unit = 64.0;
+
+# The first message of a conversation: the arena, which the page draws and never guesses.
+export record Hello {
+    kind: str;
+    tick_ms: int;
+    width: int;
+    height: int;
+    radius: int;
+    shot_speed: int;
+    walls: list[game.Wall];
+}
+
+# A player's name and color, for the score list.
+export record Named {
+    slot: int;
+    name: str;
+}
+
+# Who is playing, sent to everyone when it changes.
+export record Roster {
+    kind: str;
+    players: list[Named];
+}
+
+# The answer to `join`: `kind` is "you" with the player's slot, or "full" with -1.
+export record Seat {
+    kind: str;
+    slot: int;
+}
+
+# What a player holds down (game.vo's bits) and where they point.
+export record Input {
+    buttons: int;
+    aim: int;
+}
+
+fn text[T: json](v: T) -> str {
+    # (err only for a float JSON has no number for; these records hold none)
+    return value_or(json.write_json(json.to_json(v)), "{}");
+}
+
+export fn hello() -> str {
+    return text(new Hello {
+        kind: "hello",
+        tick_ms: tick_ms,
+        width: game.width,
+        height: game.height,
+        radius: game.radius,
+        shot_speed: game.shot_speed,
+        walls: game.walls()
+    });
+}
+
+export fn roster(w: game.World) -> str {
+    return text(new Roster {
+        kind: "roster",
+        players: map(w.players, fn(p) => new Named { slot: p.slot, name: p.name })
+    });
+}
+
+# The seat of the player with this conversation id.
+#     seat(game.empty(), 1) is "{\"kind\":\"full\",\"slot\":-1}"
+export fn seat(w: game.World, id: int) -> str {
+    for p in w.players {
+        if p.id == id {
+            return text(new Seat { kind: "you", slot: p.slot });
+        }
+    }
+    return text(new Seat { kind: "full", slot: -1 });
+}
+
+fn put(out: list[int], n: int) {
+    push(out, n / 256 % 256);
+    push(out, n % 256);
+}
+
+# The arena at one tick:
+#   tick (4 bytes), the number of players (1)
+#   each player: slot (1), x (2), y (2), aim (2), health (1, 0 while away), score (2)
+#   then each shot: slot (1), x (2), y (2), aim (2)
+export fn frame(w: game.World) -> bytes {
+    let out = new list[int];
+    put(out, w.tick / 65536);
+    put(out, w.tick);
+    push(out, len(w.players));
+    for p in w.players {
+        push(out, p.slot);
+        put(out, math.round(p.x * per_unit));
+        put(out, math.round(p.y * per_unit));
+        put(out, p.aim);
+        push(out, p.health);
+        put(out, p.score);
+    }
+    for s in w.shots {
+        push(out, s.slot);
+        put(out, math.round(s.x * per_unit));
+        put(out, math.round(s.y * per_unit));
+        put(out, s.aim);
+    }
+    return bytes.from_ints(out);
+}
+
+# A player's message: buttons (1 byte), aim (2 bytes). Anything else is refused: it comes from outside.
+#     input(bytes.from_ints([17, 64, 0])) == ok(new Input { buttons: 17, aim: 16384 }) is true
+#     input(bytes.from_ints([17])) == err("an input is 3 bytes") is true
+export fn input(b: bytes) -> result[Input] {
+    if len(b) != 3 {
+        return err("an input is 3 bytes");
+    }
+    return ok(new Input { buttons: b[0], aim: b[1] * 256 + b[2] });
+}
+
+test "a frame holds the tick, the players and the shots" {
+    let w = game.empty();
+    let _ = game.enter(w, 7, "ann");
+    game.steer(w, 7, 16, 16384);
+    game.step(w);
+    set w.tick = 65537;
+    expect_eq(bytes.to_ints(frame(w)), [
+        0,
+        1,
+        0,
+        1,
+        1,
+        0,
+        15,
+        0,
+        15,
+        0,
+        64,
+        0,
+        3,
+        0,
+        0,
+        0,
+        15,
+        0,
+        15,
+        0,
+        64,
+        0
+    ]);
+}
+
+test "the roster and the seat name the slot" {
+    let w = game.empty();
+    let _ = game.enter(w, 7, "ann");
+    expect_eq(roster(w), "{\"kind\":\"roster\",\"players\":[{\"slot\":0,\"name\":\"ann\"}]}");
+    expect_eq(seat(w, 7), "{\"kind\":\"you\",\"slot\":0}");
+}
