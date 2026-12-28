@@ -275,3 +275,21 @@ file. Inline code needn't store it.
   encoder wrote words instead of bytes.
 - **SC-005, size:** 67,968 bytes more (limit 100 KB), with line numbers only as debug information.
 - **The interpreter** is as fast as before the generator (VM-bound mean 0.998 and 0.999).
+
+## Phase 3: where executable memory is refused (US2)
+
+`tests/native.py` refuses it with `PR_SET_MDWE`, as systemd's `MemoryDenyWriteExecute` does. On `build/vo`:
+
+- **Which engine ran (T025):** an ordinary run has one executable mapping that is no file's, a refused run has
+  none. So the 140 `run` programs that do the same both ways were run once natively and once not.
+- **A server with two workers** answers and stops cleanly when refused (T026).
+- **Recordings** made with native code replay without it, and the other way round, to the same output, exit
+  status and runtime error (T026).
+
+Broken on purpose with `tests/native/breaks.py`:
+
+| Broken | Caught by |
+|---|---|
+| memory writable and executable | maps |
+| never executable, so nothing native | maps |
+| refusal ignored | recordings, refused, refused server |

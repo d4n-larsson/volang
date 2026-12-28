@@ -121,6 +121,7 @@ B = [
     ("encoder: an index in r8 and up", X, "(i >> 3) << 1 | b >> 3, op);", "b >> 3, op);"),
     # memory
     ("memory writable and executable", "sys.c", "size, 5 /* PROT_READ | PROT_EXEC */)", "size, 7)"),
+    ("memory: never executable, so nothing native", N, "    if (!sys_make_executable(code, used)) {", "    if (1) {"),
     ("refusal ignored", N, "    if (!sys_make_executable(code, used)) {", "    if (!sys_make_executable(code, used) && 0) {"),
 ]
 MS = re.compile(rb"([ (])\d+ms\)")
@@ -164,7 +165,7 @@ def noticed(whole):
     if whole:
         p = subprocess.run([sys.executable, os.path.join(COPY, "tests", "native.py")], capture_output=True, text=True,
                            errors="replace", preexec_fn=limits, env=dict(os.environ, VO_BIN=os.path.join(COPY, "build", "vo")))
-        out += sorted(set(re.findall(r"^(maps|refused|values|encoder): ", p.stdout, re.M)))
+        out += sorted(set(re.findall(r"^(maps|refused|refused server|recordings|values|encoder): ", p.stdout, re.M)))
         if p.returncode and not out:
             out.append("native.py")
     return [n.replace("native_", "") for n in out]

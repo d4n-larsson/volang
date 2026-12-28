@@ -5,9 +5,12 @@
   native.py --values   only: tests/cases/run/native_values.out is what Python computes too
 
   encoder   the bytes of every machine instruction vo can write, against the assembler's (x86-64 hosts)
-  maps      while a program runs, no memory of its process is both writable and executable
+  maps      while a program runs, no memory of its process is both writable and executable, and the
+            native code is there
   refused   the tests/cases/run programs do the same where the system refuses to make memory executable
-            (prctl PR_SET_MDWE, which children inherit; as systemd's MemoryDenyWriteExecute)
+            (prctl PR_SET_MDWE, which children inherit; as systemd's MemoryDenyWriteExecute), in the
+            interpreter; so does a server with workers; and a recording made with native code replays
+            without it, and the other way round
 
 The two checks of the process need vo to run directly: they are skipped under qemu, and `refused` on a
 kernel without PR_SET_MDWE (before Linux 6.3).
@@ -18,6 +21,8 @@ import glob
 import os
 import re
 import struct
+import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -30,6 +35,8 @@ MACHINES = {62: "x86_64", 183: "aarch64", 243: "riscv64"}  # ELF e_machine
 PR_SET_MDWE, PR_MDWE_REFUSE_EXEC_GAIN = 65, 1
 LIBC = ctypes.CDLL(None, use_errno=True)
 INT_MIN = -2**63
+# A build that makes native code: x86-64, and not one of `make NATIVE=0`, whose directory ends so.
+NATIVE = os.uname().machine == "x86_64" and not os.path.dirname(os.path.realpath(VO)).endswith("-interp")
 
 
 def direct():
@@ -172,6 +179,8 @@ def maps_of(preexec=None):
                 time.sleep(0.02)
                 with open(f"/proc/{p.pid}/stat", encoding="ascii") as f:
                     cpu = int(f.read().rsplit(")", 1)[1].split()[11])
+            if p.poll() is not None:
+                return []  # (it crashed)
             with open(f"/proc/{p.pid}/maps", encoding="utf-8") as f:
                 return [(w[0], w[1], w[5] if len(w) > 5 else "") for w in (line.split() for line in f)]
         finally:
@@ -179,11 +188,19 @@ def maps_of(preexec=None):
             p.wait()
 
 
+def generated(maps):
+    """The executable mappings that aren't of a file or the kernel's: native code."""
+    return [m for m in maps if "x" in m[1] and not m[2]]
+
+
 def check_maps():
     maps = maps_of()
     if not any("x" in m[1] for m in maps):
         return ["maps: the process has no executable memory at all: the check looked at the wrong thing"]
-    return [f"maps: {m[0]} {m[1]} {m[2]} is writable and executable" for m in maps if "w" in m[1] and "x" in m[1]]
+    bad = [f"maps: {m[0]} {m[1]} {m[2]} is writable and executable" for m in maps if "w" in m[1] and "x" in m[1]]
+    if len(generated(maps)) != NATIVE:
+        bad.append(f"maps: {len(generated(maps))} mappings of native code, not {int(NATIVE)}")
+    return bad
 
 
 def outcome(cmd, preexec):
@@ -217,6 +234,98 @@ def check_refused():
         return [f for f in pool.map(one, paths) if f], len(paths)
 
 
+SERVER = """import std.http;
+
+fn setup() -> result[int] {
+    return ok(3);
+}
+
+fn handle(state: int, r: http.Request) -> http.Response {
+    var sum = 0;
+    for i in 0..1000 {
+        set sum = sum + i % state;
+    }
+    return new http.Response { status: 200, headers: new list[http.Header], body: r.path + " " + str(sum) };
+}
+
+fn main() -> result[void] uses console, serve("PORT") {
+    try http.serve_workers("PORT", 2, setup, handle);
+    return ok();
+}
+"""
+
+
+def check_refused_server():
+    """A server with workers answers where executable memory is refused, from the interpreter."""
+    with tempfile.TemporaryDirectory() as d, socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+        s.close()
+        path = os.path.join(d, "main.vo")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(SERVER.replace("PORT", str(port)))
+        with open(os.path.join(d, "log"), "w+b") as log:
+            p = subprocess.Popen([VO, "run", path], stdout=log, stderr=log, preexec_fn=refuse)
+            try:
+                bad = []
+                for i in range(8):
+                    answer = b""
+                    for _ in range(500):  # (until it listens)
+                        try:
+                            with socket.create_connection(("127.0.0.1", port), timeout=10) as c:
+                                c.sendall(b"GET /%d HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n" % i)
+                                while more := c.recv(65536):
+                                    answer += more
+                            break
+                        except ConnectionRefusedError:
+                            if p.poll() is not None:
+                                break
+                            time.sleep(0.02)
+                    if not answer.endswith(b"\r\n\r\n/%d 999" % i):
+                        bad.append(f"refused server: /{i} answered {answer[-200:]!r}")
+                        break
+                p.send_signal(signal.SIGTERM)
+                if p.wait(30) != 0:
+                    bad.append(f"refused server: exit {p.returncode}")
+                if bad:
+                    log.seek(0)
+                    bad.append(log.read().decode("utf-8", "replace")[-400:])
+                return bad
+            finally:
+                p.kill()
+                p.wait()
+
+
+RECORDED = """fn main() uses console, input, random, clock {
+    var sum = 0;
+    for i in 0..1000 {
+        set sum = sum * 31 % 1009 + random_int(1, 6);
+    }
+    print(str(sum) + " " + str(now_ms()) + " " + read_all());
+    print(str(sum / (sum - sum)));
+}
+"""
+
+
+def check_recordings():
+    """A recording made with native code replays without it, and the other way round."""
+    bad = []
+    with tempfile.TemporaryDirectory() as d:
+        def vo(args, preexec):
+            p = subprocess.run([VO, *args], cwd=d, input=b"some text", capture_output=True, preexec_fn=preexec, timeout=60)
+            return p.returncode, p.stdout, p.stderr
+        with open(os.path.join(d, "main.vo"), "w", encoding="utf-8") as f:
+            f.write(RECORDED)
+        for name, first, then in (("native", None, refuse), ("refused", refuse, None)):
+            made = vo(["run", "--record", name + ".jsonl", "main.vo"], first)
+            again = vo(["replay", name + ".jsonl"], then)
+            if made[0] != 70 or b"R0002" not in made[2] or b"some text" not in made[1]:
+                bad.append(f"recordings: the program ended otherwise than it should: {made}")
+            elif made[:2] != again[:2] or b"R0002" not in again[2]:
+                bad.append(f"recordings: made {name}: {made}, replayed: {again}")
+    return bad
+
+
 def main():
     failures = check_values()
     said = ["values"]
@@ -233,9 +342,11 @@ def main():
             if subprocess.run(["true"], preexec_fn=refuse).returncode == 99:
                 said.append("refused skipped (no PR_SET_MDWE: Linux 6.3)")
             else:
+                if generated(maps_of(refuse)):
+                    failures.append("refused: there is native code all the same")
                 more, n = check_refused()
-                failures += more
-                said.append(f"refused, {n} programs")
+                failures += more + check_refused_server() + check_recordings()
+                said.append(f"refused, {n} programs, a server and recordings")
     for f in failures:
         print(f)
     print(f"native: {len(failures)} failures ({'; '.join(said)})")

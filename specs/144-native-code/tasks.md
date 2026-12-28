@@ -126,9 +126,9 @@ without `NATIVE=0`, and `tests/gc_faults.py`.
 **Independent Test**: `python3 tests/native.py` passes, with the refused check exercising a build that has a
 generator.
 
-- [ ] T025 [US2] In `tests/native.py`, prove that the refused run took the interpreter and the ordinary run
+- [X] T025 [US2] In `tests/native.py`, prove that the refused run took the interpreter and the ordinary run
   didn't: the first has no anonymous executable mapping, the second has one.
-- [ ] T026 [US2] Steps cases under the same refusal in `tests/native.py`: a server with workers answers,
+- [X] T026 [US2] Steps cases under the same refusal in `tests/native.py`: a server with workers answers,
   and a recording made with native code replays without it, and the other way round.
 
 ---
