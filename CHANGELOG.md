@@ -9,6 +9,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - **Fixed, the fix of E0505** (an anonymous function that captures a `var`): in the condition of a `while` it copied the
   variable once, before the loop, which could then never end; now it copies on every pass. In an `else if`, and
   in a function inside another's `=> expr`, it gave text that does not parse; now the copy goes before the whole statement.
+- **Fixed, a crash:** a generic function that calls itself without end crashed `vo` when the stack was full; now it stops
+  with R0005, as other functions do.
 
 ## 0.45.0
 

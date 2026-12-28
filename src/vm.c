@@ -979,7 +979,7 @@ op_call_generic: {
     }
     nf = (Frame *)vsp;
     long *end = (long *)nf->slots + cf->slots;
-    if ((unsigned long)end >= (unsigned long)vstack_end) goto op_call; /* (R0005 through vm_push) */
+    if ((unsigned long)end >= (unsigned long)vstack_end) goto call_decl; /* (R0005 through vm_push; c is the record, not the declaration) */
     vsp = (long)end;
     long *dst = (long *)nf->slots, *src = &SL(pc->b);
     for (long n = cf->nparams; n; n--) *dst++ = *src++;

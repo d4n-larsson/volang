@@ -1,0 +1,49 @@
+# Spec 144: the stack runs out at the same call and with the same report, whatever kind of call it is.
+fn direct(n: int) -> int {
+    return direct(n + 1) + 1;
+}
+
+fn ping(n: int) -> int {
+    return pong(n + 1) + 1;
+}
+
+fn pong(n: int) -> int {
+    let kept = n * 2;
+    return ping(n + 1) + kept;
+}
+
+fn generic[T](x: T, n: int) -> int {
+    return generic(x, n + 1) + 1;
+}
+
+fn value(f: fn(int) -> int, n: int) -> int {
+    return value(f, f(n)) + 1;
+}
+
+fn through(n: int) -> int {
+    return apply(fn(x) => through(x + 1), n) + 1;
+}
+
+fn apply(f: fn(int) -> int, n: int) -> int {
+    return f(n);
+}
+
+test "direct" {
+    expect_eq(direct(0), 0);
+}
+
+test "two functions" {
+    expect_eq(ping(0), 0);
+}
+
+test "generic" {
+    expect_eq(generic("x", 0), 0);
+}
+
+test "with a function value" {
+    expect_eq(value(fn(n) => n + 1, 0), 0);
+}
+
+test "through a function value" {
+    expect_eq(through(0), 0);
+}

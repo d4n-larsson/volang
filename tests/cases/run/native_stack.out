@@ -1,0 +1,116 @@
+ERROR direct (0ms)
+  native_stack.vo:3:12: runtime error[R0005]: Stack exhausted: the recursion is too deep.
+    at direct (native_stack.vo:3:12)
+        n: int = 524285
+    at direct (native_stack.vo:3:12)
+        n: int = 524284
+    at direct (native_stack.vo:3:12)
+        n: int = 524283
+    at direct (native_stack.vo:3:12)
+        n: int = 524282
+    at direct (native_stack.vo:3:12)
+        n: int = 524281
+    at direct (native_stack.vo:3:12)
+        n: int = 524280
+    at direct (native_stack.vo:3:12)
+        n: int = 524279
+    at direct (native_stack.vo:3:12)
+        n: int = 524278
+    at direct (native_stack.vo:3:12)
+        n: int = 524277
+    at direct (native_stack.vo:3:12)
+        n: int = 524276
+    ... more frames omitted
+ERROR two functions (0ms)
+  native_stack.vo:12:12: runtime error[R0005]: Stack exhausted: the recursion is too deep.
+    at pong (native_stack.vo:12:12)
+        n: int = 499319, kept: int = 998638
+    at ping (native_stack.vo:7:12)
+        n: int = 499318
+    at pong (native_stack.vo:12:12)
+        n: int = 499317, kept: int = 998634
+    at ping (native_stack.vo:7:12)
+        n: int = 499316
+    at pong (native_stack.vo:12:12)
+        n: int = 499315, kept: int = 998630
+    at ping (native_stack.vo:7:12)
+        n: int = 499314
+    at pong (native_stack.vo:12:12)
+        n: int = 499313, kept: int = 998626
+    at ping (native_stack.vo:7:12)
+        n: int = 499312
+    at pong (native_stack.vo:12:12)
+        n: int = 499311, kept: int = 998622
+    at ping (native_stack.vo:7:12)
+        n: int = 499310
+    ... more frames omitted
+ERROR generic (0ms)
+  native_stack.vo:16:12: runtime error[R0005]: Stack exhausted: the recursion is too deep.
+    at generic (native_stack.vo:16:12)
+        x: str = "x", n: int = 436904
+    at generic (native_stack.vo:16:12)
+        x: str = "x", n: int = 436903
+    at generic (native_stack.vo:16:12)
+        x: str = "x", n: int = 436902
+    at generic (native_stack.vo:16:12)
+        x: str = "x", n: int = 436901
+    at generic (native_stack.vo:16:12)
+        x: str = "x", n: int = 436900
+    at generic (native_stack.vo:16:12)
+        x: str = "x", n: int = 436899
+    at generic (native_stack.vo:16:12)
+        x: str = "x", n: int = 436898
+    at generic (native_stack.vo:16:12)
+        x: str = "x", n: int = 436897
+    at generic (native_stack.vo:16:12)
+        x: str = "x", n: int = 436896
+    at generic (native_stack.vo:16:12)
+        x: str = "x", n: int = 436895
+    ... more frames omitted
+ERROR with a function value (0ms)
+  native_stack.vo:20:21: runtime error[R0005]: Stack exhausted: the recursion is too deep.
+    at value (native_stack.vo:20:21)
+        f: fn(int) -> int = <fn(int) -> int>, n: int = 403296
+    at value (native_stack.vo:20:12)
+        f: fn(int) -> int = <fn(int) -> int>, n: int = 403295
+    at value (native_stack.vo:20:12)
+        f: fn(int) -> int = <fn(int) -> int>, n: int = 403294
+    at value (native_stack.vo:20:12)
+        f: fn(int) -> int = <fn(int) -> int>, n: int = 403293
+    at value (native_stack.vo:20:12)
+        f: fn(int) -> int = <fn(int) -> int>, n: int = 403292
+    at value (native_stack.vo:20:12)
+        f: fn(int) -> int = <fn(int) -> int>, n: int = 403291
+    at value (native_stack.vo:20:12)
+        f: fn(int) -> int = <fn(int) -> int>, n: int = 403290
+    at value (native_stack.vo:20:12)
+        f: fn(int) -> int = <fn(int) -> int>, n: int = 403289
+    at value (native_stack.vo:20:12)
+        f: fn(int) -> int = <fn(int) -> int>, n: int = 403288
+    at value (native_stack.vo:20:12)
+        f: fn(int) -> int = <fn(int) -> int>, n: int = 403287
+    ... more frames omitted
+ERROR through a function value (0ms)
+  native_stack.vo:24:12: runtime error[R0005]: Stack exhausted: the recursion is too deep.
+    at through (native_stack.vo:24:12)
+        n: int = 163839
+    at anonymous function (native_stack.vo:24:27)
+        x: int = 163838
+    at apply (native_stack.vo:28:12)
+        f: fn(int) -> int = <fn(int) -> int>, n: int = 163838
+    at through (native_stack.vo:24:12)
+        n: int = 163838
+    at anonymous function (native_stack.vo:24:27)
+        x: int = 163837
+    at apply (native_stack.vo:28:12)
+        f: fn(int) -> int = <fn(int) -> int>, n: int = 163837
+    at through (native_stack.vo:24:12)
+        n: int = 163837
+    at anonymous function (native_stack.vo:24:27)
+        x: int = 163836
+    at apply (native_stack.vo:28:12)
+        f: fn(int) -> int = <fn(int) -> int>, n: int = 163836
+    at through (native_stack.vo:24:12)
+        n: int = 163836
+    ... more frames omitted
+0 passed, 0 failed, 5 errored
