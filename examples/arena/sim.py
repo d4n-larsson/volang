@@ -70,7 +70,7 @@ class Player:
                 self.send(10, data)
 
     def act(self, frame):
-        players = [struct.unpack_from(">BHHHBH", frame, 5 + 10 * i) for i in range(frame[4])]
+        players = [struct.unpack_from(">BHHHBHB", frame, 5 + 11 * i) for i in range(frame[4])]
         me = next((p for p in players if p[0] == self.slot), None)
         if not me:
             return

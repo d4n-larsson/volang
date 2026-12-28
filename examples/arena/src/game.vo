@@ -20,6 +20,11 @@ const walk_speed = 6.0;
 
 # A diagonal step is as long as a straight one: 1 / sqrt(2).
 const diagonal_part = 0.7071;
+
+# How far a hit pushes a player in the first tick, and how much of that is left in each next one: 12 units
+# in all.
+const push_speed = 5.0;
+const push_left = 0.6;
 const reload_ticks = 8;
 const down_ticks = 60;
 const shot_ticks = 50;
@@ -55,6 +60,9 @@ export record Player {
     aim: int;
     # What the player holds down.
     buttons: int;
+    # How far a hit still pushes the player in this tick.
+    push_x: float;
+    push_y: float;
     health: int;
     # Ticks until the next shot may leave.
     reload: int;
@@ -143,7 +151,16 @@ fn axis(p: Player, less: int, more: int) -> float {
     return by;
 }
 
-# One axis after the other, so a player slides along a wall instead of sticking to it.
+# What is left of a push after a tick; the last bit is dropped, so a player comes to rest.
+fn fading(by: float) -> float {
+    if abs(by) < 0.2 {
+        return 0.0;
+    }
+    return by * push_left;
+}
+
+# Where the player walks and is pushed in one tick. One axis after the other, so a player slides along a
+# wall instead of sticking to it.
 fn walk(p: Player, walls_now: list[Wall]) {
     var dx = axis(p, key_left, key_right);
     var dy = axis(p, key_up, key_down);
@@ -151,6 +168,10 @@ fn walk(p: Player, walls_now: list[Wall]) {
         set dx = dx * diagonal_part;
         set dy = dy * diagonal_part;
     }
+    set dx = dx + p.push_x;
+    set dy = dy + p.push_y;
+    set p.push_x = fading(p.push_x);
+    set p.push_y = fading(p.push_y);
     let reach = float(radius);
     if dx != 0.0 {
         let beside = filter(walls_now, fn(w) => overlaps(p.y, w.y, w.h, reach));
@@ -164,6 +185,12 @@ fn walk(p: Player, walls_now: list[Wall]) {
 
 fn angle(aim: int) -> float {
     return float(aim) * 6.283185307179586 / float(full_turn);
+}
+
+# Pushes a player the way a shot with this aim flies.
+fn push_back(p: Player, aim: int) {
+    set p.push_x = p.push_x + math.cos(angle(aim)) * push_speed;
+    set p.push_y = p.push_y + math.sin(angle(aim)) * push_speed;
 }
 
 # The square of the distance, which compares like the distance and needs no root.
@@ -189,6 +216,8 @@ fn place(w: World, p: Player) {
             set p.y = ys[i];
         }
     }
+    set p.push_x = 0.0;
+    set p.push_y = 0.0;
     set p.health = full_health;
     set p.away = 0;
 }
@@ -215,6 +244,8 @@ export fn enter(w: World, id: int, name: str) -> bool {
         y: 0.0,
         aim: 0,
         buttons: 0,
+        push_x: 0.0,
+        push_y: 0.0,
         health: full_health,
         reload: 0,
         away: 0,
@@ -233,6 +264,11 @@ export fn leave(w: World, id: int) {
     set w.players = filter(w.players, fn(q) => q.id != id);
 }
 
+# The way a player steers, without the fire button.
+export fn steering(p: Player) -> int {
+    return bits.bit_and(p.buttons, key_up + key_down + key_left + key_right);
+}
+
 # What a player holds down and where they point, until they say otherwise.
 export fn steer(w: World, id: int, buttons: int, aim: int) {
     for p in w.players {
@@ -243,12 +279,14 @@ export fn steer(w: World, id: int, buttons: int, aim: int) {
     }
 }
 
-# Whether s hits a player, who loses a point of health; the last one is a point for the shooter.
+# Whether s hits a player, who is pushed back and loses a point of health; the last one is a point for the
+# shooter.
 fn hits(w: World, s: Shot) -> bool {
     let reach = float(radius) + 3.0;
     for p in w.players {
         if p.slot != s.slot and p.away == 0 and apart(p.x, p.y, s.x, s.y) < reach * reach {
             set p.health = p.health - 1;
+            push_back(p, s.aim);
             if p.health == 0 {
                 set p.away = down_ticks;
                 for shooter in w.players {
@@ -360,7 +398,7 @@ test "three hits put a player down, and they come back with full health" {
     steer(w, 1, key_fire, 0);
     steps(w, 8);
     expect_eq(w.players[1].health, 2);
-    steps(w, 15);
+    steps(w, 16);
     expect_eq(w.players[1].away, down_ticks - 1);
     expect_eq(w.players[0].score, 1);
     steer(w, 1, 0, 0);
@@ -368,6 +406,30 @@ test "three hits put a player down, and they come back with full health" {
     expect_eq(w.players[1].away, 0);
     expect_eq(w.players[1].health, full_health);
     expect_eq(w.shots, new list[Shot]);
+}
+
+test "a hit pushes a player the way the shot flew, and then they stand still" {
+    let w = duel();
+    steer(w, 1, key_fire, 0);
+    step(w);
+    steer(w, 1, 0, 0);
+    steps(w, 6);
+    expect_eq(w.players[1].x, 205.0);
+    steps(w, 10);
+    let x = w.players[1].x;
+    expect(x > 211.0 and x < 213.0);
+    expect_eq(w.players[1].y, 40.0);
+    step(w);
+    expect_eq(w.players[1].x, x);
+}
+
+test "a wall stops a player who is pushed" {
+    let w = duel();
+    set w.players[1].x = 164.0;
+    set w.players[1].y = 200.0;
+    push_back(w.players[1], 0);
+    steps(w, 5);
+    expect_eq(w.players[1].x, 166.0);
 }
 
 test "a wall stops a shot" {

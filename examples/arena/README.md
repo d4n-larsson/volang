@@ -1,8 +1,9 @@
 # arena
 
-A shooting game for two to eight players in the browser. The server runs the whole game, 30 ticks a
-second, in a room it keeps; the page sends which keys are down and draws what the server says. Three hits
-put a player down for two seconds, and a point goes to whoever fired the last one.
+A tank game for two to eight players in the browser. The server runs the whole game, 30 ticks a
+second, in a room it keeps; the page sends which keys are down and draws what the server says. A hit
+pushes a tank the way the shot flew; the third one puts it down for two seconds, and a point goes to
+whoever fired that.
 
 ## Run it
 
@@ -49,8 +50,8 @@ need another design.
 
 ### The messages
 
-What changes at every tick is binary: 10 bytes for a player and 7 for a shot, so a frame with eight
-players and twenty shots is 225 bytes. What changes seldom (the walls, the names) is JSON.
+What changes at every tick is binary: 11 bytes for a player and 7 for a shot, so a frame with eight
+players and twenty shots is 233 bytes. What changes seldom (the walls, the names) is JSON.
 
 <!-- code: src/wire.vo fn frame -->
 
@@ -62,7 +63,8 @@ say where its player is or whom it hit, only what is pressed.
 `page.html` is embedded in the program (`embed`), so `vo build` gives one file with the game and its page.
 It draws on a canvas at the screen's own rate. Frames come 30 times a second and not quite evenly, so the
 page draws the arena as it was two ticks ago, between the two frames around that moment. The price is that
-a press shows after 70 to 100 ms plus the way to the server and back.
+a press shows after 70 to 100 ms plus the way to the server and back. The server sends where a tank is and
+aims; which way its hull stands is the page's own doing, from how the tank is steered.
 
 Only the server's own page may connect: the origin a browser sends must be the host the request names.
 

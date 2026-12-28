@@ -88,7 +88,7 @@ fn put(out: list[int], n: int) {
 
 # The arena at one tick:
 #   tick (4 bytes), the number of players (1)
-#   each player: slot (1), x (2), y (2), aim (2), health (1, 0 while away), score (2)
+#   each player: slot (1), x (2), y (2), aim (2), health (1, 0 while away), score (2), steering (1)
 #   then each shot: slot (1), x (2), y (2), aim (2)
 export fn frame(w: game.World) -> bytes {
     let out = new list[int];
@@ -102,6 +102,7 @@ export fn frame(w: game.World) -> bytes {
         put(out, p.aim);
         push(out, p.health);
         put(out, p.score);
+        push(out, game.steering(p));
     }
     for s in w.shots {
         push(out, s.slot);
@@ -125,7 +126,7 @@ export fn input(b: bytes) -> result[Input] {
 test "a frame holds the tick, the players and the shots" {
     let w = game.empty();
     let _ = game.enter(w, 7, "ann");
-    game.steer(w, 7, 16, 16384);
+    game.steer(w, 7, 17, 16384);
     game.step(w);
     set w.tick = 65537;
     expect_eq(bytes.to_ints(frame(w)), [
@@ -137,18 +138,19 @@ test "a frame holds the tick, the players and the shots" {
         0,
         15,
         0,
-        15,
-        0,
+        13,
+        128,
         64,
         0,
         3,
         0,
         0,
+        1,
         0,
         15,
         0,
-        15,
-        0,
+        13,
+        128,
         64,
         0
     ]);

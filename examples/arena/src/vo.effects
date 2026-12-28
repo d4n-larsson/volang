@@ -23,6 +23,7 @@ game.vo:axis pure
 game.vo:duel pure
 game.vo:empty pure
 game.vo:enter pure
+game.vo:fading pure
 game.vo:fly pure
 game.vo:free_slot pure
 game.vo:hits pure
@@ -32,12 +33,16 @@ game.vo:leave pure
 game.vo:overlaps pure
 game.vo:place pure
 game.vo:prop "whatever the players press, they stay in the arena and out of the walls" pure
+game.vo:push_back pure
 game.vo:shoot pure
 game.vo:steer pure
+game.vo:steering pure
 game.vo:step pure
 game.vo:steps pure
 game.vo:stopped pure
 game.vo:test "a diagonal step is no longer than a straight one" pure
+game.vo:test "a hit pushes a player the way the shot flew, and then they stand still" pure
+game.vo:test "a wall stops a player who is pushed" pure
 game.vo:test "a wall stops a player, who slides along it" pure
 game.vo:test "a wall stops a shot" pure
 game.vo:test "players start far apart, each with a slot of their own" pure
