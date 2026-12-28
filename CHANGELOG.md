@@ -4,6 +4,12 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **Fixed, the fix of E0505** (an anonymous function that captures a `var`): in the condition of a `while` it copied the
+  variable once, before the loop, which could then never end; now it copies on every pass. In an `else if`, and
+  in a function inside another's `=> expr`, it gave text that does not parse; now the copy goes before the whole statement.
+
 ## 0.45.0
 
 - **Fixed, access control:** `web.bearer_auth` and `web.api_key_auth` passed on whatever text the check returned, and

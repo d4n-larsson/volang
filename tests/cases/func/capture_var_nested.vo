@@ -1,0 +1,8 @@
+# The body of `fn(ys) => ...` holds no statement: the copy goes before the statement around both functions.
+fn main() uses console {
+    let xs = [[1, 2], [3, 4]];
+    var n = 2;
+    set n = n + 1;
+    let found = any(xs, fn(ys) => any(ys, fn(y) => y == n));
+    print(str(found));
+}

@@ -3,7 +3,7 @@
 
 For each check/parse case whose expected JSONL has a diagnostic with fixes, the first fix is
 applied to a copy of the case and `vo check --json` must no longer report that code at that
-position (spec 024: also tests/cases/format). Also reports fix coverage over the error corpus
+position, nor a syntax error the case did not have (spec 024: also tests/cases/format). Also reports fix coverage over the error corpus
 (tests/cases/{lex,parse,check,multi}).
 """
 import json
@@ -125,7 +125,11 @@ def main():
                 after = check_json(entry)
                 again = [r for r in after if r.get("kind") == "diagnostic" and r["code"] == rec["code"]
                          and r["file"] == rec["file"] and r["start"] == rec["start"]]
-                if again:
+                had = {r["code"] for r in recs if r.get("kind") == "diagnostic"}
+                broke = {r["code"] for r in after if r.get("kind") == "diagnostic" and r["code"].startswith("E01")} - had
+                if broke:
+                    failures.append(f"{base}: applying the {rec['code']} fix gives a syntax error ({', '.join(sorted(broke))})")
+                elif again:
                     failures.append(f"{base}: applying the {rec['code']} fix did not remove it")
                 else:
                     resolved += 1

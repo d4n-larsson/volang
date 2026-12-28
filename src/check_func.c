@@ -309,11 +309,29 @@ long ck_capture_at(Sym *sym, long level)
     return inner;
 }
 
+/* The text from at to end, with the uses of sym among bad renamed to `x_now`. */
+static void copy_renamed(SB *sb, char *text, long at, long end, Vec *bad, Sym *sym)
+{
+    for (long k = 0; k < bad->n; k++) {
+        Node *u = vec_get(bad, k);
+        if (u->b.sym != sym || u->start < at) continue;
+        sb_bytes(sb, text + at, u->start - at);
+        at = u->end;
+        sb_str(sb, u->a.s);
+        sb_cstr(sb, "_now");
+    }
+    sb_bytes(sb, text + at, end - at);
+}
+
 /* E0505 once per captured `var`, with a fix that copies it into a `let` before the statement and
- * renames its uses inside the anonymous function. */
+ * renames its uses inside the anonymous function. A `while` computes its condition on every pass, so
+ * there the copy goes inside: `while true { let x_now = x; if not (COND) { break; } ...`. */
 void report_bad_captures(Node *lambda)
 {
     Vec *bad = ((Fx *)item_fx(lambda))->badcaps;
+    long level = ck_ctx->n - 1; /* lambda's own; the body of an enclosing `=> expr` holds no statement */
+    while (level > 0 && (((Ctx *)vec_get(ck_ctx, level - 1))->node->flags & NF_ARROW)) level--;
+    Node *st = ((Ctx *)vec_get(ck_ctx, level))->stmt;
     for (long i = 0; i < bad->n; i++) {
         Node *use = vec_get(bad, i); /* an identifier using a var */
         Sym *sym = use->b.sym;
@@ -324,29 +342,41 @@ void report_bad_captures(Node *lambda)
                           "`$1` is a `var`: anonymous functions cannot capture variables that change. Copy it "
                           "into a `let` first.",
                           use->a.s);
-        Node *st = ck_cur_stmt; /* the fix: `let x_now = x;` + the text up to the function's end */
         if (!st) continue;
         char *text = file_get((int)st->file)->text;
+        long line = st->start; /* the statement's indentation */
+        while (line && text[line - 1] != '\n') line--;
+        long indent = line;
+        while (indent < st->start && text[indent] == ' ') indent++;
+        int loop = st->kind == N_WHILE; /* (its body's statements are ck_cur_stmt themselves) */
         SB *sb = sb_new();
+        if (loop) {
+            sb_cstr(sb, "while true {\n");
+            sb_bytes(sb, text + line, indent - line);
+            sb_cstr(sb, "    ");
+        }
         sb_cstr(sb, "let ");
         sb_str(sb, use->a.s);
         sb_cstr(sb, "_now = ");
         sb_str(sb, use->a.s);
         sb_cstr(sb, ";\n");
-        long start = st->start, line = start; /* the statement's indentation */
-        while (line && text[line - 1] != '\n') line--;
-        sb_bytes(sb, text + line, start - line);
-        long at = st->start; /* copy up to the function's end, renaming the var's uses */
-        for (long k = 0; k < bad->n; k++) {
-            Node *u = vec_get(bad, k);
-            if (u->b.sym != sym || u->start < at) continue;
-            sb_bytes(sb, text + at, u->start - at);
-            at = u->end;
-            sb_str(sb, u->a.s);
-            sb_cstr(sb, "_now");
+        sb_bytes(sb, text + line, indent - line);
+        if (!loop) { /* the text up to the function's end */
+            copy_renamed(sb, text, st->start, lambda->end, bad, sym);
+            diag_add_fix(d, (int)st->file, st->start, lambda->end, sb_finish(sb));
+            continue;
         }
-        sb_bytes(sb, text + at, lambda->end - at);
-        diag_add_fix(d, (int)st->file, st->start, lambda->end, sb_finish(sb));
+        long from = st->start + 5, body = st->b.n->start, to = body; /* between `while` and `{` */
+        while (text[from] == ' ') from++;
+        while (text[to - 1] == ' ') to--;
+        sb_cstr(sb, "    if not (");
+        copy_renamed(sb, text, from, to, bad, sym);
+        sb_cstr(sb, ") {\n");
+        sb_bytes(sb, text + line, indent - line);
+        sb_cstr(sb, "        break;\n");
+        sb_bytes(sb, text + line, indent - line);
+        sb_cstr(sb, "    }");
+        diag_add_fix(d, (int)st->file, st->start, body + 1, sb_finish(sb));
     }
 }
 

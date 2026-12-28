@@ -1,0 +1,9 @@
+# The condition is computed again on every pass: the copy is made inside the loop, not once before it.
+fn main() uses console {
+    let xs = [1, 2, 3, 5];
+    var n = 1;
+    while (any(xs, fn(x) => x == n)) {
+        set n = n + 1;
+    }
+    print(str(n));
+}

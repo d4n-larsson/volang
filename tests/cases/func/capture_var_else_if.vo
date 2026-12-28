@@ -1,0 +1,11 @@
+# No statement fits between `else` and `if`: the copy goes before the whole chain.
+fn main() uses console {
+    let xs = [1, 2, 3];
+    var n = 2;
+    set n = n + 1;
+    if len(xs) == 0 {
+        print("none");
+    } else if any(xs, fn(x) => x == n) {
+        print("has " + str(n));
+    }
+}

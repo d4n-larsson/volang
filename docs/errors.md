@@ -3613,7 +3613,7 @@ An anonymous function uses a `var` from the function around it.
 
 Fixable: yes
 
-Anonymous functions capture the values of the `let` bindings and parameters they use when they are created; a `var` could change afterwards, so capturing it is not allowed. The fix copies the current value into a `let` just before the statement and uses that inside the function.
+Anonymous functions capture the values of the `let` bindings and parameters they use when they are created; a `var` could change afterwards, so capturing it is not allowed. The fix copies the current value into a `let` just before the statement and uses that inside the function. In the condition of a `while`, which is computed again on every pass, the copy must be made on every pass too: the fix writes `while true { let x_now = x; if not (...) { break; } ... }`.
 
 ### Example
 

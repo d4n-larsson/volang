@@ -951,22 +951,27 @@ static void check_expr_stmt(Node *st)
     diag_add_fix(d, (int)e->file, e->start, e->start, str_from_cstr("let _ = "));
 }
 
+/* An `if` and its `else if`s; head: the first one, the statement a fix can insert before. */
+static void check_if(Node *st, Node *head)
+{
+    ck_cur_stmt = head;
+    check_cond(st->a.n);
+    check_block(st->b.n);
+    if (!st->c.n) return;
+    if (st->c.n->kind == N_IF)
+        check_if(st->c.n, head);
+    else
+        check_block(st->c.n);
+    if (terminates(st->b.n) && terminates(st->c.n)) mark_terminates(st);
+}
+
 void check_stmt(Node *st)
 {
     ck_cur_stmt = st;
     switch (st->kind) {
     case N_LET: check_let(st); break;
     case N_SET: check_set(st); break;
-    case N_IF:
-        check_cond(st->a.n);
-        check_block(st->b.n);
-        if (!st->c.n) break;
-        if (st->c.n->kind == N_IF)
-            check_stmt(st->c.n);
-        else
-            check_block(st->c.n);
-        if (terminates(st->b.n) && terminates(st->c.n)) mark_terminates(st);
-        break;
+    case N_IF: check_if(st, st); break;
     case N_WHILE: {
         check_cond(st->a.n);
         long saved = ck_broke;
