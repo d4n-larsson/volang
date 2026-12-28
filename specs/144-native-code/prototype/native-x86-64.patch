@@ -1,0 +1,728 @@
+diff -urN a/src/compile.c b/src/compile.c
+--- a/src/compile.c	2026-12-28 14:51:21.484553820 +0100
++++ b/src/compile.c	2026-12-28 14:51:21.489841103 +0100
+@@ -144,6 +144,7 @@
+     }
+     c_link_calls();
+     pure_calls_link(c_fns); /* spec 140 */
++    jit_program(c_fns, jit_enter_op);
+ }
+ 
+ #ifdef VO_PROFILE
+diff -urN a/src/jit.c b/src/jit.c
+--- a/src/jit.c	1970-01-01 01:00:00.000000000 +0100
++++ b/src/jit.c	2026-12-28 14:51:21.495444258 +0100
+@@ -0,0 +1,625 @@
++/* SPIKE (throwaway): x86-64 code from bytecode. Native code uses the VM's frames; every value is written
++ * through to its slot, so the memory state is always the interpreter's. Anything unusual bails: it gives
++ * the interpreter the instruction, not yet begun. */
++#include "vo.h"
++
++#define AREA (32L << 20)
++enum { AX, CX, DX, BX, SP, BP, SI, DI, R8, R9, R10, R11, R12, R13, R14, R15 };
++#define NREG 9
++static const int regs[NREG] = {SI, DI, R8, R9, R10, R11, R12, R13, BP};
++
++long jit_ret, jit_sp;
++int jit_on;
++static unsigned char *base, *p, *common_exit, *bottom;
++static CompiledFn *F;
++static int *slot_reg; /* slot -> register, or -1 */
++static unsigned *live; /* live-in register masks */
++static unsigned char **body;
++typedef struct JFix { unsigned char *at; int kind; void *to; } JFix; /* kind 0: body index, 1: bail pc, 2: slow step, 3: function */
++static JFix *fix;
++static long nfix;
++typedef struct JNeed { unsigned char *at; CompiledFn *cf; } JNeed;
++static JNeed *need;
++static long nneed;
++
++static void b1(int x) { *p++ = (unsigned char)x; }
++static void d4(long x) { *(int *)p = (int)x; p += 4; }
++static void q8(long x) { *(long *)p = x; p += 8; }
++static void rex(int r, int b) { b1(0x48 | (r >> 3) << 2 | b >> 3); }
++static void modm(int r, int b, long d) /* [b + d], b not rsp/r12 */
++{
++    if (d >= -128 && d < 128) b1(0x40 | (r & 7) << 3 | (b & 7)), b1((int)d);
++    else b1(0x80 | (r & 7) << 3 | (b & 7)), d4(d);
++}
++static void rr(int op, int r, int b) { rex(r, b); b1(op); b1(0xC0 | (r & 7) << 3 | (b & 7)); }
++static void rm(int op, int r, int b, long d) { rex(r, b); b1(op); modm(r, b, d); }
++static void movi(int r, long v)
++{
++    if (!v) { if (r > 7) b1(0x45); b1(0x31); b1(0xC0 | (r & 7) * 9); }
++    else if (v > 0 && v < 0x7fffffff) { if (r > 7) b1(0x41); b1(0xB8 | (r & 7)); d4(v); }
++    else if (v == (int)v) { rex(0, r); b1(0xC7); b1(0xC0 | (r & 7)); d4(v); }
++    else { rex(0, r); b1(0xB8 | (r & 7)); q8(v); }
++}
++static void absm(int op, int r, void *a) { rex(r, 0); b1(op); b1(0x04 | (r & 7) << 3); b1(0x25); d4((long)a); }
++static void addf(int kind, void *to) { fix[nfix++] = (JFix){p, kind, to}; d4(0); }
++static void jcc(int cc, int kind, void *to) { b1(0x0F); b1(0x80 | cc); addf(kind, to); }
++static void jmpf(int kind, void *to) { b1(0xE9); addf(kind, to); }
++enum { O = 0, B = 2, AE = 3, E = 4, NE = 5, LT = 12, GE = 13, LE = 14, G = 15 };
++
++static int reg_of(long off) { return off >= 0 && off / 8 < F->slots ? slot_reg[off / 8] : -1; }
++static unsigned bit(long off)
++{
++    int r = reg_of(off);
++    for (int i = 0; i < NREG; i++) if (regs[i] == r) return 1u << i;
++    return 0;
++}
++static void load(int r, long off) { int s = reg_of(off); if (s >= 0) rr(0x8B, r, s); else rm(0x8B, r, BX, off); }
++static int use(int tmp, long off) { int s = reg_of(off); if (s >= 0) return s; rm(0x8B, tmp, BX, off); return tmp; }
++static void store(int r, long off) { rm(0x89, r, BX, off); int s = reg_of(off); if (s >= 0 && s != r) rr(0x8B, s, r); }
++static void op_operand(int op, int r, long off) { int s = reg_of(off); if (s >= 0) rr(op, r, s); else rm(op, r, BX, off); }
++static void op_imm(int ext, int r, long v) { rex(0, r); if (v >= -128 && v < 128) { b1(0x83); b1(0xC0 | ext << 3 | (r & 7)); b1((int)v); } else { b1(0x81); b1(0xC0 | ext << 3 | (r & 7)); d4(v); } }
++static void reload(unsigned mask)
++{
++    for (long s = 0; s < F->slots; s++)
++        if (slot_reg[s] >= 0 && mask & bit(s * 8)) rm(0x8B, slot_reg[s], BX, s * 8);
++}
++static void step(Instr *pc) { rex(0, R15); b1(0xFF); b1(0xC7); b1(0x66); b1(0x45); b1(0x85); b1(0xFF); jcc(E, 2, pc); }
++static void sync(void)
++{
++    absm(0x89, R15, &steps);
++    rm(0x8D, AX, BX, -64); absm(0x89, AX, &cur_frame);
++    rm(0x8D, AX, BX, F->slots * 8); absm(0x89, AX, &vsp);
++}
++static void helper(Instr *pc, void *fn)
++{
++    sync();
++    rr(0x8B, R14, SP);
++    b1(0x48); b1(0x83); b1(0xE4); b1(0xF0);
++    movi(DI, (long)pc); rr(0x8B, SI, BX);
++    movi(AX, (long)fn); b1(0xFF); b1(0xD0);
++    rr(0x8B, SP, R14);
++    absm(0x8B, R15, &steps);
++}
++
++#define S_(o) (*(long *)((char *)s + (o)))
++extern Str *str_ones[];
++static long h_push(Instr *pc, W *s) { cur_node = (long)pc->node; list_push((List *)S_(pc->a), S_(pc->b)); return 0; }
++static long h_newrec(Instr *pc, W *s) { cur_node = (long)pc->node; S_(pc->a) = (long)alloc_obj(OBJ_RECORD, pc->c.i * 8); return 0; }
++static long h_newlist(Instr *pc, W *s) { cur_node = (long)pc->node; S_(pc->a) = (long)list_new(pc->c.i); return 0; }
++static long h_streq(Instr *pc, W *s)
++{
++    cur_node = (long)pc->node; POLL(1);
++    long x = S_(pc->a), y = pc->node->b.n->a.i;
++    return x == y || str_eq((Str *)x, (Str *)y);
++}
++static long h_cmpstr(Instr *pc, W *s) { return str_cmp((Str *)S_(pc->b), (Str *)S_(pc->c.i)); }
++static long h_forstr(Instr *pc, W *s) /* 1: another character */
++{
++    Str *t = (Str *)S_(pc->b);
++    long x = S_(pc->b + 8), y;
++    y = (unsigned char)t->data[x];
++    y = y < 0x80 ? 1 : y < 0xe0 ? 2 : y < 0xf0 ? 3 : 4;
++    S_(pc->b + 8) = x + y;
++    cur_node = (long)pc->node;
++    S_(pc->a) = (long)(y == 1 ? str_one(t->data[x]) : str_new(t->data + x, y));
++    return 0;
++}
++
++static long h_builtin(Instr *pc, W *s)
++{
++    unsigned long c = pc->c.u;
++    long n = (long)(c & 0xFF), a0 = 0, a1 = 0, a2 = 0, sp = jit_sp;
++    if (n) {
++        a0 = S_(pc->b);
++        if (n > 1) {
++            a1 = S_((long)((c << 24) >> 40));
++            if (n > 2) a2 = S_((long)(c >> 40));
++        }
++    }
++    S_(pc->a) = builtin_call(pc->node, a0, a1, a2);
++    jit_sp = sp;
++    return 0;
++}
++static long h_cmpparam(Instr *pc, W *s)
++{
++    Type *t = rt_concrete(pc->node->a.n->type);
++    long kind = t->kind, x = S_(pc->b), y = S_(pc->c.i), w = pc->node->d.i - OP_LT_PARAM, rc;
++    if (kind == TY_RECORD || kind == TY_VARIANT) rc = value_cmp(x, y, t);
++    else if (kind == TY_STR || kind == TY_BYTES) rc = str_cmp((Str *)x, (Str *)y);
++    else if (kind == TY_FLOAT) {
++        double a = *(double *)&x, b = *(double *)&y;
++        S_(pc->a) = w == 0 ? a < b : w == 1 ? a <= b : w == 2 ? a > b : a >= b;
++        return 0;
++    } else rc = x < y ? -1 : x > y;
++    S_(pc->a) = w == 0 ? rc < 0 : w == 1 ? rc <= 0 : w == 2 ? rc > 0 : rc >= 0;
++    return 0;
++}
++static long h_indexmap(Instr *pc, W *s)
++{
++    Map *m = (Map *)S_(pc->b);
++    long e = map_find(m, S_(pc->c.i), pc->node->a.n->type->a.t);
++    if (e < 0) rt_key_error(pc->node, S_(pc->c.i), pc->node->a.n->type->a.t);
++    S_(pc->a) = m->entries[e].val.i;
++    return 0;
++}
++static long h_setmap(Instr *pc, W *s)
++{
++    cur_node = (long)pc->node;
++    map_set((Map *)S_(pc->a), S_(pc->b), S_(pc->c.i), pc->node->a.n->a.n->type->a.t);
++    return 0;
++}
++static long h_has(Instr *pc, W *s)
++{
++    cur_node = (long)pc->node;
++    S_(pc->a) = map_find((Map *)S_(pc->b), S_(pc->c.i), pc->node->b.v->data[0].n->type->a.t) >= 0;
++    return 0;
++}
++static long h_concat(Instr *pc, W *s) { cur_node = (long)pc->node; S_(pc->a) = (long)str_concat((Str *)S_(pc->b), (Str *)S_(pc->c.i)); return 0; }
++static long h_append(Instr *pc, W *s)
++{
++    cur_node = (long)pc->node;
++    long r = (long)str_append((Str *)S_(pc->a), (Str *)S_(pc->c.i), S_(pc->b) == S_(pc->a));
++    S_(pc->b) = r; S_(pc->a) = r;
++    return 0;
++}
++static long h_join(Instr *pc, W *s) { cur_node = (long)pc->node; S_(pc->a) = (long)str_join((W *)&S_(pc->b), pc->c.i); return 0; }
++/* map, filter, fold: the first call (pc: HOF_INIT) or the next; the callee's code, or 0 at the end */
++static long hof_next(Instr *pc, W *s) /* pc: HOF_STEP */
++{
++    long *h = &S_(pc->b);
++    List *l = (List *)h[0];
++    long i = pc->c.i == B_MAP ? ((List *)h[2])->len : h[2];
++    if (i >= l->len) { S_(pc->a) = pc->c.i == B_MAP ? h[2] : h[3]; return 0; }
++    long *vals, rdst;
++    if (pc->c.i == B_MAP) vals = &l->data[i].i, rdst = pc->b + 24;
++    else { h[4] = l->data[i].i; vals = pc->c.i == B_FILTER ? &h[4] : &h[3]; rdst = pc->c.i == B_FILTER ? pc->b + 40 : pc->b + 24; }
++    Closure *fv = (Closure *)h[1];
++    Node *decl = fv->fn;
++    Fx *fx = decl->a.n->b.fx;
++    CompiledFn *cf = fx->code;
++    Frame *me = (Frame *)cur_frame, *nf = (Frame *)vsp;
++    long *end = (long *)nf->slots + cf->slots;
++    if (fv->targs || fv->owner || fx_nacts || (unsigned long)end >= (unsigned long)vstack_end || (pc->node->kind == N_CALL && pc->node->e.v))
++        nf = vm_push(cf, decl, pc->node, vals, fv);
++    else {
++        long *dst = (long *)nf->slots;
++        for (long n = cf->nparams; n; n--) *dst++ = *vals++;
++        while (dst < end) *dst++ = 0;
++        nf->parent = me; nf->fn = decl; nf->call = pc->node; nf->targs = 0;
++        nf->effects = fx->declared ? fx->declared : me->effects;
++        nf->code = cf;
++        if (fx->caps) for (long k = 0; k < fv->n; k++) nf->slots[((Capture *)fx->caps->data[k].p)->inner] = fv->caps[k];
++        cur_frame = (long)nf;
++    }
++    nf->rpc = pc - 1;
++    nf->rdst = rdst;
++    tick(pc->node);
++    return (long)cf->entry;
++}
++static long h_hofinit(Instr *pc, W *s)
++{
++    cur_node = (long)pc->node;
++    if (pc->c.i == B_MAP) S_(pc->b + 16) = (long)list_new(((List *)S_(pc->b))->len);
++    else { S_(pc->b + 16) = 0; if (pc->c.i == B_FILTER) S_(pc->b + 24) = (long)list_new(0); }
++    return hof_next(pc + 1, s);
++}
++static long h_hofstep(Instr *pc, W *s)
++{
++    if (pc->c.i == B_MAP) list_push((List *)S_(pc->b + 16), S_(pc->b + 24));
++    else {
++        if (pc->c.i == B_FILTER && S_(pc->b + 40)) list_push((List *)S_(pc->b + 24), S_(pc->b + 32));
++        S_(pc->b + 16)++;
++    }
++    return hof_next(pc, s);
++}
++static void *helper_of(int o)
++{
++    switch (o) {
++    case OPC_CALL_BUILTIN: return (void *)h_builtin;
++    case OPC_CMP_PARAM: return (void *)h_cmpparam;
++    case OPC_INDEX_MAP: return (void *)h_indexmap;
++    case OPC_SET_INDEX_MAP: return (void *)h_setmap;
++    case OPC_HAS: return (void *)h_has;
++    case OPC_ADD_INT + 8 + 1: return (void *)h_concat;
++    case OPC_APPEND: return (void *)h_append;
++    case OPC_JOIN: return (void *)h_join;
++    }
++    return 0;
++}
++
++static signed char oh[4096];
++static int opc(Instr *i)
++{
++    unsigned long h = (unsigned long)i->handler;
++    unsigned k = (unsigned)(h ^ h >> 9) & 4095;
++    if (oh[k] && vm_ops[oh[k] - 1] == i->handler) return oh[k] - 1;
++    for (int o = 0; o < OPC_COUNT; o++) if (vm_ops[o] == i->handler) { oh[k] = (signed char)(o + 1); return o; }
++    return -1;
++}
++static signed char *ops_;
++
++static int kind_of(int o) /* 0: bail, 1: plain, 2: a barrier (helper or call: registers reloaded after) */
++{
++    if (o == OPC_MOV || o == OPC_LOADK || (o >= OPC_ADD_INT && o <= OPC_ADD_INT + 7) || (o >= 14 && o <= 17)) return 1;
++    if (o >= OPC_ADD_INT + 5 && o <= OPC_ADD_INT + 7) return 1;
++    if (o == OPC_NOT || o == OPC_JMP || o == OPC_JT || o == OPC_JF || o == OPC_FOR_RANGE || o == OPC_FOR_LIST || o == OPC_INC || o == OPC_TICK) return 1;
++    if (o == OPC_RET || o == OPC_RET_PURE || o == OPC_SET_FIELD || o == OPC_GET_FIELD || o == OPC_INDEX_LIST || o == OPC_SET_INDEX_LIST) return 1;
++    if (o == OPC_FOR_VALUE) return 1;
++    if (o == OPC_JTAG_NE || o == OPC_PAYLOAD || (o >= OPC_ADD_INT_K && o <= OPC_JNE_K) || o == OPC_FOR_STEP || o == OPC_FOR_LIST_STEP || o == OPC_LEN) return 1;
++    if (o == OPC_CALL_FAST || o == OPC_CALL_PURE || o == OPC_PUSH || o == OPC_LIST_PUSH || o == OPC_NEW_RECORD || o == OPC_NEW_LIST ||
++        o == OPC_JEQ_STR_K || o == OPC_JNE_STR_K || o == OPC_FOR_STR_STEP || (o >= 22 && o <= 25)) return 2;
++    if (helper_of(o) || o == OPC_HOF_INIT || o == OPC_HOF_STEP) return 2;
++    return 0;
++}
++static int jumps(int o)
++{
++    return o == OPC_JMP || o == OPC_JT || o == OPC_JF || o == OPC_FOR_RANGE || o == OPC_FOR_LIST || (o >= OPC_JLT && o <= OPC_JNE_K) || o == OPC_FOR_STEP ||
++        o == OPC_FOR_LIST_STEP || o == OPC_JTAG_NE || o == OPC_JEQ_STR_K || o == OPC_JNE_STR_K || o == OPC_FOR_STR || o == OPC_FOR_STR_STEP || o == OPC_FOR_VALUE;
++}
++/* the slots an instruction reads (r) and writes (w), as offsets; -1: none */
++static void slots_of(int o, Instr *i, long *r, long *w)
++{
++    r[0] = r[1] = r[2] = w[0] = w[1] = -1;
++    if (o == OPC_LOADK || o == OPC_NEW_RECORD || o == OPC_NEW_LIST) w[0] = i->a;
++    else if (o == OPC_JMP || o == OPC_TICK) ;
++    else if (o == OPC_INC) r[0] = w[0] = i->a;
++    else if (o == OPC_RET || o == OPC_RET_PURE || o == OPC_JT || o == OPC_JF || o == OPC_JTAG_NE) r[0] = i->b;
++    else if (o >= OPC_JLT && o <= OPC_JNE) r[0] = i->a, r[1] = i->b;
++    else if (o >= OPC_JLT_K && o <= OPC_JNE_K) r[0] = i->a;
++    else if (o == OPC_FOR_RANGE) r[0] = i->b, r[1] = i->b + 8, w[0] = i->a;
++    else if (o == OPC_FOR_LIST) r[0] = i->b, r[1] = i->b + 8, w[0] = i->a;
++    else if (o == OPC_FOR_STEP) r[0] = i->b, r[1] = i->b + 8, w[0] = i->a, w[1] = i->b;
++    else if (o == OPC_FOR_LIST_STEP) r[0] = i->b, r[1] = i->b + 8, w[0] = i->a, w[1] = i->b + 8;
++    else if (o == OPC_FOR_VALUE) r[0] = i->b, r[1] = i->a - 8, w[0] = i->a;
++    else if (o == OPC_SET_FIELD) r[0] = i->a, r[1] = i->b;
++    else if (o == OPC_SET_INDEX_LIST) r[0] = i->a, r[1] = i->b, r[2] = i->c.i;
++    else if (o == OPC_CALL_FAST || o == OPC_CALL_PURE) w[0] = i->a;
++    else if (o == OPC_PUSH || o == OPC_LIST_PUSH || o == OPC_JEQ_STR_K || o == OPC_JNE_STR_K) r[0] = i->a, r[1] = o == OPC_PUSH || o == OPC_LIST_PUSH ? i->b : -1;
++    else if (o == OPC_FOR_STR_STEP) r[0] = i->b, r[1] = i->b + 8;
++    else if (kind_of(o) == 2 && o < 22) ;
++    else {
++        w[0] = i->a;
++        r[0] = i->b;
++        if ((o >= OPC_ADD_INT && o <= OPC_GE_STR) || o == OPC_EQ_INT || o == OPC_NE_INT || o == OPC_INDEX_LIST) r[1] = i->c.i;
++    }
++}
++static void divide(long yoff, long k, int want, Instr *pc)
++{
++    if (k > 1) { /* multiply by the reciprocal */
++        int sh = 0;
++        while (sh < 62 && (1L << (sh + 1)) < k) sh++;
++        unsigned long M = (unsigned long)((((unsigned __int128)1 << (64 + sh)) / (unsigned long)k) + 1);
++        load(CX, pc->b); movi(AX, (long)M);
++        b1(0x48); b1(0xF7); b1(0xE9); /* imul rcx */
++        rr(0x03, DX, CX);
++        if (sh) { b1(0x48); b1(0xC1); b1(0xFA); b1(sh); }
++        rr(0x8B, AX, CX); b1(0x48); b1(0xC1); b1(0xE8); b1(63); rr(0x03, DX, AX);
++        if (want == AX) { store(DX, pc->a); return; }
++        if (k == (int)k) { b1(0x48); b1(0x69); b1(0xC2); d4(k); } else { movi(AX, k); b1(0x48); b1(0x0F); b1(0xAF); b1(0xC2); }
++        rr(0x2B, CX, AX); store(CX, pc->a);
++        return;
++    }
++    load(AX, pc->b);
++    if (k) movi(CX, k); else {
++        load(CX, yoff);
++        rr(0x85, CX, CX); jcc(E, 1, pc);
++        op_imm(7, CX, -1); jcc(E, 1, pc);
++    }
++    /* both in 31 bits: the short division */
++    rr(0x8B, DX, AX); rr(0x0B, DX, CX);
++    rex(0, DX); b1(0xC1); b1(0xE8 | DX); b1(31); /* shr rdx, 31 */
++    b1(0x75); unsigned char *a1 = p; b1(0);
++    b1(0x31); b1(0xD2); b1(0xF7); b1(0xF1); /* div ecx */
++    b1(0xEB); unsigned char *a2 = p; b1(0);
++    *a1 = (unsigned char)(p - a1 - 1);
++    b1(0x48); b1(0x99); b1(0x48); b1(0xF7); b1(0xF9); /* cqo; idiv rcx */
++    *a2 = (unsigned char)(p - a2 - 1);
++    store(want, pc->a);
++}
++static void cmp_set(int cc, Instr *pc)
++{
++    int r = use(AX, pc->b);
++    op_operand(0x3B, r, pc->c.i);
++    b1(0x0F); b1(0x90 | cc); b1(0xC0); b1(0x0F); b1(0xB6); b1(0xC0);
++    store(AX, pc->a);
++}
++static void zero_test(long off) { int r = use(AX, off); rr(0x85, r, r); }
++
++static void emit(long k)
++{
++    Instr *pc = F->code + k;
++    int o = ops_[k], r;
++    static const unsigned char cc[] = {LT, LE, G, GE, E, NE};
++    void *to = pc->c.p;
++    switch (o) {
++    case OPC_MOV: r = use(AX, pc->b); store(r, pc->a); return;
++    case OPC_LOADK: r = reg_of(pc->a); if (r < 0) r = AX; movi(r, pc->c.i); store(r, pc->a); return;
++    case OPC_ADD_INT: load(AX, pc->b); op_operand(0x03, AX, pc->c.i); jcc(O, 1, pc); store(AX, pc->a); return;
++    case OPC_ADD_INT + 1: load(AX, pc->b); op_operand(0x2B, AX, pc->c.i); jcc(O, 1, pc); store(AX, pc->a); return;
++    case OPC_ADD_INT + 2: load(AX, pc->b); load(CX, pc->c.i); b1(0x48); b1(0x0F); b1(0xAF); b1(0xC1); jcc(O, 1, pc); store(AX, pc->a); return;
++    case OPC_ADD_INT + 3: divide(pc->c.i, 0, AX, pc); return;
++    case OPC_ADD_INT + 4: divide(pc->c.i, 0, DX, pc); return;
++    case OPC_DIV_INT_K: divide(0, pc->c.i, AX, pc); return;
++    case OPC_REM_INT_K: if (pc->c.i == -1) jmpf(1, pc); else divide(0, pc->c.i, DX, pc); return;
++    case OPC_ADD_INT_K: load(AX, pc->b); op_imm(0, AX, pc->c.i); jcc(O, 1, pc); store(AX, pc->a); return;
++    case OPC_SUB_INT_K: load(AX, pc->b); op_imm(5, AX, pc->c.i); jcc(O, 1, pc); store(AX, pc->a); return;
++    case OPC_MUL_INT_K: r = use(AX, pc->b); rex(AX, r); b1(0x69); b1(0xC0 | (r & 7)); d4(pc->c.i); jcc(O, 1, pc); store(AX, pc->a); return;
++    case OPC_ADD_INT + 5: case OPC_ADD_INT + 6: case OPC_ADD_INT + 7: { /* add, sub, mul float, from the slots */
++        static const unsigned char f[] = {0x58, 0x5C, 0x59};
++        b1(0xF2); b1(0x0F); b1(0x10); modm(0, BX, pc->b);
++        b1(0xF2); b1(0x0F); b1(f[o - OPC_ADD_INT - 5]); modm(0, BX, pc->c.i);
++        b1(0xF2); b1(0x0F); b1(0x11); modm(0, BX, pc->a);
++        if ((r = reg_of(pc->a)) >= 0) rm(0x8B, r, BX, pc->a);
++        return;
++    }
++    case 14: cmp_set(LT, pc); return;
++    case 15: cmp_set(LE, pc); return;
++    case 16: cmp_set(G, pc); return;
++    case 17: cmp_set(GE, pc); return;
++    case OPC_EQ_INT: cmp_set(E, pc); return;
++    case OPC_NE_INT: cmp_set(NE, pc); return;
++    case 22: case 23: case 24: case 25: {
++        static const unsigned char c4[] = {LT, LE, G, GE};
++        helper(pc, (void *)h_cmpstr);
++        b1(0x85); b1(0xC0); b1(0x0F); b1(0x90 | c4[o - 22]); b1(0xC0); b1(0x0F); b1(0xB6); b1(0xC0);
++        rm(0x89, AX, BX, pc->a);
++        return;
++    }
++    case OPC_NOT: load(AX, pc->b); op_imm(6, AX, 1); store(AX, pc->a); return;
++    case OPC_JMP: jmpf(0, to); return;
++    case OPC_JT: zero_test(pc->b); jcc(NE, 0, to); return;
++    case OPC_JF: zero_test(pc->b); jcc(E, 0, to); return;
++    case OPC_JLT: case OPC_JLE: case OPC_JGT: case OPC_JGE: case OPC_JEQ: case OPC_JNE:
++        r = use(AX, pc->a); op_operand(0x3B, r, pc->b); jcc(cc[o - OPC_JLT], 0, to); return;
++    case OPC_JLT_K: case OPC_JLE_K: case OPC_JGT_K: case OPC_JGE_K: case OPC_JEQ_K: case OPC_JNE_K:
++        r = use(AX, pc->a); op_imm(7, r, pc->b); jcc(cc[o - OPC_JLT_K], 0, to); return;
++    case OPC_TICK: step(pc); return;
++    case OPC_INC: load(AX, pc->a); op_imm(0, AX, 1); store(AX, pc->a); return;
++    case OPC_FOR_RANGE: r = use(AX, pc->b); op_operand(0x3B, r, pc->b + 8); jcc(GE, 0, to); step(pc); store(r, pc->a); return;
++    case OPC_FOR_STEP: {
++        load(AX, pc->b); op_imm(0, AX, 1); op_operand(0x3B, AX, pc->b + 8);
++        b1(0x7C); unsigned char *a = p; b1(0);
++        rm(0x89, AX, BX, pc->b); if ((r = reg_of(pc->b)) >= 0) rr(0x8B, r, AX);
++        jmpf(0, pc + 1);
++        *a = (unsigned char)(p - a - 1);
++        step(pc); store(AX, pc->b); store(AX, pc->a); jmpf(0, to); return;
++    }
++    case OPC_FOR_LIST:
++        load(AX, pc->b); load(CX, pc->b + 8); rm(0x3B, CX, AX, 8); jcc(GE, 0, to); step(pc);
++        rm(0x8B, AX, AX, 24); b1(0x48); b1(0x8B); b1(0x04); b1(0xC8); store(AX, pc->a); return;
++    case OPC_FOR_LIST_STEP: {
++        load(CX, pc->b + 8); op_imm(0, CX, 1); load(AX, pc->b); rm(0x3B, CX, AX, 8);
++        b1(0x7C); unsigned char *a = p; b1(0);
++        store(CX, pc->b + 8); jmpf(0, pc + 1);
++        *a = (unsigned char)(p - a - 1);
++        step(pc); store(CX, pc->b + 8);
++        rm(0x8B, AX, AX, 24); b1(0x48); b1(0x8B); b1(0x04); b1(0xC8); store(AX, pc->a); jmpf(0, to); return;
++    }
++    case OPC_GET_FIELD: load(AX, pc->b); rm(0x8B, AX, AX, pc->c.i); store(AX, pc->a); return;
++    case OPC_SET_FIELD: load(AX, pc->a); r = use(CX, pc->b); rm(0x89, r, AX, pc->c.i); return;
++    case OPC_FOR_VALUE:
++        if (pc->node->b.n->type->kind != TY_LIST) { jmpf(1, pc); return; }
++        load(AX, pc->b); load(CX, pc->a - 8); rm(0x3B, CX, AX, 8); jcc(GE, 0, to);
++        rm(0x8B, AX, AX, 24); b1(0x48); b1(0x8B); b1(0x04); b1(0xC8); store(AX, pc->a); return;
++    case OPC_LEN: load(AX, pc->b); rm(0x8B, AX, AX, 8); store(AX, pc->a); return;
++    case OPC_INDEX_LIST:
++        load(AX, pc->b); load(CX, pc->c.i); rm(0x3B, CX, AX, 8); jcc(AE, 1, pc);
++        rm(0x8B, AX, AX, 24); b1(0x48); b1(0x8B); b1(0x04); b1(0xC8); store(AX, pc->a); return;
++    case OPC_SET_INDEX_LIST:
++        load(AX, pc->a); load(CX, pc->b); rm(0x3B, CX, AX, 8); jcc(AE, 1, pc);
++        rm(0x8B, AX, AX, 24); load(DX, pc->c.i); b1(0x48); b1(0x89); b1(0x14); b1(0xC8); return;
++    case OPC_JTAG_NE: load(AX, pc->b); b1(0x81); modm(7, AX, 8); d4(pc->a); jcc(NE, 0, to); return;
++    case OPC_PAYLOAD: load(AX, pc->b); rm(0x8B, AX, AX, 16); store(AX, pc->a); return;
++    case OPC_PUSH: case OPC_LIST_PUSH: helper(pc, (void *)h_push); return;
++    case OPC_NEW_RECORD: helper(pc, (void *)h_newrec); return;
++    case OPC_NEW_LIST: helper(pc, (void *)h_newlist); return;
++    case OPC_FOR_STR_STEP: {
++        load(AX, pc->b); load(CX, pc->b + 8); rm(0x3B, CX, AX, 8);
++        jcc(GE, 4, pc); /* the end: past the reload of the loop's values */
++        step(pc);
++        rm(0x8D, AX, AX, (long)__builtin_offsetof(Str, data)); b1(0x0F); b1(0xB6); b1(0x04); b1(0x08); /* movzx eax, byte [rax + rcx] */
++        b1(0xA8); b1(0x80); b1(0x75); unsigned char *wide = p; b1(0);
++        op_imm(0, CX, 1); store(CX, pc->b + 8);
++        b1(0x48); b1(0x8B); b1(0x04); b1(0xC5); d4((long)str_ones); /* mov rax, [str_ones + rax * 8] */
++        store(AX, pc->a); jmpf(0, to);
++        *wide = (unsigned char)(p - wide - 1);
++        helper(pc, (void *)h_forstr); reload(live[(Instr *)to - F->code]); jmpf(0, to);
++        for (long i = 0; i < nfix; i++) if (fix[i].kind == 4 && fix[i].to == pc) *(int *)fix[i].at = (int)(p - fix[i].at - 4), fix[i].kind = 5;
++        return;
++    }
++    case OPC_JEQ_STR_K: case OPC_JNE_STR_K: {
++        Str *y = (Str *)pc->node->b.n->a.i;
++        int eq = o == OPC_JEQ_STR_K;
++        unsigned char *skip = 0, *skip2 = 0;
++        load(AX, pc->a); movi(CX, (long)y); rr(0x3B, AX, CX);
++        if (eq) jcc(E, 0, to); else { b1(0x0F); b1(0x84); skip = p; d4(0); }
++        rm(0x81, 7, AX, 8); d4(y->len);
++        if (eq) { b1(0x0F); b1(0x85); skip2 = p; d4(0); } else jcc(NE, 0, to);
++        if (y->len == 1) {
++            b1(0x80); modm(7, AX, (long)__builtin_offsetof(Str, data)); b1(y->data[0]);
++            jcc(eq ? E : NE, 0, to);
++        } else {
++            helper(pc, (void *)h_streq); reload(live[(Instr *)to - F->code] | live[k + 1]);
++            b1(0x85); b1(0xC0); jcc(eq ? NE : E, 0, to);
++        }
++        if (skip) *(int *)skip = (int)(p - skip - 4);
++        if (skip2) *(int *)skip2 = (int)(p - skip2 - 4);
++        return;
++    }
++    case OPC_RET_PURE: rm(0x83, 7, BX, -8); b1(0xFF); jcc(LT, 1, pc); /* fall through: a tagged frame */
++    /* fallthrough */
++    case OPC_RET: if (pc->b < 0) movi(AX, 0); else load(AX, pc->b); b1(0xC3); return;
++    case OPC_CALL_PURE: /* fallthrough: its budget gone, a plain call */
++        movi(AX, (long)&((CompiledFn *)pc->c.p)->credit); rex(0, AX); b1(0x83); b1(0x38); b1(0); jcc(G, 1, pc);
++    /* fallthrough */
++    case OPC_CALL_FAST: {
++        CompiledFn *c = pc->c.p;
++        long fr = F->slots * 8, sl = fr + 64;
++        rm(0x8D, AX, BX, sl + c->slots * 8); absm(0x3B, AX, &vstack_end); jcc(AE, 1, pc);
++        step(pc);
++        for (long i = 0; i < c->nparams; i++) { r = use(AX, pc->b + i * 8); rm(0x89, r, BX, sl + i * 8); }
++        movi(AX, 0);
++        for (long i = c->nparams; i < c->slots; i++) rm(0x89, AX, BX, sl + i * 8);
++        rm(0x89, AX, BX, fr + FR_TARGS);
++        rm(0x8D, AX, BX, -64); rm(0x89, AX, BX, fr + FR_PARENT);
++        if (c->declared) movi(AX, (long)c->declared); else rm(0x8B, AX, BX, -64 + FR_EFFECTS);
++        rm(0x89, AX, BX, fr + FR_EFFECTS);
++#ifndef LEAN
++        movi(AX, (long)c->decl); rm(0x89, AX, BX, fr + FR_FN);
++        movi(AX, (long)pc->node); rm(0x89, AX, BX, fr + FR_CALL);
++#endif
++        movi(AX, (long)c); rm(0x89, AX, BX, fr + FR_CODE);
++        movi(AX, (long)pc); rm(0x89, AX, BX, fr + FR_RPC);
++        rex(0, BX); b1(0xC7); modm(0, BX, fr + FR_RDST); d4(pc->a);
++        op_imm(0, BX, sl);
++        b1(0xE8); need[nneed++] = (JNeed){p, c}; d4(0);
++        op_imm(5, BX, sl);
++        rm(0x89, AX, BX, pc->a);
++        return;
++    }
++    case OPC_HOF_INIT: { /* and HOF_STEP, the next instruction: a loop of helper, call */
++        long sl = F->slots * 8 + 64;
++        helper(pc, (void *)h_hofinit);
++        b1(0xEB); unsigned char *in = p; b1(0);
++        unsigned char *again = p;
++        rm(0x8B, CX, BX, -8); /* rdst (of the callee's frame, still there) */
++        op_imm(5, BX, sl);
++        b1(0x48); b1(0x89); b1(0x04); b1(0x0B); /* mov [rbx + rcx], rax */
++        body[k + 1] = p; /* the interpreter comes back here with f's result in its slot */
++        helper(pc + 1, (void *)h_hofstep);
++        *in = (unsigned char)(p - in - 1);
++        rr(0x85, AX, AX);
++        b1(0x74); unsigned char *done = p; b1(0);
++        op_imm(0, BX, sl);
++        b1(0xFF); b1(0xD0); /* call rax */
++        b1(0xEB); b1((int)(again - p - 1));
++        *done = (unsigned char)(p - done - 1);
++        return;
++    }
++    case OPC_HOF_STEP: return; /* (made with HOF_INIT) */
++    default: if (helper_of(o)) helper(pc, helper_of(o)); else jmpf(1, pc); return;
++    }
++}
++
++static void one(CompiledFn *cf)
++{
++    F = cf;
++    long n = cf->n, ns = cf->slots;
++    cf->orig = c_code_alloc(n * 8);
++    cf->nat = c_code_alloc((n + 1) * 8);
++    unsigned char *isto = c_code_alloc(n + 1);
++    for (long i = 0; i <= n; i++) isto[i] = 0, live[i] = 0;
++    for (long i = 0; i < n; i++) cf->orig[i] = cf->code[i].handler, ops_[i] = (signed char)opc(cf->code + i);
++    /* registers: the slots used most, a loop counting eight times */
++    static double w[4096], score[4096];
++    if (n > 4000 || ns > 4000) return;
++    for (long i = 0; i < n; i++) w[i] = 1;
++    for (long i = 0; i < n; i++)
++        if (jumps(ops_[i])) {
++            long t = (Instr *)cf->code[i].c.p - cf->code;
++            isto[t] = 1;
++            if (t <= i) for (long j = t; j <= i; j++) w[j] *= 8;
++        }
++    for (long i = 0; i < ns; i++) score[i] = 0, slot_reg[i] = -1;
++    long r[3], d[2];
++    for (long i = 0; i < n; i++) {
++        if (kind_of(ops_[i]) != 1) continue;
++        slots_of(ops_[i], cf->code + i, r, d);
++        for (int j = 0; j < 3; j++) if (r[j] >= 0) score[r[j] / 8] += w[i];
++    }
++    for (int k = 0; k < NREG; k++) {
++        long best = -1;
++        for (long i = 0; i < ns; i++) if (slot_reg[i] < 0 && score[i] > 1 && (best < 0 || score[i] > score[best])) best = i;
++        if (best < 0) break;
++        slot_reg[best] = regs[k];
++    }
++    for (int ch = 1; ch;) {
++        ch = 0;
++        for (long i = n - 1; i >= 0; i--) {
++            int o = ops_[i], k = kind_of(o);
++            unsigned m = 0;
++            if (k) {
++                if (o != OPC_JMP && o != OPC_RET && o != OPC_RET_PURE && i + 1 < n) m = live[i + 1];
++                if (jumps(o)) m |= live[(Instr *)cf->code[i].c.p - cf->code];
++                slots_of(o, cf->code + i, r, d);
++                if (k == 2 && o != OPC_FOR_STR_STEP && o != OPC_JEQ_STR_K && o != OPC_JNE_STR_K) m = 0;
++                for (int j = 0; j < 2; j++) if (d[j] >= 0 && k == 1) m &= ~bit(d[j]);
++                for (int j = 0; j < 3; j++) if (r[j] >= 0 && (k == 1 || o == OPC_FOR_STR_STEP || o == OPC_JEQ_STR_K || o == OPC_JNE_STR_K)) m |= bit(r[j]);
++                if (o == OPC_CALL_FAST || o == OPC_CALL_PURE)
++                    for (long j = 0; j < ((CompiledFn *)cf->code[i].c.p)->nparams; j++) m |= bit(cf->code[i].b + j * 8);
++            }
++            if (m != live[i]) live[i] = m, ch = 1;
++        }
++    }
++    nfix = 0;
++    long f0 = nfix;
++    for (long i = 0; i < n; i++) {
++        if (ops_[i] != OPC_HOF_STEP) body[i] = p;
++        emit(i);
++        int o = ops_[i];
++        if (kind_of(o) == 2 && o != OPC_JEQ_STR_K && o != OPC_JNE_STR_K && o != OPC_FOR_STR_STEP) reload(live[i + 1]);
++    }
++    b1(0x0F); b1(0x0B);
++    for (long i = f0; i < nfix; i++) {
++        unsigned char *t = 0;
++        if (fix[i].kind == 5) continue;
++        if (fix[i].kind == 0) t = body[(Instr *)fix[i].to - cf->code];
++        else {
++            t = p;
++            if (fix[i].kind == 2) { rex(0, R15); b1(0xFF); b1(0xCF); }
++            movi(AX, (long)fix[i].to);
++            b1(0xE9); d4(common_exit - p - 4);
++        }
++        *(int *)fix[i].at = (int)(t - fix[i].at - 4);
++    }
++    /* entries from the interpreter: the first instruction, jump targets, and after what it had to run itself */
++    for (long i = 0; i < n; i++) {
++        cf->nat[i] = 0;
++        int after = i && (kind_of(ops_[i - 1]) != 1);
++        if (!kind_of(ops_[i]) || !(i == 0 || isto[i] || after)) continue;
++        cf->nat[i] = p;
++        reload(live[i]);
++        b1(0xE9); d4(body[i] - p - 4);
++    }
++    cf->entry = cf->nat[0];
++    if (!cf->entry) { cf->entry = p; b1(0xE9); d4(body[0] - p - 4); }
++}
++
++void jit_program(CompiledFn *fns, void *enter)
++{
++    if (tr_on || cov_on || opt_mutate) return;
++#ifdef OFF
++    return;
++#endif
++    char *e = 0;
++    if (e && *e == '0') return;
++    p = base = (unsigned char *)vo_syscall6(SYS_mmap, 0, AREA, 3, 0x4022, -1, 0);
++    str_one('a');
++    fix = c_code_alloc(4096 * 8 * (long)sizeof(JFix));
++    need = c_code_alloc(65536 * (long)sizeof(JNeed));
++    slot_reg = c_code_alloc(65536 * 4);
++    live = c_code_alloc(65536 * 4);
++    body = c_code_alloc(65536 * 8);
++    ops_ = c_code_alloc(65536);
++    /* jit_go: long (void *addr, W *slots) */
++    b1(0x55); b1(0x53); b1(0x41); b1(0x54); b1(0x41); b1(0x55); b1(0x41); b1(0x56); b1(0x41); b1(0x57);
++    absm(0x89, SP, &jit_sp);
++    rr(0x8B, BX, SI); absm(0x8B, R15, &steps);
++    b1(0x48); b1(0x8D); b1(0x05); d4(3); b1(0x50); b1(0xFF); b1(0xE7); /* lea rax, [after]; push rax; jmp rdi */
++    absm(0x89, AX, &jit_ret); b1(0x31); b1(0xC0);
++    common_exit = p; /* rax: the instruction to go on with, or 0 after a return */
++    absm(0x89, R15, &steps);
++    rm(0x8D, CX, BX, -64); absm(0x89, CX, &cur_frame);
++    absm(0x8B, SP, &jit_sp);
++    b1(0x41); b1(0x5F); b1(0x41); b1(0x5E); b1(0x41); b1(0x5D); b1(0x41); b1(0x5C); b1(0x5B); b1(0x5D); b1(0xC3);
++    for (CompiledFn *f = fns; f; f = f->next) one(f);
++    for (long i = 0; i < nneed; i++) {
++        if (!need[i].cf->entry) { out_cstr(2, "spike: a function too large\n"); vo_exit(9); }
++        *(int *)need[i].at = (int)(need[i].cf->entry - need[i].at - 4);
++    }
++    if (vo_syscall3(10, (long)base, AREA, 5) < 0) return;
++    for (CompiledFn *f = fns; f; f = f->next)
++        for (long i = 0; i < f->n; i++) if (f->nat[i]) f->code[i].handler = enter;
++    (void)e;
++}
++long (*jit_go(void))(void *, W *) { return (long (*)(void *, W *))base; }
+diff -urN a/src/rt_str.c b/src/rt_str.c
+--- a/src/rt_str.c	2026-12-28 14:51:21.483985477 +0100
++++ b/src/rt_str.c	2026-12-28 14:51:21.493506855 +0100
+@@ -4,9 +4,10 @@
+ 
+ /* The one-character string of an ASCII byte: one permanent string each, shared by `chars`, `slice`
+  * and `chr`, so text read a character at a time allocates nothing per character. */
++Str *str_ones[128];
+ Str *str_one(int c)
+ {
+-    static Str *one[128];
++    Str **one = str_ones;
+     if (!one[0]) {
+         perm_begin();
+         for (int i = 0; i < 128; i++) {
+diff -urN a/src/vm.c b/src/vm.c
+--- a/src/vm.c	2026-12-28 14:51:21.484213021 +0100
++++ b/src/vm.c	2026-12-28 14:51:21.495088414 +0100
+@@ -20,6 +20,7 @@
+ #define TRACE_DEFAULT_LIMIT 100000
+ #define VO_MIN ((long)(1UL << 63))
+ 
++void *jit_enter_op;
+ void *vm_ops[OPC_COUNT];       /* the handlers, in OPC order */
+ void *vm_ops_trace[OPC_COUNT]; /* vm_ops with the tracing handlers */
+ 
+@@ -340,6 +341,7 @@
+     };
+     if (!start) {
+         for (int i = 0; i < OPC_COUNT; i++) vm_ops[i] = vm_ops_trace[i] = ops[i];
++        jit_enter_op = &&op_enter;
+         vm_ops_trace[OPC_RET] = &&op_trace_ret;
+         vm_ops_trace[OPC_TRY] = &&op_trace_try;
+         vm_ops_trace[OPC_TRACE_ENTER] = &&op_trace_enter;
+@@ -1048,6 +1050,18 @@
+     if (frame->rdst < -1) pure_call_store(frame, pc->b < 0 ? 0 : SL(pc->b));
+     goto *vm_ops[OPC_RET];
+ 
++op_enter: /* spike */
++    cf = frame->code;
++    pc = (Instr *)jit_go()(cf->nat[pc - cf->code], slots);
++    frame = (Frame *)cur_frame;
++    slots = frame->slots;
++    vsp = (long)(slots + frame->code->slots);
++    if (!pc) {
++        r = jit_ret;
++        goto return_r;
++    }
++    goto *frame->code->orig[pc - frame->code->code];
++
+ op_not_compiled:
+     vm_not_compiled();
+     return 0;
+diff -urN a/src/vo.h b/src/vo.h
+--- a/src/vo.h	2026-12-28 14:51:21.483058676 +0100
++++ b/src/vo.h	2026-12-28 14:51:21.495169654 +0100
+@@ -700,7 +700,7 @@
+ #ifdef VO_PROFILE
+ #define CF_HDR (88)
+ #else
+-#define CF_HDR (72)
++#define CF_HDR (96)
+ #endif
+ /* opcodes: indexes into vm_ops (src/vm.c). Slot operands are byte offsets (slot * 8) from FR_SLOTS. */
+ /* OPC_ADD_INT .. OPC_GE_STR are OP_ADD_INT .. OP_GE_STR + 1, in the same order. */
+@@ -1350,6 +1350,7 @@
+     long credit; /* what remembering its results may still lose, in steps; 0 or less: they are not */
+     int repeats; /* same arguments, same result, and nothing else done */
+     int decided;
++    void **orig; unsigned char **nat; unsigned char *entry; /* spike */
+ #ifdef VO_PROFILE
+     long hits, misses;
+ #endif
+@@ -3325,6 +3326,14 @@
+ extern void vm_not_compiled(void);
+ extern void *vm_push(void *cf_, void *decl_, void *call_, long *vals, void *closure_);
+ extern long vm_run(void *start);
++extern void *vm_ops[];
++extern long tr_on;
++extern long jit_ret, jit_sp;
++extern int jit_on;
++extern void jit_program(CompiledFn *fns, void *enter);
++extern long (*jit_go(void))(void *, W *);
++extern void *jit_enter_op;
++
+ extern void vm_init(void);
+ extern void trace_start(long is_test);
+ extern void tr_call(void *frame_);

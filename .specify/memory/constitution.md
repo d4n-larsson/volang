@@ -1,19 +1,17 @@
 <!--
 Sync Impact Report
-- Version change: 1.7.0 → 1.8.0
-- Bump rationale: MINOR. Principle V's reference budget is 15,200 tokens, not 15,000: the tooling
-  (tests/ref_examples.py) and CONTRIBUTING.md have used 15,200 since commit f44474bd, and the
-  constitution was never amended. This records the budget every spec since then shipped against.
-  Decided with the user on 2026-12-09.
-- Modified principles: V. Single Source of Truth, Minimal Surface (the budget number)
+- Version change: 1.8.0 → 1.9.0
+- Bump rationale: MINOR. New guidance for machine code that vo's C code emits at run time (spec 144),
+  which the rule on hand-written assembly did not cover. Decided with the user on 2026-12-28.
+- Modified principles: none
 - Added principles: none
-- Modified sections: none
+- Modified sections: Implementation Constraints (generated machine code)
 - Removed sections: none
 - Templates reviewed (read-only, not modified): plan-template.md, spec-template.md,
-  tasks-template.md; none names the budget.
-- Follow-up TODOs: none. Plans in progress: specs/081-stdin-with-workers (its Constitution Check
-  already measured against 15,200; unchanged).
-- Earlier amendments: 1.6.0 → 1.7.0 (SESI lint no longer a gate), 1.5.0 → 1.6.0 (VI, backend network
+  tasks-template.md; none names assembly or generated code.
+- Follow-up TODOs: docs/security.md S3 and S4 change with spec 144's code, not before. Plans in
+  progress: specs/144-native-code (written against this version).
+- Earlier amendments: 1.7.0 → 1.8.0 (V, the reference budget is 15,200 tokens), 1.6.0 → 1.7.0 (SESI lint no longer a gate), 1.5.0 → 1.6.0 (VI, backend network
   services), 1.4.1 → 1.5.0 (public-domain vendored code), 1.4.0 → 1.4.1 (pinning to a commit when no
   releases exist), 1.3.0 → 1.4.0 (rules for vendored third-party code).
 -->
@@ -126,6 +124,12 @@ agents and reviewers what vo is for. Decided 2026-11-23 (spec 053).
   and stack access for the collector, non-local exits), at most 300 lines per platform, and
   (b) toolchain files not yet ported from assembly to C. Every assembly function MUST begin with
   a C prototype comment followed by its global label.
+- Machine code that vo emits at run time is written by encoders in C: one file per architecture, at
+  most 800 lines. It is a faster way to run what the bytecode interpreter defines, never a second
+  definition. So the interpreter MUST remain complete on every platform and MUST take over where an
+  architecture has no encoder or the system refuses executable memory, and the output MUST be the same
+  either way. Memory MUST NOT be writable and executable at the same time. Every sequence an encoder can
+  emit MUST be run by a golden case, since the sanitizers do not see generated code.
 - C code MUST NOT rely on undefined behavior, or on implementation-defined behavior that differs
   between supported platforms. Arithmetic whose result the language defines (overflow, division
   by zero, the minimum integer divided by -1) MUST be computed with explicit checks, never left
@@ -191,4 +195,4 @@ other document, this constitution wins until it is amended.
 - **Compliance**: Every `/speckit-plan` runs the Constitution Check gate, and every change is
   reviewed against the quality gates above before it is considered complete.
 
-**Version**: 1.8.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-09
+**Version**: 1.9.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-28
