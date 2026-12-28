@@ -617,6 +617,27 @@ Type *rt_concrete(Type *t)
     return r;
 }
 
+/* The one permanent vec with r's type arguments. Memos go by its address: with a new vec for each call, a
+ * generic function that calls itself never found one again, and every call left some memory behind.
+ * ponytail: a linear search, once for each call site and caller's vec; hash it if programs have thousands. */
+static Vec *targs_of(Vec *r)
+{
+    static Vec *seen;
+    if (!seen) seen = vec_new();
+    for (long i = 0; i < seen->n; i++) {
+        Vec *v = seen->data[i].v;
+        long k = v->n == r->n ? 0 : -1;
+        while (k >= 0 && k < r->n) {
+            Type *a = v->data[k].t, *b = r->data[k].t;
+            int same = a == b || (a && b && a->kind == TY_EFFSET && b->kind == TY_EFFSET && es_equal(a->decl.es, b->decl.es));
+            k = same ? k + 1 : -1;
+        }
+        if (k == r->n) return v;
+    }
+    vec_push(seen, r);
+    return r;
+}
+
 /* A generic call's type arguments, with the caller's own type parameters resolved (memoized, so the
  * same call from the same instantiation always yields the same vec). */
 Vec *rt_targs(Vec *bindings, Frame *caller)
@@ -631,7 +652,7 @@ Vec *rt_targs(Vec *bindings, Frame *caller)
     Vec *r = (Vec *)memo_get(MEMO_TARGS, (long)bindings, (long)targs);
     if (r) return r;
     perm_begin(); /* type-argument vecs outlive the call (spec 003) */
-    r = ty_subst_vec(bindings, (Node *)-1L, targs);
+    r = targs_of(ty_subst_vec(bindings, (Node *)-1L, targs));
     perm_end();
     memo_put(MEMO_TARGS, (long)bindings, (long)targs, (long)r);
     return r;

@@ -1,0 +1,40 @@
+# Generic functions that call themselves or each other hold no memory for a call that has returned: this ended
+# with R0006 (a million calls were enough), whatever the limit.
+
+# Two functions that call each other with the type arguments swapped, and one with an effect parameter.
+fn even[A, B](a: A, b: B, n: int, path: int) -> int {
+    if n == 0 {
+        return path % 7;
+    }
+    return (odd(b, a, n - 1, path * 2) + odd(b, a, n - 1, path * 2 + 1)) % 1000;
+}
+
+fn odd[A, B](a: A, b: B, n: int, path: int) -> int {
+    if n == 0 {
+        return path % 5;
+    }
+    return (even(b, a, n - 1, path * 2) + even(b, a, n - 1, path * 2 + 1)) % 1000;
+}
+
+fn often[T, E: effects](x: T, f: fn(T) -> int uses E, n: int, path: int) -> int uses E {
+    if n == 0 {
+        return f(x);
+    }
+    return (often(x, f, n - 1, path * 2) + often(x, f, n - 1, path * 2 + 1)) % 1000;
+}
+
+fn main() uses console {
+    print(str(even("x", 1, 20, 1)));
+    print(str(often("x", fn(s) => len(s), 20, 1)));
+    print(str(often(
+        1,
+        fn(s) {
+            if s == 2 {
+                print("two");
+            }
+            return s;
+        },
+        16,
+        1
+    )));
+}

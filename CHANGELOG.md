@@ -11,6 +11,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   in a function inside another's `=> expr`, it gave text that does not parse; now the copy goes before the whole statement.
 - **Fixed, a crash:** a generic function that calls itself without end crashed `vo` when the stack was full; now it stops
   with R0005, as other functions do.
+- **Fixed, memory:** a generic function that calls itself or another one that calls it back left some memory behind with
+  every call, so millions of calls ended with R0006 (out of memory) or slowed a server down. Now they leave none.
 
 ## 0.45.0
 
