@@ -1,0 +1,53 @@
+# Spec 144: a time limit stops native code that only counts, only calls, or only runs builtins. (Which
+# iteration it stops at depends on the machine: such a report has no values.)
+fn spin(n: int) -> int {
+    var x = n;
+    while x >= 0 {
+        set x = (x + 1) % 1000;
+    }
+    return x;
+}
+
+fn range(n: int) -> int {
+    var x = 0;
+    for i in 0..n {
+        set x = (x + i) % 7;
+    }
+    return x;
+}
+
+fn builtins(n: int) -> int {
+    var x = n;
+    while x >= 0 {
+        set x = len(trim(" ab "));
+    }
+    return x;
+}
+
+fn callbacks(n: int) -> int {
+    let xs = new list[int];
+    for i in 0..5000 {
+        push(xs, i);
+    }
+    var x = n;
+    while x >= 0 {
+        sort_by(xs, fn(v) => v % 7);
+    }
+    return x;
+}
+
+test "a loop" {
+    expect_eq(spin(1), 0);
+}
+
+test "a range" {
+    expect_eq(range(9000000000000), 0);
+}
+
+test "builtins" {
+    expect_eq(builtins(1), 0);
+}
+
+test "callbacks" {
+    expect_eq(callbacks(1), 0);
+}

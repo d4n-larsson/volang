@@ -1,0 +1,359 @@
+# Spec 144: every integer instruction that can stop a program, reached through three calls and inside a
+# loop whose variables have changed: the report lists what they hold at that moment.
+fn int_max() -> int {
+    return 9223372036854775807;
+}
+
+fn int_min() -> int {
+    return -9223372036854775807 - 1;
+}
+
+fn add(rounds: int, x: int, y: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x + y;
+        }
+    }
+    return total + last % 3;
+}
+
+fn add_low(rounds: int, x: int, y: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x + y;
+        }
+    }
+    return total + last % 3;
+}
+
+fn sub(rounds: int, x: int, y: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x - y;
+        }
+    }
+    return total + last % 3;
+}
+
+fn sub_high(rounds: int, x: int, y: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x - y;
+        }
+    }
+    return total + last % 3;
+}
+
+fn mul(rounds: int, x: int, y: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x * y;
+        }
+    }
+    return total + last % 3;
+}
+
+fn mul_wide(rounds: int, x: int, y: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x * y;
+        }
+    }
+    return total + last % 3;
+}
+
+fn mul_low(rounds: int, x: int, y: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x * y;
+        }
+    }
+    return total + last % 3;
+}
+
+fn div_zero(rounds: int, x: int, y: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x / y;
+        }
+    }
+    return total + last % 3;
+}
+
+fn div_min(rounds: int, x: int, y: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x / y;
+        }
+    }
+    return total + last % 3;
+}
+
+fn rem_zero(rounds: int, x: int, y: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x % y;
+        }
+    }
+    return total + last % 3;
+}
+
+fn add_k(rounds: int, x: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x + 1;
+        }
+    }
+    return total + last % 3;
+}
+
+fn add_k_wide(rounds: int, x: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x + 100000;
+        }
+    }
+    return total + last % 3;
+}
+
+fn add_k_low(rounds: int, x: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x + -200;
+        }
+    }
+    return total + last % 3;
+}
+
+fn sub_k(rounds: int, x: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x - 1;
+        }
+    }
+    return total + last % 3;
+}
+
+fn sub_k_wide(rounds: int, x: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x - 100000;
+        }
+    }
+    return total + last % 3;
+}
+
+fn mul_k(rounds: int, x: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x * 3;
+        }
+    }
+    return total + last % 3;
+}
+
+fn mul_k_wide(rounds: int, x: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = x * 1000003;
+        }
+    }
+    return total + last % 3;
+}
+
+fn negate(rounds: int, x: int) -> int {
+    var total = 0;
+    var last = 5;
+    for i in 0..rounds {
+        set total = total + i * 2;
+        set last = total - i;
+        if i == rounds - 1 {
+            set last = -x;
+        }
+    }
+    return total + last % 3;
+}
+
+fn inner(f: fn(int) -> int, rounds: int) -> int {
+    let before = rounds + 1;
+    return f(rounds) + before;
+}
+
+fn outer(f: fn(int) -> int, rounds: int) -> int {
+    let doubled = rounds * 2;
+    return inner(f, rounds) - doubled;
+}
+
+test "the same functions without an error" {
+    expect_eq(outer(fn(n) => add(n, 1, 2), 4), 9);
+    expect_eq(outer(fn(n) => rem_zero(n, 7, 4), 4), 9);
+    expect_eq(outer(fn(n) => negate(n, 5), 4), 7);
+}
+
+test "add" {
+    let x = int_max();
+    let y = 1;
+    expect_eq(outer(fn(n) => add(n, x, y), 4), 0);
+}
+
+test "add_low" {
+    let x = int_min();
+    let y = 0 - 1;
+    expect_eq(outer(fn(n) => add_low(n, x, y), 4), 0);
+}
+
+test "sub" {
+    let x = int_min();
+    let y = 1;
+    expect_eq(outer(fn(n) => sub(n, x, y), 4), 0);
+}
+
+test "sub_high" {
+    let x = int_max();
+    let y = 0 - 1;
+    expect_eq(outer(fn(n) => sub_high(n, x, y), 4), 0);
+}
+
+test "mul" {
+    let x = int_max();
+    let y = 2;
+    expect_eq(outer(fn(n) => mul(n, x, y), 4), 0);
+}
+
+test "mul_wide" {
+    let x = 4294967296;
+    let y = 4294967296;
+    expect_eq(outer(fn(n) => mul_wide(n, x, y), 4), 0);
+}
+
+test "mul_low" {
+    let x = int_min();
+    let y = 0 - 1;
+    expect_eq(outer(fn(n) => mul_low(n, x, y), 4), 0);
+}
+
+test "div_zero" {
+    let x = 7;
+    let y = 0;
+    expect_eq(outer(fn(n) => div_zero(n, x, y), 4), 0);
+}
+
+test "div_min" {
+    let x = int_min();
+    let y = 0 - 1;
+    expect_eq(outer(fn(n) => div_min(n, x, y), 4), 0);
+}
+
+test "rem_zero" {
+    let x = 7;
+    let y = 0;
+    expect_eq(outer(fn(n) => rem_zero(n, x, y), 4), 0);
+}
+
+test "add_k" {
+    let x = int_max();
+    expect_eq(outer(fn(n) => add_k(n, x), 4), 0);
+}
+
+test "add_k_wide" {
+    let x = int_max();
+    expect_eq(outer(fn(n) => add_k_wide(n, x), 4), 0);
+}
+
+test "add_k_low" {
+    let x = int_min();
+    expect_eq(outer(fn(n) => add_k_low(n, x), 4), 0);
+}
+
+test "sub_k" {
+    let x = int_min();
+    expect_eq(outer(fn(n) => sub_k(n, x), 4), 0);
+}
+
+test "sub_k_wide" {
+    let x = int_min();
+    expect_eq(outer(fn(n) => sub_k_wide(n, x), 4), 0);
+}
+
+test "mul_k" {
+    let x = int_max();
+    expect_eq(outer(fn(n) => mul_k(n, x), 4), 0);
+}
+
+test "mul_k_wide" {
+    let x = int_min();
+    expect_eq(outer(fn(n) => mul_k_wide(n, x), 4), 0);
+}
+
+test "negate" {
+    let x = int_min();
+    expect_eq(outer(fn(n) => negate(n, x), 4), 0);
+}

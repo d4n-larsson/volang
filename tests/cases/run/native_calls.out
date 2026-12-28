@@ -1,0 +1,87 @@
+PASS without an error (0ms)
+ERROR in sort_by (0ms)
+  native_calls.vo:81:28: runtime error[R0002]: Division by zero.
+    at anonymous function (native_calls.vo:81:28)
+        i: Item = new Item { name: "a", size: 7 }, unit: int = 0
+    at sorted_names (native_calls.vo:81:5)
+        from: list[Item] = [new Item { name: "a", size: 7 }, new Item { name: "b", size: 5 }, new Item { name: "c", size: 9 }], unit: int = 0, copy: list[Item] = [new Item { name: "a", size: 7 }, new Item { name: "b", size: 5 }, new Item { name: "c", size: 9 }]
+    at test "in sort_by" (native_calls.vo:109:15)
+ERROR in map (0ms)
+  native_calls.vo:31:12: runtime error[R0002]: Division by zero.
+    at share (native_calls.vo:31:12)
+        total: int = 12, n: int = 0
+    at anonymous function (native_calls.vo:114:43)
+        n: int = 0, total: int = 12
+    at test "in map" (native_calls.vo:114:19)
+        total: int = 12
+ERROR in filter (0ms)
+  native_calls.vo:31:12: runtime error[R0002]: Division by zero.
+    at share (native_calls.vo:31:12)
+        total: int = 4, n: int = 0
+    at anonymous function (native_calls.vo:118:43)
+        n: int = 0
+    at test "in filter" (native_calls.vo:118:19)
+ERROR in fold (0ms)
+  native_calls.vo:31:12: runtime error[R0002]: Division by zero.
+    at share (native_calls.vo:31:12)
+        total: int = 50, n: int = 0
+    at anonymous function (native_calls.vo:122:50)
+        acc: int = 50, n: int = 0
+    at test "in fold" (native_calls.vo:122:15)
+ERROR in any (0ms)
+  native_calls.vo:31:12: runtime error[R0002]: Division by zero.
+    at share (native_calls.vo:31:12)
+        total: int = 6, n: int = 0
+    at anonymous function (native_calls.vo:126:36)
+        n: int = 0
+    at test "in any" (native_calls.vo:126:12)
+ERROR sort_by in map in fold (0ms)
+  native_calls.vo:81:28: runtime error[R0002]: Division by zero.
+    at anonymous function (native_calls.vo:81:28)
+        i: Item = new Item { name: "a", size: 7 }, unit: int = 0
+    at sorted_names (native_calls.vo:81:5)
+        from: list[Item] = [new Item { name: "a", size: 7 }, new Item { name: "b", size: 5 }, new Item { name: "c", size: 9 }], unit: int = 0, copy: list[Item] = [new Item { name: "a", size: 7 }, new Item { name: "b", size: 5 }, new Item { name: "c", size: 9 }]
+    at anonymous function (native_calls.vo:131:40)
+        u: int = 0
+    at test "sort_by in map in fold" (native_calls.vo:131:16)
+        units: list[int] = [7, 3, 0]
+ERROR in a generic function (0ms)
+  native_calls.vo:35:12: runtime error[R0003]: Index 2 is out of bounds for length 2.
+    at first_of (native_calls.vo:35:12)
+        xs: list[str] = ["x", "y"], i: int = 2
+    at test "in a generic function" (native_calls.vo:136:15)
+ERROR in a generic function with a constraint (0ms)
+  native_calls.vo:39:16: runtime error[R0003]: Index 0 is out of bounds for length 0.
+    at largest (native_calls.vo:39:16)
+        xs: list[float] = []
+    at test "in a generic function with a constraint" (native_calls.vo:140:15)
+ERROR in a function value (0ms)
+  native_calls.vo:31:12: runtime error[R0002]: Division by zero.
+    at share (native_calls.vo:31:12)
+        total: int = 5, n: int = 0
+    at anonymous function (native_calls.vo:145:30)
+        n: int = 5, zero: int = 0
+    at apply (native_calls.vo:49:12)
+        f: fn(int) -> int = <fn(int) -> int>, n: int = 5
+    at test "in a function value" (native_calls.vo:145:15)
+        zero: int = 0
+ERROR after try (0ms)
+  native_calls.vo:31:12: runtime error[R0002]: Division by zero.
+    at share (native_calls.vo:31:12)
+        total: int = 1, n: int = 0
+    at eighth (native_calls.vo:62:34)
+        n: int = 8, a: int = 4, b: int = 2
+    at test "after try" (native_calls.vo:150:15)
+ERROR in a variant's walk (0ms)
+  native_calls.vo:72:44: runtime error[R0002]: Division by zero.
+    at run_steps (native_calls.vo:72:44)
+        s: Step = Step.more { n: 0, left: 0 }, m: Step.more = Step.more { n: 0, left: 0 }
+    at run_steps (native_calls.vo:74:20)
+        s: Step = Step.more { n: 1, left: 1 }, m: Step.more = Step.more { n: 1, left: 1 }
+    at run_steps (native_calls.vo:74:20)
+        s: Step = Step.more { n: 2, left: 2 }, m: Step.more = Step.more { n: 2, left: 2 }
+    at run_steps (native_calls.vo:74:20)
+        s: Step = Step.more { n: 3, left: 3 }, m: Step.more = Step.more { n: 3, left: 3 }
+    at test "in a variant's walk" (native_calls.vo:154:15)
+PASS and again without one (0ms)
+2 passed, 0 failed, 11 errored

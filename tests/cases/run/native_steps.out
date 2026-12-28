@@ -1,0 +1,9 @@
+TIMEOUT a loop (0ms)
+  native_steps.vo:5:5: runtime error[R0009]: Time limit of 1 s exceeded.
+TIMEOUT a range (0ms)
+  native_steps.vo:13:5: runtime error[R0009]: Time limit of 1 s exceeded.
+TIMEOUT builtins (0ms)
+  native_steps.vo:21:5: runtime error[R0009]: Time limit of 1 s exceeded.
+TIMEOUT callbacks (0ms)
+  native_steps.vo:34:9: runtime error[R0009]: Time limit of 1 s exceeded.
+0 passed, 0 failed, 4 timed out

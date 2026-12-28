@@ -1,0 +1,160 @@
+# Spec 144: errors that cross calls of every kind, among them builtins that run vo code, one inside
+# another. After each, the next test starts clean.
+variant Step {
+    done(int);
+    more {
+        n: int;
+        left: int;
+    }
+}
+
+record Item {
+    name: str;
+    size: int;
+}
+
+fn even(n: int) -> bool {
+    if n == 0 {
+        return true;
+    }
+    return odd(n - 1);
+}
+
+fn odd(n: int) -> bool {
+    if n == 0 {
+        return false;
+    }
+    return even(n - 1);
+}
+
+fn share(total: int, n: int) -> int {
+    return total / n;
+}
+
+fn first_of[T](xs: list[T], i: int) -> T {
+    return xs[i];
+}
+
+fn largest[T: ordered](xs: list[T]) -> T {
+    var best = xs[0];
+    for x in xs {
+        if x > best {
+            set best = x;
+        }
+    }
+    return best;
+}
+
+fn apply(f: fn(int) -> int, n: int) -> int {
+    return f(n) + 1;
+}
+
+fn halve(n: int) -> result[int] {
+    if n % 2 != 0 {
+        return err("odd: " + str(n));
+    }
+    return ok(n / 2);
+}
+
+fn eighth(n: int) -> result[int] {
+    let a = try halve(n);
+    let b = try halve(a);
+    return ok(try halve(b) + 0 * share(1, a - 4));
+}
+
+fn run_steps(s: Step) -> int {
+    match s {
+        case done(n) {
+            return n;
+        }
+        case more(m) {
+            if m.left == 0 {
+                return run_steps(Step.done(100 / m.n));
+            }
+            return run_steps(Step.more { n: m.n - 1, left: m.left - 1 });
+        }
+    }
+}
+
+fn sorted_names(from: list[Item], unit: int) -> str {
+    let copy = clone(from);
+    sort_by(copy, fn(i) => i.size % unit);
+    return join(map(copy, fn(i) => i.name), ",");
+}
+
+fn items() -> list[Item] {
+    return [
+        new Item { name: "a", size: 7 },
+        new Item { name: "b", size: 5 },
+        new Item { name: "c", size: 9 }
+    ];
+}
+
+test "without an error" {
+    expect(even(1000) and not even(1001));
+    expect_eq(sorted_names(items(), 7), "a,c,b");
+    expect_eq(eighth(64), ok(8));
+    expect_eq(eighth(20), err("odd: 5"));
+    expect_eq(run_steps(Step.more { n: 9, left: 4 }), 20);
+    expect_eq(largest([3, 9, 4]) + first_of([5, 6], 1), 15);
+    expect_eq(largest(["b", "c", "a"]) + first_of(["x"], 0), "cx");
+    expect(largest([1.5, -2.0]) == 1.5);
+    expect_eq(
+        fold(filter(map([1, 2, 3, 4], fn(x) => x * x), fn(x) => x % 2 == 0), 0, fn(a, x) => a + x),
+        20
+    );
+}
+
+test "in sort_by" {
+    expect_eq(sorted_names(items(), 0), "");
+}
+
+test "in map" {
+    let total = 12;
+    expect_eq(len(map([1, 2, 0], fn(n) => share(total, n))), 3);
+}
+
+test "in filter" {
+    expect_eq(len(filter([1, 0], fn(n) => share(4, n) > 1)), 1);
+}
+
+test "in fold" {
+    expect_eq(fold([2, 1, 0], 100, fn(acc, n) => share(acc, n)), 0);
+}
+
+test "in any" {
+    expect(any([3, 2, 0], fn(n) => share(6, n) > 6));
+}
+
+test "sort_by in map in fold" {
+    let units = [7, 3, 0];
+    let lens = map(units, fn(u) => len(sorted_names(items(), u)));
+    expect_eq(fold(lens, 0, fn(a, n) => a + n), 15);
+}
+
+test "in a generic function" {
+    expect_eq(first_of(["x", "y"], 2), "");
+}
+
+test "in a generic function with a constraint" {
+    expect_eq(largest(new list[float]), 0.0);
+}
+
+test "in a function value" {
+    let zero = 0;
+    expect_eq(apply(fn(n) => share(n, zero), 5), 0);
+}
+
+test "after try" {
+    expect_eq(eighth(16), ok(2));
+    expect_eq(eighth(8), ok(1));
+}
+
+test "in a variant's walk" {
+    expect_eq(run_steps(Step.more { n: 3, left: 3 }), 0);
+}
+
+test "and again without one" {
+    expect(odd(1001));
+    expect_eq(sorted_names(items(), 10), "b,a,c");
+}

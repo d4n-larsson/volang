@@ -1,0 +1,280 @@
+# Spec 144: values kept where native code can lose them: more variables than a processor has registers,
+# across calls, builtins and loops in loops, a parameter used only after a call, loops left early, fields
+# far into a record, and a variable that a call must not see change.
+record Wide {
+    f00: int;
+    f01: int;
+    f02: int;
+    f03: int;
+    f04: int;
+    f05: int;
+    f06: int;
+    f07: int;
+    f08: int;
+    f09: int;
+    f10: int;
+    f11: int;
+    f12: int;
+    f13: int;
+    f14: int;
+    f15: int;
+    f16: int;
+    f17: str;
+}
+
+fn mix(a: int, b: int, c: int) -> int {
+    return a * 3 + b * 5 + c * 7;
+}
+
+fn many(p: int, q: int) -> int {
+    var a = 1;
+    var b = 2;
+    var c = 3;
+    var d = 4;
+    var e = 5;
+    var f = 6;
+    var g = 7;
+    var h = 8;
+    var i = 9;
+    var j = 10;
+    var k = 11;
+    var l = 12;
+    var m = 13;
+    var n = 14;
+    var o = 15;
+    var r = 16;
+    var s = 17;
+    var t = 18;
+    var check = 0;
+    for x in 0..40 {
+        set a = (b + x) % 1009;
+        set b = (c + p) % 1013;
+        set c = (d + a) % 1019;
+        set d = (e + x * 2) % 1021;
+        set e = (f + b) % 1031;
+        for y in 0..5 {
+            set f = (g + y) % 1033;
+            set g = (h + c + y) % 1039;
+            set h = (i + mix(a, y, x)) % 1049;
+            if h % 11 == 3 {
+                continue;
+            }
+            set i = (j + d) % 1051;
+            set j = (k + e + y) % 1061;
+            if j % 13 == 5 {
+                break;
+            }
+            set k = (l + len(str(i))) % 1063;
+        }
+        set l = (m + f) % 1069;
+        set m = (n + g + x) % 1087;
+        set n = (o + max(h, i)) % 1091;
+        set o = (r + j) % 1093;
+        set r = (s + k) % 1097;
+        set s = (t + l * 3) % 1103;
+        set t = (a + m + q) % 1109;
+        set check = (check * 31 + a + b + c + d + e + f + g + h + i + j + k + l + m + n + o + r + s + t) % 1000000007;
+    }
+    return check + p * 1000 + q;
+}
+
+fn late(first: int, second: int, third: int) -> int {
+    let called = mix(third, first, second);
+    let again = mix(called, called, called);
+    return first * 100 + second * 10 + third + again;
+}
+
+fn wide(n: int) -> Wide {
+    return new Wide {
+        f00: n,
+        f01: n + 1,
+        f02: n + 2,
+        f03: n + 3,
+        f04: n + 4,
+        f05: n + 5,
+        f06: n + 6,
+        f07: n + 7,
+        f08: n + 8,
+        f09: n + 9,
+        f10: n + 10,
+        f11: n + 11,
+        f12: n + 12,
+        f13: n + 13,
+        f14: n + 14,
+        f15: n + 15,
+        f16: n + 16,
+        f17: "text"
+    };
+}
+
+fn far(w: Wide) -> int {
+    set w.f15 = w.f15 + w.f00;
+    set w.f16 = w.f16 * 2;
+    return w.f13 * 1000000 + w.f14 * 10000 + w.f15 * 100 + w.f16 + len(w.f17);
+}
+
+fn unchanged(n: int) -> int {
+    var x = n;
+    let kept = x;
+    let changed = add_to_list([x], x);
+    set x = x + changed;
+    return kept * 1000 + x;
+}
+
+fn add_to_list(xs: list[int], x: int) -> int {
+    set xs[0] = xs[0] + x;
+    return xs[0];
+}
+
+fn search(rows: list[list[int]], wanted: int) -> str {
+    var seen = 0;
+    for r, row in rows {
+        for c, v in row {
+            set seen = seen + 1;
+            if v == wanted {
+                return str(r) + "," + str(c) + " after " + str(seen);
+            }
+        }
+    }
+    return "none after " + str(seen);
+}
+
+fn grown() -> int {
+    let xs = [1];
+    var sum = 0;
+    for x in xs {
+        set sum = sum + x;
+        if len(xs) < 200 {
+            push(xs, x + 1);
+        }
+    }
+    return sum;
+}
+
+fn text(s: str) -> str {
+    var plain = 0;
+    var broad = 0;
+    var dashes = 0;
+    var last = "";
+    for c in s {
+        if c == "-" {
+            set dashes = dashes + 1;
+        } else if c == "é" or c == "漢" {
+            set broad = broad + 1;
+        } else if c != " " {
+            set plain = plain + 1;
+        }
+        set last = c;
+    }
+    return str(plain) + " " + str(broad) + " " + str(dashes) + " " + last;
+}
+
+# One character compared with longer text that starts with it, and with none.
+fn starts(words: list[str]) -> str {
+    var hits = 0;
+    var tries = 0;
+    for w in words {
+        set tries = tries + 1;
+        if w == "a" {
+            set hits = hits + 1;
+        }
+        if w != "b" {
+            set hits = hits + 10;
+        }
+        if w == "" {
+            set hits = hits + 100;
+        }
+        if w == "ab" {
+            set hits = hits + 1000;
+        }
+    }
+    return str(hits) + " of " + str(tries);
+}
+
+# Calls inside calls whose innermost runs builtins that call back and allocate: the frames and the text of
+# every caller are still there afterwards. The functions come from outside, so that nothing between the
+# calls and the builtins needs the interpreter.
+fn ranked(words: list[str], key: fn(str) -> int, label: fn(int) -> str) -> str {
+    let head = "<" + words[0];
+    let copy = clone(words);
+    let tail = words[1] + ">";
+    sort_by(copy, key);
+    let made = map(range_of(3000), label);
+    return head + " " + join(copy, ",") + " " + tail + made[2999];
+}
+
+fn range_of(n: int) -> list[int] {
+    let xs = new list[int];
+    for i in 0..n {
+        push(xs, i);
+    }
+    return xs;
+}
+
+fn middle(words: list[str], key: fn(str) -> int, label: fn(int) -> str) -> str {
+    let mine = "m" + words[3];
+    let inner = ranked(words, key, label);
+    return mine + inner + mine;
+}
+
+fn outer(words: list[str], key: fn(str) -> int, label: fn(int) -> str) -> str {
+    let first = "o" + words[2];
+    var joined = "";
+    for round in 0..3 {
+        set joined = joined + middle(words, key, label) + str(round) + ";";
+    }
+    return first + joined + first;
+}
+
+# Loops over the collections that are walked through a list of their elements.
+fn walks(n: int) -> str {
+    let ages = new map[str, int];
+    let waiting = new deque[int];
+    for i in 0..n {
+        set ages["k" + str(i)] = i;
+        push(waiting, i * 2);
+    }
+    var rounds = 0;
+    var sum = 0;
+    for name, age in ages {
+        set rounds = rounds + 1;
+        if age == 2 {
+            continue;
+        }
+        set sum = sum + age * len(name);
+    }
+    for w in waiting {
+        set rounds = rounds + 100;
+        set sum = sum + w;
+    }
+    return str(rounds) + " " + str(sum);
+}
+
+fn floats(n: int) -> float {
+    var sum = 0.0;
+    var x = 1.5;
+    for i in 0..n {
+        set sum = sum + x * float(i) - 0.25;
+        set x = x * 0.5 + 1.0;
+    }
+    return sum / x;
+}
+
+fn main() uses console {
+    print(str(many(3, 4)) + " " + str(many(-900, 12)));
+    print(str(late(1, 2, 3)));
+    print(str(far(wide(20))));
+    print(str(unchanged(7)));
+    print(search([[1, 2], new list[int], [3, 4, 5]], 4) + "; " + search([[1, 2], [3]], 9));
+    print(str(grown()));
+    print(text("a-b é漢 c--漢"));
+    print(starts(["a", "ab", "", "b", "bc", "abc", "é"]));
+    let extra = "xy";
+    print(outer(
+        ["one", "three", "eleven", "seven", "is"],
+        fn(w) => len(w + extra) % 5,
+        fn(i) => extra + str(i)
+    ));
+    print(walks(0) + "; " + walks(4) + "; " + walks(9));
+    print(str(floats(20)));
+}

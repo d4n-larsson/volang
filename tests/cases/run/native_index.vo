@@ -1,0 +1,115 @@
+# Spec 144: an index outside a list, a missing key and a byte outside a value, read and written, with
+# indexes that are wrong in every way a compare can get wrong (negative, the length, the ends of int).
+import std.bytes;
+
+fn read(xs: list[int], i: int) -> int {
+    var sum = 0;
+    for x in xs {
+        set sum = sum + x;
+    }
+    return sum + xs[i];
+}
+
+fn change(xs: list[int], i: int) -> int {
+    var sum = 0;
+    for x in xs {
+        set sum = sum + x;
+    }
+    set xs[i] = sum;
+    return xs[0];
+}
+
+fn nested(rows: list[list[int]], i: int, j: int) -> int {
+    return rows[i][j];
+}
+
+fn lookup(m: map[str, int], words: list[str]) -> int {
+    var sum = 0;
+    for w in words {
+        set sum = sum + m[w];
+    }
+    return sum;
+}
+
+fn byte(b: bytes, i: int) -> int {
+    return b[i];
+}
+
+fn three() -> list[int] {
+    return [10, 20, 30];
+}
+
+fn counts() -> map[str, int] {
+    let m = new map[str, int];
+    set m["a"] = 1;
+    set m["b"] = 2;
+    return m;
+}
+
+test "inside" {
+    expect_eq(read(three(), 0) + read(three(), 2), 160);
+    expect_eq(change(three(), 0), 60);
+    expect_eq(nested([[1], [2, 3]], 1, 1), 3);
+    expect_eq(lookup(counts(), ["a", "b", "a"]), 4);
+}
+
+test "read at minus one" {
+    expect_eq(read(three(), -1), 0);
+}
+
+test "write at minus one" {
+    expect_eq(change(three(), -1), 0);
+}
+
+test "read at the length" {
+    expect_eq(read(three(), 3), 0);
+}
+
+test "write at the length" {
+    expect_eq(change(three(), 3), 0);
+}
+
+test "read at the largest" {
+    expect_eq(read(three(), 9223372036854775807), 0);
+}
+
+test "write at the largest" {
+    expect_eq(change(three(), 9223372036854775807), 0);
+}
+
+test "read at the smallest" {
+    expect_eq(read(three(), -9223372036854775807 - 1), 0);
+}
+
+test "write at the smallest" {
+    expect_eq(change(three(), -9223372036854775807 - 1), 0);
+}
+
+test "read at two to the 61st" {
+    expect_eq(read(three(), 2305843009213693952), 0);
+}
+
+test "write at two to the 61st" {
+    expect_eq(change(three(), 2305843009213693952), 0);
+}
+
+test "read an empty list" {
+    expect_eq(read(new list[int], 0), 0);
+}
+
+test "the outer list" {
+    expect_eq(nested([[1], [2, 3]], 2, 0), 0);
+}
+
+test "the inner list" {
+    expect_eq(nested([[1], [2, 3]], 0, 1), 0);
+}
+
+test "a missing key" {
+    expect_eq(lookup(counts(), ["a", "b", "c"]), 0);
+}
+
+test "a byte" {
+    expect_eq(byte(bytes.from_text("abc"), 2), 99);
+    expect_eq(byte(bytes.from_text("abc"), 3), 0);
+}

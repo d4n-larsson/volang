@@ -1,0 +1,13 @@
+# Spec 144: a time limit stops code that only calls, without a loop. Every call has arguments of its own,
+# so none is remembered (spec 140). (Which call it stops at depends on the machine, so only the exit
+# status is compared.)
+fn tree(depth: int, path: int) -> int {
+    if depth == 0 {
+        return path % 7;
+    }
+    return (tree(depth - 1, path * 2) + tree(depth - 1, path * 2 + 1)) % 1000;
+}
+
+test "only calls" {
+    expect_eq(tree(60, 1), 0);
+}

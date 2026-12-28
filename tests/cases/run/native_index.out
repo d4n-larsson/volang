@@ -1,0 +1,77 @@
+PASS inside (0ms)
+ERROR read at minus one (0ms)
+  native_index.vo:10:18: runtime error[R0003]: Index -1 is out of bounds for length 3.
+    at read (native_index.vo:10:18)
+        xs: list[int] = [10, 20, 30], i: int = -1, sum: int = 60
+    at test "read at minus one" (native_index.vo:57:15)
+ERROR write at minus one (0ms)
+  native_index.vo:18:9: runtime error[R0003]: Index -1 is out of bounds for length 3.
+    at change (native_index.vo:18:9)
+        xs: list[int] = [10, 20, 30], i: int = -1, sum: int = 60
+    at test "write at minus one" (native_index.vo:61:15)
+ERROR read at the length (0ms)
+  native_index.vo:10:18: runtime error[R0003]: Index 3 is out of bounds for length 3.
+    at read (native_index.vo:10:18)
+        xs: list[int] = [10, 20, 30], i: int = 3, sum: int = 60
+    at test "read at the length" (native_index.vo:65:15)
+ERROR write at the length (0ms)
+  native_index.vo:18:9: runtime error[R0003]: Index 3 is out of bounds for length 3.
+    at change (native_index.vo:18:9)
+        xs: list[int] = [10, 20, 30], i: int = 3, sum: int = 60
+    at test "write at the length" (native_index.vo:69:15)
+ERROR read at the largest (0ms)
+  native_index.vo:10:18: runtime error[R0003]: Index 9223372036854775807 is out of bounds for length 3.
+    at read (native_index.vo:10:18)
+        xs: list[int] = [10, 20, 30], i: int = 9223372036854775807, sum: int = 60
+    at test "read at the largest" (native_index.vo:73:15)
+ERROR write at the largest (0ms)
+  native_index.vo:18:9: runtime error[R0003]: Index 9223372036854775807 is out of bounds for length 3.
+    at change (native_index.vo:18:9)
+        xs: list[int] = [10, 20, 30], i: int = 9223372036854775807, sum: int = 60
+    at test "write at the largest" (native_index.vo:77:15)
+ERROR read at the smallest (0ms)
+  native_index.vo:10:18: runtime error[R0003]: Index -9223372036854775808 is out of bounds for length 3.
+    at read (native_index.vo:10:18)
+        xs: list[int] = [10, 20, 30], i: int = -9223372036854775808, sum: int = 60
+    at test "read at the smallest" (native_index.vo:81:15)
+ERROR write at the smallest (0ms)
+  native_index.vo:18:9: runtime error[R0003]: Index -9223372036854775808 is out of bounds for length 3.
+    at change (native_index.vo:18:9)
+        xs: list[int] = [10, 20, 30], i: int = -9223372036854775808, sum: int = 60
+    at test "write at the smallest" (native_index.vo:85:15)
+ERROR read at two to the 61st (0ms)
+  native_index.vo:10:18: runtime error[R0003]: Index 2305843009213693952 is out of bounds for length 3.
+    at read (native_index.vo:10:18)
+        xs: list[int] = [10, 20, 30], i: int = 2305843009213693952, sum: int = 60
+    at test "read at two to the 61st" (native_index.vo:89:15)
+ERROR write at two to the 61st (0ms)
+  native_index.vo:18:9: runtime error[R0003]: Index 2305843009213693952 is out of bounds for length 3.
+    at change (native_index.vo:18:9)
+        xs: list[int] = [10, 20, 30], i: int = 2305843009213693952, sum: int = 60
+    at test "write at two to the 61st" (native_index.vo:93:15)
+ERROR read an empty list (0ms)
+  native_index.vo:10:18: runtime error[R0003]: Index 0 is out of bounds for length 0.
+    at read (native_index.vo:10:18)
+        xs: list[int] = [], i: int = 0, sum: int = 0
+    at test "read an empty list" (native_index.vo:97:15)
+ERROR the outer list (0ms)
+  native_index.vo:23:12: runtime error[R0003]: Index 2 is out of bounds for length 2.
+    at nested (native_index.vo:23:12)
+        rows: list[list[int]] = [[1], [2, 3]], i: int = 2, j: int = 0
+    at test "the outer list" (native_index.vo:101:15)
+ERROR the inner list (0ms)
+  native_index.vo:23:12: runtime error[R0003]: Index 1 is out of bounds for length 1.
+    at nested (native_index.vo:23:12)
+        rows: list[list[int]] = [[1], [2, 3]], i: int = 0, j: int = 1
+    at test "the inner list" (native_index.vo:105:15)
+ERROR a missing key (0ms)
+  native_index.vo:29:25: runtime error[R0004]: Key "c" is not in the map.
+    at lookup (native_index.vo:29:25)
+        m: map[str, int] = {"a": 1, "b": 2}, words: list[str] = ["a", "b", "c"], sum: int = 3, w: str = "c"
+    at test "a missing key" (native_index.vo:109:15)
+ERROR a byte (0ms)
+  native_index.vo:35:12: runtime error[R0003]: Index 3 is out of bounds for length 3.
+    at byte (native_index.vo:35:12)
+        b: bytes = <3 bytes: 616263>, i: int = 3
+    at test "a byte" (native_index.vo:114:15)
+1 passed, 0 failed, 15 errored

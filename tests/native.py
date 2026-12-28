@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Spec 144: checks of native code that a golden case can't make.
+
+  native.py            all of them (part of `make test`)
+  native.py --values   only: tests/cases/run/native_values.out is what Python computes too
+
+  maps      while a program runs, no memory of its process is both writable and executable
+  refused   the tests/cases/run programs do the same where the system refuses to make memory executable
+            (prctl PR_SET_MDWE, which children inherit; as systemd's MemoryDenyWriteExecute)
+
+The two checks of the process need vo to run directly: they are skipped under qemu, and `refused` on a
+kernel without PR_SET_MDWE (before Linux 6.3).
+"""
+import concurrent.futures as cf
+import ctypes
+import glob
+import os
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+VO = os.environ.get("VO_BIN") or os.path.join(ROOT, "build", "vo")
+CASES = os.path.join(ROOT, "tests", "cases", "run")
+MACHINES = {62: "x86_64", 183: "aarch64", 243: "riscv64"}  # ELF e_machine
+PR_SET_MDWE, PR_MDWE_REFUSE_EXEC_GAIN = 65, 1
+LIBC = ctypes.CDLL(None, use_errno=True)
+INT_MIN = -2**63
+
+
+def direct():
+    with open(VO, "rb") as f:
+        return MACHINES.get(struct.unpack("<H", f.read(20)[18:])[0]) == os.uname().machine
+
+
+def refuse():
+    """In the child: no memory becomes executable from now on."""
+    if LIBC.prctl(PR_SET_MDWE, PR_MDWE_REFUSE_EXEC_GAIN, 0, 0, 0):
+        os._exit(99)
+
+
+# ---- values ----
+
+def quot(x, d):
+    q = abs(x) // abs(d)
+    return q if (x < 0) == (d < 0) else -q
+
+
+def rem(x, d):
+    return x - quot(x, d) * d
+
+
+def order(a, b):
+    tests = [a < b, a <= b, a > b, a >= b, a == b, a != b]
+    return str(sum(1 << i for i, t in enumerate(tests) if t)) + "".join("01"[t] for t in tests)
+
+
+def values_text():
+    src = open(os.path.join(CASES, "native_values.vo"), encoding="utf-8").read()
+    listed = src[src.index("return ["):]
+    values = [INT_MIN if v == "int_min()" else int(v)
+              for v in re.findall(r"int_min\(\)|-?\d+", listed[:listed.index("]")])]
+    divisors = [int(d) for d in re.findall(r"str\(x / (-?\d+)\)", src)]
+    against = re.findall(r"if x (<=|>=|==|!=|<|>) (-?\d+) {", src)
+    assert len(values) == 26 and len(divisors) == 17 and len(against) == 54, "native_values.vo has changed shape"
+    compare = {"<": int.__lt__, "<=": int.__le__, ">": int.__gt__, ">=": int.__ge__, "==": int.__eq__, "!=": int.__ne__}
+    out = []
+    for x in values:
+        out.append(f"{x}:" + "".join(f" {quot(x, d)},{rem(x, d)}" for d in divisors if not (d == -1 and x == INT_MIN)))
+        bits = sum(1 << i for i, (op, k) in enumerate(against) if compare[op](x, int(k)))
+        out.append(f"  {bits} {order(x, 7)} {order(7, x)} {order(x, x)}")
+    for x in values:
+        out.append("".join(" -" if d in (0, -1) else f" {quot(x, d)},{rem(x, d)}" for d in values))
+    for a, b in ((3037000499, 3037000499), (-3037000499, 3037000499), (2**32, 2**31 - 1), (1, 2**63 - 1), (0, INT_MIN)):
+        out.append(f"{a * b} {a * b - 1} {-(a * b)}")
+    out.append("3.75 3.25 0.875")
+    low, edge, wide, seven = -129, -128, -2**31, -7  # by_const
+    for x in values:
+        bits = sum(1 << i for i, t in enumerate(f(x, k) for k in (low, edge, wide) for f in compare.values()) if t)
+        line = str(bits) + "".join(f" {quot(x, k)},{rem(x, k)}" for k in (low, wide, seven))
+        if -4294967296 < x < 4294967296:
+            line += "".join(f" {x + k},{x - k},{x * k}" for k in (low, wide))
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+def check_values():
+    with open(os.path.join(CASES, "native_values.out"), encoding="utf-8") as f:
+        have = f.read().splitlines()
+    want = values_text().splitlines()
+    for i, (a, b) in enumerate(zip(want, have)):
+        if a != b:
+            return [f"values: line {i + 1} of native_values.out\n  Python: {a}\n  case:   {b}"]
+    return [] if len(want) == len(have) else [f"values: {len(have)} lines, {len(want)} from Python"]
+
+
+# ---- the process ----
+
+LOOP = """fn main() uses console {
+    var x = 1;
+    while x > 0 {
+        set x = x % 1000 + 1;
+    }
+    print(str(x));
+}
+"""
+
+
+def maps_of(preexec=None):
+    """The (address, permissions, name) of each mapping of a vo that has been running a loop."""
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "loop.vo")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(LOOP)
+        p = subprocess.Popen([VO, "run", "--timeout", "0", path], stdout=subprocess.DEVNULL, preexec_fn=preexec)
+        try:
+            cpu = 0
+            while cpu < 5 and p.poll() is None:  # 50 ms of processor time: past the start on any machine
+                time.sleep(0.02)
+                with open(f"/proc/{p.pid}/stat", encoding="ascii") as f:
+                    cpu = int(f.read().rsplit(")", 1)[1].split()[11])
+            with open(f"/proc/{p.pid}/maps", encoding="utf-8") as f:
+                return [(w[0], w[1], w[5] if len(w) > 5 else "") for w in (line.split() for line in f)]
+        finally:
+            p.kill()
+            p.wait()
+
+
+def check_maps():
+    maps = maps_of()
+    if not any("x" in m[1] for m in maps):
+        return ["maps: the process has no executable memory at all: the check looked at the wrong thing"]
+    return [f"maps: {m[0]} {m[1]} {m[2]} is writable and executable" for m in maps if "w" in m[1] and "x" in m[1]]
+
+
+def outcome(cmd, preexec):
+    with tempfile.TemporaryDirectory() as d:
+        p = subprocess.run(cmd, cwd=d, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           preexec_fn=preexec, timeout=120)
+    times = re.compile(rb"([ (])\d+ms\)")
+    return p.returncode, times.sub(rb"\1ms)", p.stdout), times.sub(rb"\1ms)", p.stderr)
+
+
+def check_refused():
+    def one(path):
+        base = path[:-3]
+        cmd = "run {}"
+        if os.path.exists(base + ".cmd"):
+            with open(base + ".cmd", encoding="utf-8") as f:
+                cmd = f.read().strip()
+        cmd = [VO] + cmd.replace("{dir}", CASES).replace("{}", path).split()
+        plain, refused = outcome(cmd, None), outcome(cmd, refuse)
+        if plain == refused:
+            return None
+        return f"refused: {os.path.basename(base)} differs: exit {refused[0]} for {plain[0]}\n" + \
+            refused[2].decode("utf-8", "replace")[:400]
+
+    # (a time limit takes its whole time, twice; one case of it is enough)
+    paths = [p for p in sorted(glob.glob(os.path.join(CASES, "*.vo")))
+             if not os.path.basename(p).startswith("timeout") or p.endswith("timeout_in_tight_loop.vo")]
+    with cf.ThreadPoolExecutor(max_workers=int(os.environ.get("VO_JOBS") or os.cpu_count() or 1)) as pool:
+        return [f for f in pool.map(one, paths) if f], len(paths)
+
+
+def main():
+    failures = check_values()
+    said = ["values"]
+    if "--values" not in sys.argv[1:]:
+        if not direct():
+            said.append("maps and refused skipped (vo runs under qemu)")
+        else:
+            failures += check_maps()
+            said.append("maps")
+            if subprocess.run(["true"], preexec_fn=refuse).returncode == 99:
+                said.append("refused skipped (no PR_SET_MDWE: Linux 6.3)")
+            else:
+                more, n = check_refused()
+                failures += more
+                said.append(f"refused, {n} programs")
+    for f in failures:
+        print(f)
+    print(f"native: {len(failures)} failures ({'; '.join(said)})")
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()

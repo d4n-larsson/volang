@@ -1,0 +1,373 @@
+# Spec 144: the arithmetic whose machine form is easy to get wrong, printed: division and remainder by
+# constants of every size (a multiplication by the reciprocal), products beside the overflow, and
+# comparisons with constants on both sides of what one byte and what four bytes hold. The expected
+# output was also computed in Python (tests/native.py --values).
+const low = -129;
+const edge = -128;
+const lowest = -2147483648;
+const seven = -7;
+
+fn int_min() -> int {
+    return -9223372036854775807 - 1;
+}
+
+fn values() -> list[int] {
+    return [
+        int_min(),
+        -9223372036854775807,
+        -4611686018427387905,
+        -4294967297,
+        -2147483649,
+        -2147483648,
+        -1000003,
+        -129,
+        -128,
+        -8,
+        -7,
+        -1,
+        0,
+        1,
+        6,
+        7,
+        8,
+        127,
+        128,
+        1000003,
+        2147483647,
+        2147483648,
+        4294967296,
+        4611686018427387904,
+        9223372036854775806,
+        9223372036854775807
+    ];
+}
+
+fn quotients(x: int) -> str {
+    let small = x > int_min();
+    var s = "";
+    set s = s + " " + str(x / 1) + "," + str(x % 1);
+    set s = s + " " + str(x / 2) + "," + str(x % 2);
+    set s = s + " " + str(x / 3) + "," + str(x % 3);
+    set s = s + " " + str(x / 7) + "," + str(x % 7);
+    set s = s + " " + str(x / 10) + "," + str(x % 10);
+    set s = s + " " + str(x / 64) + "," + str(x % 64);
+    set s = s + " " + str(x / 1000) + "," + str(x % 1000);
+    set s = s + " " + str(x / 2147483647) + "," + str(x % 2147483647);
+    set s = s + " " + str(x / 2147483648) + "," + str(x % 2147483648);
+    set s = s + " " + str(x / 4294967296) + "," + str(x % 4294967296);
+    set s = s + " " + str(x / 4611686018427387904) + "," + str(x % 4611686018427387904);
+    set s = s + " " + str(x / 9223372036854775807) + "," + str(x % 9223372036854775807);
+    if small {
+        set s = s + " " + str(x / -1) + "," + str(x % -1);
+    }
+    set s = s + " " + str(x / -2) + "," + str(x % -2);
+    set s = s + " " + str(x / -7) + "," + str(x % -7);
+    set s = s + " " + str(x / -2147483648) + "," + str(x % -2147483648);
+    set s = s + " " + str(x / -9223372036854775807) + "," + str(x % -9223372036854775807);
+    return s;
+}
+
+fn by_slot(x: int, d: int) -> str {
+    if d == 0 or d == -1 {
+        return "-";
+    }
+    return str(x / d) + "," + str(x % d);
+}
+
+fn bit(b: bool) -> str {
+    if b {
+        return "1";
+    }
+    return "0";
+}
+
+fn order(a: int, b: int) -> str {
+    var jumps = 0;
+    if a < b {
+        set jumps = jumps + 1;
+    }
+    if a <= b {
+        set jumps = jumps + 2;
+    }
+    if a > b {
+        set jumps = jumps + 4;
+    }
+    if a >= b {
+        set jumps = jumps + 8;
+    }
+    if a == b {
+        set jumps = jumps + 16;
+    }
+    if a != b {
+        set jumps = jumps + 32;
+    }
+    let less = a < b;
+    let most = a <= b;
+    let more = a > b;
+    let least = a >= b;
+    let same = a == b;
+    let other = a != b;
+    return str(jumps) + bit(less) + bit(most) + bit(more) + bit(least) + bit(same) + bit(other);
+}
+
+fn against(x: int) -> str {
+    var n = 0;
+    if x < 0 {
+        set n = n + 1;
+    }
+    if x <= 0 {
+        set n = n + 2;
+    }
+    if x > 0 {
+        set n = n + 4;
+    }
+    if x >= 0 {
+        set n = n + 8;
+    }
+    if x == 0 {
+        set n = n + 16;
+    }
+    if x != 0 {
+        set n = n + 32;
+    }
+    if x < 1 {
+        set n = n + 64;
+    }
+    if x <= 1 {
+        set n = n + 128;
+    }
+    if x > 1 {
+        set n = n + 256;
+    }
+    if x >= 1 {
+        set n = n + 512;
+    }
+    if x == 1 {
+        set n = n + 1024;
+    }
+    if x != 1 {
+        set n = n + 2048;
+    }
+    if x < -1 {
+        set n = n + 4096;
+    }
+    if x <= -1 {
+        set n = n + 8192;
+    }
+    if x > -1 {
+        set n = n + 16384;
+    }
+    if x >= -1 {
+        set n = n + 32768;
+    }
+    if x == -1 {
+        set n = n + 65536;
+    }
+    if x != -1 {
+        set n = n + 131072;
+    }
+    if x < 127 {
+        set n = n + 262144;
+    }
+    if x <= 127 {
+        set n = n + 524288;
+    }
+    if x > 127 {
+        set n = n + 1048576;
+    }
+    if x >= 127 {
+        set n = n + 2097152;
+    }
+    if x == 127 {
+        set n = n + 4194304;
+    }
+    if x != 127 {
+        set n = n + 8388608;
+    }
+    if x < 128 {
+        set n = n + 16777216;
+    }
+    if x <= 128 {
+        set n = n + 33554432;
+    }
+    if x > 128 {
+        set n = n + 67108864;
+    }
+    if x >= 128 {
+        set n = n + 134217728;
+    }
+    if x == 128 {
+        set n = n + 268435456;
+    }
+    if x != 128 {
+        set n = n + 536870912;
+    }
+    if x < -128 {
+        set n = n + 1073741824;
+    }
+    if x <= -128 {
+        set n = n + 2147483648;
+    }
+    if x > -128 {
+        set n = n + 4294967296;
+    }
+    if x >= -128 {
+        set n = n + 8589934592;
+    }
+    if x == -128 {
+        set n = n + 17179869184;
+    }
+    if x != -128 {
+        set n = n + 34359738368;
+    }
+    if x < -129 {
+        set n = n + 68719476736;
+    }
+    if x <= -129 {
+        set n = n + 137438953472;
+    }
+    if x > -129 {
+        set n = n + 274877906944;
+    }
+    if x >= -129 {
+        set n = n + 549755813888;
+    }
+    if x == -129 {
+        set n = n + 1099511627776;
+    }
+    if x != -129 {
+        set n = n + 2199023255552;
+    }
+    if x < 2147483647 {
+        set n = n + 4398046511104;
+    }
+    if x <= 2147483647 {
+        set n = n + 8796093022208;
+    }
+    if x > 2147483647 {
+        set n = n + 17592186044416;
+    }
+    if x >= 2147483647 {
+        set n = n + 35184372088832;
+    }
+    if x == 2147483647 {
+        set n = n + 70368744177664;
+    }
+    if x != 2147483647 {
+        set n = n + 140737488355328;
+    }
+    if x < -2147483648 {
+        set n = n + 281474976710656;
+    }
+    if x <= -2147483648 {
+        set n = n + 562949953421312;
+    }
+    if x > -2147483648 {
+        set n = n + 1125899906842624;
+    }
+    if x >= -2147483648 {
+        set n = n + 2251799813685248;
+    }
+    if x == -2147483648 {
+        set n = n + 4503599627370496;
+    }
+    if x != -2147483648 {
+        set n = n + 9007199254740992;
+    }
+    return str(n);
+}
+
+# Negative constants: only a `const` becomes a constant of the instruction (`-129` is a negation).
+fn by_const(x: int) -> str {
+    var n = 0;
+    if x < low {
+        set n = n + 1;
+    }
+    if x <= low {
+        set n = n + 2;
+    }
+    if x > low {
+        set n = n + 4;
+    }
+    if x >= low {
+        set n = n + 8;
+    }
+    if x == low {
+        set n = n + 16;
+    }
+    if x != low {
+        set n = n + 32;
+    }
+    if x < edge {
+        set n = n + 64;
+    }
+    if x <= edge {
+        set n = n + 128;
+    }
+    if x > edge {
+        set n = n + 256;
+    }
+    if x >= edge {
+        set n = n + 512;
+    }
+    if x == edge {
+        set n = n + 1024;
+    }
+    if x != edge {
+        set n = n + 2048;
+    }
+    if x < lowest {
+        set n = n + 4096;
+    }
+    if x <= lowest {
+        set n = n + 8192;
+    }
+    if x > lowest {
+        set n = n + 16384;
+    }
+    if x >= lowest {
+        set n = n + 32768;
+    }
+    if x == lowest {
+        set n = n + 65536;
+    }
+    if x != lowest {
+        set n = n + 131072;
+    }
+    var s = str(n);
+    set s = s + " " + str(x / low) + "," + str(x % low);
+    set s = s + " " + str(x / lowest) + "," + str(x % lowest);
+    set s = s + " " + str(x / seven) + "," + str(x % seven);
+    if x > -4294967296 and x < 4294967296 {
+        set s = s + " " + str(x + low) + "," + str(x - low) + "," + str(x * low);
+        set s = s + " " + str(x + lowest) + "," + str(x - lowest) + "," + str(x * lowest);
+    }
+    return s;
+}
+
+fn product(a: int, b: int) -> str {
+    return str(a * b) + " " + str(a * b - 1) + " " + str(-(a * b));
+}
+
+fn main() uses console {
+    for x in values() {
+        print(str(x) + ":" + quotients(x));
+        print("  " + against(x) + " " + order(x, 7) + " " + order(7, x) + " " + order(x, x));
+    }
+    for x in values() {
+        var line = "";
+        for d in values() {
+            set line = line + " " + by_slot(x, d);
+        }
+        print(line);
+    }
+    print(product(3037000499, 3037000499));
+    print(product(-3037000499, 3037000499));
+    print(product(4294967296, 2147483647));
+    print(product(1, 9223372036854775807));
+    print(product(0, int_min()));
+    print(str(3.5 + 0.25) + " " + str(3.5 - 0.25) + " " + str(3.5 * 0.25));
+    for x in values() {
+        print(by_const(x));
+    }
+}

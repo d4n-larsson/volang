@@ -1,0 +1,218 @@
+PASS the same functions without an error (0ms)
+ERROR add (0ms)
+  native_int.vo:18:24: runtime error[R0001]: Integer overflow.
+    at add (native_int.vo:18:24)
+        rounds: int = 4, x: int = 9223372036854775807, y: int = 1, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:264:30)
+        n: int = 4, x: int = 9223372036854775807, y: int = 1
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "add" (native_int.vo:264:15)
+        x: int = 9223372036854775807, y: int = 1
+ERROR add_low (0ms)
+  native_int.vo:31:24: runtime error[R0001]: Integer overflow.
+    at add_low (native_int.vo:31:24)
+        rounds: int = 4, x: int = -9223372036854775808, y: int = -1, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:270:30)
+        n: int = 4, x: int = -9223372036854775808, y: int = -1
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "add_low" (native_int.vo:270:15)
+        x: int = -9223372036854775808, y: int = -1
+ERROR sub (0ms)
+  native_int.vo:44:24: runtime error[R0001]: Integer overflow.
+    at sub (native_int.vo:44:24)
+        rounds: int = 4, x: int = -9223372036854775808, y: int = 1, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:276:30)
+        n: int = 4, x: int = -9223372036854775808, y: int = 1
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "sub" (native_int.vo:276:15)
+        x: int = -9223372036854775808, y: int = 1
+ERROR sub_high (0ms)
+  native_int.vo:57:24: runtime error[R0001]: Integer overflow.
+    at sub_high (native_int.vo:57:24)
+        rounds: int = 4, x: int = 9223372036854775807, y: int = -1, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:282:30)
+        n: int = 4, x: int = 9223372036854775807, y: int = -1
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "sub_high" (native_int.vo:282:15)
+        x: int = 9223372036854775807, y: int = -1
+ERROR mul (0ms)
+  native_int.vo:70:24: runtime error[R0001]: Integer overflow.
+    at mul (native_int.vo:70:24)
+        rounds: int = 4, x: int = 9223372036854775807, y: int = 2, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:288:30)
+        n: int = 4, x: int = 9223372036854775807, y: int = 2
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "mul" (native_int.vo:288:15)
+        x: int = 9223372036854775807, y: int = 2
+ERROR mul_wide (0ms)
+  native_int.vo:83:24: runtime error[R0001]: Integer overflow.
+    at mul_wide (native_int.vo:83:24)
+        rounds: int = 4, x: int = 4294967296, y: int = 4294967296, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:294:30)
+        n: int = 4, x: int = 4294967296, y: int = 4294967296
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "mul_wide" (native_int.vo:294:15)
+        x: int = 4294967296, y: int = 4294967296
+ERROR mul_low (0ms)
+  native_int.vo:96:24: runtime error[R0001]: Integer overflow.
+    at mul_low (native_int.vo:96:24)
+        rounds: int = 4, x: int = -9223372036854775808, y: int = -1, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:300:30)
+        n: int = 4, x: int = -9223372036854775808, y: int = -1
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "mul_low" (native_int.vo:300:15)
+        x: int = -9223372036854775808, y: int = -1
+ERROR div_zero (0ms)
+  native_int.vo:109:24: runtime error[R0002]: Division by zero.
+    at div_zero (native_int.vo:109:24)
+        rounds: int = 4, x: int = 7, y: int = 0, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:306:30)
+        n: int = 4, x: int = 7, y: int = 0
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "div_zero" (native_int.vo:306:15)
+        x: int = 7, y: int = 0
+ERROR div_min (0ms)
+  native_int.vo:122:24: runtime error[R0001]: Integer overflow.
+    at div_min (native_int.vo:122:24)
+        rounds: int = 4, x: int = -9223372036854775808, y: int = -1, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:312:30)
+        n: int = 4, x: int = -9223372036854775808, y: int = -1
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "div_min" (native_int.vo:312:15)
+        x: int = -9223372036854775808, y: int = -1
+ERROR rem_zero (0ms)
+  native_int.vo:135:24: runtime error[R0002]: Division by zero.
+    at rem_zero (native_int.vo:135:24)
+        rounds: int = 4, x: int = 7, y: int = 0, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:318:30)
+        n: int = 4, x: int = 7, y: int = 0
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "rem_zero" (native_int.vo:318:15)
+        x: int = 7, y: int = 0
+ERROR add_k (0ms)
+  native_int.vo:148:24: runtime error[R0001]: Integer overflow.
+    at add_k (native_int.vo:148:24)
+        rounds: int = 4, x: int = 9223372036854775807, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:323:30)
+        n: int = 4, x: int = 9223372036854775807
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "add_k" (native_int.vo:323:15)
+        x: int = 9223372036854775807
+ERROR add_k_wide (0ms)
+  native_int.vo:161:24: runtime error[R0001]: Integer overflow.
+    at add_k_wide (native_int.vo:161:24)
+        rounds: int = 4, x: int = 9223372036854775807, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:328:30)
+        n: int = 4, x: int = 9223372036854775807
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "add_k_wide" (native_int.vo:328:15)
+        x: int = 9223372036854775807
+ERROR add_k_low (0ms)
+  native_int.vo:174:24: runtime error[R0001]: Integer overflow.
+    at add_k_low (native_int.vo:174:24)
+        rounds: int = 4, x: int = -9223372036854775808, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:333:30)
+        n: int = 4, x: int = -9223372036854775808
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "add_k_low" (native_int.vo:333:15)
+        x: int = -9223372036854775808
+ERROR sub_k (0ms)
+  native_int.vo:187:24: runtime error[R0001]: Integer overflow.
+    at sub_k (native_int.vo:187:24)
+        rounds: int = 4, x: int = -9223372036854775808, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:338:30)
+        n: int = 4, x: int = -9223372036854775808
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "sub_k" (native_int.vo:338:15)
+        x: int = -9223372036854775808
+ERROR sub_k_wide (0ms)
+  native_int.vo:200:24: runtime error[R0001]: Integer overflow.
+    at sub_k_wide (native_int.vo:200:24)
+        rounds: int = 4, x: int = -9223372036854775808, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:343:30)
+        n: int = 4, x: int = -9223372036854775808
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "sub_k_wide" (native_int.vo:343:15)
+        x: int = -9223372036854775808
+ERROR mul_k (0ms)
+  native_int.vo:213:24: runtime error[R0001]: Integer overflow.
+    at mul_k (native_int.vo:213:24)
+        rounds: int = 4, x: int = 9223372036854775807, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:348:30)
+        n: int = 4, x: int = 9223372036854775807
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "mul_k" (native_int.vo:348:15)
+        x: int = 9223372036854775807
+ERROR mul_k_wide (0ms)
+  native_int.vo:226:24: runtime error[R0001]: Integer overflow.
+    at mul_k_wide (native_int.vo:226:24)
+        rounds: int = 4, x: int = -9223372036854775808, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:353:30)
+        n: int = 4, x: int = -9223372036854775808
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "mul_k_wide" (native_int.vo:353:15)
+        x: int = -9223372036854775808
+ERROR negate (0ms)
+  native_int.vo:239:24: runtime error[R0001]: Integer overflow.
+    at negate (native_int.vo:239:24)
+        rounds: int = 4, x: int = -9223372036854775808, total: int = 12, last: int = 9, i: int = 3
+    at anonymous function (native_int.vo:358:30)
+        n: int = 4, x: int = -9223372036854775808
+    at inner (native_int.vo:247:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, before: int = 5
+    at outer (native_int.vo:252:12)
+        f: fn(int) -> int = <fn(int) -> int>, rounds: int = 4, doubled: int = 8
+    at test "negate" (native_int.vo:358:15)
+        x: int = -9223372036854775808
+1 passed, 0 failed, 18 errored
