@@ -1,0 +1,11 @@
+$ vo test main.vo
+PASS a (0ms)
+1 passed, 0 failed
+--- stderr
+--- exit 0
+$ vo impact main.vo --diff page.diff
+changed a (main.vo:1)
+affected main via a (main.vo:9)
+1 changed, 0 added, 0 removed, 1 affected, 0 tests
+--- stderr
+--- exit 0

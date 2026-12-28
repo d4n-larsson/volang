@@ -1,0 +1,6 @@
+const x = embed("embed_const_fix.bin");
+
+fn main() uses console {
+    print(x);
+    print(embed("embed_const_fix.bin"));
+}

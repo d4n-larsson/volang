@@ -730,8 +730,8 @@ static Variant *sw_finish(long listener, int kill, Str *failure)
     GC_ROOT(&failure);
     sw_stop_all(kill);
     if (rcd_mode == 1) sw_write_all_held();
+    sw_pipe_signals(0); /* (before sv_end: masks go back in the reverse order) */
     sv_end(listener);
-    sw_pipe_signals(0);
     GC_UNROOT(1);
     return failure ? make_result(1, (long)failure) : make_result(0, 0);
 }
@@ -1162,6 +1162,7 @@ static Variant *sw_replay(void)
         for (long number = 0; rp_skip_setups(); number++) {
             if (rp_next_kind() == EVK_TEARDOWN) break; /* spec 072: the stop's teardowns come last */
             if (rp_next_kind() == EVK_ROOM_CALL) { /* spec 073 (R12): a room call, its state in its text */
+                if (!sw_rooms) rp_bad(); /* the program has no rooms */
                 Str *raw = rp_take(EVK_ROOM_CALL, 0)->value.s;
                 GC_ROOT(&raw);
                 if (!rp_block_ended()) {
@@ -1174,6 +1175,7 @@ static Variant *sw_replay(void)
                 continue;
             }
             if (rp_next_kind() == EVK_HELD_DELIVERY) { /* spec 071: a held conversation's message, in its turn */
+                if (!sw_deliver) rp_bad(); /* nor held conversations */
                 Str *raw = rp_take(EVK_HELD_DELIVERY, 0)->value.s;
                 GC_ROOT(&raw);
                 if (!rp_block_ended()) {
@@ -1242,9 +1244,32 @@ static long sw_cut_busy(int which)
             w->delivering = -1;
         } else if (!w->held) sv_reply_to(w->conn, str_from_cstr("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
         sw_gone(w);
+        if (which) sw_counts.torn_cut++; /* (it ends without its teardown) */
         n++;
     }
     return n;
+}
+
+/* The stop begins, by a signal or a worker that cannot start: no new requests, held rows and conversations told. */
+static void sw_begin_stop(void)
+{
+    sw_stopping = 1;
+    sv_drop_partial();
+    sw_counts = (StopCounts){0}; /* spec 072 */
+    sw_counts.cleanup = sw_cleanup;
+    sw_counts.has_ends = sw_deliver != 0;
+    sw_counts.background = !sw_cleanup || !sw_back ? 0 : sw_bg->state == W_NONE && sw_bg_failed ? "failed" : "returned";
+    sw_counts.has_rooms = sw_cleanup && sw_rooms != 0;
+    if (sw_cleanup) rm_stop_closing(); /* spec 073 (R9): each room's closing call; its members get none */
+    else rm_end_all(0);               /* (without a teardown rooms end with no call) */
+    sw_wake_talking(); /* spec 063; spec 072: every worker */
+    held_close_all("stopping", sw_cleanup); /* spec 070: held streams are not drained; spec 072: conversations get their end */
+    if (!sw_cleanup) sw_bg_end(); /* nor is the background process waited for, without a teardown */
+    else if (sw_bg->state != W_NONE) { /* spec 072 (R6): it is told */
+        char stop9 = 9;
+        vo_syscall6(SYS_sendto, sw_bg->pair, (long)&stop9, 1, 0x4000 | 0x40, 0, 0);
+    }
+    sv_wake_at = 0;
 }
 
 /* result[void]: serves on the listener the program opened last (__serve_listen) with `workers`
@@ -1349,7 +1374,7 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
             }
             busy += w->state == W_BUSY;
         }
-        if (signalled && !drain_end) { /* spec 055: the drain is bounded by --drain seconds; spec 072 (R4): with a
+        if (stopping && !drain_end) { /* spec 055: the drain is bounded by --drain seconds; spec 072 (R4): with a
                                             teardown, its last third (at most 10 s) is kept for the cleanup */
             long now = sys_clock_ms(), d = opt_drain * 1000;
             cleaning = sw_counts.cleanup;
@@ -1451,28 +1476,12 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
         if (tick_at && (!sv_wake_at || tick_at < sv_wake_at)) sv_wake_at = tick_at;
         if (sv_round(listener, !stopping, ex, n)) {
             if (stopping) { /* a second signal: stop at once */
-                hard = 1;
+                hard = sv_hard = 1;
                 for (long i = 0; i < sw_n; i++) cut += sw[i].state == W_BUSY;
                 break;
             }
             stopping = signalled = 1;
-            sw_stopping = 1;
-            sv_drop_partial();
-            sw_counts = (StopCounts){0}; /* spec 072 */
-            sw_counts.cleanup = sw_cleanup;
-            sw_counts.has_ends = sw_deliver != 0;
-            sw_counts.background = !sw_cleanup || !sw_back ? 0 : sw_bg->state == W_NONE && sw_bg_failed ? "failed" : "returned";
-            sw_counts.has_rooms = sw_cleanup && sw_rooms != 0;
-            if (sw_cleanup) rm_stop_closing(); /* spec 073 (R9): each room's closing call; its members get none */
-            else rm_end_all(0);               /* (without a teardown rooms end with no call) */
-            sw_wake_talking(); /* spec 063; spec 072: every worker */
-            held_close_all("stopping", sw_cleanup); /* spec 070: held streams are not drained; spec 072: conversations get their end */
-            if (!sw_cleanup) sw_bg_end(); /* nor is the background process waited for, without a teardown */
-            else if (sw_bg->state != W_NONE) { /* spec 072 (R6): it is told */
-                char stop9 = 9;
-                vo_syscall6(SYS_sendto, sw_bg->pair, (long)&stop9, 1, 0x4000 | 0x40, 0, 0);
-            }
-            sv_wake_at = 0;
+            sw_begin_stop();
         }
         for (long k = 0; k < n; k++)
             if (ex[k].revents) sw_read(fds[k], *into[k]);
@@ -1485,8 +1494,8 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
             int stop = sw_messages(w, i, &failure, &status);
             if (stop == 2) { /* the program ends (exit, or a runtime error outside a handler) */
                 sw_stop_all(1);
-                sv_end(listener);
                 sw_pipe_signals(0);
+                sv_end(listener);
                 out_flush();
                 vo_exit((int)status);
             }
@@ -1499,7 +1508,7 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
                     GC_UNROOT(1);
                     return r;
                 }
-                if (!stopping) sv_drop_partial();
+                if (!stopping) sw_begin_stop();
                 stopping = 1;
                 continue;
             }
@@ -1541,7 +1550,7 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
                 if (!sw_spawn(w, listener) && !stopping) {
                     if (!failure) failure = str_from_cstr("cannot start a worker (the system refused a process)");
                     stopping = 1;
-                    sv_drop_partial();
+                    sw_begin_stop();
                 }
             }
         }

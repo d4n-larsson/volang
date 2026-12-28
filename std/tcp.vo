@@ -264,7 +264,8 @@ fn cert_name(name: str) -> bool {
 
 # Turns an open plain connection into a TLS one (STARTTLS), verifying the server for host within timeout_ms
 # (0 means 600000). Refused
-# with invalid when received bytes are waiting unread, on a TLS connection and on an accepted one.
+# with invalid when received bytes are waiting unread, on a TLS connection and on an accepted one. After any
+# other err the connection is closed to reads and writes (nothing goes out in plain text).
 #     start_tls(new Conn[uses net] { id: 0, peer: "" }, "example.com", 1000) == err(TcpError.closed) is true
 export fn start_tls(c: Conn[uses net], host: str, timeout_ms: int) -> result[void, TcpError]
     uses net {
@@ -292,7 +293,8 @@ export fn start_tls_pinned(c: Conn[uses net], pin: str, timeout_ms: int) -> resu
 # The server side of TLS on a connection this program dialed, as to a relay that joins it to a client (spec 133).
 # tls is what std.http.tls returned (its address is not used): load it once, and it serves every connection.
 # Nothing is sent or waited for here: the handshake happens in the connection's first reads and writes, as on
-# a connection accepted on a TLS listener. Refused as start_tls is, and when tls is not from std.http.tls.
+# a connection accepted on a TLS listener. Refused as start_tls is, and when tls is not from std.http.tls or a
+# std.http server took its key (load the pair again).
 #     serve_tls(new Conn[uses net] { id: 0, peer: "" }, "tls:1:9000") == err(TcpError.invalid("not a TLS pair from std.http.tls")) is true
 export fn serve_tls(c: Conn[uses net], tls: str) -> result[void, TcpError] uses net {
     let _ = try map_err(__tcp(15, c.id, tls), fail);

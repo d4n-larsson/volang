@@ -1,0 +1,11 @@
+fn a() -> str {
+    return embed("page.txt");
+}
+
+fn b() -> str {
+    return embed("tests/page.txt");
+}
+
+fn main() uses console {
+    print(a() + b());
+}

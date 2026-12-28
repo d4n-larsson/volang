@@ -123,6 +123,7 @@ static long key_len(void)
     if (p[0] == 0x1b) {
         if (n == 1) return 0;
         if (p[1] == '[') {
+            if (n > 2 && p[2] == '[') return n >= 4 ? 4 : 0; /* the Linux console's F1 to F5: ESC [ [ A */
             for (long i = 2; i < n; i++)
                 if (p[i] >= 0x40 && p[i] <= 0x7e) return i + 1;
             return 0;

@@ -578,7 +578,8 @@ static void perm_check(void)
     for (unsigned long *w = (unsigned long *)ADDR_PERM; w < (unsigned long *)arena_ptr; w++) {
         if (*w < ADDR_HEAP || *w >= PAGE_START(heap_top) || (uint32_t)*w < 4096) continue;
         char *obj = gc_find((long)*w);
-        if (obj && (unsigned long)obj == *w && !(HDR_KIND(obj) & OBJ_MARK))
+        /* (at its start, or after its header: where alloc's pointers are) */
+        if (obj && ((unsigned long)obj == *w || (unsigned long)obj + 8 == *w) && !(HDR_KIND(obj) & OBJ_MARK))
             internal_error("error[T0003]: internal error: only the permanent arena points to a heap object\n");
     }
 }

@@ -1,0 +1,16 @@
+# Bug sweep 3: a scope's directory was resolved once: after its link moved, the old directory stayed allowed.
+import std.fs;
+import std.process;
+
+fn main() -> result[void] uses console, file.read("home:cur/"), process("sh") {
+    print("1 " + try read_file(try fs.home_path("cur/a.txt")));
+    let _ = try process.run_with(
+        "sh",
+        ["-c", "cd \"$H\" && mv v1 v2 && ln -sfn v2 cur && mkdir v1 && echo SECRET > v1/a.txt"],
+        "",
+        ["PATH=/usr/bin:/bin", "H=home"],
+        "./"
+    );
+    print("2 " + try read_file(try fs.home_path("v1/a.txt")));
+    return ok();
+}

@@ -1,0 +1,10 @@
+$ vo impact main.vo --diff path.diff
+ignored docs/architecture/decisions-overview.md
+0 changed, 0 added, 0 removed, 0 affected, 0 tests
+--- stderr
+--- exit 0
+$ vo impact main.vo --diff removed.diff
+removed a_function_whose_name_is_39_bytes_long__
+0 changed, 0 added, 1 removed, 0 affected, 0 tests
+--- stderr
+--- exit 0

@@ -205,7 +205,10 @@ static void lambda_types_written(Node *node, Type *expected)
 Type *check_lambda(Node *node, Type *expected)
 {
     int written = lambda_written(node), bad = 0;
-    Type *exp = written ? 0 : lambda_expected(node, expected, &bad);
+    int untyped = 0; /* `fn(x) -> int`: written, but x has the expected type */
+    for (long i = 0; i < node->b.v->n; i++) untyped |= !((Node *)vec_get(node->b.v, i))->b.n;
+    Type *known = !written || (untyped && expected) ? lambda_expected(node, expected, &bad) : 0;
+    Type *exp = written ? 0 : known;
     int collect = !written && (!exp || ty_open_ret(exp->b.t));
     if (!written && !exp && !bad && node->b.v->n && !(expected && ty_bad(expected))) lambda_unknown(node);
     Ctx *cx = alloc(sizeof(Ctx)); /* save the enclosing context */
@@ -232,7 +235,7 @@ Type *check_lambda(Node *node, Type *expected)
     Vec *params = node->b.v; /* parameters are the first locals */
     for (long i = 0; i < params->n; i++) {
         Node *p = vec_get(params, i);
-        p->type = p->b.n ? resolve_type(p->b.n) : exp ? vec_get(exp->a.v, i) : t_error;
+        p->type = p->b.n ? resolve_type(p->b.n) : known ? vec_get(known->a.v, i) : t_error;
         if (!p->a.n) continue;
         Sym *s = new_local(p->a.n, p->type, 0);
         p->e.i = s->slot;

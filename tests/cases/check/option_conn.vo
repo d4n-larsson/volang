@@ -1,0 +1,12 @@
+import std.option;
+import std.tcp;
+
+fn wide(a: tcp.Conn[uses net]) -> option.Option[tcp.Conn[uses net, serve]] {
+    let o: option.Option[tcp.Conn[uses net, serve]] = option.Option.some(a);
+    return o;
+}
+
+fn narrow(a: tcp.Conn[uses net, serve]) -> option.Option[tcp.Conn[uses net]] {
+    let o: option.Option[tcp.Conn[uses net]] = option.Option.some(a);
+    return o;
+}

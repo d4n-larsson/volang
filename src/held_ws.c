@@ -13,6 +13,7 @@ static long hw_close_code(Str *frame);
 static Str *hw_topics_with(Str *topics, Str *t, int add);
 
 #define MSG_DONTWAIT 0x40
+#define MSG_PEEK 2
 #define MSG_NOSIGNAL 0x4000
 #define E_INTR 4
 #define E_AGAIN 11
@@ -23,6 +24,8 @@ static Str *hw_topics_with(Str *topics, Str *t, int add);
 #define PING_MS 25000
 #define SILENCE_MS 60000
 #define CLOSE_WAIT_MS 5000
+#define STALL_MS 10000           /* while memory is short: a client this long quiet in the middle of a message is dropped */
+#define MSG_HEAD 17              /* a queued message's kind, length and stamp: counted as memory it holds too */
 
 static long hw_gen[HELD_MAX];       /* the row's generation: id = 1 + row + HELD_MAX * gen (0 is no one) */
 static Str *hw_text[HELD_MAX], *hw_proto[HELD_MAX];
@@ -47,6 +50,8 @@ static long hw_all_bytes;           /* what all hw_queue hold not yet taken: at 
 static long hw_in_n[HELD_MAX];      /* what the row's hw_in and hw_parts hold (hw_count_in) */
 static long hw_in_all;              /* what all rows' do; with hw_all_bytes under the same quarter */
 static long hw_first = -1;          /* the row that may finish its message when the unfinished ones fill it */
+static long hw_moved[HELD_MAX];     /* when its client was last read */
+static long hw_now;                 /* the clock at this read */
 static int hw_squeezed;             /* a row is paused for the memory all rows hold */
 
 /* Row i may take more from its client: few enough messages wait, for it and for all. When unfinished
@@ -110,6 +115,7 @@ long hw_row(long id)
     return h_kind[i] == 2 && hw_gen[i] == (id - 1) / HELD_MAX && !hw_ended[i] ? i : -1;
 }
 
+long hw_joined[HELD_MAX];  /* the stamp of its joining that room: what waited before is the room's after it */
 long hw_in_room[HELD_MAX]; /* spec 073: the room it is a member of (its row + 1), 0 none: off the ready list */
 
 void hw_mark_ready(long i)
@@ -133,8 +139,8 @@ static void hw_queue_add(long i, char kind, char *p, long n)
     sb_bytes(hw_queue[i], (char *)&stamp, 8);
     sb_bytes(hw_queue[i], p, n);
     hw_queued[i]++;
-    hw_queue_bytes[i] += n;
-    hw_all_bytes += n;
+    hw_queue_bytes[i] += n + MSG_HEAD;
+    hw_all_bytes += n + MSG_HEAD;
     if (kind != 'e') hw_received[i]++;
     if (kind != 'e' && h_reading[i] && !hw_room(i)) { /* R4: back-pressure */
         h_reading[i] = 0;
@@ -309,7 +315,7 @@ static void hw_closed_by_client(long i, char *p, long n)
 /* One whole frame of row i (payload already unmasked); 0 when the conversation ended. */
 static int hw_frame_in(long i, int fin, int opcode, char *p, long n)
 {
-    hw_heard[i] = sys_clock_ms();
+    hw_heard[i] = hw_now;
     if (hw_closing[i] && opcode != 8) return 1; /* after our close only the client's close counts */
     if (opcode == 9) {
         Str *pong = hw_frame(10, p, n);
@@ -411,6 +417,7 @@ static void hw_read(long i, int hup)
 {
     char buf[16384];
     long total = 0;
+    hw_moved[i] = hw_now = sys_clock_ms();
     while (h_fd[i] >= 0 && h_reading[i] && total < READ_ROUND) {
         long n = vo_syscall6(SYS_recvfrom, h_fd[i], (long)buf, sizeof buf, MSG_DONTWAIT, 0, 0);
         if (n == -E_INTR) continue;
@@ -439,11 +446,13 @@ static void hw_read(long i, int hup)
 /* held.c: row i is readable, or its client hung up (hup). */
 void hw_readable(long i, int hup)
 {
-    hw_read(i, hup);
-    hw_count_in(i);
-    if (h_kind[i] != 2 || h_fd[i] < 0 || !h_reading[i] || hw_ended[i]) return;
-    if (hw_first < 0 && hw_in_n[i] > READ_ROUND) hw_first = i;
-    if (hw_room(i)) return;
+    if (hup || hw_ended[i] || hw_room(i)) { /* (without room not even one read: many rows' add up) */
+        hw_read(i, hup);
+        hw_count_in(i);
+        if (h_kind[i] != 2 || h_fd[i] < 0 || !h_reading[i] || hw_ended[i]) return;
+        if (hw_first < 0 && hw_in_n[i] > READ_ROUND) hw_first = i;
+        if (hw_room(i)) return;
+    }
     hw_squeezed = 1;
     h_reading[i] = 0;
     held_ctl(EPOLL_CTL_MOD, i, h_waiting[i] != 0);
@@ -463,6 +472,15 @@ void hw_tick(long i, long now)
         return;
     }
     if (hw_ended[i]) return;
+    if (hw_in_n[i] > READ_ROUND && hw_all_bytes + hw_in_all >= gc_limit / 4) { /* it holds memory others wait for */
+        char b;
+        int more = vo_syscall6(SYS_recvfrom, h_fd[i], (long)&b, 1, MSG_DONTWAIT | MSG_PEEK, 0, 0) > 0;
+        /* (one with more to read waits for its turn; three times as long, or those that never finish hold it) */
+        if (now - hw_moved[i] >= (more ? 3 * STALL_MS : STALL_MS)) {
+            hw_drop(i, "client_gone");
+            return;
+        }
+    }
     if (!h_reading[i] && hw_room(i)) hw_resume(i); /* (paused for all: no take of its own resumes it) */
     if (!h_reading[i]) { /* paused: its frames, pongs too, wait unread; the server is slow, not the client */
         hw_heard[i] = now;
@@ -629,7 +647,7 @@ long hw_head_stamp(long i)
     if (hw_busy[i] || !hw_queued[i] || !hw_queue[i]) return 0;
     long st;
     mem_copy((char *)&st, hw_queue[i]->ptr + hw_qoff[i] + 9, 8);
-    return st;
+    return st > hw_joined[i] ? st : hw_joined[i];
 }
 
 /* Spec 073: row i joins (add) or leaves topic t; 0 when it would have 17 (leaving a room's topic always
@@ -662,11 +680,11 @@ Str *hw_take(long i, int *end)
     char kind = q->ptr[hw_qoff[i]];
     long n;
     mem_copy((char *)&n, q->ptr + hw_qoff[i] + 1, 8);
-    long from = hw_qoff[i] + 17; /* (kind, length, stamp) */
+    long from = hw_qoff[i] + MSG_HEAD;
     hw_qoff[i] = from + n;
     hw_queued[i]--;
-    hw_queue_bytes[i] -= n;
-    hw_all_bytes -= n;
+    hw_queue_bytes[i] -= n + MSG_HEAD;
+    hw_all_bytes -= n + MSG_HEAD;
     hw_busy[i] = 1;
     if (hw_ready_at[i]) hw_ready_n--;
     hw_ready_at[i] = 0;

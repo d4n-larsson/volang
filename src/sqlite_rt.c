@@ -20,6 +20,7 @@
 
 extern Str *sqlite_vfs_denied;
 extern long sqlite_vfs_denied_bit;
+extern long sqlite_vfs_own;
 
 typedef struct {
     Str *text; /* in the collected heap: the slot table is in .bss, which the collector scans */
@@ -62,7 +63,7 @@ static long slot_index(long id)
     return i >= 0 && id / MAX_DBS == slot_gen[i] ? i : -1;
 }
 static long tx_count; /* transactions begun so far */
-static long serial_next;
+static long serial_next = 1; /* (0 is "all" to sql_close_since) */
 static int started, timed_out;
 static char *auth_msg; /* the message of the last authorizer refusal */
 static int busy_seen; /* spec 077: the statement being prepared is a `pragma busy_timeout = MS` */
@@ -117,6 +118,11 @@ static int authorize(void *u, int action, const char *a, const char *b, const ch
     if (action == SQLITE_PRAGMA && ieq(a, "busy_timeout") && b) return busy_pragma(u, b);
     if (in_script && (action == SQLITE_TRANSACTION || action == SQLITE_SAVEPOINT)) {
         auth_msg = M_SCRIPT_TX;
+        return SQLITE_DENY;
+    }
+    if (in_script && action == SQLITE_PRAGMA && ieq(a, "foreign_keys") && b) { /* SQLite ignores it in a transaction */
+        auth_msg = "`PRAGMA foreign_keys` does nothing in a migration file, which runs in a transaction: dropping a table still "
+                   "deletes or changes the rows that refer to it. Copy those rows first, or change the table with ALTER TABLE.";
         return SQLITE_DENY;
     }
     if (action == SQLITE_FUNCTION && (ieq(b, "current_timestamp") || ieq(b, "current_date") || ieq(b, "current_time"))) {
@@ -411,6 +417,18 @@ static long statement_start(const char *s, long n, long i)
     }
 }
 
+/* after_sqlite inside a migration file: when it will not return (a refused file, the time limit), the
+ * statement and the file's rules end first; every later transaction of the process was refused. */
+static void script_check(sqlite3_stmt *st, Node *call)
+{
+    if (!call) return;
+    if (sqlite_vfs_denied || timed_out) {
+        sqlite3_finalize(st);
+        in_script = 0;
+    }
+    after_sqlite(call);
+}
+
 /* Runs the statements of s on db in turn, each prepared from the last one's end and stepped to its own:
  * SQLITE_OK, or the failing result code with *at the byte of the problem (SQLite's offset in the
  * statement, else the statement's start). vo's rules for a statement's text apply to the whole file:
@@ -445,7 +463,7 @@ static int script_steps(sqlite3 *db, const char *s, long n, long *at, Node *call
         const char *tail = 0;
         auth_msg = 0;
         rc = sqlite3_prepare_v2(db, s + i, (int)(n - i), &st, &tail);
-        if (call) after_sqlite(call);
+        script_check(st, call);
         if (rc != SQLITE_OK) {
             long off = sqlite3_error_offset(db);
             *at = off >= 0 ? i + off : i;
@@ -453,7 +471,7 @@ static int script_steps(sqlite3 *db, const char *s, long n, long *at, Node *call
         }
         if (!st) break; /* only comments and spaces were left */
         while ((rc = sqlite3_step(st)) == SQLITE_ROW) {}
-        if (call) after_sqlite(call);
+        script_check(st, call);
         sqlite3_finalize(st);
         if (rc != SQLITE_DONE) {
             *at = i;
@@ -522,8 +540,27 @@ static Slot *slot_of(long id, Node *call)
     return s;
 }
 
+/* vo's own close or rollback of s, whatever function runs: its files go by what s was opened with
+ * (sqlite_vfs_own) under the program's grant, and a refusal is no one's to report. Kept, it was the next
+ * SQLite call's R0010, and under vo test a pointer into the heap of the test before. */
+static long own_begin(Slot *s)
+{
+    long frame = cur_frame;
+    cur_frame = rt_root_frame;
+    sqlite_vfs_own = s->bits;
+    return frame;
+}
+
+static void own_end(long frame)
+{
+    cur_frame = frame;
+    sqlite_vfs_own = -1;
+    sqlite_vfs_denied = 0;
+}
+
 static void close_slot(Slot *s)
 {
+    long frame = own_begin(s);
     for (long i = 0; i < MAX_STMTS; i++) {
         if (s->stmts[i].stmt) sqlite3_finalize(s->stmts[i].stmt);
         s->stmts[i].stmt = 0;
@@ -531,6 +568,7 @@ static void close_slot(Slot *s)
     }
     s->busy_stmts = 0;
     if (s->db != REPLAYED) sqlite3_close_v2(s->db);
+    own_end(frame);
     s->db = 0;
     s->path = 0;
     slot_gen[s - slots]++;
@@ -640,8 +678,12 @@ void sql_prim_close(long id, Node *call)
 void sql_close_since(long serial)
 {
     long pid = started ? my_pid() : 0;
-    for (long i = 0; i < MAX_DBS; i++)
-        if (slots[i].db && slots[i].serial >= serial && slots[i].pid == pid) close_slot(&slots[i]);
+    for (long i = 0; i < MAX_DBS; i++) {
+        if (!slots[i].db || slots[i].serial < serial || slots[i].pid != pid) continue;
+        /* (a program that ends without closing leaves its log: one that may only read the folder needs it, spec 079) */
+        if (!serial && slots[i].db != REPLAYED) sqlite3_db_config(slots[i].db, SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, 1, (int *)0);
+        close_slot(&slots[i]);
+    }
     int open = 0;
     for (long i = 0; i < MAX_DBS; i++) open |= slots[i].db != 0;
     if (!open)
@@ -710,18 +752,24 @@ static Str *bind(sqlite3_stmt *st, List *params)
     }
     for (long i = 0; i < params->len; i++) {
         Variant *v = params->data[i].p;
-        int k = (int)i + 1;
+        int k = (int)i + 1, rc;
         switch (v->tag) {
-        case V_INT: sqlite3_bind_int64(st, k, v->pay.i); break;
+        case V_INT: rc = sqlite3_bind_int64(st, k, v->pay.i); break;
         case V_FLOAT: {
             double d;
             mem_copy((char *)&d, (char *)&v->pay.i, 8);
-            sqlite3_bind_double(st, k, d);
+            rc = sqlite3_bind_double(st, k, d);
             break;
         }
-        case V_TEXT: sqlite3_bind_text64(st, k, v->pay.s->data, (sqlite3_uint64)v->pay.s->len, SQLITE_TRANSIENT, SQLITE_UTF8); break;
-        case V_BYTES: sqlite3_bind_blob64(st, k, v->pay.s->data, (sqlite3_uint64)v->pay.s->len, SQLITE_TRANSIENT); break;
-        default: sqlite3_bind_null(st, k); break;
+        case V_TEXT: rc = sqlite3_bind_text64(st, k, v->pay.s->data, (sqlite3_uint64)v->pay.s->len, SQLITE_TRANSIENT, SQLITE_UTF8); break;
+        case V_BYTES: rc = sqlite3_bind_blob64(st, k, v->pay.s->data, (sqlite3_uint64)v->pay.s->len, SQLITE_TRANSIENT); break;
+        default: rc = sqlite3_bind_null(st, k); break;
+        }
+        if (rc != SQLITE_OK) { /* no room in SQLite's heap, or too big: the parameter would be NULL */
+            auth_msg = 0;
+            Str *m = err_text(sqlite3_db_handle(st), rc);
+            sqlite3_clear_bindings(st); /* (what was bound leaves that heap) */
+            return m;
         }
     }
     return 0;
@@ -770,6 +818,7 @@ static Variant *exec_db(Slot *s, Str *text, List *params, Node *call)
         } else {
             sqlite3_set_last_insert_rowid(s->db, 0);
             auth_msg = 0;
+            sqlite3_int64 before = sqlite3_total_changes64(s->db);
             while ((rc = sqlite3_step(st)) == SQLITE_ROW) {}
             after_sqlite(call);
             if (rc != SQLITE_DONE) {
@@ -777,12 +826,14 @@ static Variant *exec_db(Slot *s, Str *text, List *params, Node *call)
             } else {
                 List *l = list_new(2);
                 GC_ROOT(&l);
-                list_push(l, sqlite3_changes64(s->db));
+                /* (a statement that changes no row, as `create table`, leaves the last one's count there) */
+                list_push(l, sqlite3_total_changes64(s->db) == before ? 0 : sqlite3_changes64(s->db));
                 list_push(l, sqlite3_last_insert_rowid(s->db));
                 res = make_result(0, (long)l);
                 GC_UNROOT(1);
             }
             sqlite3_reset(st);
+            sqlite3_clear_bindings(st); /* (large values leave SQLite's fixed heap now, not at the next use) */
         }
     }
     GC_UNROOT(2);
@@ -812,7 +863,9 @@ static Variant *query_db(Slot *s, Str *text, List *params, Node *call)
     GC_ROOT(&rows);
     GC_ROOT(&row);
     GC_ROOT(&v);
-    int ncol = sqlite3_column_count(st);
+    auth_msg = 0;
+    rc = sqlite3_step(st);
+    int ncol = sqlite3_column_count(st); /* after the step, which prepares a cached `select *` again for a changed schema */
     row = list_new(ncol);
     for (int c = 0; c < ncol; c++) {
         const char *nm = sqlite3_column_name(st, c);
@@ -820,8 +873,7 @@ static Variant *query_db(Slot *s, Str *text, List *params, Node *call)
         list_push(row, (long)v);
     }
     list_push(rows, (long)row);
-    auth_msg = 0;
-    while ((rc = sqlite3_step(st)) == SQLITE_ROW) {
+    for (; rc == SQLITE_ROW; rc = sqlite3_step(st)) {
         row = list_new(ncol);
         for (int c = 0; c < ncol; c++) {
             v = value_of(st, c);
@@ -832,6 +884,7 @@ static Variant *query_db(Slot *s, Str *text, List *params, Node *call)
     after_sqlite(call);
     res = rc == SQLITE_DONE ? make_result(0, (long)rows) : err_result(err_text(s->db, rc));
     sqlite3_reset(st);
+    sqlite3_clear_bindings(st);
     GC_UNROOT(5);
     return res;
 }
@@ -904,7 +957,9 @@ void sql_rollback_since(long mark)
     for (long i = 0; i < MAX_DBS; i++) {
         Slot *s = &slots[i];
         if (!s->db || !s->in_tx || s->tx_serial <= mark || s->pid != my_pid()) continue;
+        long frame = own_begin(s);
         if (s->db != REPLAYED) sqlite3_exec(s->db, "ROLLBACK", 0, 0, 0);
+        own_end(frame);
         s->in_tx = 0;
     }
 }

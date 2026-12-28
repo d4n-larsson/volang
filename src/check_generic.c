@@ -447,7 +447,7 @@ Type *field_type_in(Type *record_type, Type *field_type)
 {
     if (record_type->kind == TY_ERROR) return record_type; /* failed to resolve: no cascading mismatches */
     if (record_type->b.v && (record_type->kind == TY_RECORD || record_type->kind == TY_VARIANT))
-        return ty_subst(field_type, record_type->decl.n, record_type->b.v);
+        return gc_on ? rt_field_type(record_type, field_type) : ty_subst(field_type, record_type->decl.n, record_type->b.v);
     return field_type;
 }
 
@@ -669,6 +669,7 @@ Type *check_generic_call(Node *call, Node *decl, Type *expected)
                 if (eb[i] && !ty_bad(eb[i]) && !(outer && ty_mentions_owner(eb[i], outer))) b[i] = eb[i];
     }
     long unified = 0; /* bit i: argument i unified (spec 013: only those are checked again) */
+    Type **ats = alloc(decl->b.v->n * 8 + 8); /* argument i's type, when its effect parameters wait for the others' */
     long deferred = 0; /* bit i: argument i takes its type from the parameter (spec 014, R8): checked last */
     for (long pass = 0; pass < 2; pass++) {
         if (pass && expected) ty_unify(decl->type, expected, decl, b); /* it can bind what the arguments did not */
@@ -683,6 +684,11 @@ Type *check_generic_call(Node *call, Node *decl, Type *expected)
                 continue;
             }
             if (pass && (i >= 63 || !(deferred >> i & 1))) continue;
+            if (pass && ats[i]) {
+                if (ty_unify(pt, ats[i], decl, b)) unified |= 1L << i;
+                else ck_mismatch(an, ty_subst_bindings(pt, decl, b), ats[i]);
+                continue;
+            }
             Type *want = ty_has_params(pt) ? 0 : pt; /* nothing to infer: check directly */
             if (!want && !pass) { /* spec 029: what the expected type already bound makes it known */
                 Type *known = ty_subst_bindings(pt, decl, b);
@@ -717,6 +723,11 @@ Type *check_generic_call(Node *call, Node *decl, Type *expected)
                 continue;
             }
             Type *known = ty_subst_bindings(pt, decl, b); /* the parameter's type as far as it is known */
+            if (!pass && i < 63 && ty_mentions_owner(known, decl)) { /* (spec 139: two open effect parameters) */
+                ats[i] = at;
+                deferred |= 1L << i;
+                continue;
+            }
             ck_mismatch(an, known, at);
         }
     }
@@ -794,7 +805,7 @@ Type *vcase_generic(Node *node, Node *decl, Node *payload_type_node, Type *expec
                                       : 0);
         if (!ty_unify(payload_type_node->type, at, decl, b)) {
             Type *known = ty_subst_bindings(payload_type_node->type, decl, b);
-            ck_mismatch(node->c.n, known, at);
+            expect_type(node->c.n, known, at); /* (a Conn with fewer effects fits, spec 122) */
         } else if (ty_has_func(at)) { /* spec 013 (C2): effects of function values in the payload */
             expect_type(node->c.n, ty_subst_bindings(payload_type_node->type, decl, b), at);
         }

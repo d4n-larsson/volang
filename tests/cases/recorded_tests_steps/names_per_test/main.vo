@@ -1,0 +1,49 @@
+# Bug sweep 3: a UDP socket's recorded name counted the sockets of the tests before it.
+import std.bytes;
+import std.udp;
+
+fn go() -> str uses net("127.0.0.1") {
+    match udp.open_udp() {
+        case err(e) {
+            return udp.udp_error_text(e);
+        }
+        case ok(u) {
+            match udp.send_datagram(u, "127.0.0.1", u.port, bytes.from_text("x")) {
+                case ok() {
+                }
+                case err(e) {
+                    return udp.udp_error_text(e);
+                }
+            }
+            match udp.receive_datagram(u, 1000) {
+                case ok(d) {
+                    udp.close_udp(u);
+                    return bytes.to_hex(d.data);
+                }
+                case err(e) {
+                    return udp.udp_error_text(e);
+                }
+            }
+        }
+    }
+}
+
+test "a" uses net("127.0.0.1") {
+    expect_eq(go(), "78");
+}
+
+test "b" uses net("127.0.0.1") {
+    expect_eq(go(), "78");
+    match udp.open_udp() {
+        case err(_) {
+            expect(false);
+        }
+        case ok(u) {
+            expect_eq(
+                udp.send_datagram(u, "127.0.0.1 9\nX", 9, bytes.from_text("d")) == ok(),
+                false
+            );
+            udp.close_udp(u);
+        }
+    }
+}

@@ -1,0 +1,4 @@
+void_default.vo:9:14: error[E0301]: Expected a `result` with a value, found `result[void]`.
+   9 |     value_or(vr(), nothing());
+     |              ^^^^
+1 error, 0 warnings

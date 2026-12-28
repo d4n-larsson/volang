@@ -1,0 +1,5 @@
+303
+Location: /
+Set-Cookie: __Host-session=30313233343536373839616263646566; Path=/; Max-Age=3600; Secure; HttpOnly; SameSite=Lax
+{"type":"about:blank","title":"Unauthorized","status":401,"detail":"sign in"}
+browsers sign in: browser (sign-in /sign-in, sign-out /sign-out, 3600 s, origin from Host)

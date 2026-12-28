@@ -1,0 +1,12 @@
+import std.tcp;
+
+fn main() uses console, net {
+    match tcp.wait([new tcp.Conn[uses net] { id: 0, peer: "" }], new list[tcp.Listener], 1000) {
+        case ok(r) {
+            print(str(len(r.conns)));
+        }
+        case err(e) {
+            print(tcp.tcp_error_text(e));
+        }
+    }
+}

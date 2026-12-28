@@ -716,6 +716,11 @@ static long from_j(long j, Type *t, long depth, int text_ok, int *ok)
         return 0;
     }
     POLL(1);
+    if ((text_ok & 2) && (jd_mode & 16) && (is_json_type(t) || t->kind == TY_LIST) && row_blob((Variant *)j)) {
+        prob(0, "wrong_type", is_json_type(t) ? "expected JSON, got a BLOB" : "expected array, got a BLOB", 0, 0, 0, 0);
+        *ok = 0;
+        return 0;
+    }
     if (is_json_type(t)) return j; /* any JSON is a Json */
     GC_ROOT(&j);
     Variant *jj = (Variant *)j;
@@ -742,8 +747,9 @@ static long from_j(long j, Type *t, long depth, int text_ok, int *ok)
             r = jj->pay.i;
         } else if (tag == J_NUM) {
             double d = bits_to_double(jj->pay.i);
-            if (d == (double)(long)d && d > -9.2e18 && d < 9.2e18) r = (long)d;
-            else if (d >= 9.2e18 || d <= -9.2e18) prob(0, "out_of_range", "out of range for int", 0, 0, 0, 0), *ok = 0;
+            int fits = d >= -9223372036854775808.0 && d < 9223372036854775808.0; /* (2^63; before the cast) */
+            if (fits && d == (double)(long)d) r = (long)d;
+            else if (!fits) prob(0, "out_of_range", "out of range for int", 0, 0, 0, 0), *ok = 0;
             else prob(0, "not_integer", "not an integer", 0, 0, 0, 0), *ok = 0;
         } else {
             wrong(t, tag), *ok = 0;

@@ -255,6 +255,21 @@ fn name_of(b: bytes) -> Key {
         case "1b5b32347e" {
             return Key.f(12);
         }
+        case "1b5b5b41" {
+            return Key.f(1);
+        }
+        case "1b5b5b42" {
+            return Key.f(2);
+        }
+        case "1b5b5b43" {
+            return Key.f(3);
+        }
+        case "1b5b5b44" {
+            return Key.f(4);
+        }
+        case "1b5b5b45" {
+            return Key.f(5);
+        }
         else {
         }
     }

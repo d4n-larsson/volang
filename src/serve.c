@@ -30,6 +30,7 @@
 
 static long sv_sig = -1;          /* signalfd for SIGINT and SIGTERM while serving */
 static long sv_conn = -1;         /* the index in sv_conns of the request being handled */
+int sv_hard;                      /* a second signal came: the stop waits for nothing */
 static unsigned long sv_old_mask; /* the signal mask before serving */
 long serve_guard;                 /* 1 while a handler runs: rt_raise reports, then jumps here */
 static long sv_no_keep;           /* the server is stopping: connections close after their response */
@@ -158,29 +159,18 @@ void serve_deadline(long on)
 /* After the server stops: the signal mask back, the deadline for the rest of the program. */
 static void sv_stop(long listener)
 {
-    if (tls_front_is(listener)) tls_front_stop(); /* spec 083: the terminators end (the listener was theirs) */
+    if (tls_front_is(listener)) { /* spec 083: the terminators end (the listener was theirs), the last responses
+                                     sent: within the drain, and a second at least for what was cut there */
+        long now = sys_clock_ms(), end = now + READ_MS;
+        if (sv_wake_at && sv_wake_at < end) end = sv_wake_at > now + 1000 ? sv_wake_at : now + 1000;
+        tls_front_stop(sv_hard ? 0 : end, sv_sig);
+    }
     else sys_close((int)listener);
+    sv_hard = 0;
     if (sv_sig >= 0) sys_close((int)sv_sig);
     sv_sig = -1;
     vo_syscall4(SYS_rt_sigprocmask, SIG_SETMASK, (long)&sv_old_mask, 0, 8);
     serve_deadline(1);
-}
-
-static void sv_send(long fd, char *p, long n)
-{
-    long end = sys_clock_ms() + READ_MS;
-    while (n > 0) {
-        long w = vo_syscall6(SYS_sendto, fd, (long)p, n, MSG_NOSIGNAL, 0, 0);
-        if (w == -E_AGAIN) {
-            long left = end - sys_clock_ms();
-            if (left <= 0) return;
-            sys_wait_fd(fd, POLLOUT, left);
-            continue;
-        }
-        if (w <= 0) return; /* the client went away */
-        p += w;
-        n -= w;
-    }
 }
 
 static int sv_lower_prefix(char *p, char *end, char *lower)
@@ -547,10 +537,7 @@ static void conns_stop(void)
 {
     for (int i = 0; i < CONN_MAX; i++) {
         Conn *c = &sv_conns[i];
-        if (c->state == C_WRITING) {
-            sv_send(c->fd, c->out->data + c->sent, c->out->len - c->sent);
-            c->state = C_READING; /* (closed below) */
-        }
+        if (c->state == C_WRITING) conn_write(c); /* what the socket takes: the drain waited for the rest */
         if (c->state != C_FREE) conn_close(c);
     }
 }
@@ -889,7 +876,10 @@ Variant *rt_serve_next(long listener)
         }
         if (drain_end && !sv_pending()) break;
         if (sv_round(listener, !drain_end, 0, 0)) {
-            if (drain_end) break; /* a second signal: stop at once */
+            if (drain_end) { /* a second signal: stop at once */
+                sv_hard = 1;
+                break;
+            }
             drain_end = sys_clock_ms() + opt_drain * 1000;
             sv_wake_at = drain_end;
             sv_drain_began = 1; /* spec 072 */
@@ -949,6 +939,7 @@ Variant *rt_serve_call_n(void *fn, long *vals, long n, Node *call)
     volatile long result = 0;
     long tcp_at = tcp_mark(); /* what the call opens of std.tcp is closed if it fails, */
     long tx_at = sql_tx_mark(); /* and the transactions it begins rolled back */
+    long proc_at = proc_mark(); /* and the programs it follows ended */
     recover_point = (long)jb;
     serve_guard = 1;
     if (!saved_guard) deadline_ms = opt_timeout ? sys_clock_ms() + opt_timeout * 1000 : 0; /* (nested: the outer one goes on) */
@@ -965,6 +956,7 @@ Variant *rt_serve_call_n(void *fn, long *vals, long n, Node *call)
         if (status == 2) {
             tcp_release_since(tcp_at);
             sql_rollback_since(tx_at);
+            proc_sweep_since(proc_at);
         }
         vsp = saved_vsp;
         cur_frame = saved_frame;

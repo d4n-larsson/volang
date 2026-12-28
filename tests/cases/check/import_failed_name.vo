@@ -1,0 +1,4 @@
+import nosuchmoney;
+
+fn nosuchmoney() {
+}

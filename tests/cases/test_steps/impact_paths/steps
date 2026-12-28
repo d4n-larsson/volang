@@ -1,0 +1,2 @@
+vo impact main.vo --diff path.diff
+vo impact main.vo --diff removed.diff

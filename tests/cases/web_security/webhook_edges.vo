@@ -1,0 +1,21 @@
+# Bug sweep 3: the smallest int as a timestamp stopped the program (R0001); a signature that is not ASCII.
+import std.bytes;
+import std.security;
+import std.text;
+
+fn show(signature: str, at: int) uses console {
+    match security.check_webhook("k", signature, at, bytes.from_text(""), 1000, 300) {
+        case ok() {
+            print("ok");
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}
+
+fn main() uses console {
+    show("sha256=" + text.repeat("a", 64), 0 - 9223372036854775807 - 1);
+    show("sha256=" + text.repeat("a", 64), 0 - 5);
+    show("éééé" + text.repeat("a", 63), 1000);
+}

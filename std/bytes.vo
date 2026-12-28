@@ -120,10 +120,7 @@ export fn to_base64url(b: bytes) -> str {
 #     from_base64url("aGk") == ok(from_text("hi")) is true
 #     from_base64url("aGk+") == err("invalid base64url: aGk+; not base64url at position 3") is true
 export fn from_base64url(s: str) -> result[bytes] {
-    var t = s;
-    while len(t) > 0 and byte_at(t, len(t) - 1) == 61 {
-        set t = slice(t, 0, len(t) - 1);
-    }
+    let t = without_padding(s);
     for c in ["+", "/", "="] {
         let at = find(t, c);
         if at >= 0 {
@@ -148,6 +145,15 @@ export fn from_base64url(s: str) -> result[bytes] {
             return err("invalid base64url: " + s + "; not canonical");
         }
     }
+}
+
+fn without_padding(s: str) -> str {
+    # s without the `=`s at its end
+    var end = len(s);
+    while end > 0 and byte_at(s, end - 1) == 61 {
+        set end = end - 1;
+    }
+    return slice(s, 0, end);
 }
 
 # Base32 (RFC 4648 section 6, A-Z and 2-7) in upper case, without padding, as authenticator apps and otpauth:// URIs
@@ -182,12 +188,8 @@ export fn to_base32(b: bytes) -> str {
 #     from_base32("mzxw6ytboi") == ok(from_text("foobar")) is true
 #     from_base32("MZXW6YQ1") == err("invalid base32: MZXW6YQ1; not base32 at position 7") is true
 export fn from_base32(s: str) -> result[bytes] {
-    var body = s;
-    var padding = 0;
-    while len(body) > 0 and byte_at(body, len(body) - 1) == 61 {
-        set body = slice(body, 0, len(body) - 1);
-        set padding = padding + 1;
-    }
+    let body = without_padding(s);
+    let padding = len(s) - len(body);
     if find(body, "=") >= 0 {
         return base32_err(s, "wrong padding");
     }

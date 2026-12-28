@@ -1640,7 +1640,7 @@ export fn on_upload[C, E: effects](
 #     bearer_token("Bearer abc.def") == option.Option.some("abc.def") is true
 #     bearer_token("Basic abc") == option.Option.none is true
 export fn bearer_token(value: str) -> option.Option[str] {
-    if len(value) < 8 or lower(slice(value, 0, 7)) != "bearer " {
+    if find(lower(value), "bearer ") != 0 {
         return option.Option.none;
     }
     let token = trim(slice(value, 7, len(value)));

@@ -13,6 +13,7 @@
 #define SOCK_CLOEXEC 0x80000
 #define POLLIN 1
 #define POLLOUT 4
+#define POLLHUP 0x10
 #define SHUT_WR 1
 #define MSG_DONTWAIT 0x40
 #define MSG_NOSIGNAL 0x4000
@@ -31,13 +32,26 @@
 #define FRONTS 4
 
 typedef struct Pair {
-    void *pair;              /* the parsed pair (tls.c), 0 in a replay */
+    void *pair;              /* the parsed pair (tls.c), 0 in a replay and once a server's terminators hold it */
+    int used;                /* std.tcp's sessions point at it: it stays in this process */
     char cert[1024], key[1024]; /* absolute paths, for renewal */
     long id[2][3];           /* inode, size, mtime of both files at the last load */
 } Pair;
 
 static Pair pairs[PAIRS];
 static long npairs;
+
+/* Every test, and every case of a property, starts with no pairs, as a program does: the count is part of
+ * a tls() address, and there is a limit to it. */
+void tls_pairs_reset(void)
+{
+    while (npairs > 0) {
+        Pair *p = &pairs[--npairs];
+        if (p->pair) tls_pair_free(p->pair);
+        p->pair = 0;
+        p->used = 0;
+    }
+}
 
 static void wipe(char *p, long n)
 {
@@ -78,10 +92,10 @@ static void absolute(char *out, Str *path)
 /* A log record with one or two fields (values JSON-escaped). level: 1 info, 2 warn. */
 static void tls_log(long level, char *message, char *k1, Str *v1, char *k2, Str *v2)
 {
+    GC_ROOT(&v1); /* (callers pass fresh strings) */
+    GC_ROOT(&v2);
     SB *sb = sb_new();
     GC_ROOT(&sb);
-    GC_ROOT(&v1);
-    GC_ROOT(&v2);
     sb_cstr(sb, "\"");
     sb_cstr(sb, k1);
     sb_cstr(sb, "\":\"");
@@ -195,10 +209,13 @@ Variant *rt_tls_load(Str *address, Str *cert, Str *key, Node *call)
     return r;
 }
 
-/* Pair n's parsed pair (std.tcp handshakes in the program's own process). */
+/* Pair n's parsed pair (std.tcp handshakes in the program's own process, so it is kept there from now on);
+ * 0 when an HTTPS server took it. */
 void *tls_pair_of(long n)
 {
-    return n >= 0 && n < npairs ? pairs[n].pair : 0;
+    if (n < 0 || n >= npairs) return 0;
+    pairs[n].used = 1;
+    return pairs[n].pair;
 }
 
 /* 1 when address is "tls:N:ADDRESS" with a loaded N (*n its index, *plain ADDRESS), -1 when it starts
@@ -237,6 +254,7 @@ typedef struct Conn {
     void *pair;     /* the pair its session uses */
     int open;       /* the handshake is done */
     int tls_eof, plain_eof;
+    int hup;        /* the server closed its end: what it wrote has until deadline to leave */
     int want_tcp;   /* POLLIN / POLLOUT the TLS session waits for */
     long deadline;
     long tp_off, tp_len, pt_off, pt_len;
@@ -294,8 +312,9 @@ static int conn_pump(Conn *c)
                 c->tp_off += w;
                 c->tp_len -= w;
                 progress = 1;
-            } else if (w != -11) {
-                return 0;
+            } else if (w != -11) { /* the server reads no more (a 413, say): its answer still goes out */
+                c->tp_len = 0;
+                c->tls_eof = 1;
             }
         }
         if (!c->pt_len && !c->plain_eof) {
@@ -304,11 +323,9 @@ static int conn_pump(Conn *c)
                 c->pt_off = 0;
                 c->pt_len = r;
                 progress = 1;
-            } else if (r == 0) {
+            } else if (r != -11) { /* closed (ECONNRESET: with bytes of the client's unread) */
                 c->plain_eof = 1;
                 progress = 1;
-            } else if (r != -11) {
-                return 0;
             }
         }
         if (c->pt_len) {
@@ -317,6 +334,7 @@ static int conn_pump(Conn *c)
                 c->pt_off += w;
                 c->pt_len -= w;
                 progress = 1;
+                if (c->hup) c->deadline = sys_clock_ms() + READ_MS;
             } else if (w == TLS_AGAIN) {
                 c->want_tcp |= tls_server_wants_write(c->s) ? POLLOUT : POLLIN;
             } else {
@@ -324,7 +342,6 @@ static int conn_pump(Conn *c)
             }
         }
         if (c->plain_eof && !c->pt_len) return 0; /* the server closed: close_notify, then close */
-        if (c->tls_eof && c->plain_eof) return 0;
     }
     return 1;
 }
@@ -398,37 +415,43 @@ static void front_main(long tcp, int dgram, Pair *p, int first)
         conns[i].tp = buf + (long)i * 2 * PIECE;
         conns[i].pt = conns[i].tp + PIECE;
     }
+    int stopping = 0; /* the server sent its stop: no new connections, the open ones to their end */
     long next_check = sys_clock_ms() + CHECK_MS, last_warn_day = sys_clock_real_ms() / 86400000;
-    PollFd fds[2 * CONNS + 1];
-    Conn *owner[2 * CONNS + 1];
+    PollFd fds[2 * CONNS + 2];
+    Conn *owner[2 * CONNS + 2];
     for (;;) {
         long n = 0, used = 0, now = sys_clock_ms(), wait = next_check - now;
         for (int i = 0; i < CONNS; i++) {
             Conn *c = &conns[i];
             if (c->tcp < 0) continue;
             used++;
-            if (!c->open && now >= c->deadline) {
+            if (((!c->open || c->hup) && now >= c->deadline) || (stopping && !c->open)) {
                 conn_end(c, 0);
                 used--;
                 continue;
             }
-            if (!c->open && c->deadline - now < wait) wait = c->deadline - now;
-            if (c->open && tls_pending(c->s) > 0 && !c->tp_len) wait = 0;
+            if ((!c->open || c->hup) && c->deadline - now < wait) wait = c->deadline - now;
+            if (c->open && !c->tls_eof && tls_pending(c->s) > 0 && !c->tp_len) wait = 0;
             short ev = (short)c->want_tcp;
             if (ev) {
                 fds[n] = (PollFd){c->tcp, ev, 0};
                 owner[n++] = c;
             }
-            if (c->open) {
+            if (c->open && !c->hup) { /* (POLLHUP comes without asking) */
                 short pe = (short)((!c->pt_len && !c->plain_eof ? POLLIN : 0) | (c->tp_len ? POLLOUT : 0));
-                if (pe) {
-                    fds[n] = (PollFd){c->plain, pe, 0};
-                    owner[n++] = c;
-                }
+                fds[n] = (PollFd){c->plain, pe, 0};
+                owner[n++] = c;
             }
         }
+        if (stopping && !used) vo_syscall1(SYS_exit_group, 0);
+        long stop = -1;
+        if (!stopping) {
+            stop = n;
+            fds[n] = (PollFd){dgram, POLLIN, 0};
+            owner[n++] = 0;
+        }
         long lst = -1;
-        if (used < CONNS) {
+        if (!stopping && used < CONNS) {
             lst = n;
             fds[n] = (PollFd){(int)tcp, POLLIN, 0};
             owner[n++] = 0;
@@ -438,15 +461,22 @@ static void front_main(long tcp, int dgram, Pair *p, int first)
         long r = vo_syscall5(SYS_ppoll, (long)fds, n, (long)ts, 0, 8);
         if (r < 0 && r != -4) vo_syscall1(SYS_exit_group, 0);
         for (long k = 0; k < n; k++) {
-            if (!fds[k].revents || k == lst) continue;
             Conn *c = owner[k];
-            if (c->tcp < 0) continue;
+            if (!c || !fds[k].revents || c->tcp < 0) continue;
+            if (fds[k].fd == c->plain && (fds[k].revents & POLLHUP) && !c->hup) {
+                c->hup = 1;
+                c->deadline = sys_clock_ms() + READ_MS;
+            }
             int alive = c->open ? conn_pump(c) : conn_shake(c, dgram);
             if (!alive) conn_end(c, 1);
         }
         for (int i = 0; i < CONNS; i++) { /* sessions with decrypted bytes waiting: no poll would wake them */
             Conn *c = &conns[i];
-            if (c->tcp >= 0 && c->open && !c->tp_len && tls_pending(c->s) > 0 && !conn_pump(c)) conn_end(c, 1);
+            if (c->tcp >= 0 && c->open && !c->tls_eof && !c->tp_len && tls_pending(c->s) > 0 && !conn_pump(c)) conn_end(c, 1);
+        }
+        if (stop >= 0 && fds[stop].revents) { /* (left unread: every terminator sees it) */
+            stopping = 1;
+            continue;
         }
         if (lst >= 0 && fds[lst].revents) {
             for (int i = 0; i < CONNS; i++) {
@@ -467,7 +497,7 @@ static void front_main(long tcp, int dgram, Pair *p, int first)
                 c->tcp = (int)fd;
                 c->plain = -1;
                 c->pair = cur_pair;
-                c->open = c->tls_eof = c->plain_eof = 0;
+                c->open = c->tls_eof = c->plain_eof = c->hup = 0;
                 c->tp_len = c->pt_len = 0;
                 c->deadline = sys_clock_ms() + READ_MS;
                 if (!conn_shake(c, dgram)) conn_end(c, 0);
@@ -522,16 +552,20 @@ long tls_front_listener(long listener, long count)
     sys_close(sv[1]);
     sys_close((int)listener); /* the terminators accept; the server takes their sockets */
     front_listener = listener;
-    tls_pair_free(p->pair); /* the key is the terminators' only */
-    p->pair = 0;
+    if (!p->used) { /* the key is the terminators' only */
+        tls_pair_free(p->pair);
+        p->pair = 0;
+    }
     front_fd = sv[0];
     vo_syscall3(SYS_fcntl, front_fd, 4 /* F_SETFL */, O_NONBLOCK);
     return front_fd;
 }
 
+/* fd is the server's listener on a TLS address: as it was opened (serve keeps that number, though the
+ * terminators have it), or their socket. */
 int tls_front_is(long fd)
 {
-    return front_fd >= 0 && fd == front_fd;
+    return front_fd >= 0 && (fd == front_fd || fd == front_listener);
 }
 
 /* A process forked from the server (a worker): its copy of the server's socket closed; the terminators
@@ -543,16 +577,25 @@ void tls_front_forget(void)
     nfront = 0;
 }
 
-/* The server stops: its terminators end, and are gone when this returns. */
-void tls_front_stop(void)
+/* The server stops, its connections closed: the terminators send what they still hold of its responses, until
+ * end or a signal on sig, and are gone when this returns. */
+void tls_front_stop(long end, long sig)
 {
+    if (front_fd >= 0) {
+        vo_syscall6(SYS_sendto, front_fd, (long)"", 1, MSG_DONTWAIT | MSG_NOSIGNAL, 0, 0);
+        sys_close(front_fd); /* (connections it never took end) */
+    }
+    front_fd = -1;
     for (long i = 0; i < nfront; i++) {
         int st;
-        sys_kill(front_pid[i]);
-        sys_wait(front_pid[i], &st);
+        while (vo_syscall4(SYS_wait4, front_pid[i], (long)&st, 1 /* WNOHANG */, 0) == 0) {
+            if (sys_clock_ms() < end && sys_wait_fd(sig, POLLIN, 5) <= 0) continue;
+            end = 0;
+            sys_kill(front_pid[i]);
+            sys_wait(front_pid[i], &st);
+            break;
+        }
     }
     nfront = 0;
-    if (front_fd >= 0) sys_close(front_fd);
-    front_fd = -1;
-    front_tcp = front_pair = -1;
+    front_tcp = front_pair = front_listener = -1;
 }

@@ -58,14 +58,14 @@ export fn ext(p: str) -> str {
 #     clean("/a/../..") is "/"
 export fn clean(p: str) -> str {
     let rooted = len(p) > 0 and byte_at(p, 0) == 47;
-    var out = new list[str];
+    let out = new list[str];
     for seg in split(p, "/") {
         if seg == "" or seg == "." {
             continue;
         }
         if seg == ".." {
             if len(out) > 0 and out[len(out) - 1] != ".." {
-                set out = slice(out, 0, len(out) - 1);
+                let _ = value_or(pop(out), "");
             } else if not rooted {
                 push(out, "..");
             }
@@ -132,41 +132,38 @@ export fn relative(root: str, p: str) -> result[str] {
 #     glob_match("src/*.vo", "src/x/c.vo") is false
 #     glob_match("a?c", "abc") is true
 export fn glob_match(pattern: str, p: str) -> bool {
-    return segments_match(split(pattern, "/"), 0, split(p, "/"), 0);
+    return wild_match(split(pattern, "/"), split(p, "/"), "**", segment_match);
 }
 
-fn segments_match(pat: list[str], pi: int, s: list[str], si: int) -> bool {
-    if pi == len(pat) {
-        return si == len(s);
-    }
-    if pat[pi] == "**" {
-        for k in si..len(s) + 1 {
-            if segments_match(pat, pi + 1, s, k) {
-                return true;
-            }
-        }
-        return false;
-    }
-    if si == len(s) {
-        return false;
-    }
-    return chars_match(chars(pat[pi]), 0, chars(s[si]), 0) and segments_match(pat, pi + 1, s, si + 1);
+fn segment_match(pattern: str, segment: str) -> bool {
+    return wild_match(chars(pattern), chars(segment), "*", fn(p, c) => p == "?" or p == c);
 }
 
-fn chars_match(pat: list[str], pi: int, s: list[str], si: int) -> bool {
-    if pi == len(pat) {
-        return si == len(s);
-    }
-    if pat[pi] == "*" {
-        for k in si..len(s) + 1 {
-            if chars_match(pat, pi + 1, s, k) {
-                return true;
-            }
+fn wild_match(pat: list[str], s: list[str], star: str, same: fn(str, str) -> bool) -> bool {
+    # Whether s is pat's items in order, star standing for any number of items. On a mismatch only the last star takes
+    # one more item: an earlier one never has to, so the time is at most len(pat) * len(s).
+    var p = 0;
+    var i = 0;
+    var last_star = -1;
+    var taken_to = 0;
+    while i < len(s) {
+        if p < len(pat) and pat[p] == star {
+            set last_star = p;
+            set taken_to = i;
+            set p = p + 1;
+        } else if p < len(pat) and same(pat[p], s[i]) {
+            set p = p + 1;
+            set i = i + 1;
+        } else if last_star >= 0 {
+            set taken_to = taken_to + 1;
+            set i = taken_to;
+            set p = last_star + 1;
+        } else {
+            return false;
         }
-        return false;
     }
-    if si == len(s) {
-        return false;
+    while p < len(pat) and pat[p] == star {
+        set p = p + 1;
     }
-    return (pat[pi] == "?" or pat[pi] == s[si]) and chars_match(pat, pi + 1, s, si + 1);
+    return p == len(pat);
 }

@@ -121,6 +121,7 @@ static void rm_add_member(long r, long i)
     hw_unready(i);
     hw_topic(i, rm_name[r], 1);
     rm_event(r, 'j', hw_conv_text(i));
+    hw_joined[i] = sv_stamp();
 }
 
 /* Row i leaves its room r: its leave event (left: told), the topic, back to the message function. */

@@ -1,0 +1,6 @@
+$ vo run main.vo
+rel/v1/a.txt
+read_file: two
+read_file: two
+--- stderr
+--- exit 0

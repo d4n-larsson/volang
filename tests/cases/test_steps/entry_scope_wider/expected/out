@@ -1,0 +1,45 @@
+$ vo effects --update app/main.vo
++ main.vo:load: file.read("entry:")
++ main.vo:main: console, file.read("entry:")
+0 errors, 0 warnings
+--- stderr
+--- exit 0
+$ vo check app/main.vo
+app/main.vo:1:4: error[E0504]: `load` gains file.read("entry:../"); approve with `vo effects --update`.
+   1 | fn load(p: str) -> result[str] uses file.read("entry:..") {
+     |    ^^^^
+app/main.vo:1:4: warning[W0502]: `load` no longer uses file.read("entry:").
+   1 | fn load(p: str) -> result[str] uses file.read("entry:..") {
+     |    ^^^^
+app/main.vo:5:4: error[E0504]: `main` gains file.read("entry:../"); approve with `vo effects --update`.
+   5 | fn main() -> result[void] uses console, file.read("entry:..") {
+     |    ^^^^
+  note: app/main.vo:6:15: `main` calls `load`, which uses file.read("entry:../").
+app/main.vo:5:4: warning[W0502]: `main` no longer uses file.read("entry:").
+   5 | fn main() -> result[void] uses console, file.read("entry:..") {
+     |    ^^^^
+2 errors, 2 warnings
+--- stderr
+--- exit 65
+$ vo check app/main.vo
+app/main.vo:1:47: error[E0506]: "entry:./../../sib/" leaves the git repository that holds the entry file: an "entry:" scope may go up with `..` only inside it.
+   1 | fn load(p: str) -> result[str] uses file.read("entry:./../../sib/") {
+     |                                               ^^^^^^^^^^^^^^^^^^^^
+app/main.vo:5:51: error[E0506]: "entry:./../../sib/" leaves the git repository that holds the entry file: an "entry:" scope may go up with `..` only inside it.
+   5 | fn main() -> result[void] uses console, file.read("entry:./../../sib/") {
+     |                                                   ^^^^^^^^^^^^^^^^^^^^
+2 errors, 0 warnings
+--- stderr
+--- exit 65
+$ vo check app/caller.vo
+app/caller.vo:2:22: error[E0503]: `load` declares too narrow a scope: it needs file.read("x").
+   2 |     return read_file("x");
+     |                      ^^^
+app/caller.vo:5:4: error[E0503]: `main` declares too narrow a scope: it needs file.read("entry:../lib/").
+   5 | fn main() -> result[void] uses console, file.read("entry:") {
+     |    ^^^^
+  fix: replace with `uses console, file.read("entry:", "entry:../lib/") `
+  note: app/caller.vo:1:26: `load` declares file.read("entry:../lib/") here.
+2 errors, 0 warnings
+--- stderr
+--- exit 65

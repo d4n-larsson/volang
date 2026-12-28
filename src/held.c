@@ -312,11 +312,13 @@ long held_publish(Str *topic, Str *text)
     return n;
 }
 
-/* The epoll descriptor is readable: clients that left are dropped, queues are written on. */
+/* The epoll descriptor is readable: clients that left are dropped, queues are written on. A few batches a
+ * round: rows that stay readable (a flood of pongs) must not keep the server from everything else, and
+ * what is left is reported again. */
 void held_service(void)
 {
     EpollEvent ev[64];
-    for (;;) {
+    for (int pass = 0; pass < 4; pass++) {
         long n = vo_syscall6(SYS_epoll_pwait, h_ep, (long)ev, 64, 0, 0, 8);
         if (n <= 0) return;
         for (long k = 0; k < n; k++) {

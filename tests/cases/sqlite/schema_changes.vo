@@ -1,0 +1,46 @@
+# Bug sweep 3: `select *` named the columns of the schema before the change; a DDL statement reported the rows of
+# the statement before it.
+import std.sqlite;
+
+record R {
+    a: int;
+    b: int;
+    c: int;
+}
+
+fn show(db: sqlite.Database) -> result[void] uses console {
+    for r in try sqlite.query(db, sqlite.sql("select * from t"), []) {
+        var line = "";
+        for i, c in r.columns {
+            match r.values[i] {
+                case integer(n) {
+                    set line = line + c + "=" + str(n) + " ";
+                }
+                case null {
+                    set line = line + c + "=null ";
+                }
+                case real(_), text(_), blob(_) {
+                }
+            }
+        }
+        print(line);
+    }
+    return ok();
+}
+
+fn main() -> result[void] uses console {
+    let db = sqlite.open_memory();
+    let _ = try sqlite.exec(db, sqlite.sql("create table t(a, b, c)"), []);
+    let c = try sqlite.exec(db, sqlite.sql("insert into t values (1, 2, 3), (4, 5, 6)"), []);
+    print("insert changed " + str(c.changed));
+    try show(db);
+    let d = try sqlite.exec(db, sqlite.sql("alter table t drop column b"), []);
+    print("alter changed " + str(d.changed));
+    try show(db);
+    try show(db);
+    let e = try sqlite.exec(db, sqlite.sql("alter table t add column z"), []);
+    print("alter changed " + str(e.changed));
+    try show(db);
+    try show(db);
+    return ok();
+}

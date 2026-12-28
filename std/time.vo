@@ -98,7 +98,7 @@ fn days_from_civil(year: int, month: int, day: int) -> int {
 #     from_ms(86400000).day is 2
 export fn from_ms(ms: int) -> DateTime {
     let day_count = floor_div(ms, 86400000);
-    let rest = ms - day_count * 86400000;
+    let rest = (ms % 86400000 + 86400000) % 86400000;
     let z = day_count + 719468;
     let era = floor_div(z, 146097);
     let doe = z - era * 146097;
@@ -214,17 +214,17 @@ fn digits_at(s: str, a: int, b: int) -> result[int] {
     if b > len(s) {
         return err("too short");
     }
-    let part = slice(s, a, b);
-    for c in chars(part) {
-        if c < "0" or c > "9" {
+    # (bytes, not slices: s comes from outside, and a slice may not split a character)
+    for i in a..b {
+        if byte_at(s, i) < 48 or byte_at(s, i) > 57 {
             return err("expected digits at position " + str(a + 1));
         }
     }
-    return parse_int(part);
+    return parse_int(slice(s, a, b));
 }
 
 fn expect_char(s: str, i: int, c: str) -> result[void] {
-    if i >= len(s) or slice(s, i, i + 1) != c {
+    if i >= len(s) or byte_at(s, i) != byte_at(c, 0) {
         return err("expected `" + c + "` at position " + str(i + 1));
     }
     return ok();
@@ -261,10 +261,10 @@ fn read_time(s: str) -> result[int] {
     let ss = try digits_at(s, 17, 19);
     var i = 19;
     var millis = 0;
-    if i < len(s) and slice(s, i, i + 1) == "." {
+    if i < len(s) and byte_at(s, i) == 46 {
         set i = i + 1;
         let start = i;
-        while i < len(s) and slice(s, i, i + 1) >= "0" and slice(s, i, i + 1) <= "9" {
+        while i < len(s) and byte_at(s, i) >= 48 and byte_at(s, i) <= 57 {
             set i = i + 1;
         }
         if i == start {
@@ -286,10 +286,10 @@ fn read_time(s: str) -> result[int] {
         ms: millis,
         weekday: 0
     });
-    if i < len(s) and slice(s, i, i + 1) == "Z" and i + 1 == len(s) {
+    if i < len(s) and byte_at(s, i) == 90 and i + 1 == len(s) {
         return ok(local);
     }
-    if (i + 6 == len(s) or i + 9 == len(s)) and (slice(s, i, i + 1) == "+" or slice(s, i, i + 1) == "-") {
+    if (i + 6 == len(s) or i + 9 == len(s)) and (byte_at(s, i) == 43 or byte_at(s, i) == 45) {
         let oh = try digits_at(s, i + 1, i + 3);
         try expect_char(s, i + 3, ":");
         let om = try digits_at(s, i + 4, i + 6);
@@ -302,7 +302,7 @@ fn read_time(s: str) -> result[int] {
             return err("offset out of range");
         }
         let offset = oh * 3600000 + om * 60000 + os * 1000;
-        if slice(s, i, i + 1) == "+" {
+        if byte_at(s, i) == 43 {
             return ok(local - offset);
         }
         return ok(local + offset);
@@ -1089,10 +1089,11 @@ export fn parse_duration(s: str) -> result[int] {
         var amount = 0;
         let from = i;
         while i < len(s) and byte_at(s, i) >= 48 and byte_at(s, i) <= 57 {
-            if amount > 922337203685477 {
+            let digit = byte_at(s, i) - 48;
+            if amount > (9223372036854775807 - digit) / 10 {
                 return bad;
             }
-            set amount = amount * 10 + (byte_at(s, i) - 48);
+            set amount = amount * 10 + digit;
             set i = i + 1;
         }
         if i == from or i == len(s) {
@@ -1157,7 +1158,7 @@ export fn duration_text(ms: int) -> str
 #     start_of(0, Period.week, offset_zone(0)) is -259200000
 export fn start_of(ms: int, p: Period, z: Zone) -> int {
     let d = period_first_day(in_zone(z, ms), p);
-    return local_midnight(z, d[0], d[1], d[2]);
+    return local_midnight(z, d[0], d[1], d[2], -9223372036854775807);
 }
 
 # The first instant after the period containing ms (the next period's start_of), as zone z shows it (spec 114): with
@@ -1167,16 +1168,16 @@ export fn end_of(ms: int, p: Period, z: Zone) -> int {
     let d = period_first_day(in_zone(z, ms), p);
     match p {
         case day {
-            return local_midnight(z, d[0], d[1], d[2] + 1);
+            return local_midnight(z, d[0], d[1], d[2] + 1, ms);
         }
         case week {
-            return local_midnight(z, d[0], d[1], d[2] + 7);
+            return local_midnight(z, d[0], d[1], d[2] + 7, ms);
         }
         case month {
-            return local_midnight(z, d[0], d[1] + 1, 1);
+            return local_midnight(z, d[0], d[1] + 1, 1, ms);
         }
         case year {
-            return local_midnight(z, d[0] + 1, 1, 1);
+            return local_midnight(z, d[0] + 1, 1, 1, ms);
         }
     }
 }
@@ -1251,7 +1252,7 @@ fn period_first_day(d: DateTime, p: Period) -> list[int] {
             return [d.year, d.month, d.day];
         }
         case week {
-            let monday = from_ms(value_or(date(d.year, d.month, d.day), 0) - (d.weekday - 1) * 86400000);
+            let monday = from_ms((days_from_civil(d.year, d.month, d.day) - (d.weekday - 1)) * 86400000);
             return [monday.year, monday.month, monday.day];
         }
         case month {
@@ -1263,15 +1264,16 @@ fn period_first_day(d: DateTime, p: Period) -> list[int] {
     }
 }
 
-fn local_midnight(z: Zone, year: int, month: int, day: int) -> int {
-    # 00:00 of a local date (a day or month past the end rolls over), or the instant the clocks jump past it.
+fn local_midnight(z: Zone, year: int, month: int, day: int, after: int) -> int {
+    # 00:00 of a local date (a day or month past the end rolls over), or the instant the clocks jump past it; of a
+    # midnight shown twice the first, or the second when the first is not later than after.
     var y = year;
     var m = month;
     if m > 12 {
         set y = y + 1;
         set m = m - 12;
     }
-    let first = value_or(date(y, m, 1), 0) + (day - 1) * 86400000;
+    let first = (days_from_civil(y, m, 1) + day - 1) * 86400000;
     let d = from_ms(first);
     let local = new DateTime { year: d.year, month: d.month, day: d.day, hour: 0, minute: 0, second: 0, ms: 0, weekday: d.weekday };
     match from_local(z, local) {
@@ -1284,10 +1286,13 @@ fn local_midnight(z: Zone, year: int, month: int, day: int) -> int {
                     return t;
                 }
                 case repeated(r) {
+                    if r.first <= after {
+                        return r.second;
+                    }
                     return r.first;
                 }
                 case invalid(_) {
-                    return first;
+                    return first - offset_at(z, first);
                 }
             }
         }
@@ -1378,7 +1383,7 @@ export fn parse_http_date(s: str) -> result[int] {
     }
     let fields = new list[int];
     for p in [year, day, hms[0], hms[1], hms[2]] {
-        match parse_int(p) {
+        match digits_at(p, 0, len(p)) {
             case ok(n) {
                 push(fields, n);
             }
@@ -1393,13 +1398,17 @@ export fn parse_http_date(s: str) -> result[int] {
         day: fields[1],
         hour: fields[2],
         minute: fields[3],
-        second: fields[4],
+        second: min(fields[4], 59),
         ms: 0,
         weekday: 0
     };
+    if fields[4] > 60 {
+        return bad;
+    }
     match to_ms(d) {
         case ok(ms) {
-            return ok(ms);
+            # (a leap second, 60, is the next minute's first)
+            return ok(ms + fields[4] / 60 * 1000);
         }
         case err(_) {
             return bad;
@@ -1484,13 +1493,9 @@ fn short_month(n: int) -> str {
 
 fn short_weekday_of(word: str) -> str {
     # word's first three letters when they name a weekday, else ""
-    if len(word) < 3 {
-        return "";
-    }
-    let w = slice(word, 0, 3);
     for n in 1..8 {
-        if short_weekday(n) == w {
-            return w;
+        if find(word, short_weekday(n)) == 0 {
+            return short_weekday(n);
         }
     }
     return "";

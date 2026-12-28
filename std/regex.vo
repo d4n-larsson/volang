@@ -1,7 +1,7 @@
 # std.regex: Regular expressions that run in linear time: test, find, replace and split with compiled patterns.
 # Part of the vo standard library (spec 025). Import the module, `import std.regex;`, and write its items as `regex.NAME`.
 # Write a pattern as a raw string, between backticks, where a backslash is itself: regex(`\d+`). Every operation
-# searches anywhere in the text; ^ and $ anchor. \d \w \s \b and (?i) are ASCII; offsets are bytes.
+# searches anywhere in the text; ^ and $ anchor. One search is linear; one over all matches repeats it per match. \d \w \s \b and (?i) are ASCII; offsets are bytes.
 import std.option;
 
 # A compiled pattern: make one with regex("...") or parse_regex(s), and reuse it.

@@ -1,0 +1,9 @@
+# Bug sweep 3: a variation selector after a control character or a flag; a search from the largest int.
+import std.text;
+
+fn main() uses console {
+    print(str(text.display_width("🇸🇪️")));
+    print(str(text.display_width(text.fit_columns("❤\t️abc", 3))));
+    print(str(text.find_from("abc", "b", 9223372036854775807)));
+    print(text.html_unescape("&amp;&lt;&#65;&nosuch;& ;"));
+}

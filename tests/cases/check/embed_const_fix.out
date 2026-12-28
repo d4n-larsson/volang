@@ -1,0 +1,8 @@
+embed_const_fix.vo:1:17: error[E0218]: `embed_const_fix.bin` is not UTF-8 text: embed it as bytes with `embed_bytes`.
+   1 | const x = embed("embed_const_fix.bin");
+     |                 ^^^^^^^^^^^^^^^^^^^^^
+embed_const_fix.vo:5:17: error[E0218]: `embed_const_fix.bin` is not UTF-8 text: embed it as bytes with `embed_bytes`.
+   5 |     print(embed("embed_const_fix.bin"));
+     |                 ^^^^^^^^^^^^^^^^^^^^^
+  fix: replace with `embed_bytes`
+2 errors, 0 warnings

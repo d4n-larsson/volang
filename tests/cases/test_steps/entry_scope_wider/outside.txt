@@ -1,0 +1,8 @@
+fn load(p: str) -> result[str] uses file.read("entry:./../../sib/") {
+    return read_file(p);
+}
+
+fn main() -> result[void] uses console, file.read("entry:./../../sib/") {
+    print(try load(args()[0]));
+    return ok();
+}

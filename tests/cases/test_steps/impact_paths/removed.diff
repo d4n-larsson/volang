@@ -1,0 +1,7 @@
+--- a/main.vo
++++ b/main.vo
+@@ -1,4 +1,3 @@
+-fn a_function_whose_name_is_39_bytes_long__() {
+ fn main() uses console {
+     print("a");
+ }

@@ -1301,7 +1301,7 @@ fn url_parts(u: str) -> list[str] {
         set rest = slice(rest, colon + 1, len(rest));
     }
     var authority = "";
-    if len(rest) >= 2 and slice(rest, 0, 2) == "//" {
+    if find(rest, "//") == 0 {
         var end = find(slice(rest, 2, len(rest)), "/");
         if end < 0 {
             set end = len(rest);
@@ -1317,13 +1317,13 @@ fn url_parts(u: str) -> list[str] {
 fn without_dots(path: str) -> str {
     # path with its "." and ".." segments removed (RFC 3986 section 5.2.4); ".." never climbs above the root.
     let segments = split(path, "/");
-    var out = new list[str];
+    let out = new list[str];
     let rooted = len(path) > 0 and byte_at(path, 0) == 47;
     for k, seg in segments {
         let last = k == len(segments) - 1;
         if seg == "." or seg == ".." {
             if seg == ".." and len(out) > 0 and not (rooted and len(out) == 1) {
-                set out = slice(out, 0, len(out) - 1);
+                let _ = value_or(pop(out), "");
             }
             if last {
                 push(out, "");

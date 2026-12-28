@@ -246,7 +246,8 @@ int es_add_scope(EffSet *set, long bit, Str *str)
         }
         str = sb_finish(sb);
         GC_UNROOT(1);
-        if (anchor == 1 && str->len == pre) { /* "home:": the whole home directory (E0506) */
+        if ((anchor == 1 && str->len == pre) /* "home:": the whole home directory (E0506) */
+            || (!anchor && scope_anchor(str, 0))) { /* "./home:x" would read as an anchor from here on */
             GC_UNROOT(2);
             return 0;
         }
@@ -270,6 +271,15 @@ static void es_copy_pairs(EffSet *dst, EffSet *src, long bit)
     GC_UNROOT(2);
 }
 
+/* The leading `../`s of an "entry:" scope (spec 109; normalized: they come first and nowhere else), 0 for others. */
+static long scope_climbs(Str *s)
+{
+    long pre, n = 0;
+    if (scope_anchor(s, &pre) != 3) return 0;
+    while (pre + 3 <= s->len && mem_eq(s->data + pre, "../", 3)) pre += 3, n++;
+    return n;
+}
+
 /* 1 when a scope of set for bit covers str: a byte prefix for directories, equal otherwise (and a
  * `net` host covers its ports). */
 int es_pair_covered(EffSet *set, long bit, Str *str)
@@ -282,6 +292,7 @@ int es_pair_covered(EffSet *set, long bit, Str *str)
         if (bit & (EF_FREAD | EF_FWRITE | EF_FDELETE)) { /* prefix test */
             if ((unsigned long)str->len < (unsigned long)p->str->len) continue;
             if (!scope_anchor(p->str, 0) && scope_anchor(str, 0)) continue; /* spec 086: "./" is not an anchor's */
+            if (scope_climbs(str) > scope_climbs(p->str)) continue; /* `entry:../` is above `entry:`, not in it */
             if (mem_eq(p->str->data, str->data, p->str->len)) return 1;
         } else if (str_eq(p->str, str)) {
             return 1;

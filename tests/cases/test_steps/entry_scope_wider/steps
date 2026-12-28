@@ -1,0 +1,7 @@
+mkdir .git
+vo effects --update app/main.vo
+cp wider.txt app/main.vo
+vo check app/main.vo
+cp outside.txt app/main.vo
+vo check app/main.vo
+vo check app/caller.vo

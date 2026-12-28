@@ -1,0 +1,6 @@
+$ vo test main.vo
+PASS a (0ms)
+PASS b (0ms)
+2 passed, 0 failed
+--- stderr
+--- exit 0

@@ -43,6 +43,19 @@
 Str *sqlite_vfs_denied;
 long sqlite_vfs_denied_bit;
 
+/* While vo itself closes a connection or rolls one back (src/sqlite_rt.c): the effects the connection was
+ * opened with; -1 otherwise. SQLite then checkpoints and removes the database's own -wal, -shm and
+ * -journal, which is not an act of the function that happens to run. */
+long sqlite_vfs_own = -1;
+
+/* rt_path_allowed, or for vo's own close or rollback: the connection's effects, and the program's grant,
+ * the running frame then being the root's (after a test there is none, nor a grant left to ask). */
+static int vfs_allowed(long bit, Str *path)
+{
+    if (sqlite_vfs_own < 0) return rt_path_allowed(bit, path);
+    return (sqlite_vfs_own & bit) && (!cur_frame || rt_path_allowed(bit, path));
+}
+
 typedef struct {
     sqlite3_file base;
     int fd;
@@ -241,9 +254,9 @@ static int shm_open(VoFile *v)
     if (!path) return SQLITE_IOERR_SHMOPEN;
     GC_ROOT(&path);
     int rc = SQLITE_OK;
-    if (!rt_path_allowed(EF_FREAD, path)) {
+    if (!vfs_allowed(EF_FREAD, path)) {
         rc = refuse(EF_FREAD, path);
-    } else if (!rt_path_allowed(EF_FWRITE, path)) {
+    } else if (!vfs_allowed(EF_FWRITE, path)) {
         long fd = rt_open_file(EF_FREAD, path, O_RDONLY);
         if (fd < 0) { /* (it is not there, and this program may not make it) */
             rc = refuse(EF_FWRITE, path);
@@ -336,7 +349,7 @@ static int vo_shm_unmap(sqlite3_file *f, int delete_it)
     sys_close(v->shm_fd);
     v->shm_fd = -1;
     v->shm_readonly = v->shm_unlocked = 0;
-    if (!delete_it || !rt_path_allowed(EF_FWRITE, shm_path(v))) return SQLITE_OK; /* (a reader leaves it) */
+    if (!delete_it || !vfs_allowed(EF_FWRITE, shm_path(v))) return SQLITE_OK; /* (a reader leaves it) */
     Str *path = shm_path(v);
     char *cpath = sqlite3_malloc64((sqlite3_uint64)path->len + 1);
     if (!cpath) return SQLITE_IOERR_NOMEM;
@@ -388,11 +401,11 @@ static int vo_open(sqlite3_vfs *vfs, sqlite3_filename name, sqlite3_file *f, int
     if (!path) return SQLITE_CANTOPEN; /* never: temporary storage is in memory */
     GC_ROOT(&path);
     int write = (flags & SQLITE_OPEN_READWRITE) != 0;
-    if (!rt_path_allowed(EF_FREAD, path)) {
+    if (!vfs_allowed(EF_FREAD, path)) {
         GC_UNROOT(1);
         return refuse(EF_FREAD, path);
     }
-    if (write && !rt_path_allowed(EF_FWRITE, path)) {
+    if (write && !vfs_allowed(EF_FWRITE, path)) {
         if (!(flags & SQLITE_OPEN_WAL)) {
             GC_UNROOT(1);
             return refuse(EF_FWRITE, path);
@@ -430,7 +443,7 @@ static int vo_delete(sqlite3_vfs *vfs, const char *name, int sync)
     GC_ROOT(&path);
     GC_ROOT(&base);
     int r = SQLITE_OK;
-    if (!rt_path_allowed(EF_FWRITE, path)) {
+    if (!vfs_allowed(EF_FWRITE, path)) {
         r = refuse(EF_FWRITE, path);
     } else {
         long dir = rt_open_parent(EF_FWRITE, path, &base, 0);
@@ -449,7 +462,7 @@ static int vo_access(sqlite3_vfs *vfs, const char *name, int flags, int *out)
     GC_ROOT(&path);
     GC_ROOT(&base);
     *out = 0;
-    if (rt_path_allowed(EF_FREAD, path)) {
+    if (vfs_allowed(EF_FREAD, path)) {
         long stx[32];
         long dir = rt_open_parent(EF_FREAD, path, &base, 0);
         if (dir >= 0) {

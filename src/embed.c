@@ -85,6 +85,14 @@ static Diag *em_err(Node *call, Str *message)
     return ck_err("E0218", vec_get(call->b.v, 0), message);
 }
 
+/* The directory of a file, with its `/` (f->dir is the entry's for a file of tests/, whose imports start there). */
+static Str *em_dir(FileRec *f)
+{
+    long n = f->path->len;
+    while (n > 0 && f->path->data[n - 1] != '/') n--;
+    return str_new(f->path->data, n);
+}
+
 /* The content of the file rel names for this call (as_text: `embed`, which needs UTF-8), registered in
  * em_list; 0 after reporting E0218. */
 Str *embed_load(Node *call, Str *rel, int as_text)
@@ -105,7 +113,7 @@ Str *embed_load(Node *call, Str *rel, int as_text)
         em_err(call, msg("`$1` takes a path relative to this file's directory, and `$2` is not one.", name, rel, 0));
         return 0;
     }
-    Str *path = str_join2(f->dir, rel);
+    Str *dir = em_dir(f), *path = str_join2(dir, rel);
     Str *real = 0, *bytes = 0;
     char *why = 0;
     if (ld_app) { /* spec 034: a built program reads nothing from the disk */
@@ -135,7 +143,7 @@ Str *embed_load(Node *call, Str *rel, int as_text)
         if (cstr_eq(why, "outside"))
             em_err(call, msg(M_WHAT "`$2` is outside it (links followed).", name, rel, 0));
         else if (cstr_eq(why, "missing"))
-            em_err(call, msg("`$1` cannot find `$2`: there is no such file in `$3`.", name, rel, f->dir->len ? f->dir : str_from_cstr("./")));
+            em_err(call, msg("`$1` cannot find `$2`: there is no such file in `$3`.", name, rel, dir->len ? dir : str_from_cstr("./")));
         else if (cstr_eq(why, "not a file"))
             em_err(call, msg("`$1` embeds a file, and `$2` is not one.", name, rel, 0));
         else if (cstr_eq(why, "too large"))
@@ -146,7 +154,8 @@ Str *embed_load(Node *call, Str *rel, int as_text)
     }
     if (as_text && utf8_validate(bytes->data, bytes->len) >= 0) {
         Diag *d = em_err(call, msg("`$1` is not UTF-8 text: embed it as bytes with `embed_bytes`.", rel, 0, 0));
-        diag_add_fix(d, (int)call->file, call->a.n->start, call->a.n->end, str_from_cstr("embed_bytes"));
+        if (!const_checking()) /* (a constant cannot be bytes) */
+            diag_add_fix(d, (int)call->file, call->a.n->start, call->a.n->end, str_from_cstr("embed_bytes"));
         return 0;
     }
     Embed *e = alloc(sizeof(Embed));
@@ -188,9 +197,12 @@ void embed_build_put(void (*put)(SB *, long, char *, long), SB *sb, long k_embed
 int embed_diff_path(Str *path)
 {
     int any = 0;
+    Str *root = entry_repo(), *whole = root ? msg("$1/$2", root, path, 0) : 0;
+    long fd = whole ? sys_open(whole->data, 0x200000 | 0x80000 /* O_PATH, O_CLOEXEC */) : -1; /* a file at that path from the root: only it */
+    if (fd >= 0) sys_close((int)fd);
     for (long i = 0; em_list && i < em_list->n; i++) {
         Embed *e = vec_get(em_list, i);
-        if (!e->real || !path_suffix_match(e->real, path)) continue;
+        if (!e->real || !(fd >= 0 ? str_eq(e->real, whole) : path_suffix_match(e->real, path))) continue;
         if (!em_changed) em_changed = vec_new();
         vec_push(em_changed, e);
         any = 1;

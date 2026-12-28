@@ -1,0 +1,14 @@
+fn g(x: int) -> str {
+    match x {
+        case 1, 2, 1{
+            return "small";
+        }
+        else {
+            return "other";
+        }
+    }
+}
+
+fn main() uses console {
+    print(g(2));
+}

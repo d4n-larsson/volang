@@ -1,0 +1,7 @@
+# Bug sweep 3: with an unscoped file.write, write_atomic replaced the link itself.
+import std.bytes;
+import std.fs;
+
+fn main() -> result[void] uses file.read, file.write {
+    return fs.write_atomic("d/link", bytes.from_text("new"));
+}

@@ -1,0 +1,17 @@
+$ vo test --record rec main.vo
+main.vo:39:13: warning[W0603]: This check always has the same outcome: it does not depend on the program.
+  39 |             expect(false);
+     |             ^^^^^^^^^^^^^
+PASS a (0ms, recorded)
+PASS b (0ms, recorded)
+2 passed, 0 failed
+--- stderr
+--- exit 0
+$ vo test --replay rec --filter b main.vo
+main.vo:39:13: warning[W0603]: This check always has the same outcome: it does not depend on the program.
+  39 |             expect(false);
+     |             ^^^^^^^^^^^^^
+PASS b (0ms, replayed)
+1 passed, 0 failed
+--- stderr
+--- exit 0

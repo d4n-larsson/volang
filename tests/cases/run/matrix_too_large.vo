@@ -1,0 +1,7 @@
+# Bug sweep 3: a size whose bytes wrap got a few bytes, and was written past them.
+import std.matrix;
+
+fn main() uses console {
+    let m = matrix.identity(2147483648);
+    print(str(m.rows));
+}

@@ -1,0 +1,71 @@
+# Bug sweep 3: a BLOB was read as a list or a Json value (its internal mark); an int from 2^63 up wrapped.
+import std.json;
+import std.option;
+import std.sqlite;
+
+record A {
+    x: list[str];
+}
+
+record B {
+    x: json.Json;
+}
+
+record C {
+    x: int;
+}
+
+record D {
+    x: option.Option[float];
+    y: option.Option[bool];
+}
+
+fn main() -> result[void] uses console {
+    let db = sqlite.open_memory();
+    let a: result[list[A]] = sqlite.query_as(db, sqlite.sql("select x'6869' as x"), []);
+    match a {
+        case ok(v) {
+            print("BLOB as list[str]: " + v[0].x[0]);
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+    let b: result[list[B]] = sqlite.query_as(db, sqlite.sql("select x'6869' as x"), []);
+    match b {
+        case ok(v) {
+            print("BLOB as Json: " + try json.write_json(v[0].x));
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+    let c: result[list[C]] = sqlite.query_as(db, sqlite.sql("select 5.0 as x"), []);
+    match c {
+        case ok(v) {
+            print("REAL as int: " + str(v[0].x));
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+    let d: result[list[D]] = sqlite.query_as(db, sqlite.sql("select 5 as x, 1 as y"), []);
+    match d {
+        case ok(v) {
+            print(json.encode(v[0]));
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+    let big: result[int] = json.from_json(try json.parse_json("9210000000000000000.0"));
+    match big {
+        case ok(v) {
+            print(str(v));
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+    return ok();
+}

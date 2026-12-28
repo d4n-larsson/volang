@@ -1,0 +1,75 @@
+# Bug sweep 3: start_session kept the name as given, not the account's, so ending the account's sessions missed it.
+import std.bytes;
+import std.http;
+import std.option;
+import std.security;
+import std.web;
+
+fn acct(m: map[str, str], name: str) -> result[option.Option[security.Account]] {
+    if lower(name) == "ada" {
+        return ok(
+            option.Option.some(new security.Account {
+                name: "ada",
+                password_hash: "pbkdf2-sha256$1$c2FsdA==$VawEblbjCJ/sFpHCJUS2BflBhSFt3gRl5oudV8INrLw=",
+                roles: new list[str],
+                enabled: true,
+                data: ""
+            })
+        );
+    }
+    return ok(option.Option.none);
+}
+
+fn main() uses console {
+    let b: security.Browser[map[str, str]] = new security.Browser {
+        find_account: acct,
+        keep: fn(m, s) {
+            set m[s.key] = s.name;
+            return ok();
+        },
+        find: fn(m, k) => ok(option.Option.none),
+        end: fn(m, k) => ok(),
+        random: fn(n) => bytes.from_text("0123456789abcdef"),
+        sign_in: "/s",
+        sign_out: "/o",
+        lifetime_ms: 3600000,
+        origin: ""
+    };
+    let p: security.Policy[map[str, str]] = security.policy(
+        new list[security.Rule],
+        [security.browser(b)],
+        fn() => 0
+    );
+    let m = new map[str, str];
+    match security.start_session(b, p, m, web.request("GET", "/cb", ""), "ADA", "/") {
+        case ok(_) {
+            for k in keys(m) {
+                print("start_session keeps " + m[k]);
+            }
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+    let n = new map[str, str];
+    let r = web.with_header(
+        web.with_header(web.request("POST", "/s", "name=ADA&password=passwd"), "Content-Type", "x"),
+        "Origin",
+        "http://h"
+    );
+    let q = new http.Request {
+        method: "POST",
+        path: "/s",
+        query: "",
+        headers: [
+            new http.Header { name: "Content-Type", value: "application/x-www-form-urlencoded" },
+            new http.Header { name: "Sec-Fetch-Site", value: "same-origin" }
+        ],
+        body: r.body,
+        peer: ""
+    };
+    let _ = web.handle_request(web.web_app(security.browser_routes(b, p)), n, q);
+    for k in keys(n) {
+        print("the form keeps " + n[k]);
+    }
+}

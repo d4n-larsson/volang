@@ -1,0 +1,3 @@
+stale: the timestamp is more than 300 s from now
+stale: the timestamp is more than 300 s from now
+malformed: a signature is sha256= and 64 hex digits

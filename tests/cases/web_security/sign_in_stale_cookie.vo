@@ -1,0 +1,104 @@
+# Bug sweep 3: signing in with an old session's cookie removed the new one; a rule ending in `/` matched nothing,
+# so the next rule let everyone in.
+import std.bytes;
+import std.http;
+import std.option;
+import std.security;
+import std.web;
+
+record Mem {
+    sessions: map[str, security.Session];
+}
+
+fn acct(m: Mem, name: str) -> result[option.Option[security.Account]] {
+    if name == "ada" or name == "ADA" {
+        return ok(
+            option.Option.some(new security.Account {
+                name: "ada",
+                password_hash: "pbkdf2-sha256$1$c2FsdA==$VawEblbjCJ/sFpHCJUS2BflBhSFt3gRl5oudV8INrLw=",
+                roles: ["admin"],
+                enabled: true,
+                data: "x"
+            })
+        );
+    }
+    return ok(option.Option.none);
+}
+
+fn browser() -> security.Browser[Mem] {
+    return new security.Browser {
+        find_account: acct,
+        keep: fn(m, s) {
+            set m.sessions[s.key] = s;
+            return ok();
+        },
+        find: fn(m, k) {
+            if has(m.sessions, k) {
+                return ok(option.Option.some(m.sessions[k]));
+            }
+            return ok(option.Option.none);
+        },
+        end: fn(m, k) {
+            if has(m.sessions, k) {
+                remove(m.sessions, k);
+            }
+            return ok();
+        },
+        random: fn(n) => bytes.from_text("0123456789abcdef"),
+        sign_in: "/sign-in",
+        sign_out: "/sign-out",
+        lifetime_ms: 3600000,
+        origin: ""
+    };
+}
+
+fn main() uses console {
+    let b = browser();
+    let p: security.Policy[Mem] = new security.Policy {
+        rules: [
+            security.rule("/sign-in", security.Access.anyone),
+            security.rule("/admin/", security.Access.any_role(["root"])),
+            security.rule("/", security.Access.anyone)
+        ],
+        ways: [security.browser(b)],
+        now: fn() => 1000,
+        on_event: fn(c, e) {
+        }
+    };
+    let who: fn(Mem, http.Request, map[str, str]) -> result[http.Response] = fn(m, r, v) => ok(
+        web.text_reply(
+            200,
+            "text/plain",
+            "in"
+        )
+    );
+    let routes = security.browser_routes(b, p);
+    push(routes, web.on_request("GET", "/admin/x", who));
+    let app = new web.App {
+        routes: routes,
+        steps: [security.secure(p)],
+        errors: new list[web.ErrorStatus]
+    };
+    let m = new Mem { sessions: new map[str, security.Session] };
+    var r = web.request("POST", "/sign-in", "name=ada&password=passwd&next=/");
+    let h = [
+        new http.Header { name: "Content-Type", value: "application/x-www-form-urlencoded" },
+        new http.Header { name: "Sec-Fetch-Site", value: "same-origin" },
+        new http.Header { name: "Cookie", value: "__Host-session=00000000000000000000000000000000" }
+    ];
+    let q = new http.Request {
+        method: "POST",
+        path: "/sign-in",
+        query: "",
+        headers: h,
+        body: r.body,
+        peer: ""
+    };
+    let a = web.handle_request(app, m, q);
+    print(str(a.status));
+    for x in a.headers {
+        print(x.name + ": " + x.value);
+    }
+    print(web.handle_request(app, m, web.request("GET", "/admin/x", "")).body);
+    print(join(security.review(app, p), "\n"));
+}

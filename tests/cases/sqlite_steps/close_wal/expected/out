@@ -1,0 +1,10 @@
+$ vo run main.vo
+closed
+1
+--- stderr
+--- exit 0
+$ vo run main.vo
+closed
+1
+--- stderr
+--- exit 0

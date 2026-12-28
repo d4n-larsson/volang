@@ -222,7 +222,12 @@ void rt_advance(long ms, Node *node)
 
 long rt_now_ms(void)
 {
-    if (clock_fixed) return clock_stamp = clock_next++ + __atomic_load_n(clock_slept, __ATOMIC_RELAXED);
+    if (clock_fixed) {
+        if (__builtin_add_overflow(clock_next, __atomic_load_n(clock_slept, __ATOMIC_RELAXED), &clock_stamp))
+            rt_raise("R0001", str_from_cstr("Integer overflow: the test's clock was moved past the largest int."), (Node *)cur_node);
+        clock_next++;
+        return clock_stamp;
+    }
     return sys_clock_real_ms(); /* spec 007: wall-clock time, as documented (deadlines stay monotonic) */
 }
 
@@ -433,24 +438,29 @@ static Str *no_trailing(char *s)
     return str_new(s, n);
 }
 
+/* The home of test n of process pid: $TMPDIR (when absolute) or /tmp, then vo-test-PID-N. */
+Str *rt_test_home_path(long pid, long n)
+{
+    char *tmp = env_raw("TMPDIR");
+    SB *sb = sb_new();
+    GC_ROOT(&sb);
+    sb_cstr(sb, tmp && tmp[0] == '/' ? tmp : "/tmp");
+    sb_cstr(sb, "/vo-test-");
+    int_to_dec(sb, pid);
+    sb_byte(sb, '-');
+    int_to_dec(sb, n);
+    Str *path = sb_finish(sb);
+    GC_UNROOT(1);
+    return path;
+}
+
 static Variant *anchor_find(int kind)
 {
     if (kind == 3) { /* spec 109: the entry file's directory; a built program has none */
         Str *t = app_options ? 0 : entry_tree();
         return t ? make_result(0, (long)t) : make_result(1, (long)str_from_cstr("unavailable: a built program has no entry file"));
     }
-    if (test_home_n && !test_home) { /* $TMPDIR (when absolute) or /tmp, then vo-test-PID-N */
-        char *tmp = env_raw("TMPDIR");
-        SB *sb = sb_new();
-        GC_ROOT(&sb);
-        sb_cstr(sb, tmp && tmp[0] == '/' ? tmp : "/tmp");
-        sb_cstr(sb, "/vo-test-");
-        int_to_dec(sb, test_home_pid);
-        sb_byte(sb, '-');
-        int_to_dec(sb, test_home_n);
-        test_home = sb_finish(sb);
-        GC_UNROOT(1);
-    }
+    if (test_home_n && !test_home) test_home = rt_test_home_path(test_home_pid, test_home_n);
     if (test_home) { /* made on first use, private; the configuration directory below it */
         if (!test_home_made && vo_syscall3(SYS_mkdirat, AT_FDCWD, (long)test_home->data, 0700) < 0)
             return make_result(1, (long)msg("unavailable: the test's home $1 cannot be made", test_home, 0, 0));
@@ -519,7 +529,7 @@ void rt_test_home(long n, long pid)
     test_home_pid = pid;
     test_home = 0;
     test_home_made = 0;
-    anchor_cache[1] = anchor_cache[2] = 0;
+    anchor_cache[1] = anchor_cache[2] = anchor_cache[3] = 0; /* (all in the heap that ends with the test) */
 }
 
 /* `__anchor(kind, p)`: ok(the base joined with p) or err; p relative, not empty, without `..` (spec 109:
@@ -596,7 +606,14 @@ static Str *resolve_root(Str *text)
     for (long i = 0; i < roots_n && at < 0; i++)
         if (str_eq(roots[i].text, text)) at = i;
     int seen = path_id(text, id);
-    if (at >= 0 && seen && roots[at].id[0] == id[0] && roots[at].id[1] == id[1]) return roots[at].root;
+    if (at >= 0 && seen && roots[at].id[0] == id[0] && roots[at].id[1] == id[1]) {
+        /* The text still names the directory it did, and so must the resolved path, which is what is compared
+           and opened: with the directory moved and another made in its place, it names that other one. */
+        Str *root = roots[at].root;
+        if (!root->len || str_eq(root, text) || (path_id(root, id) && roots[at].id[0] == id[0] && roots[at].id[1] == id[1]))
+            return root;
+        seen = path_id(text, id);
+    }
     GC_ROOT(&text);
     res_missing = 0;
     Str *r = rt_resolve(text);
@@ -743,6 +760,10 @@ static int resolved_next;
 
 static void keep_resolved(long bit, Str *path, Str *resolved)
 {
+    for (int i = 0; i < 2; i++) { /* an earlier check's that no open took: this one replaces it */
+        Resolved *o = &resolved_kept[i];
+        if (o->bit == bit && o->len == path->len && mem_eq(o->in, path->data, path->len)) o->len = 0;
+    }
     Resolved *k = &resolved_kept[resolved_next];
     resolved_next ^= 1;
     k->len = 0;
@@ -869,8 +890,13 @@ Str *entry_repo(void)
  * directory above it with a `.git`); one that does not climb with `..` always does. */
 int entry_scope_inside(Str *scope)
 {
-    long pre = 0;
-    if (scope_anchor(scope, &pre) != 3 || scope->len < pre + 3 || !mem_eq(scope->data + pre, "../", 3)) return 1;
+    long pre = 0, climbs = 0;
+    if (scope_anchor(scope, &pre) != 3) return 1;
+    for (long i = pre, j; i < scope->len; i = j + 1) { /* a `..` component, as written (`entry:..`, `entry:./../`) */
+        for (j = i; j < scope->len && scope->data[j] != '/'; j++) {}
+        climbs |= j - i == 2 && scope->data[i] == '.' && scope->data[i + 1] == '.';
+    }
+    if (!climbs) return 1;
     if (app_options) return 1; /* a built program was checked when it was built, and has no entry file */
     if (!entry_tree()) return 1;
     GC_ROOT(&scope);

@@ -162,7 +162,9 @@ Str *fetch_request(Str *url, Str *body, char *content_type, Str **final_url, Str
             *why = text3("the server answered ", int_to_str(status), "");
             return 0;
         }
-        if (to->len && to->data[0] == '/') { /* a path on the same host */
+        if (lower_starts(to->data, to->len, "//")) { /* another host, the same scheme (RFC 3986 5.2.2) */
+            to = text3("https:", to, "");
+        } else if (to->len && to->data[0] == '/') { /* a path on the same host */
             SB *sb = sb_new();
             sb_cstr(sb, "https://");
             sb_str(sb, host);

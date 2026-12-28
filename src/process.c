@@ -465,7 +465,12 @@ static Variant *rt_run_detached(List *argv, List *env)
     long first = sys_fork();
     if (first == 0) {
         vo_syscall0(SYS_setsid);
-        if (sys_fork() != 0) vo_syscall1(SYS_exit_group, 0); /* the first child: done (or the fork failed) */
+        long second = sys_fork();
+        if (second != 0) { /* the first child: done, or the fork failed */
+            int code = (int)-second;
+            if (second < 0) sys_write(pex[1], &code, sizeof code);
+            vo_syscall1(SYS_exit_group, 0);
+        }
         int ex = pex[1];
         if (ex < 3) { /* above the three replaced below */
             int moved = (int)vo_syscall3(SYS_fcntl, ex, 1030 /* F_DUPFD_CLOEXEC */, 3);
@@ -562,6 +567,7 @@ typedef struct MBuf {
 
 typedef struct Proc {
     int used;
+    long serial; /* proc_starts when it was started (proc_sweep_since) */
     long pid;   /* 0 in a replay */
     long owner; /* the process that started it: a task's copy of the table owns nothing */
     int in, out, err; /* the parent's pipe ends; -1 when closed */
@@ -575,6 +581,7 @@ typedef struct Proc {
 } Proc;
 
 static Proc procs[PROC_MAX];
+static long proc_starts;
 
 /* Room for need more bytes; 0 when memory cannot be mapped. */
 static int mbuf_room(MBuf *b, long need)
@@ -618,10 +625,23 @@ static int proc_kill(Proc *p)
  * runtime error or `exit` cut short leaves nothing running. */
 void proc_sweep(void)
 {
+    proc_sweep_since(0);
+}
+
+/* Where programs followed from now on start (proc_sweep_since). */
+long proc_mark(void)
+{
+    return proc_starts;
+}
+
+/* The same for those started after mark: a serving handler's call that ended with a runtime error, which
+ * left them running and their places taken, 16 of them all there are. */
+void proc_sweep_since(long mark)
+{
     long me = 0;
     for (int i = 0; i < PROC_MAX; i++) {
         Proc *p = &procs[i];
-        if (!p->used) continue;
+        if (!p->used || p->serial <= mark) continue;
         if (!me) me = sys_getpid();
         if (p->pid > 0 && p->owner == me) proc_kill(p);
         if (p->owner == me || !p->pid) proc_free(p);
@@ -725,6 +745,7 @@ Variant *io_proc_start(List *all, Str *input, List *env)
         return r;
     }
     *p = (Proc){0};
+    p->serial = ++proc_starts;
     p->in = p->out = p->err = -1;
     long n = program->len < 255 ? program->len : 255;
     mem_copy(p->name, program->data, n);

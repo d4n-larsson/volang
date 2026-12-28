@@ -1,0 +1,20 @@
+# Bug sweep 3: `pragma foreign_keys` in a migration did nothing (a transaction is open), and the rows went.
+import std.migrations;
+import std.sqlite;
+
+fn n(db: sqlite.Database) -> result[int] {
+    return sqlite.int_column(
+        (try sqlite.query(db, sqlite.sql("select count(*) as n from book"), []))[0],
+        "n"
+    );
+}
+
+fn main() -> result[void] uses console {
+    let db = sqlite.open_memory();
+    let s = migrations.named("s");
+    let _ = try sqlite.migrate_to(db, s, 1);
+    print("books " + str(try n(db)));
+    print(join(try sqlite.migrate(db, s), " "));
+    print("books " + str(try n(db)));
+    return ok();
+}

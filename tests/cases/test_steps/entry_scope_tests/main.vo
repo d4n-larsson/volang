@@ -1,0 +1,26 @@
+# Bug sweep 3: the entry file's directory was kept from one test to the next, in memory the reset took back.
+import std.fs;
+
+fn load() -> result[str] uses file.read("entry:data.txt") {
+    return read_file(try fs.entry_path("data.txt"));
+}
+
+test "one" uses file.read("entry:data.txt") {
+    expect(load() == ok("hello\n"));
+}
+
+test "two" uses file.read("entry:data.txt") {
+    var xs = new list[str];
+    for i in 0..1000 {
+        push(xs, str(i));
+    }
+    expect(load() == ok("hello\n"));
+    expect(len(xs) == 1000);
+}
+
+test "three" uses file.read("entry:data.txt") {
+    expect(load() == ok("hello\n"));
+}
+
+fn main() {
+}

@@ -564,6 +564,10 @@ Type *check_builtin(Node *call, long id, Type *expected)
             ck_err1("E0301", r, "Expected a `result`, found `$1`.", ty_name(rt));
             return t_error;
         }
+        if (rt->a.t == t_void) { /* (a void default would be passed on as one) */
+            ck_err1("E0301", r, "Expected a `result` with a value, found `$1`.", ty_name(rt));
+            return t_error;
+        }
         if (!dt) check_arg(call, 1, rt->a.t);
         return rt->a.t;
     }

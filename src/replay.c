@@ -668,20 +668,83 @@ static Str *rt_redact_head(Str *text, int answer)
     return out;
 }
 
-/* 1 when text starts a whole HTTP head: a request line (`METHOD TARGET HTTP/1.x`, METHOD capital
- * letters) or, for answer, a status line (`HTTP/1.x ...`), with the blank line after the head. */
-static int http_head_whole(Str *text, int answer)
+/* The decimal number that is the n bytes at p of a recorded value, 0 to max; anything else is a damaged
+ * recording (T0008). */
+long rp_number(const char *p, long n, long max)
+{
+    long v = 0;
+    if (n <= 0) rp_bad();
+    for (long i = 0; i < n; i++) {
+        if (p[i] < '0' || p[i] > '9') rp_bad();
+        v = v * 10 + (p[i] - '0');
+        if (v > max) rp_bad();
+    }
+    return v;
+}
+
+/* 1 when text starts with an HTTP/1.x request line (`METHOD TARGET HTTP/1.x`, METHOD capital letters). */
+static int http_request_line(Str *text)
 {
     long i = 0;
-    if (answer) {
-        if (text->len < 9 || !mem_eq(text->data, "HTTP/1.", 7)) return 0;
-    } else {
-        while (i < text->len && text->data[i] >= 'A' && text->data[i] <= 'Z') i++;
-        if (i == 0 || i > 16 || i >= text->len || text->data[i] != ' ') return 0;
-    }
-    for (; i + 3 < text->len; i++)
-        if (mem_eq(text->data + i, "\r\n\r\n", 4)) return 1;
+    while (i < text->len && text->data[i] >= 'A' && text->data[i] <= 'Z') i++;
+    if (i == 0 || i > 16 || i >= text->len || text->data[i] != ' ') return 0;
+    for (; i + 8 < text->len && text->data[i] != '\n'; i++)
+        if (mem_eq(text->data + i, " HTTP/1.", 8)) return 1;
     return 0;
+}
+
+/* Bug sweep 3, G7: the headers of one direction of a connection redacted as they pass, whatever
+ * pieces they come in (st: where the last piece left off). A piece used to be redacted only when it held a
+ * whole head, so a head in two pieces, or after a 1xx one, kept its Set-Cookie in clear. */
+enum { RD_BODY, RD_START, RD_STATUS, RD_NAME, RD_KEEP, RD_DROP };
+
+static Str *redact_bytes(Redact *st, Str *text, long from)
+{
+    GC_ROOT(&text);
+    SB *sb = sb_new();
+    GC_ROOT(&sb);
+    for (long i = from; i < text->len; i++) {
+        char c = text->data[i];
+        if (st->at == RD_BODY) { /* to the end of the piece as it is */
+            sb_bytes(sb, text->data + i, text->len - i);
+            break;
+        }
+        if (st->at == RD_DROP && c != '\n') { /* a redacted value */
+            st->cr = c == '\r';
+            continue;
+        }
+        if (st->at == RD_DROP && st->cr) sb_byte(sb, '\r');
+        if (st->at == RD_NAME && st->n == 0 && st->secret && (c == ' ' || c == '\t')) { /* its folded next line */
+            sb_byte(sb, c);
+            st->at = RD_DROP, st->cr = 0;
+            continue;
+        }
+        sb_byte(sb, c);
+        if (st->at == RD_START) { /* the status line's first bytes, or no HTTP at all */
+            if (c != "HTTP/1."[st->n++]) st->at = RD_BODY;
+            else if (st->n == 7) st->at = RD_STATUS, st->n = 0;
+        } else if (st->at == RD_STATUS) { /* after "HTTP/1.": "1 103 Early Hints" */
+            if (st->n < 5) st->name[st->n++] = c;
+            if (c != '\n') continue;
+            st->interim = st->name[2] == '1' && !(st->name[3] == '0' && st->name[4] == '1');
+            st->at = RD_NAME, st->n = 0, st->secret = 0;
+        } else if (st->at == RD_NAME && c == '\n') {
+            if (st->n == 0) st->at = st->interim ? RD_START : RD_BODY; /* the blank line */
+            st->n = 0, st->secret = 0;
+        } else if (st->at == RD_NAME && c == ':') {
+            st->secret = st->n <= (int)sizeof st->name && rt_redacted_n(st->name, st->n, 1);
+            if (st->secret) sb_cstr(sb, " [redacted]");
+            st->at = st->secret ? RD_DROP : RD_KEEP, st->cr = 0;
+        } else if (st->at == RD_NAME && c != '\r') {
+            if (st->n < (int)sizeof st->name) st->name[st->n] = c;
+            st->n++;
+        } else if (c == '\n') { /* the end of a header's line */
+            st->at = RD_NAME, st->n = 0;
+        }
+    }
+    Str *out = sb_finish(sb);
+    GC_UNROOT(2);
+    return out;
 }
 
 static Str *rt_redact_line(Str *line);
@@ -691,27 +754,32 @@ static Str *rt_redact_line(Str *line);
  * parameters and headers as [redacted], as std.http's requests are; replay compares what is sent in the
  * same form. Anything else is kept as it is. Bug sweep 2, finding 20: only GET heads were, and only
  * their headers. */
-Str *rt_redact_sent(Str *data)
+Str *rt_redact_sent(Redact *st, Str *data)
 {
-    if (!rt_testing() || !http_head_whole(data, 0)) return data;
+    if (!rt_testing()) return data;
+    if (st->at != RD_BODY) return redact_bytes(st, data, 0);
+    if (!http_request_line(data)) return data;
     GC_ROOT(&data);
     long e = 0;
-    while (data->data[e] != '\n') e++;
-    Str *line = rt_redact_line(str_new(data->data, e + 1)); /* (with its " HTTP/1.x\r\n": no `=` there) */
+    while (e < data->len && data->data[e] != '\n') e++;
+    if (e < data->len) e++;
+    Str *line = rt_redact_line(str_new(data->data, e)); /* (with its " HTTP/1.x\r\n": no `=` there) */
     GC_ROOT(&line);
-    Str *rest = rt_redact_head(str_new(data->data + e + 1, data->len - e - 1), 0);
+    *st = (Redact){.at = RD_NAME}; /* ponytail: a request line is written in one piece; its headers need not be */
+    Str *rest = redact_bytes(st, data, e);
     GC_ROOT(&rest);
     Str *out = str_concat(line, rest);
     GC_UNROOT(3);
     return out;
 }
 
-/* The same for what a std.tcp connection received: a piece that holds a whole response head keeps its
- * redacted headers (Set-Cookie and the --redact names) as [redacted]; a replay gives the program that. */
-Str *rt_redact_received(Str *piece)
+/* The same for what a std.tcp connection received: a response head keeps its redacted headers (Set-Cookie
+ * and the --redact names) as [redacted]; a replay gives the program that. */
+Str *rt_redact_received(Redact *st, Str *piece)
 {
-    if (!rt_testing() || !http_head_whole(piece, 1)) return piece;
-    return rt_redact_head(piece, 1);
+    if (!rt_testing()) return piece;
+    if (st->at == RD_BODY) *st = (Redact){.at = RD_START};
+    return redact_bytes(st, piece, 0);
 }
 
 /* The request line with the value of every redacted query parameter replaced by [redacted]. */
@@ -1099,7 +1167,9 @@ static long rp_lineno; /* the line rp_read is on (0 outside it) */
 void rp_bad(void)
 {
     Str *path = rt_path ? rt_path : str_from_cstr(((char **)pos_args)[0]);
+    GC_ROOT(&path);
     Str *line = rp_lineno ? msg(" (line $1)", int_to_str(rp_lineno), 0, 0) : str_from_cstr("");
+    GC_ROOT(&line);
     Str *m = msg(rt_path ? "`$1` is not a complete recording$2: correct the file, or record the test again with `vo test --record DIR`."
                          : "`$1` is not a complete recording$2: record the run again with `vo run --record FILE`.",
                  path, line, 0);
@@ -1414,11 +1484,11 @@ void rp_check_event(Event *e)
     if (e->kind >= EVK_INFO) { /* spec 017: path or program, a result, `to` and `args`, and the value */
         if (!e->name || e->result < 0) rp_bad();
         if (e->result == EVR_DENIED) { /* only what records it: files and a run (fs.c, process.c) */
-            if (e->kind > EVK_RUN && e->kind != EVK_FILE_BLOCK && e->kind != EVK_DETACH && e->kind < EVK_SET_EXECUTABLE) rp_bad();
+            if (e->kind > EVK_RUN && e->kind != EVK_FILE_BLOCK && e->kind != EVK_DETACH && (e->kind < EVK_SET_EXECUTABLE || e->kind > EVK_REAL_PATH)) rp_bad();
             return;
         }
         if ((e->kind == EVK_RENAME || e->kind == EVK_RUN || e->kind == EVK_DETACH) && !e->request) rp_bad();
-        if (e->result == EVR_OK && ((e->kind >= EVK_APPEND_FILE && e->kind <= EVK_RENAME) || e->kind == EVK_DETACH || (e->kind >= EVK_SET_EXECUTABLE && e->kind != EVK_REAL_PATH))) return; /* ok() */
+        if (e->result == EVR_OK && ((e->kind >= EVK_APPEND_FILE && e->kind <= EVK_RENAME) || e->kind == EVK_DETACH || (e->kind >= EVK_SET_EXECUTABLE && e->kind <= EVK_WRITE_ATOMIC) || e->kind == EVK_UDP_SEND)) return; /* ok() */
         if (!e->value.p) rp_bad();
         return;
     }

@@ -252,7 +252,12 @@ static int tls_wait(TlsIo *io, int events)
         }
         if (wait < 0 || left < wait) wait = left;
     }
-    if (sys_wait_fd(io->fd, events, wait)) return 1;
+    int r = net_wait_fd(io->fd, events, wait); /* (the program's stop ends it as its limit does) */
+    if (r < 0) {
+        net_capped = 1;
+        return 0;
+    }
+    if (r) return 1;
     if (net_cap_ms && sys_clock_ms() >= net_cap_ms) {
         net_capped = 1;
         return 0;

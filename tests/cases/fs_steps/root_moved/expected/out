@@ -1,0 +1,9 @@
+$ env HOME={work}/home vo run main.vo
+1 one
+--- stderr
+main.vo:14:22: runtime error[R0010]: file.read("home/v1/a.txt") is not allowed: `main` declares console, file.read("home:cur/"), process("sh").
+  14 |     print("2 " + try read_file(try fs.home_path("v1/a.txt")));
+     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (main.vo:14:22)
+--- exit 70

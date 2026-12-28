@@ -722,6 +722,7 @@ void workers_end(long raise)
         if (ws[i].pid) w_close(&ws[i], "exit", 0, rcd_mode == 2 ? rp_peek(EVK_WORKER, str_from_cstr("exit")) : 0);
     w_started = 0;
     w_rec = 0;
+    in_said_end = 0; /* the next test is told of the end of input too */
     Str *m = w_fail_msg;
     w_fail_msg = 0;
     if (!raise || !m) return;

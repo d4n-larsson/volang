@@ -1773,6 +1773,7 @@ extern void structure_allow(Node *ann, Node *decl); /* spec 027 */
 extern void structure_check(int entry, Vec *program);
 extern long diag_accepted;
 extern Type *field_type_in(Type *record_type, Type *field_type);
+extern Type *rt_field_type(Type *rec, Type *field);
 extern Vec *bindings_vec(Type **bindings, long n);
 extern int bind_rest(Node *node, Vec *tparams, Type **bindings, Str *what);
 extern Type *check_generic_call(Node *call, Node *decl, Type *expected);
@@ -1946,6 +1947,7 @@ extern Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *
 extern long sv_listener, opt_workers;
 extern long opt_log_level, opt_drain; /* spec 055 */
 extern long sv_wake_at;
+extern int sv_hard;
 extern long sv_refuse_ready(void);
 /* Spec 072: what the stop's cleanup did, for the `stopped` record (written only with `cleanup`). */
 typedef struct StopCounts {
@@ -2106,6 +2108,7 @@ extern int entry_scope_inside(Str *scope); /* spec 109 */
 extern Str *entry_repo(void); /* spec 109, 111 */
 extern void embed_begin(void); /* spec 111 (src/embed.c) */
 extern int embed_call(Node *e); /* spec 111 (src/check_const.c) */
+extern int const_checking(void);
 extern void embed_add_app(Str *path, Str *bytes);
 extern Str *embed_load(Node *call, Str *rel, int as_text);
 extern long embed_fingerprint(long h);
@@ -2588,7 +2591,6 @@ extern long im_has(void *item);
 extern void im_items(void);
 extern void im_removed(void);
 extern void im_callers(void);
-extern Str *im_name(void *x);
 extern void im_print(void *entry);
 extern long im_count(char *role);
 extern void im_count_into(SB *sb, char *key, char *role);
@@ -2982,6 +2984,7 @@ extern long cap_child; /* spec 104 */
 extern void cap_bytes(char *p, long n);
 extern void tls_init(void); /* spec 019 */
 extern int net_wait(long fd, int events, long cap_ms);
+extern int net_wait_fd(long fd, int events, long ms);
 extern long net_timeout_next; /* net.c: ms for the next exchange (__http_timeout), 0 none */
 extern long net_cap_ms;       /* the running exchange's own deadline (clock ms), 0 none */
 extern long net_capped;       /* 1 when a wait of the running exchange stopped at net_cap_ms */
@@ -3003,6 +3006,9 @@ extern int http_head_connection(char *head, long n, char *token);
 #define TLS_AGAIN (-5) /* spec 083: a terminator's socket would block */
 extern Str *tls_pair_load(void **out, char *cert, long cert_len, char *key, long key_len, Str *cert_path, Str *key_path);
 extern void tls_pair_free(void *pair);
+extern void tls_pairs_reset(void); /* tls_front.c: a test's pairs end with it */
+extern Str *rt_test_home_path(long pid, long n);
+extern void test_homes_remove(long pid, long n);
 extern long tls_pair_days_left(void *pair, Str **day);
 extern void *tls_server_open(long fd, void *pair, int http, int nonblock);
 extern int tls_server_step(void *session);
@@ -3018,7 +3024,7 @@ extern Variant *rt_tls_load(Str *address, Str *cert, Str *key, Node *call); /* s
 extern int tls_address(Str *address, long *n, Str **plain);
 extern long tls_front_listener(long listener, long count);
 extern int tls_front_is(long fd);
-extern void tls_front_stop(void);
+extern void tls_front_stop(long end, long sig);
 extern void tls_front_note(long tcp, long n);
 extern void tls_front_forget(void);
 extern void *tls_pair_of(long n);
@@ -3075,6 +3081,7 @@ extern long hw_in_room[HELD_MAX];    /* spec 073: a conversation's room (its row
 extern void hw_mark_ready(long i);
 extern Str *hw_conv_text(long i);
 extern long hw_head_stamp(long i);
+extern long hw_joined[];
 extern int hw_topic(long i, Str *t, int add);
 extern int hw_topic_room(long i);
 extern void hw_unready(long i);
@@ -3173,6 +3180,8 @@ extern Variant *io_fs_lines(Str *path, long offset);
 extern Variant *io_proc_start(List *argv, Str *input, List *env);
 extern Variant *io_proc(long op, long id);
 extern void proc_sweep(void);
+extern long proc_mark(void);                /* bug sweep 3, E5: process.c */
+extern void proc_sweep_since(long mark);
 extern void tcp_sweep(void); /* spec 063: tcp.c, at the end of each test */
 extern long tcp_mark(void);               /* bug sweep 2, finding 15: tcp.c */
 extern void tcp_release_since(long mark);
@@ -3203,8 +3212,14 @@ extern int sw_pair_fd(void);
 extern long sv_give(long conn, char **why);
 extern void sv_take_end(void);
 extern void sv_gauge(long n);
-extern Str *rt_redact_sent(Str *data); /* replay.c: a test's recorded tcp send, redacted */
-extern Str *rt_redact_received(Str *piece); /* bug sweep 2, finding 20 */
+/* one direction of a std.tcp connection's HTTP heads, as rt_redact_* go through them (replay.c) */
+typedef struct Redact {
+    int at, n, secret, interim, cr; /* the part it is in; bytes of it seen; the value is redacted; a 1xx head; its last byte was \r */
+    char name[128];
+} Redact;
+extern long rp_number(const char *p, long n, long max);
+extern Str *rt_redact_sent(Redact *st, Str *data); /* replay.c: a test's recorded tcp send, redacted */
+extern Str *rt_redact_received(Redact *st, Str *piece); /* bug sweep 2, finding 20 */
 extern long rt_unwritten; /* replay.c: a test recording could not be written */
 extern long rt_raise_close; /* interp.c: a descriptor rt_raise closes (finding 53) */
 extern long sv_handler_failed;

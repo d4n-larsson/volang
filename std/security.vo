@@ -219,11 +219,21 @@ fn deciding(rules: list[Rule], method: str, path: str) -> int {
     # The index of the first rule that matches, or -1.
     let segs = segments(path);
     for i in 0..len(rules) {
-        if method_fits(rules[i], method) and covers(segments(rules[i].path), segs, false) {
+        if method_fits(rules[i], method) and covers(rule_segments(rules[i].path), segs, false) {
             return i;
         }
     }
     return -1;
+}
+
+fn rule_segments(path: str) -> list[str] {
+    # A rule's path covers what is below it, so slashes ending it do not count: "/admin/" is "/admin", as a step's
+    # prefix is (it used to match nothing, and the next rule decided).
+    var end = len(path);
+    while end > 1 and byte_at(path, end - 1) == 47 {
+        set end = end - 1;
+    }
+    return segments(slice(path, 0, end));
 }
 
 fn segments(path: str) -> list[str] {
@@ -424,6 +434,12 @@ fn sign_in_first[C, E: effects](p: Policy[C, uses E], r: http.Request) -> http.R
 }
 
 fn without_session[C, E: effects](w: Way[C, uses E], resp: http.Response) -> http.Response {
+    # Not when the operation signed the browser in: the removal comes after its cookie, and would undo it.
+    for h in resp.headers {
+        if lower(h.name) == "set-cookie" and find(h.value, cookie_name(w.origin) + "=") == 0 {
+            return resp;
+        }
+    }
     let c = session_cookie(w.origin, "");
     set c.max_age_ms = 0;
     match web.with_cookie(resp, c) {
@@ -597,14 +613,19 @@ fn checked[C, E: effects](
     password: str
 ) -> result[Outcome] uses E {
     # The same password work whether or not the name exists; reason "" when the password is right
-    # and the account enabled.
+    # and the account enabled. An account without a password (password_hash "", or no hash at all) takes the work
+    # of an unknown name: verify_password answers at once for it, which told that the account exists.
     var hash = unknown_account_hash;
+    var has_password = false;
     var reason = "unknown name";
     var user = new User { name: name, roles: new list[str], data: "" };
     var enabled = false;
     match try find_account(ctx, name) {
         case some(a) {
-            set hash = a.password_hash;
+            if find(a.password_hash, "pbkdf2-sha256$") == 0 {
+                set hash = a.password_hash;
+                set has_password = true;
+            }
             set reason = "wrong password";
             set user = new User { name: a.name, roles: a.roles, data: a.data };
             set enabled = a.enabled;
@@ -612,7 +633,7 @@ fn checked[C, E: effects](
         case none {
         }
     }
-    if crypto.verify_password(password, hash) and reason != "unknown name" {
+    if crypto.verify_password(password, hash) and has_password {
         if enabled {
             set reason = "";
         } else {
@@ -1066,8 +1087,11 @@ export fn start_session[C, E: effects](b: Browser[C, uses E], p: Policy[C, uses 
 {
     let now = p.now();
     var reason = "unknown account";
+    var account = name;
     match try b.find_account(ctx, name) {
         case some(a) {
+            # (find_account may take a name in another case)
+            set account = a.name;
             if a.enabled {
                 set reason = "";
             } else {
@@ -1082,7 +1106,7 @@ export fn start_session[C, E: effects](b: Browser[C, uses E], p: Policy[C, uses 
         return err("unauthorized: " + reason);
     }
     let cookies = option.or_else(http.request_header(r, "Cookie"), "");
-    return new_session(b, p, ctx, name, cookies, local_path(next), r.method, r.path, now);
+    return new_session(b, p, ctx, account, cookies, local_path(next), r.method, r.path, now);
 }
 
 fn sign_out_form[C, E: effects](b: Browser[C, uses E], p: Policy[C, uses E], ctx: C, f: SignOutForm) -> result[http.Response] uses E {
@@ -1135,7 +1159,7 @@ fn see_other(location: str) -> http.Response {
 
 # ---- in operations ----
 
-# The user the step passed on in X-Identity (the input field `@header("X-Identity") @default("") identity: str;`), or Option.none when nobody is signed in. A bare name, as std.web.bearer_auth passes on, is a user without roles.
+# The user the step passed on in X-Identity (the input field `@header("X-Identity") @default("") identity: str;`), or Option.none when nobody is signed in. A bare name, as std.web.bearer_auth passes on, is a user without roles; a text that is itself such a user in JSON is that user, roles included, so a check for bearer_auth must not pass on a name its users choose freely.
 #     is_some(current_user("")) is false
 #     or_else(current_user("{\"name\":\"ada\",\"roles\":[\"admin\"]}"), new User { name: "", roles: new list[str], data: "" }).roles[0] is "admin"
 #     or_else(current_user("ada"), new User { name: "", roles: new list[str], data: "" }).name is "ada"
@@ -1249,7 +1273,7 @@ export fn review[C, E: effects](app: web.App[C, uses E], p: Policy[C, uses E]) -
             set used[at] = true;
         }
         for i, r in p.rules {
-            if (at < 0 or i < at) and method_fits(r, rt.method) and covers(segments(r.path), rt.segments, true) {
+            if (at < 0 or i < at) and method_fits(r, rt.method) and covers(rule_segments(r.path), rt.segments, true) {
                 set used[i] = true;
                 push(partly, "rule " + str(i + 1) + " (" + r.path + ") decides for only some requests of " + name);
             }
@@ -1345,11 +1369,11 @@ export fn check_webhook(secret: str, signature: str, timestamp_s: int, body: byt
     if not is_signature(signature) {
         return err("malformed: a signature is sha256= and 64 hex digits");
     }
-    var gap = now_s - timestamp_s;
+    var gap = now_s - max(timestamp_s, 0);
     if gap < 0 {
         set gap = 0 - gap;
     }
-    if gap > tolerance_s {
+    if timestamp_s < 0 or gap > tolerance_s {
         return err("stale: the timestamp is more than " + str(tolerance_s) + " s from now");
     }
     if not crypto.same_text(lower(signature), sign_webhook(secret, timestamp_s, body)) {
@@ -1359,7 +1383,7 @@ export fn check_webhook(secret: str, signature: str, timestamp_s: int, body: byt
 }
 
 fn is_signature(s: str) -> bool {
-    if len(s) != 71 or slice(s, 0, 7) != "sha256=" {
+    if len(s) != 71 or find(s, "sha256=") != 0 {
         return false;
     }
     for i in 7..71 {

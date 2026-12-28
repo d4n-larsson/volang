@@ -1,0 +1,4 @@
+vo edit add-field main.vo Item n: int = true
+vo edit rename main.vo show display
+vo run main.vo
+keep main.vo

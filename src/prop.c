@@ -220,6 +220,7 @@ static Str *pg_bytes(long size)
 /* A collection length: uniform in 0..min(size/8 + 1, 16). */
 static long pg_count(long size)
 {
+    if (size <= 0) return 0; /* (a record that holds lists of itself ends here) */
     long max = (long)((unsigned long)size >> 3) + 1;
     if (max > 16) max = 16;
     return pr_below(max + 1);
@@ -312,7 +313,7 @@ long prop_gen(Type *t, long size, long depth)
         GC_ROOT(&r);
         for (long i = 0; i < n; i++) {
             Type *ft = pg_member(t, i);
-            long v = prop_gen(ft, size - 1, depth);
+            long v = prop_gen(ft, size > 0 ? size - 1 : 0, depth);
             r->fields[i].i = v;
         }
         GC_UNROOT(1);
@@ -688,6 +689,7 @@ static int pr_try(Node *test, List *args)
     proc_sweep(); /* what the case followed, connected to or started ends with it, not with the property */
     tcp_sweep();
     workers_end(0);
+    tls_pairs_reset();
     recover_point = 0;
     interp_reset();
     if (status) { /* spec 013: the next case starts as this one did (R0006 switches these off) */

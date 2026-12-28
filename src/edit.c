@@ -14,6 +14,7 @@
 
 static Vec *ed_changes;  /* Change records, sorted by file and start */
 static Vec *ed_files;    /* the program's files (generation 0 ids) */
+static long ed_entry;    /* its entry (a program's tests/ files come after it) */
 static Vec *ed_new_ids;  /* their generation-1 ids, in the same order */
 static Vec *ed_old_errs; /* {code cstr, path str} of the first check's errors */
 static Vec *ed_sites;    /* rename: the renamed references (log entries of generation 0) */
@@ -166,8 +167,7 @@ RefLog *q_decl_entry(Vec *matches)
 /* Renames the function's `path:name` line in the program's vo.effects, if there is one. */
 void ed_effects_line(Node *fn_decl, Str *old_name, Str *new_name)
 {
-    long entry = (long)vec_get(ed_files, ed_files->n - 1); /* the entry: the last file of the program */
-    long record = rec_find((int)entry);
+    long record = rec_find((int)ed_entry);
     if (record < 0) return;
     Str *path = rec_relpath((int)fn_decl->file); /* "path" as the record writes it */
     FileRec *f = file_get((int)record);
@@ -364,13 +364,14 @@ long ed_recheck(void)
     te_related = 0;
     cur_gen = 1;
     ed_new_ids = vec_new();
-    long entry = -1; /* the entry is the last file of the program */
+    long entry = -1;
     for (long i = 0; i < ed_files->n; i++) {
         long old = (long)vec_get(ed_files, i);
         Str *text = ed_text(old);
-        entry = file_add(file_get((int)old)->path, text->data, text->len);
-        file_get((int)entry)->std = file_get((int)old)->std; /* std's `__` builtins stay callable (vo 0.28.0 bug) */
-        vec_push(ed_new_ids, (void *)entry);
+        long new = file_add(file_get((int)old)->path, text->data, text->len);
+        if (old == ed_entry) entry = new;
+        file_get((int)new)->std = file_get((int)old)->std; /* std's `__` builtins stay callable (vo 0.28.0 bug) */
+        vec_push(ed_new_ids, (void *)new);
     }
     q_collect = 1;
     check_program((int)entry, 0);
@@ -682,7 +683,7 @@ int cmd_edit(void)
     if (kind == 2 && n < 4)
         usage_error(str_from_cstr("`edit add-field` takes the entry file, the record and the field: `vo edit "
                                   "add-field main.vo Item discount: int = 0`."));
-    q_load(args[1]); /* the first check, with the reference log */
+    ed_entry = q_load(args[1]); /* the first check, with the reference log */
     ed_files = ld_files();
     ed_save_errors();
     if (kind == 1) {

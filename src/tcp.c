@@ -52,6 +52,7 @@ typedef struct Entry {
     long pos, len, cap;
     char label[280]; /* "host:port" of the peer, or the listener's address: the name in recordings */
     long serial;     /* tcp_serial when it was opened (tcp_release_since) */
+    Redact out_red, in_red; /* under vo test: what a recording keeps of its heads */
 } Entry;
 
 static long tcp_serial; /* entries opened so far */
@@ -179,8 +180,10 @@ void tcp_finish(long id, long kind, int failed)
 void tcp_sweep(void)
 {
     if (!tab) return;
-    for (long i = 0; i < TCP_MAX; i++)
+    for (long i = 0; i < TCP_MAX; i++) {
         if (tab[i].kind != K_FREE) entry_free(&tab[i]);
+        tab[i].gen = 0; /* a test's ids, which a UDP socket's name in its recording holds, start again */
+    }
 }
 
 /* Where entries opened from now on start (tcp_release_since). */
@@ -390,7 +393,7 @@ static Variant *receive(Entry *e)
     } else if (got < 0) {
         r = fail("other", "the connection failed while reading");
     } else {
-        if (rcd_mode == 1) piece = rt_redact_received(str_new(e->buf + e->len, got)); /* (bug sweep 2, finding 20) */
+        if (rcd_mode == 1) piece = rt_redact_received(&e->in_red, str_new(e->buf + e->len, got)); /* (bug sweep 2, finding 20) */
         e->len += got;
         e->starved = 0;
     }
@@ -473,7 +476,7 @@ static Variant *send_all(Entry *e, Str *data)
             if (ev->result != EVR_OK) {
                 r = make_result(1, (long)ev->value.s);
             } else {
-                if (!str_eq(ev->value.s, rt_redact_sent(data))) rp_mismatch_sent(name, 0);
+                if (!str_eq(ev->value.s, rt_redact_sent(&e->out_red, data))) rp_mismatch_sent(name, 0);
                 r = make_result(0, (long)str_new("", 0));
             }
         } else if (e->taken) { /* spec 063: a handler's sends are all recorded (a stream only sends), taken in order */
@@ -521,7 +524,7 @@ static Variant *send_all(Entry *e, Str *data)
         }
     }
     if (r) note(EVK_TCP_SEND, name, r, 0);
-    else if (rt_testing()) note(EVK_TCP_SEND, name, 0, rt_redact_sent(data)); /* spec 054: the bytes, for review and replay (063: redacted) */
+    else if (rt_testing()) note(EVK_TCP_SEND, name, 0, rt_redact_sent(&e->out_red, data)); /* spec 054: the bytes, for review and replay (063: redacted) */
     else if (e->taken) note(EVK_TCP_SEND, name, 0, 0); /* spec 063: that it went (not the bytes: a recording stays small) */
     GC_UNROOT(2);
     return r ? r : make_result(0, (long)str_new("", 0));
@@ -658,8 +661,11 @@ static Variant *tcp_start_tls(long id, Str *host, const char *pin, long pair)
         Event *ev = rp_take(EVK_TCP_TLS, name);
         if (ev->result != EVR_OK) r = make_result(1, (long)ev->value.s);
     } else if (pair >= 0) {
-        e->tls = tls_server_open(e->fd, tls_pair_of(pair), 0, 1);
-        if (!e->tls) r = fail("too_many", "too many TLS connections are open");
+        void *p = tls_pair_of(pair);
+        e->tls = p ? tls_server_open(e->fd, p, 0, 1) : 0;
+        if (!e->tls)
+            r = p ? fail("too_many", "too many TLS connections are open")
+                  : fail("invalid", "the HTTPS server on this address holds its key: load the pair again with http.tls");
     } else {
         int full = 0;
         long fd = e->fd; /* tls_open closes it when --timeout passes (R0009): the entry must not keep */
@@ -673,6 +679,12 @@ static Variant *tcp_start_tls(long id, Str *host, const char *pin, long pair)
         e->is_tls = 1;
         e->tls_server = pair >= 0;
         e->handshaking = e->tls && (pin || pair >= 0);
+    }
+    /* A failed handshake leaves no connection: what the program writes next must not go out in plain text.
+     * (too_many and invalid come before a byte is sent.) */
+    if (r) {
+        Str *why = r->pay.s;
+        e->eof = !(why->len > 8 && (mem_eq(why->data, "too_many", 8) || mem_eq(why->data, "invalid:", 8)));
     }
     note(EVK_TCP_TLS, name, r, 0);
     if (!r) r = make_result(0, 0);
@@ -701,9 +713,10 @@ static Variant *tcp_listen(Str *address)
         if (ev->result != EVR_OK) {
             r = make_result(1, (long)v);
         } else {
-            port = 0;
-            for (long i = 0; i < v->len; i++) port = port * 10 + (v->data[i] - '0');
+            port = rp_number(v->data, v->len, 65535);
         }
+    } else if (tls && !tls_pair_of(pn)) {
+        r = fail("invalid", "the HTTPS server on this address holds its key: load the pair again with http.tls");
     } else {
         fd = vo_syscall3(SYS_socket, 2 /* AF_INET */, 1 /* SOCK_STREAM */ | SOCK_FLAGS, 0);
         int one = 1;
@@ -746,7 +759,6 @@ static Variant *tcp_listen(Str *address)
     return r;
 }
 
-static void *accepted_tls; /* spec 083: the session of the connection tcp_accept is making */
 
 static Variant *tcp_accept(long id)
 {
@@ -761,6 +773,7 @@ static Variant *tcp_accept(long id)
     Str *peer = 0;
     GC_ROOT(&peer);
     long fd = -1;
+    void *accepted_tls = 0; /* spec 083: the connection's session */
     if (rcd_mode == 2) {
         Event *ev = rp_take(EVK_TCP_ACCEPT, name);
         if (ev->result != EVR_OK)
@@ -802,12 +815,12 @@ static Variant *tcp_accept(long id)
             e->is_tls = accepted_tls != 0;
             e->handshaking = accepted_tls != 0;
             e->tls_server = accepted_tls != 0;
-            accepted_tls = 0;
             note(EVK_TCP_ACCEPT, name, 0, peer);
             r = make_result(0, id_of(e));
             GC_UNROOT(3);
             return r;
         }
+        if (accepted_tls) tls_close(accepted_tls, 0);
         if (fd >= 0) sys_close((int)fd);
         r = fail("too_many", "256 connections and listeners are open");
     }
@@ -864,7 +877,7 @@ static Variant *udp_open(void)
     if (rcd_mode == 2) {
         Event *ev = rp_take(EVK_UDP_OPEN, name);
         if (ev->result != EVR_OK) r = make_result(1, (long)ev->value.s);
-        else e->port = dec_of(ev->value.s);
+        else e->port = rp_number(ev->value.s->data, ev->value.s->len, 65535);
     } else {
         long fd = net_udp_socket();
         SockAddr sa = {2 /* AF_INET */, {0, 0}, {0, 0, 0, 0}, {0}};
@@ -949,6 +962,7 @@ static Variant *udp_receive(Entry *e)
     GC_ROOT(&r);
     if (rcd_mode == 2) {
         Event *ev = rp_take(EVK_UDP_RECV, name);
+        if (ev->result == EVR_OK && ev->value.s->len < 6) rp_bad(); /* (the sender comes first) */
         r = make_result(ev->result != EVR_OK, (long)ev->value.s);
     } else if (!room(e, UDP_IN + 8)) {
         r = fail("other", "out of memory for the socket's buffer");
@@ -999,7 +1013,7 @@ static Variant *udp_local(Str *host, long port)
     GC_ROOT(&r);
     if (rcd_mode == 2) {
         Event *ev = rp_take(EVK_UDP_LOCAL, name);
-        r = ev->result != EVR_OK ? make_result(1, (long)ev->value.s) : make_result(0, dec_of(ev->value.s));
+        r = ev->result != EVR_OK ? make_result(1, (long)ev->value.s) : make_result(0, rp_number(ev->value.s->data, ev->value.s->len, 0xFFFFFFFFL));
     } else {
         uint8_t addr[4];
         Variant *err = 0;
@@ -1186,14 +1200,15 @@ List *rt_tcp_wait(List *conns, List *listeners)
     if (rcd_mode == 2) {
         Event *ev = rp_take(EVK_TCP_WAIT, text);
         text = ev->value.s;
-        long at = 0, part = 0;
+        long from = 0, part = 0;
         for (long i = 0; i < text->len; i++) {
             char c = text->data[i];
-            if (c == ';') part = n;
-            else if (c == ',') {
-                if (part + at < TCP_MAX) ready[part + at] = 1;
-                at = 0;
-            } else at = at * 10 + (c - '0');
+            if (c == ';') part = n, from = i + 1;
+            if (c != ',') continue;
+            long at = part + rp_number(text->data + from, i - from, TCP_MAX);
+            if (at >= TCP_MAX) rp_bad();
+            ready[at] = 1;
+            from = i + 1;
         }
     } else {
         int any = 0;

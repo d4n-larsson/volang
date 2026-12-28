@@ -1,0 +1,5 @@
+option_conn.vo:10:67: error[E0301]: Expected `tcp.Conn[uses net]`, found `tcp.Conn[uses net, serve]`.
+  10 |     let o: option.Option[tcp.Conn[uses net]] = option.Option.some(a);
+     |                                                                   ^
+  expected `tcp.Conn[uses net]`, found `tcp.Conn[uses net, serve]`
+1 error, 0 warnings

@@ -1,0 +1,11 @@
+# Bug sweep 3: every `&` looked for its `;` to the end of the text (200,000 took minutes).
+import std.path;
+import std.text;
+
+fn main() uses console {
+    print(str(len(text.html_unescape(text.repeat("&", 200000)))));
+    # one star after another took exponential time
+    print(str(path.glob_match(text.repeat("*a", 40) + "b", text.repeat("a", 200))));
+    print(str(path.glob_match(text.repeat("**/a/", 25) + "b", text.repeat("a/", 60) + "c")));
+    print(path.clean("a/b/../../../c"));
+}

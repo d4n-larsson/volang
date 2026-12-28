@@ -55,6 +55,7 @@
 /* spec 016: tasks (one process each) */
 #define SYS_clone 220
 #define SYS_wait4 260
+#define SYS_waitid 95
 #define SYS_pipe2 59
 #define SYS_dup3 24
 #define SYS_fcntl 25

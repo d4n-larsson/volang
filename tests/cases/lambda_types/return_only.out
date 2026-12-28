@@ -1,0 +1,5 @@
+return_only.vo:2:31: error[E0342]: An anonymous function takes its types from where it is used: write `fn(x)`.
+   2 |     let r = map([1], fn(x) -> int {
+     |                               ^^^
+  fix: replace with `(x)`
+1 error, 0 warnings

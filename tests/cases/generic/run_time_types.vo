@@ -1,0 +1,25 @@
+# Bug sweep 3: the types a comparison makes for a generic record's fields were freed while in use.
+record Entry[T] {
+    value: list[T];
+}
+
+fn grow[T](x: T, n: int) -> bool {
+    var good = new Entry[T] { value: [x] } == new Entry[T] { value: [x] };
+    for i in 0..2000 {
+        let t = [i, i, i, i, i];
+        set good = good and len(t) == 5;
+    }
+    if n == 0 {
+        return good;
+    }
+    return good and grow([x], n - 1);
+}
+
+fn main() uses console {
+    for d in 0..40 {
+        if not grow(d, d) {
+            print("wrong at " + str(d));
+        }
+    }
+    print("ok");
+}

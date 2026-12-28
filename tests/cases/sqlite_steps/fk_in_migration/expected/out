@@ -1,0 +1,5 @@
+$ vo run main.vo
+books 2
+--- stderr
+error: failed: 0002_b.sql line 1: `PRAGMA foreign_keys` does nothing in a migration file, which runs in a transaction: dropping a table still deletes or changes the rows that refer to it. Copy those rows first, or change the table with ALTER TABLE.
+--- exit 1

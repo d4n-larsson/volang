@@ -1,0 +1,3 @@
+mkdir .git
+vo test main.vo
+vo impact main.vo --diff page.diff

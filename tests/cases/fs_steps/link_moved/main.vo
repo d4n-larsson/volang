@@ -1,0 +1,12 @@
+# Bug sweep 3: a resolution kept by real_path was used after the link moved on.
+import std.fs;
+import std.process;
+
+fn main() -> result[void] uses console, file.read("rel/"), process("ln", "rm") {
+    # one real_path (its resolution is kept, never opened), then the link is moved on
+    print(try fs.real_path("rel/current/a.txt"));
+    let _ = try process.run("ln", ["-sfn", "v2", "rel/current"]);
+    print("read_file: " + try read_file("rel/current/a.txt"));
+    print("read_file: " + try read_file("rel/current/a.txt"));
+    return ok();
+}

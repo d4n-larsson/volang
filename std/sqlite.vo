@@ -68,7 +68,7 @@ export fn open(path: str) -> result[Database[uses file.read, file.write]]
     return ok(new Database[uses file.read, file.write] { id: id });
 }
 
-# Opens the database file at path for reading only (needs file.read); changing statements return err("readonly: ..."). A database in WAL mode is read through its PATH-wal and PATH-shm, opened read-only when the program may not write them.
+# Opens the database file at path for reading only (needs file.read); changing statements return err("readonly: ..."). A database in WAL mode is read through its PATH-wal and PATH-shm, opened read-only when the program may not write them; without them (no writer has it open) it cannot be opened so.
 #     open_readonly("no-such-file.db") == err("unable to open database file") is true
 export fn open_readonly(path: str) -> result[Database[uses file.read]] uses file.read {
     let id = try __sql_open(path, 1);
@@ -344,7 +344,7 @@ export fn is_null(row: Row, column: str) -> result[bool] {
     return ok(false);
 }
 
-# The record of type T a row describes, a field per column of its name: an INTEGER for an `int` (0 or 1 for a `bool`), a REAL or INTEGER for a `float`, TEXT for a `str`, a BLOB for `bytes`; a column that can be NULL is an `option.Option[V]` field (none for NULL). A column without a field, a field without a column (and no @default) and a value of another type are each a problem; err lists them all, as json.from_json does.
+# The record of type T a row describes, a field per column of its name: an INTEGER (or a REAL without a fraction) for an `int` (0 or 1 for a `bool`), a REAL or INTEGER for a `float`, TEXT for a `str`, a BLOB for `bytes`; a column that can be NULL is an `option.Option[V]` field (none for NULL). A column without a field, a field without a column (and no @default; an Option is none) and a value of another type are each a problem; err lists them all, as json.from_json does.
 #     row_as(new Row { columns: ["changed", "last_id"], values: [Value.integer(1), Value.integer(2)] }) == ok(new Changes { changed: 1, last_id: 2 }) is true
 export fn row_as[T: json](row: Row) -> result[T] {
     # The plain case, a field per column of its type, is made directly; what follows has all the rules.

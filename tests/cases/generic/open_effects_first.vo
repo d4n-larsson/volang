@@ -1,0 +1,26 @@
+# Bug sweep 3: an argument with two open effect parameters waits for the arguments that decide them.
+record Box[C, E: effects] {
+    f: fn(C) -> int uses E;
+}
+
+fn first[D: effects, X: effects](
+    b: Box[int, uses D, X],
+    g: fn() -> int uses X,
+    h: fn() -> int uses D
+) -> int uses D, X {
+    return b.f(1) + g() + h();
+}
+
+fn pr() -> int uses console {
+    print("p");
+    return 1;
+}
+
+fn cl() -> int uses clock {
+    return now_ms();
+}
+
+fn main() uses console, clock {
+    let b: Box[int, uses console, clock] = new Box { f: fn(k) => k + now_ms() };
+    print(str(first(b, pr, cl) > 0));
+}

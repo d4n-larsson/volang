@@ -665,7 +665,10 @@ fn assemble[E: effects](s: Socket[uses E], f: Frame) -> Step {
     if f.opcode != 0 {
         set s.kind = f.opcode;
     }
-    push(s.parts, f.payload);
+    # (an empty one adds nothing to the limit, so it is not kept)
+    if len(f.payload) > 0 {
+        push(s.parts, f.payload);
+    }
     set s.parts_len = s.parts_len + len(f.payload);
     if not f.fin {
         return Step.more;

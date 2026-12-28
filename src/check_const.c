@@ -14,6 +14,12 @@ enum { CS_NEW, CS_BUSY, CS_DONE }; /* and CS_BAD (vo.h) */
 
 static Vec *cs_stack; /* the constants being worked out, innermost last (E0213) */
 
+/* 1 while a constant's value is being worked out. */
+int const_checking(void)
+{
+    return cs_stack && cs_stack->n;
+}
+
 /* Spec 111: whether e is a call of `embed` (a builtin's name: nothing else can have it). */
 int embed_call(Node *e)
 {

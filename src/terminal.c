@@ -19,6 +19,7 @@
 #define T_VTIME 5
 #define T_VMIN 6
 #define SIGHUP 1
+#define SIGQUIT 3
 #define SIGINT 2
 #define SIGTERM 15
 #define SIGTSTP 20
@@ -97,7 +98,7 @@ static void term_mask(int how, int sig)
     vo_syscall4(SYS_rt_sigprocmask, how, (long)&m, 0, 8);
 }
 
-/* SIGINT, SIGTERM, SIGHUP in key mode: the settings back, then the signal's own end (exit status as
+/* SIGINT, SIGTERM, SIGHUP, SIGQUIT in key mode: the settings back, then the signal's own end (exit status as
  * without key mode). Only system calls: safe in a handler. */
 static void term_fatal(int sig)
 {
@@ -125,6 +126,7 @@ static void term_handlers(int on)
     term_action(SIGINT, on ? term_fatal : 0);
     term_action(SIGTERM, on ? term_fatal : 0);
     term_action(SIGHUP, on ? term_fatal : 0);
+    term_action(SIGQUIT, on ? term_fatal : 0); /* (Ctrl-\) */
     term_action(SIGTSTP, on ? term_stop : 0);
 }
 
@@ -244,8 +246,11 @@ static Variant *term_size(void)
     GC_ROOT(&v);
     Variant *e = term_err_of(v);
     long rows = 0, cols = 0, i = 3;
-    while (!e && i < v->len && v->data[i] != ' ') rows = rows * 10 + (v->data[i++] - '0');
-    for (i++; !e && i < v->len; i++) cols = cols * 10 + (v->data[i] - '0');
+    while (!e && i < v->len && v->data[i] != ' ') i++;
+    if (!e) {
+        rows = rp_number(v->data + 3, i - 3, 65535);
+        cols = rp_number(v->data + i + 1, v->len - i - 1, 65535);
+    }
     GC_UNROOT(1);
     if (e) return e;
     List *l = list_new(2);

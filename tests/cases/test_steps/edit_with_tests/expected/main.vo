@@ -1,0 +1,12 @@
+record Item {
+    name: str;
+}
+
+fn display(i: Item) -> str {
+    return i.name;
+}
+
+fn main() uses console {
+    let i = new Item { name: "a" };
+    print(display(i));
+}

@@ -449,6 +449,10 @@ static Variant *fs_atomic(Str *path, Str *data, int private_mode)
     GC_ROOT(&data);
     GC_ROOT(&name);
     int scoped = rt_bit_scoped(EF_FWRITE);
+    if (!scoped) { /* through a link the file it leads to is replaced, as a scoped write does, not the link */
+        Str *r = rt_resolve(path);
+        if (r && r->len) path = r;
+    }
     long parent = rt_open_parent(EF_FWRITE, path, &name, 0);
     GC_UNROOT(3);
     if (parent < 0) return fs_err(parent);
@@ -609,7 +613,7 @@ static Str *fs_block_read(Str *path, long offset, long size, Variant **err)
             while (got < size) {
                 long r = vo_syscall4(SYS_pread64, fd, (long)buf + got, size - got, offset + got);
                 if (r <= 0) {
-                    if (r < 0 && !got) bad = r;
+                    if (r < 0) bad = r; /* (also after a part: what was read is not the end) */
                     break;
                 }
                 got += r;

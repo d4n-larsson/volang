@@ -1,0 +1,7 @@
+# Bug sweep 3: a matrix without columns ran its rows, however many, past --timeout.
+import std.matrix;
+
+fn main() uses console {
+    let m = matrix.transpose(matrix.zeros(9000000000000000000, 0));
+    print(str(m.rows));
+}

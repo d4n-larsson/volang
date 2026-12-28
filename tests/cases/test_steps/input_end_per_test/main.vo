@@ -1,0 +1,58 @@
+# Bug sweep 3: the end of the input, seen by one test, was not told to the next.
+import std.workers;
+
+fn say(n: workers.Link[int, str]) {
+}
+
+fn first() -> str uses input {
+    let ws: list[workers.Worker[int, str]] = [];
+    match workers.receive_line_or_first(ws, workers.Wait.at_most(50)) {
+        case ok(a) {
+            match a {
+                case line(l) {
+                    match l {
+                        case ok(t) {
+                            return t;
+                        }
+                        case err(e) {
+                            return "line " + e;
+                        }
+                    }
+                }
+                case arrival(_) {
+                    return "arrival";
+                }
+            }
+        }
+        case err(e) {
+            match e {
+                case timed_out {
+                    return "timed out";
+                }
+                case ended {
+                    return "ended";
+                }
+                case failed(_) {
+                    return "failed";
+                }
+                case full {
+                    return "full";
+                }
+                case too_large(_) {
+                    return "too large";
+                }
+                case too_many {
+                    return "too many";
+                }
+            }
+        }
+    }
+}
+
+test "a" uses input {
+    expect_eq(first(), "line eof");
+}
+
+test "b" uses input {
+    expect_eq(first(), "line eof");
+}

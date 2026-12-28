@@ -334,9 +334,25 @@ void unmap_private(char *p, long n)
 }
 
 /* spec 055: whether process pid still exists (kill with signal 0). */
+/* A process that ended but is not waited for yet counts as gone: a child of ours by waitid, another's
+ * by its state in /proc. */
 int sys_alive(long pid)
 {
-    return vo_syscall2(SYS_kill, pid, 0) != -3 /* ESRCH */;
+    long info[16] = {0}; /* siginfo_t; si_signo is SIGCHLD when it ended */
+    if (vo_syscall2(SYS_kill, pid, 0) == -3 /* ESRCH */) return 0;
+    if (vo_syscall5(SYS_waitid, 1 /* P_PID */, pid, (long)info, 4 | 1 | 0x01000000 /* WEXITED, WNOHANG, WNOWAIT */, 0) == 0)
+        return *(int *)info == 0;
+    char path[40] = "/proc/", text[256];
+    long at = 6, digits = 1;
+    for (long v = pid; v >= 10; v /= 10) digits++;
+    for (long k = digits - 1, v = pid; k >= 0; k--, v /= 10) path[at + k] = (char)('0' + v % 10);
+    mem_copy(path + at + digits, "/stat", 6);
+    long fd = vo_syscall4(SYS_openat, -100, (long)path, 0x80000 /* O_CLOEXEC */, 0);
+    if (fd < 0) return 1;
+    long n = vo_syscall3(SYS_read, fd, (long)text, sizeof text);
+    sys_close((int)fd);
+    while (n > 0 && text[n - 1] != ')') n--; /* PID (NAME) STATE */
+    return !(n > 0 && n + 1 < (long)sizeof text && text[n + 1] == 'Z');
 }
 
 void *map_fixed(long addr, long size, long flags)

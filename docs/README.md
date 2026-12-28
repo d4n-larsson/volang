@@ -17,6 +17,6 @@ Living documents, kept true with every change:
 the specs and `CHANGELOG.md`:
 
 - reviews: [review-2026-11/](reports/review-2026-11/README.md), [security-review-1.md](reports/security-review-1.md)
-- sweeps: [bug-sweep-2026-11-27.md](reports/bug-sweep-2026-11-27.md), [bug-sweep-2026-12-03.md](reports/bug-sweep-2026-12-03.md), [perf-sweep-2026-11-28.md](reports/perf-sweep-2026-11-28.md)
+- sweeps: [bug-sweep-2026-11-27.md](reports/bug-sweep-2026-11-27.md), [bug-sweep-2026-12-03.md](reports/bug-sweep-2026-12-03.md), [bug-sweep-2026-12-28.md](reports/bug-sweep-2026-12-28.md), [perf-sweep-2026-11-28.md](reports/perf-sweep-2026-11-28.md)
 - feedback from apps built in vo: [veamo](reports/feedback-veamo-2026-12-09.md), [kvitter](reports/feedback-kvitter-2026-12-11.md), [std sweep](reports/feedback-std-sweep-2026-12-13.md), [voswarm](reports/feedback-voswarm-2026-12-14.md)
 - single bugs: [bug-test-log-pipe-2026-12-12.md](reports/bug-test-log-pipe-2026-12-12.md)

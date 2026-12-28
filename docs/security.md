@@ -110,8 +110,9 @@ Each property is a claim the review must try to break; each break is a finding.
   (`--max-memory`; for `serve_workers`, per worker, as `--timeout` is per handler call and per setup), stack depth, HTTP responses (16 MiB), server requests (head 64 KiB, 100 headers, body
   16 MiB, 10 s to arrive) are limited, and reaching a limit is a reported error. `--timeout 0` turns the
   time limit off on purpose. Regular expressions (spec 025) are safe on hostile patterns and texts:
-  matching never backtracks, so its time is linear in the text for every pattern (and stops at
-  `--timeout`), and a pattern from data (`parse_regex`) is bounded (10,000 bytes, repetition counts up to
+  matching never backtracks, so one search takes time linear in the text for every pattern; an
+  operation over every match (`all_matches`, `replace_matches`, `split_on`) makes one search per match, which for
+  some patterns (`x+y|x`) is quadratic in the text, and stops at `--timeout`; and a pattern from data (`parse_regex`) is bounded (10,000 bytes, repetition counts up to
   1,000, 20,000 instructions after repetitions, groups nested 200 deep) or refused with an `err`; the
   compiled patterns are kept in a cache of 16. SQL statements stop at `--timeout` (a progress handler
   every 1,000 SQLite steps), waiting for another process's lock is bounded (5 s, never past the
@@ -148,7 +149,8 @@ Each property is a claim the review must try to break; each break is a finding.
 - **Serving HTTPS** (spec 083): a server on an address from `http.tls()` answers TLS 1.3 and 1.2 with the
   same algorithms as the client, so the traffic between clients and the service is confidential and
   cannot be changed on the way, and clients can verify the service. The handshakes run in terminator
-  processes beside the server, which alone hold the parsed key once serving starts; a slow or broken
+  processes beside the server, which alone hold the parsed key once serving starts (unless std.tcp also
+  uses the pair, in the program's own process); a slow or broken
   handshake never reaches the program (each terminator holds at most 128 connections, then stops
   accepting). It does not cover: the key file on disk (anyone who can read it can impersonate the
   service: vo warns when it has group or other permissions, and never prints, logs, traces or records

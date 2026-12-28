@@ -196,6 +196,7 @@ static int mut_try(Mutant *m, long *tests, long nt, long limit_ms)
     int status = 0;
     sys_wait(pid, &status);
     sys_close(fds[0]);
+    if (timed_out) test_homes_remove(pid, nt);
     return timed_out || status != 0; /* exit 0 is the only "nothing noticed" */
 }
 

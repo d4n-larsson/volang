@@ -1,0 +1,7 @@
+std/matrix.vo:46:29: runtime error[R0006]: The program holds 536870912.1 GiB of live data, over the 512 MiB limit.
+  46 |     let data: list[float] = __matrix(2, n, 0);
+     |                             ^^^^^^^^^^^^^^^^^
+trace:
+  at identity (std/matrix.vo:46:29)
+      n: int = 2147483648
+  at main (matrix_too_large.vo:5:13)

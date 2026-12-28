@@ -1,0 +1,10 @@
+record Menu {
+    title: str;
+    items: list[Menu];
+    hidden: list[Menu];
+    more: list[Menu];
+}
+
+prop "p" (m: Menu) {
+    expect(len(m.items) >= 0);
+}

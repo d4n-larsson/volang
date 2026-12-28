@@ -131,6 +131,12 @@ long net_wait_many(NetPoll *p, long n, long cap_ms)
     }
 }
 
+/* Waits at most ms (< 0: no limit) for fd or the wake: 1 fd is ready, 0 the limit, -1 the wake. */
+int net_wait_fd(long fd, int events, long ms)
+{
+    return net_wake_fd >= 0 && !net_woken ? (int)net_wait_both(fd, events, ms) : sys_wait_fd(fd, events, ms) != 0;
+}
+
 int net_wait(long fd, int events, long cap_ms)
 {
     long wait = cap_ms;
@@ -147,16 +153,12 @@ int net_wait(long fd, int events, long cap_ms)
         }
         if (wait < 0 || left < wait) wait = left;
     }
-    if (net_wake_fd >= 0 && !net_woken) {
-        long r = net_wait_both(fd, events, wait);
-        if (r < 0) {
-            net_capped = 1;
-            return 0;
-        }
-        if (r) return 1;
-    } else if (sys_wait_fd(fd, events, wait)) {
-        return 1;
+    int r = net_wait_fd(fd, events, wait);
+    if (r < 0) {
+        net_capped = 1;
+        return 0;
     }
+    if (r) return 1;
     if (deadline_ms && sys_clock_ms() >= deadline_ms) net_timeout();
     if (net_cap_ms && sys_clock_ms() >= net_cap_ms) net_capped = 1;
     return 0;

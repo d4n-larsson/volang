@@ -1,0 +1,18 @@
+$ vo edit add-field main.vo Item n: int = true
+main.vo:10:33: error[E0301]: Expected `int`, found `bool`.
+  10 |     let i = new Item { name: "a" };
+     |                                 ^
+  expected `int`, found `bool`
+error[T0006]: Adding field `n` to `Item` would not check (1 new error): nothing was written.
+--- stderr
+--- exit 65
+$ vo edit rename main.vo show display
+main.vo:5:4 show -> display
+main.vo:11:11 show -> display
+renamed show to display: 2 changes in 1 file
+--- stderr
+--- exit 0
+$ vo run main.vo
+a
+--- stderr
+--- exit 0

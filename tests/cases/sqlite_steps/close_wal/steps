@@ -1,0 +1,3 @@
+mkdir d
+vo run main.vo
+vo run main.vo

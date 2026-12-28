@@ -1057,9 +1057,11 @@ void im_callers(void)
     }
 }
 
-/* The name of an impact entry: an item's name (`test "x"` for tests), or the str itself. */
-Str *im_name(void *x)
+/* The name of an impact entry: an item's name (`test "x"` for tests), or the str itself (is_item 0: a removed
+ * name or a path; a Str read as a Node has any kind). */
+static Str *im_name(void *x, int is_item)
 {
+    if (!is_item) return x;
     Vec *reqs = req_all(); /* spec 064: a requirement is named by its ID */
     for (long i = 0; reqs && i < reqs->n; i++)
         if (vec_get(reqs, i) == x) return ((SpecReq *)x)->id;
@@ -1087,7 +1089,7 @@ void im_print(void *entry)
     }
     if (opt_json) {
         sb_cstr(sb, "{\"v\":1,\"kind\":\"impact\",\"name\":");
-        json_str_into(sb, im_name(n));
+        json_str_into(sb, im_name(n, is_item));
         sb_cstr(sb, J_ROLE);
         for (char *r = e->role; *r; r++) sb_byte(sb, *r == ' ' ? '_' : *r);
         sb_byte(sb, '"');
@@ -1099,7 +1101,7 @@ void im_print(void *entry)
         }
         if (e->via) {
             sb_cstr(sb, ",\"via\":");
-            json_str_into(sb, im_name(e->via));
+            json_str_into(sb, im_name(e->via, 1));
         }
         sb_cstr(sb, J_CLOSE);
     } else { /* ROLE NAME [via X] [(FILE:LINE)]; a test's name says what it is */
@@ -1107,10 +1109,10 @@ void im_print(void *entry)
             sb_cstr(sb, e->role);
             sb_byte(sb, ' ');
         }
-        sb_str(sb, im_name(n));
+        sb_str(sb, im_name(n, is_item));
         if (e->via) {
             sb_cstr(sb, " via ");
-            sb_str(sb, im_name(e->via));
+            sb_str(sb, im_name(e->via, 1));
         }
         if (e->role == r_mg_edited || e->role == r_mg_removed)
             sb_cstr(sb, " (a database that applied it refuses this program)");

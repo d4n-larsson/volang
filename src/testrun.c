@@ -683,11 +683,19 @@ static long test_homes; /* tests run so far in this process: the N of vo-test-PI
 
 static void test_home_remove(Str *path)
 {
-    if (!path || !rt_test_home_made()) return; /* never made (or not by this test: left alone) */
+    if (!path) return;
     long fd = vo_syscall4(SYS_openat, AT_FDCWD, (long)path->data, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC, 0);
     if (fd < 0) return;
     rm_contents(fd, 0);
     vo_syscall3(SYS_unlinkat, AT_FDCWD, (long)path->data, AT_REMOVEDIR_);
+}
+
+/* The homes a process running n tests from here on may have left when it was killed (a mutant past its time). */
+void test_homes_remove(long pid, long n)
+{
+    perm_begin();
+    for (long i = 1; i <= n; i++) test_home_remove(rt_test_home_path(pid, test_homes + i));
+    perm_end();
 }
 
 /* Runs one test or property (items[index] of its file) with its own heap, recovery point and deadline;
@@ -734,10 +742,11 @@ long run_one_test(Node *test_in, long index_in)
             sql_close_since(sql_mark); /* closed however it ended: the next test's heap starts empty */
         }
         proc_sweep(); /* spec 040: a child a failed test was following */
-        test_home_remove(rt_test_home_now()); /* spec 086: its home, whatever it left there */
-        rt_test_home(0, 0);
         tcp_sweep(); /* spec 063: and the connections it left open */
         workers_end(0); /* spec 047: no worker outlives its test */
+        tls_pairs_reset();
+        if (rt_test_home_made()) test_home_remove(rt_test_home_now()); /* spec 086: its home, whatever it left there, with no worker writing there now */
+        rt_test_home(0, 0);
         gc_mark_on_raise = 0;
         recover_point = 0;
         deadline_ms = 0;

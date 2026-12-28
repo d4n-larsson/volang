@@ -10,7 +10,7 @@ List *list_new(long cap)
     l->len = 0;
     l->cap = cap;
     GC_ROOT(&l);
-    l->data = alloc(cap * 8);
+    l->data = alloc(cap < 1L << 56 ? cap * 8 : 1L << 59); /* (a size that wraps is R0006 too) */
     GC_UNROOT(1);
     return l;
 }

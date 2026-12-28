@@ -1,0 +1,5 @@
+mkdir home
+mkdir home/v1
+write home/v1/a.txt one
+symlink v1 home/cur
+env HOME={work}/home vo run main.vo

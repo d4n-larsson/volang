@@ -122,6 +122,9 @@ export fn send_datagram(s: UdpSocket, host: str, port: int, data: bytes) -> resu
     if port < 1 or port > 65535 {
         return err(UdpError.invalid("the port must be 1 to 65535"));
     }
+    if find(host, "\n") >= 0 {
+        return err(UdpError.invalid("the host is a name or an IPv4 address, without a scheme, port or path"));
+    }
     # (the net effect)
     let _ = try map_err(__tcp(13, 0, ""), fail);
     __http_timeout(10000);

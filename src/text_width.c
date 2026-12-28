@@ -57,6 +57,7 @@ static long tw_walk(Str *s, cell_fn f, void *ctx)
             if (f && cell >= 0) f(ctx, s, cell, at);
             if (f) f(ctx, s, at, i);
             cell = -1;
+            prev_width = prev_emoji = 0; /* (a VS after it has no character to widen) */
             continue;
         }
         if (in_ranges(tw_zero, tw_zero_n, c)) { /* (marks keep the previous cell's state) */
@@ -74,7 +75,7 @@ static long tw_walk(Str *s, cell_fn f, void *ctx)
         }
         total += w;
         prev_width = w;
-        prev_emoji = in_ranges(tw_emoji, tw_emoji_n, c);
+        prev_emoji = !ri && in_ranges(tw_emoji, tw_emoji_n, c); /* (a flag is 2 columns already) */
     }
     if (f && cell >= 0) f(ctx, s, cell, s->len);
     return total;

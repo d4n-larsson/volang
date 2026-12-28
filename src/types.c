@@ -509,7 +509,7 @@ int ty_unify(Type *pattern, Type *t, Node *owner, Type **bindings)
  * Generic code resolves its types at run time. The results are permanent (interned types and
  * type-argument vecs in the permanent arena), so they are memoized by the pointers they depend on: a
  * hot generic loop pays one table lookup instead of a substitution walk and an allocation. */
-enum { MEMO_HASP = 1, MEMO_HASPV, MEMO_TARGS, MEMO_CONCRETE, MEMO_ESUBST, MEMO_EGRANT };
+enum { MEMO_HASP = 1, MEMO_HASPV, MEMO_TARGS, MEMO_CONCRETE, MEMO_ESUBST, MEMO_EGRANT, MEMO_FIELD };
 
 typedef struct MemoEntry {
     unsigned long a, b, kind, value;
@@ -570,6 +570,19 @@ void memo_put(long kind, long a, long b, long value)
         }
     }
     memo_insert((unsigned long)kind, (unsigned long)a, (unsigned long)b, (unsigned long)value);
+}
+
+/* ty_subst(field, owner of rec, rec's arguments) while a program runs, memoized: the types it makes are
+ * interned in tables only the permanent arena holds, so on the collected heap they were freed in use. */
+Type *rt_field_type(Type *rec, Type *field)
+{
+    Type *r = (Type *)memo_get(MEMO_FIELD, (long)rec, (long)field);
+    if (r) return r;
+    perm_begin();
+    r = ty_subst(field, rec->decl.n, rec->b.v);
+    perm_end();
+    memo_put(MEMO_FIELD, (long)rec, (long)field, (long)r);
+    return r;
 }
 
 static int ty_has_params_memo(Type *t)

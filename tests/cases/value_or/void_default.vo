@@ -1,0 +1,10 @@
+fn vr() -> result[void] {
+    return ok();
+}
+
+fn nothing() {
+}
+
+fn main() {
+    value_or(vr(), nothing());
+}

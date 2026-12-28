@@ -1272,6 +1272,15 @@ static void check_ok_pattern(Node *arm, Type *scrutinee, long idx)
     }
 }
 
+/* The end of an arm's pattern: before its body's `{` and the blanks there (there may be none). */
+static long pattern_end(Node *arm)
+{
+    char *t = file_get((int)arm->file)->text;
+    long at = arm->c.n->start;
+    while (at > arm->a.n->end && (t[at - 1] == ' ' || t[at - 1] == '\t' || t[at - 1] == '\n' || t[at - 1] == '\r')) at--;
+    return at;
+}
+
 /* The span a fix removes for a repeated case: the arm, or (spec 090) in a group only its pattern and a `,`. */
 static void repeated_case_fix(Diag *d, Node *arm)
 {
@@ -1280,7 +1289,7 @@ static void repeated_case_fix(Diag *d, Node *arm)
     if (joined && arm_next) /* its pattern and the `, ` after it (`case` kept) */
         diag_add_fix(d, (int)arm->file, arm->a.n->start, arm_next->start, str_new(0, 0));
     else if (last) /* the last: from the `,` before it to its body's `{` (the space kept) */
-        diag_add_fix(d, (int)arm->file, arm_prev->end - 1, arm->c.n->start - 1, str_new(0, 0));
+        diag_add_fix(d, (int)arm->file, arm_prev->end - 1, pattern_end(arm), str_new(0, 0));
     else
         diag_add_fix(d, (int)arm->file, arm->start, arm->end, str_new(0, 0));
 }
@@ -1426,7 +1435,7 @@ void define_item(Node *item)
         return;
     }
     Sym *prev = scope_find(nn->a.s);
-    if (prev) {
+    if (prev && !is_placeholder(prev)) { /* (a failed import's name: reported there) */
         if (kind == SYM_CONST) item->d.i = CS_BAD; /* spec 031: no value, no W0202 */
         Diag *d = ck_err1("E0202", nn, "`$1` is already defined.", nn->a.s);
         Str *m = msg("`$1` is first defined here.", nn->a.s, 0, 0);

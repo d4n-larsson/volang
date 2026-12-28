@@ -1,0 +1,4 @@
+scope_reads_as_anchor.vo:2:51: error[E0506]: "./home:." is not a valid scope: write a relative directory without `..`, a directory under the home or configuration directory ("home:notes/", "config:app/") or beside the entry file ("entry:../web/"), or a non-empty name.
+   2 | fn main() -> result[void] uses console, file.read("./home:.") {
+     |                                                   ^^^^^^^^^^
+1 error, 0 warnings

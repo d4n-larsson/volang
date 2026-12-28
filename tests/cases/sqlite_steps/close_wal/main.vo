@@ -1,0 +1,25 @@
+# Bug sweep 3: closing a WAL database from a function without its effects was refused half-way, and the refusal
+# stopped the next, unrelated statement.
+import std.sqlite;
+
+fn shut(db: sqlite.Database[uses file.read, file.write]) {
+    sqlite.close(db);
+}
+
+fn work() -> result[void] uses file.read("d/"), file.write("d/") {
+    let db = try sqlite.open("d/x.db");
+    let _ = try sqlite.query(db, sqlite.sql("pragma journal_mode = wal"), []);
+    let _ = try sqlite.exec(db, sqlite.sql("create table if not exists t(x)"), []);
+    let _ = try sqlite.exec(db, sqlite.sql("insert into t values (1)"), []);
+    shut(db);
+    return ok();
+}
+
+fn main() -> result[void] uses console, file.read("d/"), file.write("d/") {
+    try work();
+    print("closed");
+    let m = sqlite.open_memory();
+    let r = try sqlite.query(m, sqlite.sql("select 1 as x"), []);
+    print(str(len(r)));
+    return ok();
+}

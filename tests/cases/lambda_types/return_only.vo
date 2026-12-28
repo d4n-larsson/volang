@@ -1,0 +1,6 @@
+fn main() uses console {
+    let r = map([1], fn(x) -> int {
+        return x;
+    });
+    print(str(len(r)));
+}

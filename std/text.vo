@@ -199,7 +199,7 @@ export fn rfind(s: str, sub: str) -> int {
 #     find_from("a-b", "-", 2) is -1
 export fn find_from(s: str, sub: str, from: int) -> int {
     var i = max(from, 0);
-    while i + len(sub) <= len(s) {
+    while i <= len(s) - len(sub) {
         if bytes_equal(s, i, sub) {
             return i;
         }
@@ -239,9 +239,13 @@ export fn html_unescape(s: str) -> str {
             break;
         }
         push(out, slice(s, i, amp));
-        let semi = find_from(s, ";", amp + 1);
+        # the `;` is looked for only as far as a reference reaches: to the end of s for every `&` is quadratic
+        var semi = amp + 1;
+        while semi < len(s) and semi - amp <= 33 and byte_at(s, semi) != 59 {
+            set semi = semi + 1;
+        }
         var decoded = "";
-        if semi > amp + 1 and semi - amp <= 33 {
+        if semi > amp + 1 and semi < len(s) and semi - amp <= 33 {
             set decoded = html_reference(slice(s, amp + 1, semi));
         }
         if decoded == "" {

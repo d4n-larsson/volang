@@ -1,0 +1,5 @@
+mkdir d
+write d/a.txt old
+symlink a.txt d/link
+vo run main.vo
+keep d/a.txt

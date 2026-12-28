@@ -1,0 +1,4 @@
+import_failed_name.vo:1:1: error[E0205]: Cannot find `nosuchmoney.vo` for this import.
+   1 | import nosuchmoney;
+     | ^^^^^^^^^^^^^^^^^^^
+1 error, 0 warnings

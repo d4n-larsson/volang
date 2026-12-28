@@ -159,6 +159,7 @@ static long mx_transpose(long m, Node *call)
     GC_ROOT(&a);
     List *out = floats(rows * cols);
     GC_UNROOT(1);
+    if (!cols) return (long)out; /* (the rows may be any number) */
     for (long i = 0; i < rows; i++) {
         for (long j = 0; j < cols; j++) out->data[j * rows + i] = a->data[i * cols + j];
         POLL(cols);
@@ -177,6 +178,7 @@ static long mx_matmul(long ma, long mb, Node *call)
     GC_ROOT(&b);
     List *c = floats(size);
     GC_UNROOT(2);
+    if (!inner || !p) return (long)c;
     double *x = D(a), *y = D(b), *z = D(c);
     for (long i = 0; i < n; i++)
         for (long k = 0; k < inner; k++) {

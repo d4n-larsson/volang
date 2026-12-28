@@ -1,0 +1,16 @@
+# Bug sweep 3: a text over 32 MiB was stored as NULL and called stored.
+import std.sqlite;
+
+fn main() -> result[void] uses console {
+    var s = "0123456789abcdef";
+    while len(s) < 34000000 {
+        set s = s + s;
+    }
+    let db = sqlite.open_memory();
+    let _ = try sqlite.exec(db, sqlite.sql("create table t(b text)"), []);
+    let c = try sqlite.exec(db, sqlite.sql("insert into t values (?)"), [sqlite.Value.text(s)]);
+    print("stored " + str(c.changed) + " of " + str(len(s)) + " bytes");
+    let r = (try sqlite.query(db, sqlite.sql("select typeof(b) as t from t"), []))[0];
+    print(try sqlite.text_column(r, "t"));
+    return ok();
+}
