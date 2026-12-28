@@ -698,10 +698,11 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define CF_DECLARED (40) /* spec 125: a named function's declared effect set (FX_DECLARED), or 0 */
 #define CF_NEXT (48) /* spec 125: the function compiled before it (the link pass walks them) */
 #define CF_ENTRY (88) /* spec 144: its native code, for a native call */
+#define CF_AGAIN (96)
 #ifdef VO_PROFILE
-#define CF_HDR (112)
+#define CF_HDR (120)
 #else
-#define CF_HDR (96)
+#define CF_HDR (104)
 #endif
 /* opcodes: indexes into vm_ops (src/vm.c). Slot operands are byte offsets (slot * 8) from FR_SLOTS. */
 /* OPC_ADD_INT .. OPC_GE_STR are OP_ADD_INT .. OP_GE_STR + 1, in the same order. */
@@ -1355,6 +1356,8 @@ struct CompiledFn {
     void **orig;         /* per instruction: its handler before any became op_enter */
     unsigned char **nat; /* per instruction: where native code is entered there, or 0 */
     unsigned char *entry; /* the first instruction, or a way back to the interpreter */
+    unsigned char *again; /* an anonymous function's, in a frame it has just returned from: all but its parameters
+                             and captured values is cleared; or 0 */
 #ifdef VO_PROFILE
     long hits, misses;
 #endif
@@ -1368,6 +1371,7 @@ CHECK_OFFSET(CompiledFn, decl, CF_DECL);
 CHECK_OFFSET(CompiledFn, declared, CF_DECLARED);
 CHECK_OFFSET(CompiledFn, next, CF_NEXT);
 CHECK_OFFSET(CompiledFn, entry, CF_ENTRY);
+CHECK_OFFSET(CompiledFn, again, CF_AGAIN);
 CHECK_SIZE(CompiledFn, CF_HDR);
 
 typedef struct GenericSite {
@@ -3326,6 +3330,7 @@ extern void pure_calls_link(CompiledFn *fns);
 extern int builtin_repeats(long id);
 #ifdef VO_PROFILE
 extern CompiledFn *c_all_fns(void);
+extern long prof_steps;
 #endif
 extern void * vm_ops_trace[];
 extern long tr_on;
@@ -3335,6 +3340,7 @@ extern long rt_err_trace_json;
 extern void vm_not_compiled(void);
 extern void *vm_enter;
 extern Frame *vm_hof(Instr *pc, W *slots, int first);
+extern Frame *vm_generic(Instr *pc);
 extern int vm_for_value(Instr *pc, W *slots);
 /* spec 144: native code (src/native.c) */
 /* An OPC_FOR_VALUE whose first variable is a key (vm_for_value); otherwise it is an index into a list (a

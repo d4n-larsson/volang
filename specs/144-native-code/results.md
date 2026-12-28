@@ -293,3 +293,125 @@ Broken on purpose with `tests/native/breaks.py`:
 | memory writable and executable | maps |
 | never executable, so nothing native | maps |
 | refusal ignored | recordings, refused, refused server |
+
+## Phase 4: speed (US1)
+
+### Hand-overs (T027, T028)
+
+`make PROFILE=1 NATIVE=1 && python3 tests/vm_profile.py --native`: how often native code gave an instruction to
+the interpreter, per 1,000 steps. The other speed programs were under 0.3 before and after; `fib` is all
+remembered calls.
+
+| Program | before | mostly | after |
+|---|---|---|---|
+| closures_generics | 1.25 | generic calls | 0.02 |
+| match-lobby (its tests) | 308.81 | generic calls, `try` | 0 |
+| notes-api | 308.05 | generic calls, `try`, function values | 0 |
+| avatars | 255.92 | generic calls, `try` | 0 |
+| rates | 202.95 | `try`, generic calls | 0 |
+| live-status | 193.55 | generic calls, `try` | 0 |
+| secure-notes | 192.94 | generic calls, function values | 0 |
+| status-board | 106.38 | `try` | 0 |
+| expenses | 53.34 | remembered calls, function values | 28.87, remembered calls |
+| helpdesk | 15.46 | generic calls, `try` | 0 |
+| job-queue | 1.28 | remembered calls | 1.28 |
+
+### What moved (T029 to T031)
+
+Processor time of small programs that do little else, least of 5:
+
+| | interpreter | phase 3 | now |
+|---|---|---|---|
+| 10 M generic calls | 188 ms | 312 ms | 147 ms |
+| 10 M calls of a function value | 172 ms | 334 ms | 130 ms |
+| 6 M calls with `try` | 214 ms | 271 ms | 158 ms |
+
+So such code was slower with native code than without it, which no speed program showed. (The phase 3 column is
+from an earlier sitting, where the interpreter took 176, 165 and 212 ms.)
+
+Two changes the plan didn't have, both found by timing parts of `closures_generics`:
+
+- **`push` inline**, unless the list must grow. The helper made it slower than the interpreter.
+- **`map`, `filter` and `fold` call again in the same frame.** Only the callee has touched the frame it returned
+  from, so its header and captured values still hold. 200 elements 32,000 times: `map` 72 to 31 ms, `fold` 64
+  to 24 ms. Anything unusual, and the first and last call, go through the helper as before.
+
+Half of `list_work` is `sort`, C on both builds. The rest of it is twice as fast.
+
+### Speed, start and size (T032)
+
+`speed.py --vm --baseline build-interp/vo`, pinned to two fast cores, new time over old:
+
+| Program | round 1 | 2 | 3 |
+|---|---|---|---|
+| calls | 0.395 | 0.389 | 0.398 |
+| closures_generics | 0.506 | 0.502 | 0.502 |
+| int_loop | 0.503 | 0.494 | 0.502 |
+| list_work | 0.781 | 0.776 | 0.786 |
+| map_count | 0.972 | 0.968 | 0.986 |
+| records | 0.495 | 0.499 | 0.496 |
+| str_build | 0.893 | 0.903 | 0.892 |
+| text_scan | 0.381 | 0.378 | 0.374 |
+| VM-bound mean | 2.02× | 2.03× | 2.02× |
+
+- **SC-001 is met:** 2.02× (1.9×), and `calls` 2.5× (2.5×).
+- **SC-002 is met:** nothing is slower than the interpreter.
+- **SC-004 is met:** helpdesk starts 0.36 to 0.44 ms later in the median of 80, three rounds (0.5).
+- **SC-005 is met:** 76,752 bytes more (100 KB).
+- **The interpreter** is as fast as in phase 3: VM-bound mean 1.005.
+
+Beside other languages, median of 5, whole process:
+
+| | interpreter | native | Rust | Rust, overflow checked | Java 25 |
+|---|---|---|---|---|---|
+| calls | 353 ms | 142 ms | 44 ms | 62 ms | 67 ms |
+| int_loop | 383 ms | 187 ms | 104 ms | 113 ms | 141 ms |
+
+### Requests per second (T033)
+
+`examples/notes-api` (helpdesk, which the plan named, isn't a server), 20 notes, `ab` with 8 at once, 5 rounds in
+turns. Median 11,624 on the interpreter, 10,707 in phase 3, 11,920 now, with rounds from 10,222 to 15,974: no
+difference that can be measured. HTTP and SQLite are C on every build.
+
+### Behaviour
+
+| Check | Result |
+|---|---|
+| `run.sh --stress 1`, the whole suite | 1,787 pass |
+| `diff_engines.py`, 10,000 programs against phase 3's interpreter; 10,000 with `--stress` | 0 disagreements in each |
+| The suite on the sanitizer build, with native code and with `NATIVE=0` | 1,786 pass on each, `h11_cyclic_eq` fails (phase 2) |
+| `gc_faults.py` | every kind is caught |
+| `tests/native/breaks.py` | 100 of 110 caught, the other 10 can't be observed |
+| `make test` | passes: 1,787 cases, 350 of them three times over, 100 scripts |
+
+What was broken in the new code:
+
+| Broken | Caught by |
+|---|---|
+| push: a full list written to | only the whole suite: 5 cases, web/ready_steps |
+| push: in the next place | callees (crash), calls (crash), index (crash), slots (crash), values |
+| push: registers not read again when it grew | callees (crash), slots (crash), steps_calls (crash) |
+| try: an err unwrapped | callees, calls |
+| generic call: the last call's type arguments | callees |
+| generic call: full stack not handed over | stack (crash) |
+| function value: the result in another slot | callees (crash), calls, stack |
+| function value: without a step | steps_calls (hangs) |
+| again: a callee without code for it | callees (crash) |
+| again: one element too many | callees (crash), calls (crash) |
+| again: map into a full list | callees (crash) |
+| again: filter into a full list | callees (crash) |
+| again: filter keeps all | callees (crash), calls (crash) |
+| again: without a step | steps_calls (hangs) |
+| again: fold without its value | callees, calls |
+| again: the callee's captured values cleared | callees (crash), calls, slots (crash) |
+| memory: never executable, so nothing native | maps |
+
+`native_callees` is new, and `native_steps_calls` counts steps through function values, generic calls and `fold`.
+`run.sh --repeat` no longer compares output that a case marks as depending on time.
+
+### A leak in generic calls
+
+A case written for this phase ran out of memory on the interpreter too, as a build from 15 December does. Type
+arguments made at run time were remembered by the address of the caller's, and a recursive generic call got new
+ones each time, never freed: about a million calls ended with R0006. Equal ones are now the same (`targs_of` in
+`src/types.c`, case `generic/recursion_memory`). In the changelog.

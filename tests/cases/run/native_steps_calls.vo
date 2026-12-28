@@ -8,6 +8,47 @@ fn tree(depth: int, path: int) -> int {
     return (tree(depth - 1, path * 2) + tree(depth - 1, path * 2 + 1)) % 1000;
 }
 
+fn through_value(depth: int, path: int) -> int {
+    if depth == 0 {
+        return path % 7;
+    }
+    let f: fn(int, int) -> int = through_value;
+    return (f(depth - 1, path * 2) + f(depth - 1, path * 2 + 1)) % 1000;
+}
+
+fn generic[T](x: T, depth: int, path: int) -> int {
+    if depth == 0 {
+        return path % 7;
+    }
+    return (generic(x, depth - 1, path * 2) + generic(x, depth - 1, path * 2 + 1)) % 1000;
+}
+
+# (Nearly all steps are the calls of fold: a count without them stops this only after most of a minute. Its
+# function only counts: a builtin that works on text looks at the clock itself.)
+fn folds(n: int) -> int {
+    let xs = new list[int];
+    for i in 0..400000 {
+        push(xs, i);
+    }
+    var x = n;
+    while x >= 0 {
+        set x = fold(xs, 0, fn(acc, v) => (acc * 31 + v + n) % 1009);
+    }
+    return x;
+}
+
 test "only calls" {
     expect_eq(tree(60, 1), 0);
+}
+
+test "only calls of a function value" {
+    expect_eq(through_value(60, 1), 0);
+}
+
+test "only generic calls" {
+    expect_eq(generic("x", 60, 1), 0);
+}
+
+test "only calls from fold" {
+    expect_eq(folds(1), 0);
 }

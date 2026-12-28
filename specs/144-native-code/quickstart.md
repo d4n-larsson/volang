@@ -29,7 +29,7 @@ Expected: no mapping both writable and executable, and the `run` cases pass with
 
 ```sh
 python3 tests/speed.py --vm --baseline build-interp/vo   # SC-001, SC-002
-python3 tests/vm_profile.py                              # how often native code hands over
+make PROFILE=1 NATIVE=1 && python3 tests/vm_profile.py --native   # how often native code hands over
 ```
 
 Expected: a geometric mean of at least 1.9× over the VM-bound programs, `calls` at least 2.5×, and at most
@@ -41,4 +41,5 @@ one hand-over per 1,000 steps. Repeat a surprising figure in three separate roun
 bin/vo test examples/helpdesk/src/main.vo
 ```
 
-Its start is timed against `build-interp/vo` (SC-004), and its served requests per second on both.
+Its start is timed against `build-interp/vo` (SC-004). Requests per second are measured on
+`examples/notes-api`, on both.

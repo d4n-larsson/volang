@@ -165,6 +165,7 @@ static int prof_op[PROF_SLOTS];
 static long prof_ops[OPC_COUNT + 1], prof_pairs[OPC_COUNT + 1][OPC_COUNT + 1];
 static int prof_last = OPC_COUNT;
 static long prof_calls, prof_returns, prof_zeroed;
+static long prof_given[OPC_COUNT + 1]; /* spec 144: what native code handed over */
 
 static unsigned long prof_at(void *h)
 {
@@ -173,8 +174,8 @@ static unsigned long prof_at(void *h)
     return i;
 }
 
-/* Counts a dispatch to handler h (an unknown handler, such as a tracing one, is "other"). */
-static void prof_hit(void *h)
+/* The opcode of handler h (an unknown one, such as a tracing one, is "other"). */
+static int prof_opcode(void *h)
 {
     if (!prof_key[prof_at(vm_ops[0])])
         for (int o = 0; o < OPC_COUNT; o++) {
@@ -182,7 +183,13 @@ static void prof_hit(void *h)
             if (!prof_key[i]) prof_key[i] = vm_ops[o], prof_op[i] = o;
         }
     unsigned long i = prof_at(h);
-    int o = prof_key[i] ? prof_op[i] : OPC_COUNT;
+    return prof_key[i] ? prof_op[i] : OPC_COUNT;
+}
+
+/* Counts a dispatch. */
+static void prof_hit(void *h)
+{
+    int o = prof_opcode(h);
     prof_ops[o]++;
     prof_pairs[prof_last][o]++;
     prof_last = o;
@@ -236,7 +243,19 @@ static void vm_profile_report(void)
                 prof_num(prof_pairs[a][b]);
                 first = 0;
             }
-    prof_put("}, \"calls\": ");
+    prof_put("}, \"handed_over\": {");
+    first = 1;
+    for (int o = 0; o <= OPC_COUNT; o++)
+        if (prof_given[o]) {
+            prof_put(first ? "\"" : ", \"");
+            prof_put(prof_name(o));
+            prof_put("\": ");
+            prof_num(prof_given[o]);
+            first = 0;
+        }
+    prof_put("}, \"steps\": ");
+    prof_num(prof_steps + steps);
+    prof_put(", \"calls\": ");
     prof_num(prof_calls);
     prof_put(", \"returns\": ");
     prof_num(prof_returns);
@@ -271,6 +290,45 @@ static void vm_profile_report(void)
 #define PROF(h) ((void)0)
 #define PROF_COUNT(var, n) ((void)0)
 #endif
+
+/* The frame of a generic call from frame, the running one; 0, with nothing done, when the callee has no code
+ * or the frame does not fit. (Inline: as a call it made generic calls 10% slower in the interpreter.) */
+__attribute__((always_inline)) static inline Frame *generic_frame(Instr *pc, Frame *frame)
+{
+    GenericSite *gs = (GenericSite *)pc->c.p;
+    Fx *fx = gs->decl->a.n->b.fx;
+    CompiledFn *cf = fx->code;
+    if (!cf) return 0;
+    EffSet *eff0 = fx->declared ? fx->declared : frame->effects; /* the effect set before substitution */
+    if (!gs->valid || gs->ctargs != frame->targs || gs->eff0 != eff0) vm_generic_resolve(gs, eff0, frame, pc);
+    Frame *nf = (Frame *)vsp;
+    long *end = (long *)nf->slots + cf->slots;
+    if ((unsigned long)end >= (unsigned long)vstack_end) return 0;
+    vsp = (long)end;
+    long *dst = (long *)nf->slots, *src = (long *)((char *)frame->slots + pc->b);
+    for (long n = cf->nparams; n; n--) *dst++ = *src++;
+    PROF_COUNT(prof_zeroed, end - dst);
+    while (dst < end) *dst++ = 0;
+    nf->parent = frame;
+    nf->fn = gs->decl;
+    nf->call = pc->node;
+    nf->targs = gs->targs;
+    nf->effects = rt_es_grant(eff0, frame->effects); /* spec 013 (C3) */
+    if (fx_nacts || (fx->declared && fx->declared->evars)) /* spec 062 (as vm_push) */
+        fx_enter(nf, gs->decl, fx->declared && es_evar_count(fx->declared) ? 0 : -1);
+    nf->code = cf;
+    nf->rpc = pc;
+    nf->rdst = pc->a;
+    return nf;
+}
+
+/* The same for native code (spec 144), which goes on in that frame. */
+Frame *vm_generic(Instr *pc)
+{
+    Frame *nf = generic_frame(pc, (Frame *)cur_frame);
+    if (nf) cur_frame = (long)nf;
+    return nf;
+}
 
 #define SL(off) (*(long *)((char *)slots + (off)))
 #define SD(off) (*(double *)((char *)slots + (off)))
@@ -451,10 +509,7 @@ long vm_run(void *start)
     Instr *pc = frame->code->code;
     long r, x, y;
     Node *decl;
-    Fx *fx;
     CompiledFn *cf;
-    GenericSite *gs;
-    EffSet *eff0;
     PROF(pc->handler);
     goto *pc->handler;
 
@@ -991,38 +1046,11 @@ op_has: /* map_find with the key type of the first argument */
     /* a = generic call: CALL_FAST's inline frame, with type arguments and effects from the call
        site's record (vm_push's rt_targs / rt_es_subst, recomputed only when the caller's type
        arguments or effect set differ from the last call's). c is the record. */
-op_call_generic: {
-    gs = (GenericSite *)pc->c.p;
-    decl = gs->decl;
-    fx = decl->a.n->b.fx;
-    cf = fx->code;
-    if (!cf) STORE(call_fn(decl, pc->node, 0, &SL(pc->b), 0)); /* no code: through call_fn */
-    eff0 = fx->declared ? fx->declared : frame->effects; /* the effect set before substitution */
-    if (!gs->valid || gs->ctargs != frame->targs || gs->eff0 != eff0) {
-        vm_generic_resolve(gs, eff0, frame, pc); /* (re)fill the record */
-        gs = (GenericSite *)pc->c.p;
-        cf = gs->decl->a.n->b.fx->code;
-    }
-    nf = (Frame *)vsp;
-    long *end = (long *)nf->slots + cf->slots;
-    if ((unsigned long)end >= (unsigned long)vstack_end) goto call_decl; /* (R0005 through vm_push; c is the record, not the declaration) */
-    vsp = (long)end;
-    long *dst = (long *)nf->slots, *src = &SL(pc->b);
-    for (long n = cf->nparams; n; n--) *dst++ = *src++;
-    PROF_COUNT(prof_zeroed, end - dst);
-    while (dst < end) *dst++ = 0;
-    nf->parent = frame;
-    nf->fn = gs->decl;
-    nf->call = pc->node;
-    nf->targs = gs->targs;
-    nf->effects = rt_es_grant(eff0, frame->effects); /* spec 013 (C3) */
-    if (fx_nacts || (fx->declared && fx->declared->evars)) /* spec 062 (as vm_push) */
-        fx_enter(nf, gs->decl, fx->declared && es_evar_count(fx->declared) ? 0 : -1);
-    nf->code = cf;
-    nf->rpc = pc;
-    nf->rdst = pc->a;
-    goto inline_enter;
-}
+op_call_generic:
+    nf = generic_frame(pc, frame);
+    if (nf) goto inline_enter;
+    decl = ((GenericSite *)pc->c.p)->decl;
+    goto call_decl; /* no code, or R0005 through vm_push */
 inline_enter: /* nf set up inline: run it; the call counts as a step */
     cur_frame = (long)nf;
     frame = nf;
@@ -1088,6 +1116,8 @@ op_enter: {
     slots = frame->slots;
     vsp = (long)(slots + frame->code->slots);
     pc = out.pc; /* the interpreter runs this one */
+    PROF_COUNT(prof_given[prof_opcode(frame->code->orig[pc - frame->code->code])], 1);
+    PROF(frame->code->orig[pc - frame->code->code]);
     goto *frame->code->orig[pc - frame->code->code];
 }
 

@@ -1,0 +1,8 @@
+native_callees.vo:162:33: runtime error[R0002]: Division by zero.
+ 162 |     print(text(map(xs, fn(x) => 100 / (x - 5))));
+     |                                 ^^^^^^^^^^^^^
+trace:
+  at anonymous function (native_callees.vo:162:33)
+      x: int = 5
+  at main (native_callees.vo:162:16)
+      xs: list[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], k: int = 3, name: str = "n", growing: list[int] = [1, 2, 3, 2, 4, 6, 4, 8, 12, 8, 16, 24, 16, 32, 48, 32, 64, 96, 64, 128, 1, 2, 3, 2, 4, 6, 4, 8, 12, 8, 16, 24, 16, 32, 48, 32, 64, 96, 64, 128, 1, 2, 3, 2, 4, 6, 4, 8, 12, 8, 16, 24, 16, 32, 48, 32, ..., as_is: fn(int) -> int = <fn(int) -> int>, fs: list[fn(int) -> int] = [<fn(int) -> int>, <fn(int) -> int>, <fn(int) -> int>, <fn(int) -> int>, <fn(int) -> int>, <fn(int) -> int>, <fn(int) -> int>, <fn(int) -> int>, <fn(int) -> int>, <fn(int) -> int>]

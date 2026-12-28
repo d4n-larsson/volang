@@ -139,14 +139,15 @@ generator.
 
 **Independent Test**: `tests/speed.py --vm --baseline build-interp/vo` meets SC-001 and SC-002.
 
-- [ ] T027 [US1] Under `VO_PROFILE` in `src/vm.c`, count hand-overs by instruction, and print them per
+- [X] T027 [US1] Under `VO_PROFILE` in `src/vm.c`, count hand-overs by instruction, and print them per
   1,000 steps in `tests/vm_profile.py`.
-- [ ] T028 [US1] Hand-over counts for the speed programs and every example's tests, in `results.md`.
-- [ ] T029 [US1] Native generic calls in `src/native.c`, in the order T028 gives, each measured.
-- [ ] T030 [US1] Native calls of function values in `src/native.c`, likewise.
-- [ ] T031 [US1] Native `try` in `src/native.c`, likewise.
-- [ ] T032 [US1] SC-001, SC-002, SC-004 and SC-005 in `results.md`, in three rounds, beside Rust and Java.
-- [ ] T033 [US1] Requests per second on `examples/helpdesk` with both builds, in `results.md`.
+- [X] T028 [US1] Hand-over counts for the speed programs and every example's tests, in `results.md`.
+- [X] T029 [US1] Native generic calls in `src/native.c`, in the order T028 gives, each measured.
+- [X] T030 [US1] Native calls of function values in `src/native.c`, likewise.
+- [X] T031 [US1] Native `try` in `src/native.c`, likewise.
+- [X] T032 [US1] SC-001, SC-002, SC-004 and SC-005 in `results.md`, in three rounds, beside Rust and Java.
+- [X] T033 [US1] Requests per second on `examples/notes-api` with both builds, in `results.md`. (Planned for
+  `helpdesk`, which isn't a server.)
 
 **Stop point**: a VM-bound mean under 1.7× is reported before phase 5.
 

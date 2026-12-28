@@ -1,0 +1,163 @@
+# Spec 144: calls whose frame depends on the callee: function values, generic functions, and the loops of
+# map, filter and fold, which use the callee's frame again for the next element; and `try`.
+record Pair[A, B] {
+    a: A;
+    b: B;
+}
+
+fn sum_of(xs: list[int]) -> int {
+    return fold(xs, 0, fn(acc, x) => acc + x);
+}
+
+fn text(xs: list[int]) -> str {
+    return join(map(xs, fn(x) => str(x)), " ");
+}
+
+fn upto(n: int) -> list[int] {
+    let xs = new list[int];
+    for i in 0..n {
+        push(xs, i);
+    }
+    return xs;
+}
+
+fn double(x: int) -> int {
+    return x * 2;
+}
+
+fn same[T](x: T) -> T {
+    return x;
+}
+
+fn pair[A, B](a: A, b: B) -> Pair[A, B] {
+    return new Pair[A, B] { a: a, b: b };
+}
+
+# The same call, for other type arguments each time.
+fn nested[T: ordered](x: T, y: T, depth: int) -> str {
+    let top = larger(x, y);
+    if depth == 0 {
+        return str(top == x);
+    }
+    return str(top == x) + " " + nested(pair(1, x).b, pair(y, 2.5).a, depth - 1) + " " + nested(str(depth), "2", depth - 1);
+}
+
+fn larger[T: ordered](x: T, y: T) -> T {
+    if x > y {
+        return x;
+    }
+    return y;
+}
+
+fn all_of[T, U](xs: list[T], f: fn(T) -> U) -> list[U] {
+    return map(xs, fn(x) => f(x));
+}
+
+fn apply(f: fn(int) -> int, n: int) -> int {
+    return f(n) + f(n + 1) * 10;
+}
+
+fn adder(k: int) -> fn(int) -> int {
+    return fn(x) => x + k;
+}
+
+fn third(xs: list[int], n: int) -> result[int] {
+    if n % 3 == 0 {
+        return err("no " + str(n));
+    }
+    return ok(n + len(xs));
+}
+
+fn two(xs: list[int], n: int) -> result[str] {
+    let a = try third(xs, n);
+    let b = try third(xs, n + 1);
+    return ok(str(a) + "," + str(b));
+}
+
+fn told(r: result[str]) -> str {
+    match r {
+        case ok(v) {
+            return v;
+        }
+        case err(e) {
+            return e;
+        }
+    }
+}
+
+fn main() uses console {
+    let xs = upto(10);
+    let k = 3;
+    let name = "n";
+    # captured values, and slots of the callee's own, which must be fresh for each element
+    print(text(map(xs, fn(x) => x * k + len(name))));
+    print(text(map(xs, fn(x) {
+        var most = 0;
+        for i in 0..x {
+            if i * k % 7 > most {
+                set most = i * k % 7;
+            }
+        }
+        return most + k;
+    })));
+    # results that outgrow their list, none, all, the last one, and no elements at all
+    print(str(sum_of(filter(upto(1000), fn(x) => x % k != 1))));
+    print(
+        text(filter(xs, fn(x) => x > 100)) + "|" + text(filter(xs, fn(x) => x == 9)) + "|" + text(filter(
+            xs,
+            fn(x) => x >= 0
+        ))
+    );
+    print(str(len(map(upto(0), fn(x) => x + k))) + str(sum_of(upto(0))) + str(sum_of(upto(1))));
+    # a list that grows while it is gone through
+    let growing = [1, 2, 3];
+    print(text(map(growing, fn(x) {
+        if len(growing) < 20 {
+            push(growing, x * 2);
+        }
+        return x + len(growing);
+    })));
+    print(str(fold(growing, 0, fn(acc, x) {
+        if len(growing) < 90 {
+            push(growing, x);
+        }
+        return acc * 3 % 1009 + x;
+    })));
+    print(str(len(filter(growing, fn(x) {
+        if len(growing) < 200 {
+            push(growing, x + 1);
+        }
+        return x % 2 == 0;
+    }))));
+    let as_is: fn(int) -> int = same;
+    # loops in loops, named and generic callees, and one that gives an instruction to the interpreter
+    print(str(sum_of(map(xs, fn(x) => sum_of(map(upto(x), fn(y) => x * y + k))))));
+    print(
+        text(map(xs, double)) + "|" + text(map(xs, as_is)) + "|" + join(all_of(xs, fn(x) => str(x) + name), "")
+    );
+    print(text(all_of(all_of(xs, fn(x) => x + 1), double)));
+    print(
+        join(map(["a", "b"], fn(s) => s + name), ",") + str(fold(
+            [1.5, 2.5],
+            0.0,
+            fn(acc, x) => acc + x
+        ))
+    );
+    # generic calls and function values
+    print(nested(1, 2, 3));
+    print(nested("b", "a", 2) + " " + nested(2.5, 1.5, 1));
+    print(
+        str(apply(double, 4)) + " " + str(apply(adder(5), 4)) + " " + str(apply(same, 4)) + " " + str(apply(
+            fn(x) => apply(adder(x), k),
+            1
+        ))
+    );
+    let fs = map(xs, fn(x) => adder(x * x));
+    print(text(map(fs, fn(f) => f(1))));
+    # try
+    for i in 0..6 {
+        print(told(two(xs, i)));
+    }
+    # an error in a callee names the call
+    print(text(map(xs, fn(x) => 100 / (x - 5))));
+}

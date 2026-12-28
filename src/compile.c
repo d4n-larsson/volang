@@ -225,6 +225,7 @@ void compile_fn(Node *decl)
     cf->orig = 0; /* spec 144: native_start's */
     cf->nat = 0;
     cf->entry = 0;
+    cf->again = 0;
 #ifdef VO_PROFILE
     cf->hits = cf->misses = 0;
 #endif

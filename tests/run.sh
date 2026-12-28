@@ -5,7 +5,7 @@
 # every Nth allocation (default 64), and requires byte-identical stdout, stderr and exit status.
 # A case with a large live heap can name a larger interval in <case>.stress-every (the larger wins);
 # `skip` there leaves out cases whose output legitimately depends on collections or on time
-# (memory reports, timeouts).
+# (memory reports, timeouts). With <case>.skip-out as well, the output isn't compared at all, by --repeat either.
 # --accept writes the actual stdout/stderr/exit status of failing non-fmt cases as their
 # expectations (review the diff first: `git diff tests/cases`).
 # Cases run in $VO_JOBS parallel workers (default: the number of cores), each in its own
@@ -111,6 +111,7 @@ $(diff "$pre.$s" "$work/stress.$s" | head -20)
         cp "$pre.out" "$work/first.out"; cp "$pre.err" "$work/first.err"; cp "$pre.code" "$work/first.code"
         run_once "$base" "$work/again"
         for s in out err code; do
+            [ "$s" = out ] && [ -f "$base.skip-out" ] && [ "$(cat "$base.stress-every" 2>/dev/null)" = skip ] && continue
             cmp -s "$work/first.$s" "$work/again.$s" || { ok=0; report="${report}run $((i+1)) differs in $s
 "; }
         done

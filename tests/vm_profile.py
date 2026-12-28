@@ -2,11 +2,16 @@
 """Spec 125 research R2: what the VM executes, per speed program.
 
   vm_profile.py [--top N] [--json] [PROGRAM...]
+  vm_profile.py --native [PROGRAM...]
 
 Runs build-profile/vo (`make PROFILE=1`) on each tests/speed/vm program (or the names given) and prints
 the top N opcodes and consecutive pairs by count, with their shares of all dispatches, and calls and
 returns per dispatch. With --json, prints one object per program instead. Counts, not times: a
 technique is still judged by tests/speed.py --vm.
+
+--native (spec 144): build-profile-native/vo (`make PROFILE=1 NATIVE=1`) runs them and the tests of every
+example, and what is printed is how often native code handed an instruction to the interpreter, per 1,000
+steps. (Tasks and workers are processes of their own: their counts are left out.)
 """
 import json
 import os
@@ -28,8 +33,30 @@ def profile(name):
     return json.loads(r.stderr.strip().splitlines()[-1])
 
 
+def native(names):
+    vo = os.path.join(ROOT, "build-profile-native", "vo")
+    if not os.path.exists(vo):
+        sys.exit("vm_profile: build-profile-native/vo is missing; run `make PROFILE=1 NATIVE=1`")
+    runs = [(n, ["run", os.path.join(SPEED, n + ".vo")]) for n in sorted(f[:-3] for f in os.listdir(SPEED) if f.endswith(".vo"))]
+    runs += [(e, ["test", os.path.join(ROOT, "examples", e, "src", "main.vo")]) for e in sorted(os.listdir(os.path.join(ROOT, "examples")))
+             if os.path.exists(os.path.join(ROOT, "examples", e, "src", "main.vo"))]
+    for name, cmd in runs:
+        if names and name not in names:
+            continue
+        r = subprocess.run([vo, *cmd], capture_output=True, text=True)
+        if r.returncode:
+            sys.exit(f"vm_profile: {name}: exit {r.returncode}\n{r.stdout[-500:]}{r.stderr[:500]}")
+        p = json.loads(r.stderr.strip().splitlines()[-1])
+        given, steps = p["handed_over"], max(p["steps"], 1)
+        most = sorted(given.items(), key=lambda kv: -kv[1])[:6]
+        print(f"{name:<18} {steps:>12,} steps {sum(given.values()) * 1000 / steps:>8.2f} per 1,000: "
+              + ", ".join(f"{k} {v * 1000 / steps:.2f}" for k, v in most))
+
+
 def main():
     args = sys.argv[1:]
+    if "--native" in args:
+        return native([a for a in args if a != "--native"])
     top = 20
     if "--top" in args:
         top = int(args[args.index("--top") + 1])

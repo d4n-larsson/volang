@@ -103,12 +103,35 @@ B = [
     ("the stack top not put back for the interpreter", V, "    vsp = (long)(slots + frame->code->slots);\n    pc = out.pc;", "    pc = out.pc;"),
     # loops
     (UNSEEN + "nothing reads it. range: the index not kept at the end", N, "        nx_patch(skip, nx_p);\n        store(T0, pc->b);", "        nx_patch(skip, nx_p);"),
-    ("list loop: goes one too far", N, "        nx_cmp(T1, T2);\n        skip = nx_jcc(NX_GE);", "        nx_cmp(T1, T2);\n        skip = nx_jcc(NX_GT);"),
+    ("list loop: goes one too far", N, "        nx_cmp(T1, T2);\n        skip = nx_jcc(NX_GE);\n        step(pc);", "        nx_cmp(T1, T2);\n        skip = nx_jcc(NX_GT);\n        step(pc);"),
     ("text loop: a wide character as one byte", N, "nx_cmpi(T2, 0x80);", "nx_cmpi(T2, 0x800);"),
     ("text loop: goes one too far", N, "    *end = nx_jcc(NX_GE);", "    *end = nx_jcc(NX_GT);"),
     ("map loop: a key that is gone not skipped", N, "        nx_test(T0);\n        fix(nx_jcc(NX_EQ), TO, to);\n        return;", "        return;"),
     ("a deque's loop taken for a map's", N, "if (!FOR_KEYS(i->node)) return", "if (i->node->b.n->type->kind == TY_LIST) return"),
     ("map, filter, fold: the result in another slot", N, "pc->b + (pc->c.i == B_FILTER ? 40 : 24)", "pc->b + 24"),
+    # push
+    ("push: a full list written to", N, "        skip = nx_jcc(NX_GE);\n        nx_addi(T1, 1);\n        nx_st(T1, r, L_LEN);", "        skip = nx_jcc(NX_GT);\n        nx_addi(T1, 1);\n        nx_st(T1, r, L_LEN);"),
+    ("push: in the next place", N, "        nx_lea(T2, T2, -8);\n        nx_sta(use(T0, pc->b), T2, T1);", "        nx_sta(use(T0, pc->b), T2, T1);"),
+    ("push: registers not read again when it grew", N, "        call_helper((void *)h_push, pc);\n        reload(live_at(pc + 1));", "        call_helper((void *)h_push, pc);"),
+    # try, generic calls, function values
+    ("try: an err unwrapped", N, "        nx_test(T1);\n        skip = nx_jcc(NX_EQ);\n        nx_ret();", "        nx_test(T1);\n        skip = nx_jmp();\n        nx_ret();"),
+    ("generic call: the last call's type arguments", V, "if (!gs->valid || gs->ctargs != frame->targs || gs->eff0 != eff0) vm", "if (!gs->valid) vm"),
+    ("generic call: full stack not handed over", N, "    nx_test(T0);\n    fix(nx_jcc(NX_EQ), GIVE_STEP, pc);\n", ""),
+    ("function value: the result in another slot", N, "    nx_subi(SLOTS, (int)slots);\n    nx_st(T0, SLOTS, pc->a);\n}\n\n/* map,", "    nx_subi(SLOTS, (int)slots);\n    nx_st(T0, SLOTS, pc->b);\n}\n\n/* map,"),
+    ("function value: without a step", N, "    step(pc);\n    call_helper(helper, pc);", "    call_helper(helper, pc);"),
+    # map, filter and fold in the frame of the last call
+    (UNSEEN + "the frame still holds what the first call put there. again: a generic closure's frame", N, "    nx_ld(T1, T2, CL_TARGS);\n    nx_test(T1);\n    fix(nx_jcc(NX_NE), TO, pc);\n", ""),
+    (UNSEEN + "the frame still holds what the first call put there. again: with an owner", N, "    nx_ld(T1, T2, __builtin_offsetof(Closure, owner));\n    nx_test(T1);\n    fix(nx_jcc(NX_NE), TO, pc);\n", ""),
+    (UNSEEN + "the frame still holds what the first call put there. again: with activations", N, "    nx_ldg(T1, &fx_nacts);\n    nx_test(T1);\n    fix(nx_jcc(NX_NE), TO, pc);\n", ""),
+    ("again: a callee without code for it", N, "    nx_test(x);\n    fix(nx_jcc(NX_EQ), TO, pc);\n", ""),
+    ("again: one element too many", N, "    fix(nx_jcc(NX_GE), TO, pc); /* that was the last */", "    fix(nx_jcc(NX_GT), TO, pc);"),
+    ("again: map into a full list", N, "        nx_ld(T2, to, L_CAP);\n        nx_cmp(i, T2);\n        fix(nx_jcc(NX_GE), TO, pc);\n", ""),
+    ("again: filter into a full list", N, "        nx_ld(T2, to, L_CAP);\n        nx_cmp(n, T2);\n        fix(nx_jcc(NX_GE), TO, pc);\n", ""),
+    ("again: filter keeps all", N, "    if (op == B_FILTER) {\n        nx_test(T0);\n        none = nx_jcc(NX_EQ);\n        nx_ld(T0, SLOTS, st + 32);", "    if (op == B_FILTER) {\n        nx_test(T0);\n        none = nx_jcc(2);\n        nx_ld(T0, SLOTS, st + 32);"),
+    ("again: without a step", N, "    step(pc);\n    if (op == B_MAP) {", "    if (op == B_MAP) {"),
+    ("again: fold without its value", N, "    if (op == B_FOLD) nx_st(T0, SLOTS, slots);\n", ""),
+    ("again: the callee's captured values cleared", N, "if (!caps || k == caps->n) nx_sti(SLOTS, i * 8, 0);", "nx_sti(SLOTS, i * 8, 0);"),
+    (UNSEEN + "a slot is written before it is read. again: the callee's slots not cleared", N, "if (!caps || k == caps->n) nx_sti(SLOTS, i * 8, 0);", "(void)k;"),
     ("literal: length not compared", N, "nx_cmpi(T1, (int)y->len);", "nx_cmp(T1, T1);"),
     ("literal: != as ==", N, "nx_jcc(when_equal ? NX_EQ : NX_NE)", "nx_jcc(when_equal ? NX_EQ : NX_EQ)"),
     ("literal: a long one never equal", N, "nx_jcc(when_equal ? NX_NE : NX_EQ)", "nx_jcc(when_equal ? 0 : NX_EQ)"),
@@ -148,12 +171,17 @@ def case(name):
     if os.path.exists(base + ".code"):
         with open(base + ".code", encoding="ascii") as f:
             want = int(f.read())
-    if p.returncode != want or p.stderr:
+    if p.returncode != want:
         return name
     if os.path.exists(base + ".skip-out"):
-        return None
-    with open(base + ".out", "rb") as f:
-        same = MS.sub(rb"\g<1>0ms)", p.stdout).replace(CASES.encode() + b"/", b"") == f.read()
+        return name if p.stderr else None
+    same = True
+    for ext, got in ((".out", p.stdout), (".err", p.stderr)):
+        expected = b""
+        if os.path.exists(base + ext):
+            with open(base + ext, "rb") as f:
+                expected = f.read()
+        same = same and MS.sub(rb"\g<1>0ms)", got).replace(CASES.encode() + b"/", b"") == expected
     return None if same else name
 
 

@@ -262,6 +262,28 @@ HELPER(h_hof_step)
     return f ? (long)f->code->entry : 0;
 }
 
+/* the callee's code, its frame made; or 0, for the interpreter */
+HELPER(h_generic)
+{
+    (void)s;
+    Frame *f = vm_generic(pc);
+    return f ? (long)f->code->entry : 0;
+}
+
+HELPER(h_value)
+{
+    Closure *f = (Closure *)S(pc->c.i);
+#ifdef GC_STRESS_BUILD
+    gc_check(f, OBJ_CLOSURE);
+#endif
+    CompiledFn *callee = f->fn->a.n->b.fx->code;
+    if (!callee) return 0;
+    Frame *frame = vm_push(callee, f->fn, pc->node, &S(pc->b), f);
+    frame->rpc = pc;
+    frame->rdst = pc->a;
+    return (long)callee->entry;
+}
+
 static const void *helper_of(int op)
 {
     switch (op) {
@@ -275,8 +297,6 @@ static const void *helper_of(int op)
     case OPC_GE_STR: return (void *)h_ge_str;
     case OPC_CMP_PARAM: return (void *)h_cmp_param;
     case OPC_NEW_LIST: return (void *)h_new_list;
-    case OPC_LIST_PUSH:
-    case OPC_PUSH: return (void *)h_push;
     case OPC_NEW_MAP: return (void *)h_new_map;
     case OPC_NEW_RECORD: return (void *)h_new_record;
     case OPC_NEW_VARIANT: return (void *)h_new_variant;
@@ -292,7 +312,9 @@ static const void *helper_of(int op)
     case OPC_APPEND: return (void *)h_append;
     case OPC_JOIN: return (void *)h_join;
 #ifdef GC_STRESS_BUILD
-    case OPC_GET_FIELD: return (void *)h_get_field; /* (checks that the record is alive) */
+    case OPC_GET_FIELD: return (void *)h_get_field; /* (these check that the object is alive) */
+    case OPC_LIST_PUSH:
+    case OPC_PUSH: return (void *)h_push;
 #endif
     }
     return 0;
@@ -332,6 +354,7 @@ static Uses uses(const Instr *i, int op)
     case OPC_NEG_FLOAT:
     case OPC_LEN:
     case OPC_PAYLOAD:
+    case OPC_TRY:
     case OPC_GET_FIELD: return U(INLINE, 0, b, -1, -1, a, -1);
     case OPC_EQ_INT:
     case OPC_NE_INT:
@@ -339,6 +362,8 @@ static Uses uses(const Instr *i, int op)
     case OPC_INDEX_BYTES: return U(INLINE, 0, b, c, -1, a, -1);
     case OPC_SET_FIELD:
     case OPC_SET_PAYLOAD: return U(INLINE, 0, a, b, -1, -1, -1);
+    case OPC_LIST_PUSH:
+    case OPC_PUSH: return U(MIXED, 0, a, b, -1, -1, -1);
     case OPC_SET_INDEX_LIST: return U(INLINE, 0, a, b, c, -1, -1);
     case OPC_INC: return U(INLINE, 0, a, -1, -1, a, -1);
     case OPC_TICK: return U(INLINE, 0, -1, -1, -1, -1, -1);
@@ -360,7 +385,9 @@ static Uses uses(const Instr *i, int op)
         if (!FOR_KEYS(i->node)) return U(INLINE, 1, b, a - 8, -1, a, -1);
         return U(MIXED, 1, -1, -1, -1, -1, -1);
     case OPC_HOF_INIT:
-    case OPC_HOF_STEP: return U(CALLS, 0, -1, -1, -1, -1, -1);
+    case OPC_HOF_STEP:
+    case OPC_CALL_GENERIC:
+    case OPC_CALL_VALUE: return U(CALLS, 0, -1, -1, -1, -1, -1);
     case OPC_CALL_FAST:
     case OPC_CALL_PURE: /* (its arguments: arg_mask) */
         return U(((CompiledFn *)i->c.p)->nparams > MAX_PARAMS ? HAND : CALLS, 0, -1, -1, -1, -1, -1);
@@ -583,6 +610,99 @@ static void call(Instr *pc)
     nx_st(T0, SLOTS, pc->a);
 }
 
+/* A call whose frame a helper makes. */
+static void call_made(const void *helper, Instr *pc)
+{
+    long slots = F->slots * 8 + FR_SLOTS;
+    step(pc);
+    call_helper(helper, pc);
+    nx_test(T0);
+    fix(nx_jcc(NX_EQ), GIVE_STEP, pc);
+    nx_addi(SLOTS, (int)slots);
+    nx_callr(T0);
+    nx_subi(SLOTS, (int)slots);
+    nx_st(T0, SLOTS, pc->a);
+}
+
+/* map, filter and fold, back from f with its result in T0, also in its slot: what vm_hof does, when nothing
+ * is unusual and there is a next element. Nothing has touched the frame f returned from but f, so its header
+ * and captured values are still right: only the parameters are written. Otherwise to the helper, before
+ * anything is done. pc: HOF_STEP. */
+static void hof_again(Instr *pc, long slots)
+{
+    const int from = nx_slot_regs[0], i = nx_slot_regs[1], to = nx_slot_regs[2], n = nx_slot_regs[3], x = nx_slot_regs[4];
+    long st = pc->b, op = pc->c.i;
+    unsigned char *none = 0;
+    if (pc->node->kind == N_CALL && pc->node->e.v) { /* (f is generic) */
+        fix(nx_jmp(), TO, pc);
+        return;
+    }
+    nx_ldg(T1, &fx_nacts);
+    nx_test(T1);
+    fix(nx_jcc(NX_NE), TO, pc);
+    nx_ld(T2, SLOTS, st + 8);
+    nx_ld(T1, T2, CL_TARGS);
+    nx_test(T1);
+    fix(nx_jcc(NX_NE), TO, pc);
+    nx_ld(T1, T2, __builtin_offsetof(Closure, owner));
+    nx_test(T1);
+    fix(nx_jcc(NX_NE), TO, pc);
+    nx_ld(T1, SLOTS, slots - FR_SLOTS + FR_CODE);
+    nx_ld(x, T1, CF_AGAIN);
+    nx_test(x);
+    fix(nx_jcc(NX_EQ), TO, pc);
+
+    nx_ld(from, SLOTS, st);
+    if (op == B_MAP) {
+        nx_ld(to, SLOTS, st + 16);
+        nx_ld(i, to, L_LEN);
+        nx_ld(T2, to, L_CAP);
+        nx_cmp(i, T2);
+        fix(nx_jcc(NX_GE), TO, pc);
+    } else {
+        nx_ld(i, SLOTS, st + 16);
+    }
+    nx_addi(i, 1);
+    nx_ld(T2, from, L_LEN);
+    nx_cmp(i, T2);
+    fix(nx_jcc(NX_GE), TO, pc); /* that was the last */
+    if (op == B_FILTER) {
+        nx_test(T0);
+        none = nx_jcc(NX_EQ);
+        nx_ld(to, SLOTS, st + 24);
+        nx_ld(n, to, L_LEN);
+        nx_ld(T2, to, L_CAP);
+        nx_cmp(n, T2);
+        fix(nx_jcc(NX_GE), TO, pc);
+        nx_patch(none, nx_p);
+    }
+    step(pc);
+    if (op == B_MAP) {
+        nx_ld(T2, to, L_DATA);
+        nx_lea(T2, T2, -8);
+        nx_sta(T0, T2, i);
+        nx_st(i, to, L_LEN);
+    } else {
+        nx_st(i, SLOTS, st + 16);
+    }
+    if (op == B_FILTER) {
+        nx_test(T0);
+        none = nx_jcc(NX_EQ);
+        nx_ld(T0, SLOTS, st + 32);
+        nx_ld(T2, to, L_DATA);
+        nx_sta(T0, T2, n);
+        nx_addi(n, 1);
+        nx_st(n, to, L_LEN);
+        nx_patch(none, nx_p);
+    }
+    nx_ld(T2, from, L_DATA);
+    nx_lda(T2, T2, i);
+    if (op != B_MAP) nx_st(T2, SLOTS, st + 32);
+    if (op == B_FOLD) nx_st(T0, SLOTS, slots);
+    nx_st(T2, SLOTS, slots + (op == B_FOLD ? 8 : 0));
+    nx_mov(T0, x);
+}
+
 /* map, filter and fold: this instruction and the next, HOF_STEP, where the interpreter can come back */
 static void hof(Instr *pc)
 {
@@ -593,12 +713,13 @@ static void hof(Instr *pc)
     call_helper((void *)h_hof_step, pc + 1);
     nx_patch(first, nx_p);
     nx_test(T0);
-    unsigned char *done = nx_jcc(NX_EQ);
+    unsigned char *done = nx_jcc(NX_EQ), *next = nx_p;
     nx_addi(SLOTS, (int)slots);
     nx_callr(T0);
     nx_subi(SLOTS, (int)slots);
     nx_st(T0, SLOTS, pc->b + (pc->c.i == B_FILTER ? 40 : 24)); /* (vm_hof's rdst) */
-    nx_patch(nx_jmp(), at[pc + 1 - F->code]);
+    hof_again(pc + 1, slots);
+    nx_patch(nx_jmp(), next);
     nx_patch(done, nx_p);
 }
 
@@ -862,6 +983,23 @@ static void emit(Instr *pc, int op)
         nx_sta(use(T2, pc->c.i), T0, x);
         return;
     }
+    case OPC_LIST_PUSH:
+    case OPC_PUSH:
+        r = use(T0, pc->a);
+        nx_ld(T1, r, L_LEN);
+        nx_ld(T2, r, L_CAP);
+        nx_cmp(T1, T2);
+        skip = nx_jcc(NX_GE);
+        nx_addi(T1, 1);
+        nx_st(T1, r, L_LEN);
+        nx_ld(T2, r, L_DATA);
+        nx_lea(T2, T2, -8);
+        nx_sta(use(T0, pc->b), T2, T1);
+        fix(nx_jmp(), TO, pc + 1);
+        nx_patch(skip, nx_p); /* full: it grows */
+        call_helper((void *)h_push, pc);
+        reload(live_at(pc + 1));
+        return;
     case OPC_INDEX_BYTES: {
         int bytes = use(T0, pc->b), x = use(T1, pc->c.i);
         nx_ld(T2, bytes, STR_LEN);
@@ -884,6 +1022,18 @@ static void emit(Instr *pc, int op)
         call(pc);
         return;
     case OPC_CALL_FAST: call(pc); return;
+    case OPC_CALL_GENERIC: call_made((void *)h_generic, pc); return;
+    case OPC_CALL_VALUE: call_made((void *)h_value, pc); return;
+    case OPC_TRY: /* an err is the function's result */
+        load(T0, pc->b);
+        nx_ld32(T1, T0, V_TAG);
+        nx_test(T1);
+        skip = nx_jcc(NX_EQ);
+        nx_ret();
+        nx_patch(skip, nx_p);
+        nx_ld(T0, T0, V_PAY);
+        store(T0, pc->a);
+        return;
     case OPC_RET_PURE: /* a tagged frame's result is remembered: the interpreter's */
         nx_ld(T0, SLOTS, FR_RDST - FR_SLOTS);
         nx_cmpi(T0, -1);
@@ -1016,7 +1166,9 @@ static int make(void)
        ran itself */
     for (long i = 0; i < n; i++) {
         F->nat[i] = 0;
-        int after = i && (uses_of[i - 1].form == HAND || calls_native(op_of[i - 1]) || op_of[i] == OPC_HOF_STEP);
+        int last_op = i ? op_of[i - 1] : 0;
+        int after = i && (uses_of[i - 1].form == HAND || calls_native(last_op) || last_op == OPC_CALL_GENERIC ||
+                          last_op == OPC_CALL_VALUE || op_of[i] == OPC_HOF_STEP);
         if (uses_of[i].form == HAND || !(!i || is_target[i] || after)) continue;
         if (nx_p > limit) return 0;
         F->nat[i] = nx_p;
@@ -1024,6 +1176,20 @@ static int make(void)
         nx_patch(nx_jmp(), at[i]);
     }
     return 1;
+}
+
+/* F's code for hof_again. */
+static void enter_again(void)
+{
+    if (F->decl->kind != N_LAMBDA || F->slots > 64 || nx_p > limit) return;
+    Vec *caps = F->decl->a.n->b.fx->caps;
+    F->again = nx_p;
+    for (long i = F->nparams; i < F->slots; i++) {
+        long k = 0;
+        while (caps && k < caps->n && ((Capture *)caps->data[k].p)->inner != i) k++;
+        if (!caps || k == caps->n) nx_sti(SLOTS, i * 8, 0);
+    }
+    nx_patch(nx_jmp(), F->entry);
 }
 
 /* Makes native code for every function, and puts `enter`, the handler that goes there, where the
@@ -1077,6 +1243,7 @@ void native_start(CompiledFn *fns, void *enter)
             nx_imm(T0, (long)F->code);
             nx_patch(nx_jmp(), way_out);
         }
+        enter_again();
     }
     sys_unmap(scratch, scratch_size);
     long used = (nx_p - code + 0xFFF) & ~0xFFFL;

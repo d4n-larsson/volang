@@ -12,6 +12,9 @@ long vstack_end;
 long ret_val;
 long deadline_ms;
 long steps;
+#ifdef VO_PROFILE
+long prof_steps; /* of the runs before this one */
+#endif
 long rt_budget;     /* work units left before rt_poll checks the clock */
 long recover_point; /* set by the test runner: runtime errors jump here */
 long rt_err_code;   /* char * */
@@ -27,6 +30,9 @@ char r0009[] = "R0009"; /* the test runner tells timeouts from other errors by t
 /* From here on, values live in the collected heap (spec 003). */
 void gc_start(void)
 {
+#ifdef VO_PROFILE
+    prof_steps += steps;
+#endif
     steps = 0; /* deadline checks at the same steps whatever ran before (spec 003 FR-009) */
     gc_init();
     gc_on = 1;

@@ -71,6 +71,11 @@ Kind 3 shrinks by measurement: an instruction moves up when a counting build sho
 an example. Generic calls, calls of function values and `try` are expected to, since handlers use them on
 every request and the speed programs hardly do.
 
+**Since phase 4:** they have moved. `try` is inline. For the calls a helper makes the frame, and native code
+goes on in the callee. `push` is inline unless the list must grow. `map`, `filter` and `fold` call again in
+the frame their callee just returned from, where only the parameters change. Left to the interpreter are
+remembered calls while they have credit, and calls with over 32 parameters.
+
 ## R5. Registers, and why the slots stay current
 
 **Decision:** the slots with the most uses, each loop level counting eight times, get the free registers for

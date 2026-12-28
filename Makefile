@@ -48,6 +48,11 @@ else ifdef PROFILE
 # (tests/vm_profile.py reads them); never shipped.
 BUILD := build-profile$(SUFFIX)
 CFLAGS += -DVO_PROFILE
+# Spec 144: PROFILE=1 NATIVE=1 counts what native code hands to the interpreter (vm_profile.py --native).
+ifeq ($(NATIVE),1)
+BUILD := build-profile-native$(SUFFIX)
+CFLAGS += -DVO_NATIVE=1
+endif
 endif
 # Spec 144: NATIVE=0 leaves out the machine code made at run time: the interpreter alone, which defines what
 # a program does and which the native build is compared with (build-interp). Also with the builds above

@@ -8,7 +8,7 @@
 #define VO_NATIVE_H
 /* (Without vo.h, so that an encoder stays small and knows nothing of vo's structures.) */
 
-#ifndef VO_NATIVE /* make NATIVE=0 sets 0 */
+#ifndef VO_NATIVE /* make NATIVE=0 sets 0, make PROFILE=1 NATIVE=1 sets 1 */
 #if defined(__x86_64__) && !defined(VO_PROFILE) /* (a profile counts the interpreter's instructions) */
 #define VO_NATIVE 1
 #else
