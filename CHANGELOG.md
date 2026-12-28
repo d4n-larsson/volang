@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.45.0
 
 - **Fixed, access control:** `web.bearer_auth` and `web.api_key_auth` passed on whatever text the check returned, and
   `security.current_user` reads a user in JSON as that user. Where users choose their own names, one named
