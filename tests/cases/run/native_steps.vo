@@ -24,14 +24,18 @@ fn builtins(n: int) -> int {
     return x;
 }
 
+# (Each round takes far more steps inside the builtin than outside: a count that forgets those stops only
+# after half a minute.)
 fn callbacks(n: int) -> int {
     let xs = new list[int];
-    for i in 0..5000 {
+    for i in 0..8000 {
         push(xs, i);
     }
     var x = n;
     while x >= 0 {
-        sort_by(xs, fn(v) => v % 7);
+        if any(xs, fn(v) => len(str(v) + str(n)) > 9) {
+            set x = -1;
+        }
     }
     return x;
 }

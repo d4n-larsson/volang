@@ -369,6 +369,27 @@ void *map_fixed(long addr, long size, long flags)
     return 0;
 }
 
+/* Spec 144: size bytes of memory of its own, readable and writable, or 0. Pages that are not written cost
+ * nothing. */
+void *sys_map(long size)
+{
+    long r = vo_syscall6(SYS_mmap, 0, size, 3 /* PROT_READ | PROT_WRITE */,
+                         MAP_NORESERVE | 0x22 /* MAP_PRIVATE | MAP_ANONYMOUS */, -1, 0);
+    return r < 0 ? 0 : (void *)r;
+}
+
+void sys_unmap(void *p, long size)
+{
+    vo_syscall2(SYS_munmap, (long)p, size);
+}
+
+/* Spec 144: makes written memory executable, and no longer writable. 0 when the system refuses (systemd's
+ * MemoryDenyWriteExecute, SELinux). */
+int sys_make_executable(void *p, long size)
+{
+    return vo_syscall3(SYS_mprotect, (long)p, size, 5 /* PROT_READ | PROT_EXEC */) == 0;
+}
+
 /* The permanent arena: a bump allocator over contiguous 16 MiB chunks from ADDR_PERM, never freed. */
 void *perm_alloc(long size)
 {

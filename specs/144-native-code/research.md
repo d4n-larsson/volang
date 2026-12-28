@@ -102,9 +102,11 @@ Later, only if measured: leaving out stores to temporaries that nothing can obse
 ## R7. Two builtins that need care
 
 - **A builtin that runs vo code** (`sort_by`, `serve`, `with_deadline`) enters native code again below the
-  first entry. The saved stack pointer that a bail returns to is a global, so the helper puts the outer one
-  back when the builtin returns. It can't be done on the way out of the inner entry: a runtime error in a
-  request handler jumps past that.
+  first entry. The saved stack pointer that a bail returns to is a global, so the outer one must be put back.
+  - `op_enter` does it when the inner entry returns. The plan had only the builtin helper do it, and that
+    was wrong: an ordered collection with its own comparator runs vo code from other helpers too, and two
+    golden cases crashed or hung (`ordered/comparators`, `tasks/result_order`).
+  - The builtin helper does it as well, since a runtime error in a request handler jumps past `op_enter`.
 - **The step count** is in a register while native code runs. It is written before each helper and read
   back after, since the builtin may have run vo code that counted.
 

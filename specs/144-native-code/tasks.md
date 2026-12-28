@@ -69,7 +69,8 @@ numbers here are one higher than there.
     which children inherit; skipped with a message when the kernel lacks it (before Linux 6.3).
 - [X] T009 Show that the cases and checks can fail: run T002–T008 against the prototype
   (`prototype/native-x86-64.patch`), as it is and with one sequence broken at a time. Every breakage must
-  be caught by at least one case or shown to be unobservable. The script is `prototype/breaks.py`. Record the table in `specs/144-native-code/results.md`.
+  be caught by at least one case or shown to be unobservable. Record the table in
+  `specs/144-native-code/results.md`.
 - [X] T010 Starting figures in `specs/144-native-code/results.md`: `tests/speed.py --vm` with
   `build-interp/vo` against `build/vo` in three rounds (the noise floor), helpdesk's start, and the
   executable's size.
@@ -83,35 +84,35 @@ observed is caught.
 
 **Purpose**: complete and correct. Speed isn't judged here.
 
-- [ ] T011 `SYS_mprotect` in `src/platform/x86_64.h` (10), `aarch64.h` and `riscv64.h` (226), and
-  `sys_protect_exec` in `src/sys.c`.
-- [ ] T012 The encoder `src/native_x86_64.c`, at most 800 lines, with its interface in `src/native.h`:
-  moves, arithmetic with the overflow jump, multiplication by a reciprocal, compares, jumps and their
+- [X] T011 `SYS_mprotect` in `src/platform/x86_64.h` (10), `aarch64.h` and `riscv64.h` (226), and
+  `sys_make_executable` in `src/sys.c`.
+- [X] T012 The encoder `src/native_x86_64.c`, at most 800 lines, with its interface in `src/native.h`:
+  moves, arithmetic with the overflow jump, the upper half of a product, compares, jumps and their
   later patching, loads and stores, calls. Bytes are written through `unsigned char *` only.
-- [ ] T013 The encoder's self-test (research R6): under `VO_NATIVE_SELFTEST`, a program that emits every
+- [X] T013 The encoder's self-test (research R6): `tests/native/encoder_x86_64.c` emits every
   form with registers below and above 8, displacements and constants on both sides of 127 and 2^31, and
   `r12`/`r13` as bases, next to the text of each. `tests/native.py` assembles the text and compares the
   bytes.
-- [ ] T014 `CompiledFn` in `src/vo.h` gains `orig`, `nat` and `entry` (data-model.md); `CF_HDR` and its
+- [X] T014 `CompiledFn` in `src/vo.h` gains `orig`, `nat` and `entry` (data-model.md); `CF_HDR` and its
   checks follow.
-- [ ] T015 `src/native.c`: the opcode of an instruction from its handler, what each instruction reads and
+- [X] T015 `src/native.c`: the opcode of an instruction from its handler, what each instruction reads and
   writes, liveness, the choice of registers (research R5).
-- [ ] T016 `native_start` in `src/native.c`, called after `pure_calls_link` in `src/compile.c`: size, map,
+- [X] T016 `native_start` in `src/native.c`, called after `pure_calls_link` in `src/compile.c`: size, map,
   fill, protect, and only then write the entry handlers. Nothing is generated with `--trace`,
   `--coverage`, `--mutate`, `VO_NATIVE=0`, or without an encoder.
-- [ ] T017 `op_enter` in `src/vm.c`: run native code from here, then either return from the frame or go on
+- [X] T017 `op_enter` in `src/vm.c`: run native code from here, then either return from the frame or go on
   with `orig` of the instruction handed over.
-- [ ] T018 Inline integers, comparisons, jumps and loop steps in `src/native.c`, with everything else
+- [X] T018 Inline integers, comparisons, jumps and loop steps in `src/native.c`, with everything else
   handed over. The first point where programs run natively.
-- [ ] T019 Inline direct calls and returns, including remembered calls whose credit is gone.
-- [ ] T020 Inline fields, list elements, `len`, tags, payloads and floats. In `GC_STRESS_BUILD` a field
+- [X] T019 Inline direct calls and returns, including remembered calls whose credit is gone.
+- [X] T020 Inline fields, list elements, `len`, tags, payloads and floats. In `GC_STRESS_BUILD` a field
   read goes through a helper that checks the object, as `op_get_field` does (research R6).
-- [ ] T021 Helpers for the rest of research R4's kind 2. The one for builtins puts back the saved stack
+- [X] T021 Helpers for the rest of research R4's kind 2. The one for builtins puts back the saved stack
   pointer, and every helper is followed by reading the step count again (research R7).
-- [ ] T022 `map`, `filter` and `fold` as a native loop around the call.
-- [ ] T023 The trial of research R8 on `cur_node`, its result in `results.md`.
-- [ ] T024 The breakages of T009 again (`prototype/breaks.py`, its replacements rewritten), now on `src/native.c` and `src/native_x86_64.c`, in
-  `results.md`.
+- [X] T022 `map`, `filter` and `fold` as a native loop around the call.
+- [X] T023 The trial of research R8 on `cur_node`, its result in `results.md`.
+- [X] T024 The breakages of T009 again, now on `src/native.c` and `src/native_x86_64.c`:
+  `tests/native/breaks.py`, its result in `results.md`.
 
 **Checkpoint**: everything under "Behaviour" and "Safety" in quickstart.md, `make instrumented` with and
 without `NATIVE=0`, and `tests/gc_faults.py`.

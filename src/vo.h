@@ -697,10 +697,11 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define CF_DECL (32) /* N_FN, N_LAMBDA or N_TEST node */
 #define CF_DECLARED (40) /* spec 125: a named function's declared effect set (FX_DECLARED), or 0 */
 #define CF_NEXT (48) /* spec 125: the function compiled before it (the link pass walks them) */
+#define CF_ENTRY (88) /* spec 144: its native code, for a native call */
 #ifdef VO_PROFILE
-#define CF_HDR (88)
+#define CF_HDR (112)
 #else
-#define CF_HDR (72)
+#define CF_HDR (96)
 #endif
 /* opcodes: indexes into vm_ops (src/vm.c). Slot operands are byte offsets (slot * 8) from FR_SLOTS. */
 /* OPC_ADD_INT .. OPC_GE_STR are OP_ADD_INT .. OP_GE_STR + 1, in the same order. */
@@ -1350,6 +1351,10 @@ struct CompiledFn {
     long credit; /* what remembering its results may still lose, in steps; 0 or less: they are not */
     int repeats; /* same arguments, same result, and nothing else done */
     int decided;
+    /* spec 144 (src/native.c), all 0 without native code */
+    void **orig;         /* per instruction: its handler before any became op_enter */
+    unsigned char **nat; /* per instruction: where native code is entered there, or 0 */
+    unsigned char *entry; /* the first instruction, or a way back to the interpreter */
 #ifdef VO_PROFILE
     long hits, misses;
 #endif
@@ -1362,6 +1367,7 @@ CHECK_OFFSET(CompiledFn, nparams, CF_NPARAMS);
 CHECK_OFFSET(CompiledFn, decl, CF_DECL);
 CHECK_OFFSET(CompiledFn, declared, CF_DECLARED);
 CHECK_OFFSET(CompiledFn, next, CF_NEXT);
+CHECK_OFFSET(CompiledFn, entry, CF_ENTRY);
 CHECK_SIZE(CompiledFn, CF_HDR);
 
 typedef struct GenericSite {
@@ -1985,6 +1991,7 @@ extern List *json_fields(Node *call);
 extern void json_quote(SB *sb, Str *s);
 extern Variant *json_parse(Str *s, Node *call);
 extern Variant *json_write(long j, long pretty, Node *call);
+extern Str *str_ones[128];
 extern Str *str_one(int c);
 extern Str *json_text(long v, Node *call);
 extern void check_web_call(Node *call);      /* check_web.c */
@@ -2828,6 +2835,9 @@ extern Str *std_float_text(long bits);
 /* src/sys.c */
 extern long oom_hook;
 extern long stack_floor;
+extern void *sys_map(long size);
+extern void sys_unmap(void *p, long size);
+extern int sys_make_executable(void *p, long size);
 extern long arena_ptr;
 extern long arena_cap;
 extern long envp;
@@ -3323,6 +3333,23 @@ extern long rt_reporting;
 extern long rt_err_trace_txt;
 extern long rt_err_trace_json;
 extern void vm_not_compiled(void);
+extern void *vm_enter;
+extern Frame *vm_hof(Instr *pc, W *slots, int first);
+extern int vm_for_value(Instr *pc, W *slots);
+/* spec 144: native code (src/native.c) */
+/* An OPC_FOR_VALUE whose first variable is a key (vm_for_value); otherwise it is an index into a list (a
+ * deque: a list of its elements). */
+#define FOR_KEYS(node) ((node)->b.n->type->kind == TY_MAP || (node)->b.n->type->kind == TY_OMAP)
+/* What native code came back with: the instruction the interpreter is to go on with, in the frame
+ * cur_frame, or 0 when the frame it was entered with returned r. */
+typedef struct NativeOut {
+    Instr *pc;
+    long r;
+} NativeOut;
+extern long nx_sp; /* the stack pointer of the innermost entry, which the way out restores */
+typedef NativeOut (*NativeEntry)(void *at, W *slots);
+extern NativeEntry native_go;
+extern void native_start(CompiledFn *fns, void *enter);
 extern void *vm_push(void *cf_, void *decl_, void *call_, long *vals, void *closure_);
 extern long vm_run(void *start);
 extern void vm_init(void);

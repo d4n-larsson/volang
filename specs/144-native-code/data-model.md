@@ -21,12 +21,13 @@ Unchanged. Native code writes the same eight fields, so walks of the frames see 
 An instruction gets an entry (`nat`), and the handler `op_enter`, when the interpreter can arrive there:
 - the first of a function;
 - the target of a jump;
-- the one after an instruction that ran in the interpreter, or after a call.
+- the one after an instruction that ran in the interpreter, or after a call;
+- the second half of `map`, `filter` and `fold` (`HOF_STEP`), where their callee returns.
 
 An entry loads the registers that are live there, then jumps to the instruction's code.
 
-An instruction the interpreter always runs keeps its own handler. `op_for_str` compares `pc->handler` with
-its own label, so this isn't only a saving.
+An instruction the interpreter always runs keeps its own handler. A handler can't rely on `pc->handler` being
+itself, so `op_for_str` tells itself from `op_for_str_step` by the direction of its jump.
 
 ## Registers, x86-64
 

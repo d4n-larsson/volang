@@ -59,7 +59,7 @@ endif
 # Spec 008: the toolchain is C plus one platform file (research R5), the only assembly.
 C_SRCS   := $(wildcard src/*.c)
 PLATFORM := src/platform/$(ARCH).S
-HEADERS  := src/vo.h src/platform/$(ARCH).h Makefile
+HEADERS  := src/vo.h src/native.h src/platform/$(ARCH).h Makefile
 # `make ARCH=<arch> test` (and the other suites) run that build, through qemu (bin/vo).
 ifneq ($(SUFFIX),)
 export VO_BIN ?= $(abspath build$(SUFFIX)/vo)
@@ -167,6 +167,8 @@ $(BUILD)/third_party/core-math/%.o: third_party/core-math/%.c third_party/shim/f
 cm-noasm:
 	@for f in $(CM_SRCS); do $(CC) $(CFLAGS) $(CM_FLAGS) -I $$(dirname $$f) -E $$f | \
 	  awk -v f=$$f -f tools/cm_noasm.awk || exit 1; done
+# Spec 144 (SC-005): line numbers only; where each variable is would be five times the code.
+$(BUILD)/native.o $(BUILD)/native_x86_64.o: CFLAGS += -g1
 # memcpy and friends must not be turned back into calls to themselves.
 $(BUILD)/vo_c.o: CFLAGS += -fno-tree-loop-distribute-patterns
 
@@ -342,9 +344,12 @@ ubtrap:
 	VO_BIN=$(abspath build-ubtrap/vo) tests/run.sh
 
 # Spec 008 research R9 (T063, SC-005): the suite under ASan and UBSan (x86-64 hosts).
+# Spec 144: with native code, for the C around it, and without, for the interpreter.
 instrumented:
 	$(MAKE) INSTRUMENTED=1
 	VO_BIN=$(abspath build-instrumented/vo) tests/run.sh
+	$(MAKE) INSTRUMENTED=1 NATIVE=0
+	VO_BIN=$(abspath build-instrumented-interp/vo) tests/run.sh
 
 # Spec 008 research R12: generated programs against the last assembly release.
 COUNT ?= 2000

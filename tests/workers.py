@@ -791,11 +791,30 @@ fn main() uses console, clock {
 """
 
 
+def equal_cpus():
+    """The largest set of this process's CPUs with the same top speed. A loop of native code takes twice as
+    long on a hybrid processor's slow cores, and four workers are as slow as the slowest (spec 144)."""
+    kinds = {}
+    for c in os.sched_getaffinity(0):
+        try:
+            with open(f"/sys/devices/system/cpu/cpu{c}/cpufreq/cpuinfo_max_freq", encoding="ascii") as f:
+                kind = f.read()
+        except OSError:
+            kind = ""
+        kinds.setdefault(kind, set()).add(c)
+    return max(kinds.values(), key=len)
+
+
 def group_speed():
     trips = 20000 if not EMULATED else 500
     n = 15000000 if not EMULATED else 50000
     with tempfile.TemporaryDirectory(dir=os.path.join(ROOT, "build")) as d:
-        out, err, code = run(d, SPEED, [str(trips), str(n)], timeout=600)
+        every, equal = os.sched_getaffinity(0), equal_cpus()
+        os.sched_setaffinity(0, equal)  # (which the program inherits)
+        try:
+            out, err, code = run(d, SPEED, [str(trips), str(n)], timeout=600)
+        finally:
+            os.sched_setaffinity(0, every)
         lines = dict((l.split()[0], l.split()[1:]) for l in out.splitlines() if l.strip())
         case("speed/ran", code == 0 and set(lines) == {"trip", "start", "pool"}, f"{out!r} {err[:300]!r} {code}")
         if set(lines) != {"trip", "start", "pool"}:
@@ -803,9 +822,9 @@ def group_speed():
         ns, good = int(lines["trip"][0]), int(lines["trip"][1])
         start = int(lines["start"][0])
         one, four, same = int(lines["pool"][0]), int(lines["pool"][1]), lines["pool"][2]
-        cores = os.cpu_count() or 1
+        cores = len(equal)
         print(f"speed: a round trip {ns / 1000:.1f} microseconds; a start holding 100 MiB {start} ms; "
-              f"one process {one} ms, four workers {four} ms ({one / max(four, 1):.2f} times, {cores} cores)")
+              f"one process {one} ms, four workers {four} ms ({one / max(four, 1):.2f} times, {cores} equal cores)")
         case("speed/all-trips", good == trips, f"{good} of {trips}")
         case("speed/pool-same-result", same == "true", same)
         if EMULATED or os.environ.get("CI") or os.uname().machine != "x86_64":

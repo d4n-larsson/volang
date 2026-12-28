@@ -78,6 +78,67 @@ fn many(p: int, q: int) -> int {
     return check + p * 1000 + q;
 }
 
+# As many, with a parameter no call of it is remembered for (a list), so that native code calls it.
+fn crowded(xs: list[int], p: int, q: int) -> int {
+    let a = p + 1;
+    let b = a + 1;
+    let c = b + 1;
+    let d = c + 1;
+    let e = d + 1;
+    let f = e + 1;
+    let g = f + 1;
+    let h = g + 1;
+    let i = h + 1;
+    let j = i + 1;
+    let k = j + 1;
+    let l = k + 1;
+    let m = l + 1;
+    let n = m + 1;
+    let o = n + 1;
+    let r = o + 1;
+    let s = r + 1;
+    let t = s + len(xs);
+    return (a * b + c * d + e * f + g * h + i * j + k * l + m * n + o * r + s * t) % 1000 * 1000 + q;
+}
+
+fn crowds(xs: list[int]) -> int {
+    var sum = 0;
+    for x in xs {
+        set sum = sum + crowded(xs, x, x * 2 + 1);
+    }
+    return sum;
+}
+
+fn truths(a: bool, b: bool, c: bool) -> int {
+    var n = 0;
+    if a or b {
+        set n = n + 1;
+    }
+    if (a and b) or c {
+        set n = n + 2;
+    }
+    if not (a or c) {
+        set n = n + 4;
+    }
+    var more = b;
+    while more or n < 8 {
+        set n = n + 8;
+        set more = a and n < 40;
+    }
+    return n;
+}
+
+fn negated(n: int) -> float {
+    var x = 1.0;
+    var sum = 0.0;
+    for i in 0..n {
+        set x = x * 0.5 + 1.0;
+        let y = -x;
+        set sum = (sum - y) / 1.5;
+    }
+    return sum;
+}
+
 fn late(first: int, second: int, third: int) -> int {
     let called = mix(third, first, second);
     let again = mix(called, called, called);
@@ -262,6 +323,12 @@ fn floats(n: int) -> float {
 
 fn main() uses console {
     print(str(many(3, 4)) + " " + str(many(-900, 12)));
+    print(str(crowds([4, 5, 6])));
+    var all_truths = "";
+    for i in 0..8 {
+        set all_truths = all_truths + " " + str(truths(i % 2 == 1, i / 2 % 2 == 1, i / 4 == 1));
+    }
+    print(all_truths + " " + str(negated(9)));
     print(str(late(1, 2, 3)));
     print(str(far(wide(20))));
     print(str(unchanged(7)));

@@ -4,6 +4,7 @@
   native.py            all of them (part of `make test`)
   native.py --values   only: tests/cases/run/native_values.out is what Python computes too
 
+  encoder   the bytes of every machine instruction vo can write, against the assembler's (x86-64 hosts)
   maps      while a program runs, no memory of its process is both writable and executable
   refused   the tests/cases/run programs do the same where the system refuses to make memory executable
             (prctl PR_SET_MDWE, which children inherit; as systemd's MemoryDenyWriteExecute)
@@ -84,6 +85,13 @@ def values_text():
         if -4294967296 < x < 4294967296:
             line += "".join(f" {x + k},{x - k},{x * k}" for k in (low, wide))
         out.append(line)
+    floats = [float("nan"), float("inf"), float("-inf"), 0.0, -0.0, 1.5, -1.5, 9007199254740993.0]
+    for a in floats:
+        line = ""
+        for b in floats:
+            tests = [a < b, a <= b, a > b, a >= b]
+            line += f" {sum(1 << i for i, t in enumerate(tests) if t)}" + "".join("01"[t] for t in tests + [-a < b])
+        out.append(line)
     return "\n".join(out) + "\n"
 
 
@@ -95,6 +103,48 @@ def check_values():
         if a != b:
             return [f"values: line {i + 1} of native_values.out\n  Python: {a}\n  case:   {b}"]
     return [] if len(want) == len(have) else [f"values: {len(have)} lines, {len(want)} from Python"]
+
+
+# ---- the encoder ----
+
+def disassembled(raw, d):
+    """The instructions of raw, one text per 64-byte block, without addresses and padding."""
+    path = os.path.join(d, "code.bin")
+    with open(path, "wb") as f:
+        f.write(raw)
+    text = subprocess.run(["objdump", "-D", "-b", "binary", "-m", "i386:x86-64", "-M", "intel", "--no-show-raw-insn", path],
+                          capture_output=True, text=True, check=True).stdout
+    blocks = {}
+    for line in text.splitlines():
+        m = re.match(r"\s*([0-9a-f]+):\s+(.*)", line)
+        if not m or m[2].strip() in ("nop", "int3"):
+            continue
+        at, ins = int(m[1], 16), re.sub(r"\s+", " ", m[2]).strip().replace("+0x0]", "]")
+        jump = re.match(r"(j\w+) (0x[0-9a-f]+)$", ins)
+        if jump:  # as a distance from the block's start
+            ins = f"{jump[1]} {(int(jump[2], 16) - at // 64 * 64) % 2**64:x}"
+        blocks.setdefault(at // 64, []).append(ins)
+    return blocks
+
+
+def check_encoder():
+    with tempfile.TemporaryDirectory() as d:
+        exe, asm, obj = (os.path.join(d, n) for n in ("emit", "text.s", "text.o"))
+        subprocess.run(["gcc", "-std=gnu11", "-O1", "-w", "-I", os.path.join(ROOT, "src"), "-o", exe,
+                        os.path.join(ROOT, "tests", "native", "encoder_x86_64.c")], check=True)
+        forms = [line.split("\t") for line in subprocess.run([exe], capture_output=True, text=True, check=True).stdout.splitlines()]
+        with open(asm, "w", encoding="utf-8") as f:
+            f.write(".intel_syntax noprefix\n.skip 0x1000, 0xCC\n")  # (room for jumps backwards)
+            f.writelines(f".p2align 6, 0xCC\n{text}\n" for _, text in forms)
+            f.write(".p2align 6, 0xCC\n.skip 0x1000, 0xCC\n")
+        subprocess.run(["as", "--64", "-o", obj, asm], check=True)
+        subprocess.run(["objcopy", "-O", "binary", "-j", ".text", obj, obj + ".bin"], check=True)
+        with open(obj + ".bin", "rb") as f:
+            want = disassembled(f.read(), d)
+        have = disassembled(b"\xCC" * 0x1000 + b"".join(bytes.fromhex(h).ljust(64, b"\xCC") for h, _ in forms), d)
+    bad = [f"encoder: `{text}` is {hexed}: {have.get(i + 64)}, not {want.get(i + 64)}"
+           for i, (hexed, text) in enumerate(forms) if not want.get(i + 64) or have.get(i + 64) != want[i + 64]]
+    return bad[:20], len(forms)
 
 
 # ---- the process ----
@@ -153,10 +203,12 @@ def check_refused():
                 cmd = f.read().strip()
         cmd = [VO] + cmd.replace("{dir}", CASES).replace("{}", path).split()
         plain, refused = outcome(cmd, None), outcome(cmd, refuse)
+        if os.path.exists(base + ".skip-out"):  # (depends on the clock)
+            plain, refused = plain[::2], refused[::2]
         if plain == refused:
             return None
         return f"refused: {os.path.basename(base)} differs: exit {refused[0]} for {plain[0]}\n" + \
-            refused[2].decode("utf-8", "replace")[:400]
+            refused[-1].decode("utf-8", "replace")[:400]
 
     # (a time limit takes its whole time, twice; one case of it is enough)
     paths = [p for p in sorted(glob.glob(os.path.join(CASES, "*.vo")))
@@ -169,6 +221,10 @@ def main():
     failures = check_values()
     said = ["values"]
     if "--values" not in sys.argv[1:]:
+        if os.uname().machine == "x86_64":
+            more, n = check_encoder()
+            failures += more
+            said.append(f"encoder, {n} forms")
         if not direct():
             said.append("maps and refused skipped (vo runs under qemu)")
         else:

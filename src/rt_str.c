@@ -4,18 +4,19 @@
 
 /* The one-character string of an ASCII byte: one permanent string each, shared by `chars`, `slice`
  * and `chr`, so text read a character at a time allocates nothing per character. */
+Str *str_ones[128]; /* (native code reads it: src/native.c) */
+
 Str *str_one(int c)
 {
-    static Str *one[128];
-    if (!one[0]) {
+    if (!str_ones[0]) {
         perm_begin();
         for (int i = 0; i < 128; i++) {
             char b = (char)i;
-            one[i] = str_new(&b, 1);
+            str_ones[i] = str_new(&b, 1);
         }
         perm_end();
     }
-    return one[c & 127];
+    return str_ones[c & 127];
 }
 
 Str *str_concat(Str *a, Str *b)

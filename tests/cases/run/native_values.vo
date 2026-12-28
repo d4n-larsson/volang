@@ -345,6 +345,27 @@ fn by_const(x: int) -> str {
     return s;
 }
 
+fn float_order(a: float, b: float) -> str {
+    var jumps = 0;
+    if a < b {
+        set jumps = jumps + 1;
+    }
+    if a <= b {
+        set jumps = jumps + 2;
+    }
+    if a > b {
+        set jumps = jumps + 4;
+    }
+    if a >= b {
+        set jumps = jumps + 8;
+    }
+    let less = a < b;
+    let most = a <= b;
+    let more = a > b;
+    let least = a >= b;
+    return str(jumps) + bit(less) + bit(most) + bit(more) + bit(least) + bit(-a < b);
+}
+
 fn product(a: int, b: int) -> str {
     return str(a * b) + " " + str(a * b - 1) + " " + str(-(a * b));
 }
@@ -369,5 +390,14 @@ fn main() uses console {
     print(str(3.5 + 0.25) + " " + str(3.5 - 0.25) + " " + str(3.5 * 0.25));
     for x in values() {
         print(by_const(x));
+    }
+    let zero = 0.0;
+    let floats = [zero / zero, 1.0 / zero, -1.0 / zero, zero, -zero, 1.5, -1.5, 9007199254740992.0];
+    for a in floats {
+        var line = "";
+        for b in floats {
+            set line = line + " " + float_order(a, b);
+        }
+        print(line);
     }
 }

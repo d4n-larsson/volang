@@ -144,6 +144,7 @@ void compile_program(void)
     }
     c_link_calls();
     pure_calls_link(c_fns); /* spec 140 */
+    native_start(c_fns, vm_enter); /* spec 144 */
 }
 
 #ifdef VO_PROFILE
@@ -221,6 +222,9 @@ void compile_fn(Node *decl)
     cf->next = c_fns;
     cf->credit = 0;
     cf->repeats = cf->decided = 0;
+    cf->orig = 0; /* spec 144: native_start's */
+    cf->nat = 0;
+    cf->entry = 0;
 #ifdef VO_PROFILE
     cf->hits = cf->misses = 0;
 #endif

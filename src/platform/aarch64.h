@@ -15,6 +15,7 @@
 #define SYS_clock_gettime 113
 #define SYS_mmap 222
 #define SYS_munmap 215
+#define SYS_mprotect 226 /* spec 144 */
 #define SYS_renameat2 276
 #define SYS_statx 291
 

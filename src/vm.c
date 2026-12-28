@@ -21,6 +21,7 @@
 #define VO_MIN ((long)(1UL << 63))
 
 void *vm_ops[OPC_COUNT];       /* the handlers, in OPC order */
+void *vm_enter;                /* spec 144: the handler that goes to native code */
 void *vm_ops_trace[OPC_COUNT]; /* vm_ops with the tracing handlers */
 
 long tr_on; /* 1 with --trace (the compiler emits OPC_TRACE_ENTER) */
@@ -301,6 +302,105 @@ static void vm_profile_report(void)
      (frame->targs->data[(t)->a.i].t->kind == TY_INT || frame->targs->data[(t)->a.i].t->kind == TY_BOOL || \
       frame->targs->data[(t)->a.i].t->kind == TY_VOID))
 
+/* Spec 046: the value of `for k, v in m` over a map or an ordered map, for the key in the slot before a;
+ * 0 when the map no longer has the key. */
+int vm_for_value(Instr *pc, W *slots)
+{
+    long x = SL(pc->a - 8);
+    cur_node = (long)pc->node;
+    if (pc->node->b.n->type->kind == TY_OMAP) {
+        if (!coll_has((Coll *)SL(pc->b), x)) return 0;
+        SL(pc->a) = coll_index((Coll *)SL(pc->b), x, pc->node);
+        return 1;
+    }
+    /* The keys come in the order of the entries, so the key's entry is mostly the next live one after
+       the last: the slot after the map says where. An int, bool or str key that is the same word is
+       the same key; anything else (a removed key, a rebuilt map, a record key) is looked up. */
+    Map *m = (Map *)SL(pc->b);
+    Type *kt = pc->node->b.n->type->a.t;
+    long e = SL(pc->b + 8);
+    while (e < m->used && !m->entries[e].live) e++;
+    SL(pc->b + 8) = e;
+    if (e >= m->used || m->entries[e].key.i != x || (unsigned long)kt->kind > TY_VOID) {
+        e = map_find(m, x, kt);
+        if (e < 0) return 0;
+    }
+    SL(pc->b + 8) = e + 1;
+    SL(pc->a) = m->entries[e].val.i;
+    return 1;
+}
+
+/* Spec 125: map(xs, f), filter(xs, f) and fold(xs, init, f) as a loop in the VM. Each call of f is
+ * an ordinary frame, which returns to HOF_STEP (its rpc is HOF_INIT, just before), instead of
+ * call_value entering vm_run again per element. As hof_map, hof_filter and hof_fold do it: the
+ * list's length and element read afresh before each call, the same frame (vm_push's, with the
+ * call's node), then the step (tick); nothing sets cur_node after HOF_INIT. The state, in the slots
+ * from b (chof): map: the list, f, the result list (its length is the index), f's result; filter:
+ * the list, f, the index, the result list, the element, f's result; fold: the list, f, the index,
+ * the accumulator (f's first argument and its result), the element (its second).
+ *
+ * pc is HOF_STEP. first: sets the state up; otherwise takes the result of the call before. Then the next
+ * call's frame, which becomes the current one, or 0 with the whole result in slot a. */
+Frame *vm_hof(Instr *pc, W *slots, int first)
+{
+    long *st = &SL(pc->b), op = pc->c.i;
+    if (first) {
+        if (op == B_MAP) {
+            st[2] = (long)list_new(((List *)st[0])->len);
+        } else {
+            st[2] = 0;
+            if (op == B_FILTER) st[3] = (long)list_new(0);
+        }
+    } else if (op == B_MAP) {
+        list_push((List *)st[2], st[3]);
+    } else {
+        if (op == B_FILTER && st[5]) list_push((List *)st[3], st[4]);
+        st[2]++;
+    }
+    List *l = (List *)st[0];
+    long i = op == B_MAP ? ((List *)st[2])->len : st[2];
+    if (i >= l->len) {
+        SL(pc->a) = op == B_MAP ? st[2] : st[3];
+        return 0;
+    }
+    long *vals, rdst = op == B_FILTER ? pc->b + 40 : pc->b + 24;
+    if (op == B_MAP) {
+        vals = &l->data[i].i; /* (copied into the frame before anything allocates) */
+    } else {
+        st[4] = l->data[i].i;
+        vals = op == B_FILTER ? &st[4] : &st[3];
+    }
+    Closure *fv = (Closure *)st[1];
+    Node *decl = fv->fn;
+    Fx *fx = decl->a.n->b.fx;
+    CompiledFn *cf = fx->code;
+    if (!cf) vm_not_compiled();
+    Frame *frame = (Frame *)cur_frame, *nf = (Frame *)vsp;
+    long *end = (long *)nf->slots + cf->slots;
+    if (fv->targs || fv->owner || fx_nacts || (unsigned long)end >= (unsigned long)vstack_end ||
+        (pc->node->kind == N_CALL && pc->node->e.v)) {
+        nf = vm_push(cf, decl, pc->node, vals, fv); /* the general case (R0005 when it does not fit, at the call) */
+    } else { /* vm_push's frame, inline: no type arguments, no activations, nothing allocated */
+        vsp = (long)end;
+        long *dst = (long *)nf->slots;
+        for (long n = cf->nparams; n; n--) *dst++ = *vals++;
+        while (dst < end) *dst++ = 0;
+        nf->parent = frame;
+        nf->fn = decl;
+        nf->call = pc->node;
+        nf->targs = 0;
+        nf->effects = fx->declared ? fx->declared : frame->effects; /* (a lambda: none declared, the caller's) */
+        nf->code = cf;
+        if (fx->caps)
+            for (long k = 0; k < fv->n; k++) nf->slots[((Capture *)fx->caps->data[k].p)->inner] = fv->caps[k];
+        cur_frame = (long)nf;
+    }
+    nf->rpc = pc - 1; /* HOF_INIT: the return's NEXT is this instruction */
+    nf->rdst = rdst;
+    tick(pc->node); /* the call counts as a step (call_value) */
+    return nf;
+}
+
 /* Runs the compiled function of a frame made by vm_push until that frame returns; the result.
  * vm_run(0) publishes the handlers (vm_init). */
 __attribute__((noinline, noclone))
@@ -340,6 +440,7 @@ long vm_run(void *start)
     };
     if (!start) {
         for (int i = 0; i < OPC_COUNT; i++) vm_ops[i] = vm_ops_trace[i] = ops[i];
+        vm_enter = &&op_enter;
         vm_ops_trace[OPC_RET] = &&op_trace_ret;
         vm_ops_trace[OPC_TRY] = &&op_trace_try;
         vm_ops_trace[OPC_TRACE_ENTER] = &&op_trace_enter;
@@ -516,29 +617,12 @@ op_for_range:
        (slot a-8) is a key of the map in b, or an index into the list in b; a key the map no longer
        has is skipped (c: the back-edge), an index past the end ends the loop (c: the exit). */
 op_for_value: {
-    long kind = pc->node->b.n->type->kind;
+    if (FOR_KEYS(pc->node)) {
+        if (!vm_for_value(pc, slots)) JUMP;
+        NEXT;
+    }
     x = SL(pc->a - 8);
     cur_node = (long)pc->node;
-    if (kind == TY_MAP) {
-        /* The keys come in the order of the entries, so the key's entry is mostly the next live one after
-           the last: the slot after the map says where. An int, bool or str key that is the same word is
-           the same key; anything else (a removed key, a rebuilt map, a record key) is looked up. */
-        Map *m = (Map *)SL(pc->b);
-        Type *kt = pc->node->b.n->type->a.t;
-        long e = SL(pc->b + 8);
-        while (e < m->used && !m->entries[e].live) e++;
-        SL(pc->b + 8) = e;
-        if (e >= m->used || m->entries[e].key.i != x || (unsigned long)kt->kind > TY_VOID) {
-            e = map_find(m, x, kt);
-            if (e < 0) JUMP;
-        }
-        SL(pc->b + 8) = e + 1;
-        STORE(m->entries[e].val.i);
-    }
-    if (kind == TY_OMAP) {
-        if (!coll_has((Coll *)SL(pc->b), x)) JUMP;
-        STORE(coll_index((Coll *)SL(pc->b), x, pc->node));
-    }
     if (x >= ((List *)SL(pc->b))->len) JUMP;
     STORE(((List *)SL(pc->b))->data[x].i);
 }
@@ -566,7 +650,7 @@ for_str_take:
     SL(pc->b + 8) = x + y;
     cur_node = (long)pc->node;
     SL(pc->a) = (long)(y == 1 ? str_one(((Str *)SL(pc->b))->data[x]) : str_new(((Str *)SL(pc->b))->data + x, y));
-    if (pc->handler == &&op_for_str) NEXT;
+    if ((Instr *)pc->c.p > pc) NEXT; /* (for_str: c is the exit; its handler may be op_enter) */
     JUMP;
 op_tick:
     STEP_FAST;
@@ -834,80 +918,22 @@ op_jne_str_k:
     if (x != y && !str_eq((Str *)x, (Str *)y)) JUMP;
     NEXT;
 
-    /* ---- spec 125: map(xs, f), filter(xs, f) and fold(xs, init, f) as a loop in the VM. Each call of f is
-       an ordinary frame, which returns to HOF_STEP (its rpc is HOF_INIT, just before), instead of
-       call_value entering vm_run again per element. As hof_map, hof_filter and hof_fold do it: the
-       list's length and element read afresh before each call, the same frame (vm_push's, with the
-       call's node), then the step (tick); nothing sets cur_node after HOF_INIT. The state, in the slots
-       from b (chof): map: the list, f, the result list (its length is the index), f's result; filter:
-       the list, f, the index, the result list, the element, f's result; fold: the list, f, the index,
-       the accumulator (f's first argument and its result), the element (its second). */
+    /* ---- spec 125: map, filter and fold as a loop in the VM (vm_hof) ---- */
 op_hof_init:
     cur_node = (long)pc->node; /* (as builtin_call) */
-    if (pc->c.i == B_MAP) {
-        SL(pc->b + 16) = (long)list_new(((List *)SL(pc->b))->len);
-    } else {
-        SL(pc->b + 16) = 0;
-        if (pc->c.i == B_FILTER) SL(pc->b + 24) = (long)list_new(0);
-    }
     pc++; /* (as if back from f, with nothing to take) */
+    nf = vm_hof(pc, slots, 1);
     goto hof_next;
-op_hof_step: /* back from f: take its result */
-    if (pc->c.i == B_MAP) {
-        list_push((List *)SL(pc->b + 16), SL(pc->b + 24));
-    } else {
-        if (pc->c.i == B_FILTER && SL(pc->b + 40)) list_push((List *)SL(pc->b + 24), SL(pc->b + 32));
-        SL(pc->b + 16)++;
-    }
-hof_next: { /* pc: HOF_STEP. The next call of f, which returns here, or the result */
-    long *hst = &SL(pc->b);
-    List *l = (List *)hst[0];
-    long i = pc->c.i == B_MAP ? ((List *)hst[2])->len : hst[2];
-    if (i >= l->len) STORE(pc->c.i == B_MAP ? hst[2] : hst[3]);
-    long *vals, rdst;
-    if (pc->c.i == B_MAP) {
-        vals = &l->data[i].i; /* (copied into the frame before anything allocates) */
-        rdst = pc->b + 24;
-    } else {
-        hst[4] = l->data[i].i;
-        vals = pc->c.i == B_FILTER ? &hst[4] : &hst[3];
-        rdst = pc->c.i == B_FILTER ? pc->b + 40 : pc->b + 24;
-    }
-    Closure *fv = (Closure *)hst[1];
-    decl = fv->fn;
-    fx = decl->a.n->b.fx;
-    cf = fx->code;
-    if (!cf) vm_not_compiled();
-    nf = (Frame *)vsp;
-    long *end = (long *)nf->slots + cf->slots;
-    if (fv->targs || fv->owner || fx_nacts || (unsigned long)end >= (unsigned long)vstack_end ||
-        (pc->node->kind == N_CALL && pc->node->e.v)) {
-        nf = vm_push(cf, decl, pc->node, vals, fv); /* the general case (R0005 when it does not fit, at the call) */
-    } else { /* vm_push's frame, inline: no type arguments, no activations, nothing allocated */
-        vsp = (long)end;
-        long *dst = (long *)nf->slots;
-        for (long n = cf->nparams; n; n--) *dst++ = *vals++;
-        while (dst < end) *dst++ = 0;
-        nf->parent = frame;
-        nf->fn = decl;
-        nf->call = pc->node;
-        nf->targs = 0;
-        nf->effects = fx->declared ? fx->declared : frame->effects; /* (a lambda: none declared, the caller's) */
-        nf->code = cf;
-        if (fx->caps)
-            for (long k = 0; k < fv->n; k++) nf->slots[((Capture *)fx->caps->data[k].p)->inner] = fv->caps[k];
-        cur_frame = (long)nf;
-    }
-    nf->rpc = pc - 1; /* HOF_INIT: the return's NEXT is this instruction */
-    nf->rdst = rdst;
+op_hof_step: /* back from f */
+    nf = vm_hof(pc, slots, 0);
+hof_next:
+    if (!nf) NEXT;
     frame = nf;
     slots = frame->slots;
-    tick(pc->node); /* the call counts as a step (call_value) */
     pc = frame->code->code;
     PROF_COUNT(prof_calls, 1);
     PROF(pc->handler);
     goto *pc->handler;
-}
 
     /* ---- loop back-edges (spec 004 US1): one instruction per iteration, the step counted inline ----
        range: counter b, end b+8; c is the first instruction of the body */
@@ -1047,6 +1073,23 @@ op_ret_pure: /* a tagged frame's result is remembered (an untagged rdst is a slo
     }
     if (frame->rdst < -1) pure_call_store(frame, pc->b < 0 ? 0 : SL(pc->b));
     goto *vm_ops[OPC_RET];
+
+    /* ---- spec 144: native code (src/native.c). Its handler is on the instructions where native code can
+       be entered; what they were is in the function's orig. ---- */
+op_enter: {
+    long sp = nx_sp; /* (this may run below native code: a builtin or a comparison that calls back) */
+    NativeOut out = native_go(frame->code->nat[pc - frame->code->code], slots);
+    nx_sp = sp;
+    if (!out.pc) { /* this frame returned */
+        r = out.r;
+        goto return_r;
+    }
+    frame = (Frame *)cur_frame;
+    slots = frame->slots;
+    vsp = (long)(slots + frame->code->slots);
+    pc = out.pc; /* the interpreter runs this one */
+    goto *frame->code->orig[pc - frame->code->code];
+}
 
 op_not_compiled:
     vm_not_compiled();
