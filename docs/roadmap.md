@@ -138,6 +138,12 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [131](../specs/131-path-resolution/) | Resolve a scoped path once, and each scope once | **Implemented** |
 | [132](../specs/132-udp/) | `std.udp`, datagrams for asking a router to forward a port | **Implemented** |
 | [133](../specs/133-tls-through-relay/) | TLS through a relay | **Implemented** |
+| [134](../specs/134-old-in-ensures/) | `old(e)` in `ensures`, a value as it was when the function started | **Implemented** |
+| [135](../specs/135-start-session/) | `security.start_session`, a browser session from a sign-in that isn't a password | **Implemented** |
+| [136](../specs/136-end-session/) | `security.end_session`, signing a browser out with the application's own answer | **Implemented** |
+| [137](../specs/137-account-data/) | The application's own data about a signed-in user (`Account.data`, `User.data`) | **Implemented** |
+| [138](../specs/138-two-effect-params/) | Types with two effect parameters between generic functions | **Implemented** |
+| [139](../specs/139-effect-split-guess/) | No guessed split of leftover effects | **Implemented** |
 | [140](../specs/140-pure-call-cache/) | Results of pure calls remembered | **Implemented** ([results](../specs/140-pure-call-cache/results.md)) |
 | [141](../specs/141-request-cache/) | Caching across requests | Closed: measured three times; the faster collector took a third of what it could save |
 | [142](../specs/142-loop-closed-forms/) | Loops as algebra | Closed: the count found no loop that qualifies |
@@ -963,10 +969,9 @@ question puts them; the first that a program in hand needs is next.
 | Publishing across hosts | held streams and conversations reach only their own instance; across instances a background function relays by hand (spec 069's Postgres notifications) | a relay in the library when doing it by hand proves error-prone |
 | Workers in tasks and request workers | `start_worker` and `with_deadline` only in the program's own process (spec 047) and a server's background function (spec 075) | a request worker's own pool when one needs it (broadcasting to WebSockets no longer needs it: spec 071) |
 | Confined child programs | a program started under `process` runs with the user's full rights | opt-in confinement to the grant (Landlock); spec 017 follow-up |
-| UDP, IPv6 | TCP over IPv4 only (spec 039) | when a program needs them; IPv6 for the HTTP client and `std.tcp` together |
+| IPv6 | HTTP, TCP and UDP are IPv4 only (specs 039, 132) | when a program needs it; the HTTP client and `std.tcp` together |
 | A registry | versions and dependencies are resolved from git repositories and their tags (spec 061); there is no index to search or to publish to | when there are enough packages that finding them is the problem |
 | Debugger | traces, locals in errors and replay, but no stepping | replay makes a deterministic stepper possible |
-| `old()` in `ensures` | contracts cannot compare with values from before the call | spec 005 follow-up |
 | Tuples | no tuple type | map keys done in spec 033; tuples declined for now: a record groups values and is a key |
 | macOS | Linux only (x86-64, ARM64, RISC-V) | the raw-syscall, no-libc design makes this a real port |
 
