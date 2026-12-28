@@ -67,6 +67,9 @@ fn app(ways: list[security.Way[int]]) -> web.App[int] {
 }
 
 fn token_name(n: int, token: str) -> result[str] {
+    if token == "json" {
+        return ok("{\"name\":\"eve\",\"roles\":[\"admin\"]}");
+    }
     return ok("svc");
 }
 
@@ -101,4 +104,7 @@ fn main() uses console {
     let plain = new web.App { routes: routes(), steps: steps, errors: new list[web.ErrorStatus] };
     show("bearer_auth", plain, web.with_header(web.request("GET", "/whoami", ""), "Authorization", "Bearer t"));
     show("bearer_auth, require_role", plain, web.with_header(web.request("GET", "/open/audit", ""), "Authorization", "Bearer t"));
+    # A name that is a user in JSON is still only a name (bug sweep 3, G11).
+    show("bearer_auth, a name in JSON", plain, web.with_header(web.request("GET", "/whoami", ""), "Authorization", "Bearer json"));
+    show("bearer_auth, a name in JSON, require_role", plain, web.with_header(web.request("GET", "/open/audit", ""), "Authorization", "Bearer json"));
 }

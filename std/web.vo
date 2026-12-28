@@ -1428,7 +1428,7 @@ export fn cors[C, E: effects](origins: list[str]) -> Step[C, uses E] {
     };
 }
 
-# A step for requests under prefix: the `Authorization: Bearer TOKEN` given to check, whose ok(identity) is passed on as the request header X-Identity (bind it with @header("X-Identity")); a missing or refused token answers 401. An X-Identity a client sends is always dropped.
+# A step for requests under prefix: the `Authorization: Bearer TOKEN` given to check, whose ok(identity) is passed on as the request header X-Identity (bind it with @header("X-Identity")); a missing or refused token answers 401. An X-Identity a client sends is always dropped. The identity is a name: one that is a user in JSON is passed on as a user of that name without roles (roles come from security.secure).
 #     let check: fn(int, str) -> result[str] = fn(n, token) => ok("ada"); bearer_auth("/admin", check).prefix is "/"
 export fn bearer_auth[C, E: effects](
     prefix: str,
@@ -1474,7 +1474,7 @@ fn auth_step[C, E: effects](
             }
             match check(ctx, token) {
                 case ok(identity) {
-                    return next(with_header(r, "X-Identity", identity));
+                    return next(with_header(r, "X-Identity", plain_identity(identity)));
                 }
                 case err(e) {
                     return unauthorized(scheme, e);
@@ -1482,6 +1482,23 @@ fn auth_step[C, E: effects](
             }
         }
     };
+}
+
+fn plain_identity(identity: str) -> str {
+    # What check returned may be a name its owner chose. One that is a user in JSON would be read by
+    # security.current_user as that user, with its roles: it goes on as the name of a user without any.
+    # (parsed as current_user does it)
+    let fields: result[map[str, json.Json]] = json.from_json(value_or(json.parse_json(identity), json.Json.null));
+    match fields {
+        case ok(m) {
+            if has(m, "name") and has(m, "roles") {
+                return "{\"name\":" + json.quote(identity) + ",\"roles\":[]}";
+            }
+        }
+        case err(_) {
+        }
+    }
+    return identity;
 }
 
 fn unauthorized(scheme: str, detail: str) -> http.Response {

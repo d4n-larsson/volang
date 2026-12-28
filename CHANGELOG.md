@@ -4,6 +4,14 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **Fixed, access control:** `web.bearer_auth` and `web.api_key_auth` passed on whatever text the check returned, and
+  `security.current_user` reads a user in JSON as that user. Where users choose their own names, one named
+  `{"name":"eve","roles":["admin"]}` got the role. Such a text is now a user of that name without roles.
+- **What may change a program written for 0.44.0:** a check that returned a user in JSON on purpose, to give roles, no
+  longer does. Give roles with `security.secure` and one of its ways of signing in. Any other text is passed on as before.
+
 ## 0.44.0
 
 A sweep for bugs in what changed since 0.13 found 76; 74 are fixed. The most important:

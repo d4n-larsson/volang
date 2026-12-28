@@ -16,3 +16,5 @@ another user -> 403 {"type":"about:blank","title":"Forbidden","status":403,"deta
 admin removes -> 200 "removed"
 bearer_auth -> 200 {"name":"svc","roles":[],"data":""}
 bearer_auth, require_role -> 403 {"type":"about:blank","title":"Forbidden","status":403,"detail":"not allowed"}
+bearer_auth, a name in JSON -> 200 {"name":"{\"name\":\"eve\",\"roles\":[\"admin\"]}","roles":[],"data":""}
+bearer_auth, a name in JSON, require_role -> 403 {"type":"about:blank","title":"Forbidden","status":403,"detail":"not allowed"}
