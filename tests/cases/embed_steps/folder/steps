@@ -1,0 +1,25 @@
+mkdir .git
+# What stays out: a hidden file and folder, an editor's copy, another ending, a file named only by an ending.
+write src/web/.env SECRET=1
+mkdir src/web/.git
+write src/web/.git/x.js hidden
+write src/web/main.js~ copy
+write src/web/notes.txt notes
+write src/web/js none
+write-bytes src/web/logo.png \x89PNG\x00\xff
+write-bytes src/web/data.bin \x00\xff
+vo run src/main.vo
+vo build src/main.vo -o app
+# A new file needs no change to the source; a changed, a new and a deleted one change who embeds the folder.
+write src/web/new.js new
+vo run --record r.jsonl src/main.vo
+write src/web/new.js newer
+vo replay r.jsonl
+write gone.diff --- a/src/web/old.js\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n
+vo impact src/main.vo --diff gone.diff
+write new.diff --- /dev/null\n+++ b/src/web/new.js\n@@ -0,0 +1 @@\n+newer\n
+vo impact src/main.vo --diff new.diff
+write other.diff --- a/src/web/notes.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-notes\n
+vo impact src/main.vo --diff other.diff
+rm src
+app app

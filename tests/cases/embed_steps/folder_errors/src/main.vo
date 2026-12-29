@@ -1,0 +1,19 @@
+# Spec 147: every mistake is E0218 when the program is checked.
+const folder = "web";
+
+fn main() uses console {
+    print(str(len(embed_dir(folder, ["js"]))));
+    print(str(len(embed_dir("nope", ["js"]))));
+    print(str(len(embed_dir("web/a.js", ["js"]))));
+    print(str(len(embed_dir("web", ["png"]))));
+    print(str(len(embed_dir("web", new list[str]))));
+    print(str(len(embed_dir("web", [".js"]))));
+    print(str(len(embed_dir("web", ["*"]))));
+    print(str(len(embed_dir(str(1), ["js"]))));
+    print(str(len(embed_dir("", ["js"]))));
+    print(str(len(embed_dir("/etc", ["conf"]))));
+    print(str(len(embed_dir("../..", ["js"]))));
+    print(str(len(embed_dir("linked", ["js"]))));
+    print(str(len(embed_dir("bytes", ["js"]))));
+    print(str(len(embed_dir("pipe", ["js"]))));
+}

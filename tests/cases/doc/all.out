@@ -92,13 +92,15 @@ remove (m: map[K, T], k: K)
 keys (m: map[K, T]) -> list[K]
     in insertion order
 clone (v: T) -> T
-    a deep copy: changing it leaves `v`
+    a deep copy
 value_or (r: result[T, E], default: T) -> T
     the `ok` value, else `default`
 embed (path: str) -> str
     a file's text, read when checked (E0218)
 embed_bytes (path: str) -> bytes
     a file's bytes, likewise
+embed_dir (path: str, endings: list[str]) -> map[str, bytes]
+    a folder's files with these endings, by path
 ok (v: T) -> result[T]
     success; `ok()` for `result[void]`; its type comes from its place
 err (message: str) -> result[T]

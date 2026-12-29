@@ -20,6 +20,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - **`vo run --port N`** (`--vo-port N` for a built executable) serves HTTP on another port than the declared one, without a
   change to the source or `vo.effects`: for two copies beside each other, or a port that is taken. Who can reach the server stays
   as declared.
+- **`embed_dir("web", ["html", "js"])`** puts a folder's files into the program, as `embed_bytes` does one: a map from path to
+  bytes of the files with these endings. `web.embedded(files, name)` answers a request with one of them and its content type.
+  `embed_dir` is a builtin now, so a program that has a function or variable of that name must rename it.
 - **Shorter `vo.effects`:** the record no longer lists pure functions and tests, so it changes only when a program's effects
   do. A function that is not listed counts as pure, as before: when it gains an effect, `vo check` reports E0504. Records with
   `pure` lines are still read, and the next `vo effects --update` leaves those lines out. The record that `vo effects FILE`

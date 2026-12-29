@@ -862,7 +862,10 @@ long df_file(char *p, long n)
     char *q = p; /* the path ends at a tab (diff -u's timestamp) */
     while (q < p + n && *q != '\t') q++;
     n = q - p;
-    if (df_starts(p, n, "/dev/null")) return -1; /* a deleted file */
+    if (df_starts(p, n, "/dev/null")) { /* a deleted file; spec 147: one of an embedded folder changes who embeds it */
+        if (df_old) embed_diff_path(df_old);
+        return -1;
+    }
     if (n >= 2 && p[1] == '/' && (p[0] == 'a' || p[0] == 'b')) { /* drop one a/ or b/ */
         p += 2;
         n -= 2;

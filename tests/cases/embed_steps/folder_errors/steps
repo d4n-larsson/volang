@@ -1,0 +1,7 @@
+mkdir .git
+symlink /etc/hostname src/linked/b.txt
+mkdir src/bytes
+touch src/bytes/\xff.js
+mkdir src/pipe
+mkfifo src/pipe/p.js
+vo check src/main.vo

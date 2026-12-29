@@ -1480,11 +1480,15 @@ fn main() uses console {
 
 ## E0218 embed_file
 
-A file the program embeds cannot be read, or lies outside the program's repository.
+A file or folder the program embeds cannot be read, or lies outside the program's repository.
 
 Fixable: sometimes
 
-`embed("PATH")` gives a file's text and `embed_bytes("PATH")` its bytes, read once when the program is checked; nothing is read when it runs, and no effect is needed. PATH is a string literal or a constant without control characters, relative to the directory of the file that names it. The file must be a regular file of at most 16 MiB, and at most 64 MiB in all, inside the git repository that holds the entry file, links followed. A repository at or above the home directory does not count; without a repository, the file must be inside the entry file's directory. `embed` needs UTF-8 text: for any other file the fix changes the call to `embed_bytes`. A package cannot embed files, because its pin covers only its `.vo` files.
+`embed("PATH")` gives a file's text and `embed_bytes("PATH")` its bytes, read once when the program is checked; nothing is read when it runs, and no effect is needed. PATH is a string literal or a constant without control characters, relative to the directory of the file that names it. The file must be a regular file of at most 16 MiB, and at most 64 MiB in all, inside the git repository that holds the entry file, links followed. A repository at or above the home directory does not count; without a repository, the file must be inside the entry file's directory. `embed` needs UTF-8 text: for any other file the fix changes the call to `embed_bytes`.
+
+`embed_dir("PATH", ["js", "css"])` gives the files under a folder whose names end in `.js` or `.css`, at most 1,000, with the same rules for each. The folder must exist and hold such a file. Names that begin with `.` are left out, and a link anywhere in the folder is an error: put the file itself there, or keep the link elsewhere.
+
+A package cannot embed files, because its pin covers only its `.vo` files.
 
 ### Example
 

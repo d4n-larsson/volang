@@ -1,0 +1,26 @@
+# Spec 147: a folder's files by their endings, in the order of their names; served by web.embedded.
+import std.web;
+
+fn show(files: map[str, bytes], name: str) uses console {
+    match web.embedded(files, name) {
+        case ok(r) {
+            print(name + ": " + str(r.status) + " " + r.headers[0].value + " " + str(len(r.body)));
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}
+
+fn main() uses console {
+    let files = embed_dir("web", ["html", "js", "svg", "png", "bin"]);
+    print(join(keys(files), " "));
+    for name in keys(files) {
+        show(files, name);
+    }
+    show(files, "../main.vo");
+    show(files, ".env");
+    show(files, "notes.txt");
+    remove(files, "main.js");
+    print(str(len(files)) + " of " + str(len(embed_dir("web/", ["html", "js", "svg", "png", "bin"]))));
+}

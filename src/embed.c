@@ -9,11 +9,15 @@
  * Package files cannot embed (a pin covers only .vo files). Every file a check embedded is listed in
  * em_list, in check order: `vo build` carries them (K_EMBED records), the program's fingerprint covers
  * them, and `vo impact` maps a diff of one to the items that embed it. A built program takes its files
- * from the payload (em_app) instead of the disk. */
+ * from the payload (em_app) instead of the disk.
+ *
+ * Spec 147: `embed_dir(PATH, ENDINGS) -> map[str, bytes]` is embed_bytes of each file under a folder whose name has
+ * one of the endings, so all of the above holds for each (embed_folder); the call's N_E keeps them. */
 #include "vo.h"
 
 #define EM_MAX (16L << 20)
 #define EM_TOTAL (64L << 20)
+#define EM_FILES 1000 /* in one folder */
 #define M_WHAT "`$1` embeds files inside the entry file's git repository (not one at or above the home directory), or inside the entry's directory without one: "
 
 typedef struct {
@@ -22,9 +26,18 @@ typedef struct {
     Str *bytes; /* the content */
     long file;  /* the call's file and start, for vo impact */
     long start;
+    int first;  /* the first with this path: counted and carried once */
 } Embed;
 
+typedef struct { /* spec 147: an embedded folder, for vo impact (a file that is gone is in no list) */
+    Str *real;
+    Vec *endings;
+    long file;
+    long start;
+} Folder;
+
 static Vec *em_list; /* this check's embedded files (Embed *) */
+static Vec *em_folders; /* this check's embedded folders (Folder *) */
 static Vec *em_app;  /* a built program's: path, bytes, path, bytes... */
 static Vec *em_changed; /* vo impact: the Embed entries a diff changes */
 
@@ -32,6 +45,7 @@ static Vec *em_changed; /* vo impact: the Embed entries a diff changes */
 void embed_begin(void)
 {
     em_list = vec_new();
+    em_folders = vec_new();
     em_changed = 0;
 }
 
@@ -129,11 +143,11 @@ Str *embed_load(Node *call, Str *rel, int as_text)
         else bytes = em_read(path, bound, &real, &why);
     }
     long total = bytes ? bytes->len : 0; /* (review, finding 5) */
+    int first = 1;
     for (long i = 0; bytes && em_list && i < em_list->n; i++) {
         Embed *o = vec_get(em_list, i);
-        int seen = str_eq(o->path, path);
-        for (long j = 0; j < i && !seen; j++) seen = str_eq(((Embed *)vec_get(em_list, j))->path, o->path);
-        if (!seen) total += o->bytes->len;
+        if (str_eq(o->path, path)) first = 0;
+        else if (o->first) total += o->bytes->len;
     }
     if (total > EM_TOTAL) {
         em_err(call, msg("`$1` would make the program embed more than 64 MiB in all.", name, 0, 0));
@@ -164,9 +178,141 @@ Str *embed_load(Node *call, Str *rel, int as_text)
     e->bytes = bytes;
     e->file = call->file;
     e->start = call->start;
+    e->first = first;
     if (!em_list) em_list = vec_new();
     vec_push(em_list, e);
     return bytes;
+}
+
+/* ---- spec 147: a folder ---- */
+
+/* Whether the file at rel in an embedded folder is one of its files: an ending of the list, and no name on the
+ * way that begins with `.`. */
+static int em_wanted(Str *rel, Vec *endings)
+{
+    for (long i = 0; i < rel->len; i++)
+        if ((rel->data[i] == '.' || rel->data[i] == '/') && (!i || rel->data[i - 1] == '/')) return 0; /* (`//`: a path another embed wrote) */
+    for (long i = 0; i < endings->n; i++) {
+        Str *e = ((Node *)vec_get(endings, i))->a.s;
+        if (rel->len > e->len + 1 && rel->data[rel->len - e->len - 1] == '.' &&
+            rel->data[rel->len - e->len - 2] != '/' && mem_eq(rel->data + rel->len - e->len, e->data, e->len))
+            return 1;
+    }
+    return 0;
+}
+
+/* The names under dir/prefix that em_wanted takes, into out; the folders there into todo (as "a/b/"). 0 after
+ * reporting E0218: a link, a name that is not UTF-8, a folder that cannot be read. */
+static int em_scan(Node *call, Str *dir, Str *prefix, Vec *endings, Vec *todo, Vec *out)
+{
+    Str *at = str_join2(dir, prefix);
+    long fd = sys_open(at->data, O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0) {
+        em_err(call, msg("`embed_dir` cannot read the folder `$1`.", at, 0, 0));
+        return 0;
+    }
+    char *buf = alloc(32768);
+    int ok = 1;
+    for (long got; ok && (got = sys_getdents64((int)fd, buf, 32768)) > 0;)
+        for (long off = 0; ok && off < got;) {
+            char *name = buf + off + 19; /* linux_dirent64: reclen at 16, name at 19 */
+            off += *(uint16_t *)(buf + off + 16);
+            if (name[0] == '.') continue;
+            Str *rel = str_join2_c(prefix, name);
+            if (utf8_validate(rel->data, rel->len) >= 0) {
+                em_err(call, msg("`embed_dir` needs file names in UTF-8, and one in `$1` is not.", at, 0, 0));
+                ok = 0;
+                break;
+            }
+            long stx[32]; /* struct statx */
+            long r = vo_syscall5(SYS_statx, fd, (long)name, 0x100 /* AT_SYMLINK_NOFOLLOW */, 1 /* STATX_TYPE */, (long)stx);
+            long mode = r < 0 ? 0 : *(uint16_t *)((char *)stx + 28) & 0170000;
+            if (mode == 0120000) {
+                em_err(call, msg("`embed_dir` follows no links, and `$1` is one: put the file itself in the folder.",
+                                 str_join2(dir, rel), 0, 0));
+                ok = 0;
+            } else if (mode == 0040000) {
+                vec_push(todo, str_join2_c(rel, "/"));
+            } else if (em_wanted(rel, endings)) {
+                vec_push(out, rel);
+            }
+        }
+    sys_close((int)fd);
+    return ok;
+}
+
+/* The files of the folder rel whose names have one of the endings (N_STR nodes): a vec of name, bytes, name,
+ * bytes... in the order of the names, each registered as embed_bytes would; 0 after reporting E0218. */
+Vec *embed_folder(Node *call, Str *rel, Vec *endings)
+{
+    for (long i = 0; i < endings->n; i++) {
+        Str *e = ((Node *)vec_get(endings, i))->a.s;
+        int bad = !e->len || e->data[0] == '.';
+        for (long j = 0; j < e->len; j++) bad |= e->data[j] == '/' || e->data[j] == '*';
+        if (bad) {
+            ck_err("E0218", vec_get(endings, i), msg("An ending is what follows the `.` in a file's name, such as `\"js\"`, and `$1` is not one.", e, 0, 0));
+            return 0;
+        }
+    }
+    while (rel->len > 1 && rel->data[rel->len - 1] == '/') rel = str_new(rel->data, rel->len - 1);
+    FileRec *f = file_get((int)call->file);
+    Str *base = str_join2_c(rel, "/"), *dir = str_join2(em_dir(f), base);
+    Vec *names = vec_new();
+    if (f->pkg || pkg_of_path(f->path) || !rel->len || rel->data[0] == '/') {
+        embed_load(call, rel, 0); /* (its errors) */
+        return 0;
+    }
+    if (ld_app) {
+        for (long i = 0; em_app && i + 1 < em_app->n; i += 2) {
+            Str *p = vec_get(em_app, i);
+            if (p->len <= dir->len || !mem_eq(p->data, dir->data, dir->len)) continue;
+            Str *name = str_new(p->data + dir->len, p->len - dir->len);
+            if (em_wanted(name, endings)) vec_push(names, name);
+        }
+    } else {
+        Str *bound = entry_repo(), *real = rt_resolve(dir);
+        if (!bound) bound = entry_tree();
+        if (!real || !bound || !path_under(real, bound)) {
+            em_err(call, msg(M_WHAT "`$2` is outside it (links followed).", call->a.n->a.s, rel, 0));
+            return 0;
+        }
+        Vec *todo = vec_new();
+        vec_push(todo, str_from_cstr(""));
+        for (long i = 0; i < todo->n; i++)
+            if (!em_scan(call, dir, vec_get(todo, i), endings, todo, names)) return 0;
+        Folder *d = alloc(sizeof(Folder));
+        *d = (Folder){real, endings, call->file, call->start};
+        vec_push(em_folders, d);
+    }
+    if (!names->n || names->n > EM_FILES) {
+        em_err(call, names->n ? msg("`embed_dir` embeds at most 1000 files, and `$1` has $2.", rel, int_to_str(names->n), 0)
+                              : msg("`embed_dir` finds no file with these endings in `$1`.", rel, 0, 0));
+        return 0;
+    }
+    for (long i = 1; i < names->n; i++) /* (insertion: at most EM_FILES) */
+        for (long j = i; j > 0 && str_cmp(names->data[j - 1].p, names->data[j].p) > 0; j--) {
+            W t = names->data[j];
+            names->data[j] = names->data[j - 1];
+            names->data[j - 1] = t;
+        }
+    Vec *files = vec_new();
+    for (long i = 0; i < names->n; i++) {
+        Str *bytes = embed_load(call, str_join2(base, vec_get(names, i)), 0);
+        if (!bytes) return 0;
+        vec_push(files, vec_get(names, i));
+        vec_push(files, bytes);
+    }
+    return files;
+}
+
+/* The map of embed_folder's files: a new one for each call, since the program may change it. */
+Map *embed_map(Vec *files)
+{
+    Map *m = map_new();
+    GC_ROOT(&m);
+    for (long i = 0; i + 1 < files->n; i += 2) map_set(m, files->data[i].i, files->data[i + 1].i, t_str);
+    GC_UNROOT(1);
+    return m;
 }
 
 /* The program fingerprint's part (src/replay.c rp_fingerprint): each embedded file's path and bytes. */
@@ -185,9 +331,7 @@ void embed_build_put(void (*put)(SB *, long, char *, long), SB *sb, long k_embed
 {
     for (long i = 0; em_list && i < em_list->n; i++) {
         Embed *e = vec_get(em_list, i);
-        int seen = 0;
-        for (long j = 0; j < i && !seen; j++) seen = str_eq(((Embed *)vec_get(em_list, j))->path, e->path);
-        if (seen) continue;
+        if (!e->first) continue;
         put(sb, k_embed, e->path->data, e->path->len);
         put(sb, k_bytes, e->bytes->data, e->bytes->len);
     }
@@ -203,6 +347,17 @@ int embed_diff_path(Str *path)
     for (long i = 0; em_list && i < em_list->n; i++) {
         Embed *e = vec_get(em_list, i);
         if (!e->real || !(fd >= 0 ? str_eq(e->real, whole) : path_suffix_match(e->real, path))) continue;
+        if (!em_changed) em_changed = vec_new();
+        vec_push(em_changed, e);
+        any = 1;
+    }
+    for (long i = 0; !any && whole && em_folders && i < em_folders->n; i++) { /* spec 147: a file that is gone from a folder */
+        Folder *d = vec_get(em_folders, i);
+        long n = d->real->len;
+        if (whole->len <= n + 1 || !path_under(whole, d->real) ||
+            !em_wanted(str_new(whole->data + n + 1, whole->len - n - 1), d->endings)) continue;
+        Embed *e = alloc(sizeof(Embed));
+        *e = (Embed){whole, whole, 0, d->file, d->start, 0};
         if (!em_changed) em_changed = vec_new();
         vec_push(em_changed, e);
         any = 1;

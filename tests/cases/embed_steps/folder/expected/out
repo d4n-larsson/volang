@@ -1,0 +1,73 @@
+$ vo run src/main.vo
+data.bin img/icon.svg index.html logo.png main.js
+data.bin: 200 application/octet-stream 4
+img/icon.svg: 200 image/svg+xml 7
+index.html: 200 text/html; charset=utf-8 10
+logo.png: 200 image/png 8
+main.js: 200 text/javascript; charset=utf-8 11
+not_found: no file ../main.vo
+not_found: no file .env
+not_found: no file notes.txt
+4 of 5
+--- stderr
+--- exit 0
+$ vo build src/main.vo -o app
+built app: 1 file, 0 bytes
+--- stderr
+--- exit 0
+$ vo run --record r.jsonl src/main.vo
+data.bin img/icon.svg index.html logo.png main.js new.js
+data.bin: 200 application/octet-stream 4
+img/icon.svg: 200 image/svg+xml 7
+index.html: 200 text/html; charset=utf-8 10
+logo.png: 200 image/png 8
+main.js: 200 text/javascript; charset=utf-8 11
+new.js: 200 text/javascript; charset=utf-8 3
+not_found: no file ../main.vo
+not_found: no file .env
+not_found: no file notes.txt
+5 of 6
+--- stderr
+--- exit 0
+$ vo replay r.jsonl
+data.bin img/icon.svg index.html logo.png main.js new.js
+data.bin: 200 application/octet-stream 4
+img/icon.svg: 200 image/svg+xml 7
+index.html: 200 text/html; charset=utf-8 10
+logo.png: 200 image/png 8
+main.js: 200 text/javascript; charset=utf-8 11
+new.js: 200 text/javascript; charset=utf-8 5
+not_found: no file ../main.vo
+not_found: no file .env
+not_found: no file notes.txt
+5 of 6
+--- stderr
+note: the program differs from the recorded one (recorded src/main.vo)
+--- exit 0
+$ vo impact src/main.vo --diff gone.diff
+changed main (src/main.vo:15)
+1 changed, 0 added, 0 removed, 0 affected, 0 tests
+--- stderr
+--- exit 0
+$ vo impact src/main.vo --diff new.diff
+changed main (src/main.vo:15)
+1 changed, 0 added, 0 removed, 0 affected, 0 tests
+--- stderr
+--- exit 0
+$ vo impact src/main.vo --diff other.diff
+0 changed, 0 added, 0 removed, 0 affected, 0 tests
+--- stderr
+--- exit 0
+$ app app
+data.bin img/icon.svg index.html logo.png main.js
+data.bin: 200 application/octet-stream 4
+img/icon.svg: 200 image/svg+xml 7
+index.html: 200 text/html; charset=utf-8 10
+logo.png: 200 image/png 8
+main.js: 200 text/javascript; charset=utf-8 11
+not_found: no file ../main.vo
+not_found: no file .env
+not_found: no file notes.txt
+4 of 5
+--- stderr
+--- exit 0

@@ -2,7 +2,7 @@
 
 **Created**: 2026-12-29
 
-**Status**: Draft, for review
+**Status**: Implemented (2026-12-29), see [results.md](results.md)
 
 **Input**: the agent that built the game `spy_vs_spy`: "`embed` takes one file at a time, so each new page script
 needed its own case in `pages.vo`. An `embed_dir` would replace that whole function."

@@ -102,6 +102,10 @@ Each property is a claim the review must try to break; each break is a finding.
   can name. `vo run --port N` (spec 145) moves an HTTP server to another port for the person who starts it:
   never to another interface, and a program cannot read or set it. No environment variable, file or
   argument outside the grant changes what a program may do.
+  Embedding (specs 111 and 147) reads files when a program is checked, without an effect, and only inside the
+  entry file's repository. `embed_dir` takes only the endings the source names, never a name that begins with `.`,
+  and refuses links, so a `.env`, an editor's copy or a file linked from elsewhere does not end up in an executable
+  because it lay in the folder.
 - **S4 Memory safety.** No program and no input (A1-A3) makes the toolchain read or write memory it
   does not own, or run code other than the program's: overflows, out-of-bounds access, division by zero,
   stack exhaustion and allocation failure are runtime errors with a code, not undefined behavior.

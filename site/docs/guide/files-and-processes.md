@@ -159,7 +159,44 @@ A missing file, a file over 16 MiB (or 64 MiB embedded in all) or one outside th
 [E0218](../errors/E0218.md), and so is `embed` of a file that is not UTF-8. `embed` may be a constant's value and may stand where a literal is
 required, so `sql(embed("report.sql"))` checks the file's SQL as `sql("...")` would. A change to an
 embedded file is a change to the program: a replay notes it, and `vo impact` reports the functions that
-embed the file. Embedding is meant for data the program uses itself, not for serving a website's files.
+embed the file.
+
+### A folder of files
+
+`embed_dir("PATH", ENDINGS)` puts the files of a folder into the program, such as the scripts and pictures of its
+web page. It gives a `map[str, bytes]` whose keys are the paths inside the folder, in sorted order:
+
+```vo
+# file: main.vo
+fn main() uses console {
+    let files = embed_dir("web", ["html", "js"]);
+    for name in keys(files) {
+        print(name + ": " + str(len(files[name])) + " bytes");
+    }
+}
+```
+
+```text
+# file: web/index.html
+<script src="/js/main.js"></script>
+```
+
+```text
+# file: web/js/main.js
+document.title = "Notes";
+```
+
+```output
+index.html: 36 bytes
+js/main.js: 26 bytes
+```
+
+Only files with one of the endings are taken, so a stray `notes.txt` or an editor's `main.js~` stays out, and so
+does every file and folder whose name begins with `.`, such as `.env`. A new file with one of the endings needs no
+change to the source. Folders inside the folder are included. A link in it is E0218, because it could
+bring in a file from somewhere else. The rules above hold for each file, and a folder may give at most 1,000.
+
+To serve the files over HTTP, use [`web.embedded`](apis.md#files-of-the-program).
 
 ## Running programs
 

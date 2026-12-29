@@ -151,7 +151,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [144](../specs/144-native-code/) | Native code for the functions a program runs | **Implemented** on x86-64 and ARM64 ([results](../specs/144-native-code/results.md)); RISC-V stays on the interpreter |
 | [145](../specs/145-run-port/) | `vo run --port N`: another port at start-up | **Implemented** ([results](../specs/145-run-port/results.md)) |
 | [146](../specs/146-keyword-fields/) | Keywords as field names | The error that shows `@json` is **implemented** ([results](../specs/146-keyword-fields/results.md)); keywords as names wait for a program that needs them |
-| [147](../specs/147-embed-folder/) | Embedding a folder | Draft, for review |
+| [147](../specs/147-embed-folder/) | Embedding a folder | **Implemented** ([results](../specs/147-embed-folder/results.md)) |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code

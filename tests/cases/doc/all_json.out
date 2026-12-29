@@ -44,10 +44,11 @@
 {"v":1,"kind":"doc","module":"builtins","name":"get_or","item":"builtin","signature":"(m: map[K, T], k: K, default: T) -> T","description":"the default when the key is missing; never adds it"}
 {"v":1,"kind":"doc","module":"builtins","name":"remove","item":"builtin","signature":"(m: map[K, T], k: K)","description":"no effect if the key is missing"}
 {"v":1,"kind":"doc","module":"builtins","name":"keys","item":"builtin","signature":"(m: map[K, T]) -> list[K]","description":"in insertion order"}
-{"v":1,"kind":"doc","module":"builtins","name":"clone","item":"builtin","signature":"(v: T) -> T","description":"a deep copy: changing it leaves `v`"}
+{"v":1,"kind":"doc","module":"builtins","name":"clone","item":"builtin","signature":"(v: T) -> T","description":"a deep copy"}
 {"v":1,"kind":"doc","module":"builtins","name":"value_or","item":"builtin","signature":"(r: result[T, E], default: T) -> T","description":"the `ok` value, else `default`"}
 {"v":1,"kind":"doc","module":"builtins","name":"embed","item":"builtin","signature":"(path: str) -> str","description":"a file's text, read when checked (E0218)"}
 {"v":1,"kind":"doc","module":"builtins","name":"embed_bytes","item":"builtin","signature":"(path: str) -> bytes","description":"a file's bytes, likewise"}
+{"v":1,"kind":"doc","module":"builtins","name":"embed_dir","item":"builtin","signature":"(path: str, endings: list[str]) -> map[str, bytes]","description":"a folder's files with these endings, by path"}
 {"v":1,"kind":"doc","module":"builtins","name":"ok","item":"builtin","signature":"(v: T) -> result[T]","description":"success; `ok()` for `result[void]`; its type comes from its place"}
 {"v":1,"kind":"doc","module":"builtins","name":"err","item":"builtin","signature":"(message: str) -> result[T]","description":"failure with a message"}
 {"v":1,"kind":"doc","module":"builtins","name":"todo","item":"builtin","signature":"(what: str) -> T","description":"a hole of any type: the program checks; reaching it is R0011; `todo(id, what)` names its requirement"}
@@ -85,4 +86,4 @@
 {"v":1,"kind":"doc","module":"std.path","name":"std.path","item":"module","signature":"std.path","description":"Paths taken apart and put together, as text: base name, directory, extension, clean, join, relative, glob."}
 {"v":1,"kind":"doc","module":"std.matrix","name":"std.matrix","item":"module","signature":"std.matrix","description":"Matrices of floats and the few kernels a service needs: products, cosine ranking, solving and fitting."}
 {"v":1,"kind":"doc","module":"std.csv","name":"std.csv","item":"module","signature":"std.csv","description":"Comma- (or semicolon-) separated values, RFC 4180: reading a spreadsheet export and writing one."}
-{"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":61}
+{"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":62}

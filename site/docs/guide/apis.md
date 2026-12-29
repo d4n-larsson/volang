@@ -444,6 +444,51 @@ fn main() uses console {
 - A browser sends a file with `fetch(url, { method: "PUT", body: file })`. Forms that post
   `multipart/form-data` are not read.
 
+## Files of the program
+
+A page, its scripts and its pictures can be part of the program:
+[`embed_dir`](files-and-processes.md#a-folder-of-files) reads a folder when the program is checked, and
+`web.embedded` answers with one of its files:
+
+```vo
+# file: main.vo
+import std.http;
+import std.web;
+
+fn show_file(n: int, r: http.Request, vars: map[str, str]) -> result[http.Response] {
+    return web.embedded(embed_dir("web", ["js", "svg"]), vars["name"]);
+}
+
+fn main() uses console {
+    let app: web.App[int] = web.web_app([web.on_request("GET", "/web/{name}", show_file)]);
+    for path in ["/web/main.js", "/web/icon.svg", "/web/main.vo"] {
+        let got = web.handle_request(app, 0, web.request("GET", path, ""));
+        print(path + ": " + str(got.status) + " " + got.headers[0].value);
+    }
+}
+```
+
+```text
+# file: web/main.js
+document.title = "Notes";
+```
+
+```text
+# file: web/icon.svg
+<svg xmlns="http://www.w3.org/2000/svg"/>
+```
+
+```output
+/web/main.js: 200 text/javascript; charset=utf-8
+/web/icon.svg: 200 image/svg+xml
+/web/main.vo: 404 application/problem+json
+```
+
+The content type follows from the name's ending, and is `application/octet-stream` for an ending `std.web` does not
+know. The answer has `X-Content-Type-Options: nosniff`. The name is only looked up among the embedded files, so no request
+reaches another file, whatever the name is. No `Cache-Control` is set: add one with `with_response_header` if browsers
+should ask again each time, or keep the files.
+
 The [avatars](../examples/avatars.md) example takes a picture, keeps a 512-pixel JPEG of it in SQLite
 and serves it.
 

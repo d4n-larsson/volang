@@ -902,10 +902,11 @@ fn main() uses console {
 | get_or | `(m: map[K, T], k: K, default: T) -> T` | the default when the key is missing; never adds it |
 | remove | `(m: map[K, T], k: K)` | no effect if the key is missing |
 | keys | `(m: map[K, T]) -> list[K]` | in insertion order |
-| clone | `(v: T) -> T` | a deep copy: changing it leaves `v` |
+| clone | `(v: T) -> T` | a deep copy |
 | value_or | `(r: result[T, E], default: T) -> T` | the `ok` value, else `default` |
 | embed | `(path: str) -> str` | a file's text, read when checked (E0218) |
 | embed_bytes | `(path: str) -> bytes` | a file's bytes, likewise |
+| embed_dir | `(path: str, endings: list[str]) -> map[str, bytes]` | a folder's files with these endings, by path |
 | ok | `(v: T) -> result[T]` | success; `ok()` for `result[void]`; its type comes from its place |
 | err | `(message: str) -> result[T]` | failure with a message |
 | todo | `(what: str) -> T` | a hole of any type: the program checks; reaching it is R0011; `todo(id, what)` names its requirement |
@@ -1011,7 +1012,7 @@ A `test "name" uses ... { ... }` item (`uses` is optional, see Effects) holds st
 
 `vo test file.vo` runs every test and property of the program: the file, the files it imports, and those of `tests/` beside it, which import as it does and each other as `tests.x` (not the program's own code: E0217); a file with tests needs no `main`; `vo run` ignores tests. `--filter TEXT` runs only tests whose name contains `TEXT`. A test hitting a runtime error is `error`; the others still run. Exit status 1 if any test did not pass.
 
-Each test has an identifier `FILE::NAME` (`main.vo::doubles`). `--list` lists the selected tests without running them. `--test ID` runs that test, `--spec ID` the tests naming `ID` (or `ID/...`), `--diff FILE` the tests `vo impact` reports. Options combine; an empty selection passes. A failing check shows its operands or the first difference. What a test prints is shown when it did not pass. Tests share the working directory and run in listed order: a test can see files another wrote.
+Each test has an identifier `FILE::NAME` (`main.vo::doubles`). `--list` lists the selected tests without running them. `--test ID` runs that test, `--spec ID` the tests naming `ID` (or `ID/...`), `--diff FILE` the tests `vo impact` reports. Options combine; an empty selection passes. What a test prints is shown when it did not pass. Tests share the working directory and run in listed order.
 
 ```vo-test
 fn clamp(x: int, hi: int) -> int {
@@ -1174,7 +1175,7 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.tcp | TCP as `bytes`: `connect`, `connect_tls`, `start_tls` (net), `listen`, `accept` (serve); `write_all`, `read`, `read_until`, `close_conn` on a `Conn[E]`; `TcpError` |
 | std.udp | IPv4 datagrams (net): `open_udp`, `send_datagram`, `receive_datagram` (with the sender), `local_address`; `UdpError` |
 | std.option | `Option[T]` (`some`, `none`) for absence, `or_else`, `is_some`, `to_result` |
-| std.web | APIs over `serve_workers`: `web_app`, `on_get` (etc.), `on_upload`, `bytes_reply`, `serve_app`, `health_routes`, `load_settings` |
+| std.web | APIs over `serve_workers`: `web_app`, `on_get` (etc.), `on_upload`, `bytes_reply`, `embedded`, `serve_app`, `health_routes`, `load_settings` |
 | std.image | `image_info`, `fit(b, max_w, max_h, "jpeg")`: uploads made small, upright, metadata-free |
 | std.log | JSON log records (`log`): `log_info`, `log_warn`, `logged()` in tests; secret-like names redacted |
 | std.metrics | `counter`, `gauge`, `histogram`; `add_to`, `set_to`, `observe` (`log`); `metrics_text` |

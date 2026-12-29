@@ -25,7 +25,7 @@ static int is_ok_or_err(Node *n); /* spec 056 */
 #define B_MIN 34
 #define B_MAX 35
 #define B_SERVE_CALL 59 /* spec 011 */
-#define B_COUNT 155 /* names up to here (50, 51 and 83 are internal and unnamed) */
+#define B_COUNT 156 /* names up to here (50, 51 and 83 are internal and unnamed) */
 
 static const char *const builtin_names[B_COUNT + 1] = {
     0,          "print",       "write",     "eprint",  "read_line",    "read_all",     "read_file",
@@ -79,6 +79,7 @@ static const char *const builtin_names[B_COUNT + 1] = {
     "__tcp_wait", /* spec 121 */
     "__ed25519_public", "__ed25519_sign", "__ed25519_verify", /* spec 126 */
     "__self_signed", /* spec 128 */
+    "embed_dir", /* spec 147 */
 };
 
 /* Fixed signatures: argument codes, '>', result code. i int, f float, b bool, s str, v void,
@@ -591,6 +592,22 @@ Type *check_builtin(Node *call, long id, Type *expected)
         call->b.p = call->c.p = call->d.p = call->e.p = 0;
         call->flags = (uint16_t)((call->flags & NF_PAREN) | NF_CONST);
         return t_str;
+    }
+    case B_EMBED_DIR: { /* spec 147: embed_dir(path, endings) -> map[str, bytes]: the call keeps the files */
+        if (!check_argc(call, 2)) return t_error;
+        Node *arg = vec_get(call->b.v, 0), *list = vec_get(call->b.v, 1);
+        int literal = const_template(arg) && list->kind == N_LIST && list->a.v->n;
+        for (long i = 0; literal && i < list->a.v->n; i++) literal = const_template(vec_get(list->a.v, i));
+        if (ty_bad(check_arg(call, 0, t_str)) || ty_bad(check_arg(call, 1, ty_list(t_str)))) return t_error;
+        if (!literal) {
+            ck_err("E0218", call, str_from_cstr("`embed_dir` takes the folder's path and a list of endings as literals or constants: "
+                                                "`embed_dir(\"web\", [\"html\", \"js\"])`."));
+            return t_error;
+        }
+        Vec *files = embed_folder(call, arg->a.s, list->a.v);
+        if (!files) return t_error;
+        call->e.p = files;
+        return ty_make(TY_MAP, t_str, t_bytes, 0);
     }
     case B_CLONE: /* clone(v: T) -> T (spec 089): any type, the expected one passed on */
         if (!check_argc(call, 1)) return t_error;

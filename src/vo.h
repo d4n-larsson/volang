@@ -488,7 +488,8 @@
 #define B_ED25519_SIGN (153) /* spec 126: __ed25519_sign(seed, message) -> bytes */
 #define B_ED25519_VERIFY (154) /* spec 126: __ed25519_verify(public, message, signature) -> bool */
 #define B_SELF_SIGNED (155) /* spec 128: __self_signed(name, seed) -> list[str]: [certificate PEM, key PEM] or ["", reason] (src/tls.c) */
-#define B_LAST (155) /* the last builtin id with a btab entry */
+#define B_EMBED_DIR (156) /* spec 147: embed_dir(path, endings) -> map[str, bytes]: the files under a folder (src/embed.c) */
+#define B_LAST (156) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -2122,6 +2123,8 @@ extern int embed_call(Node *e); /* spec 111 (src/check_const.c) */
 extern int const_checking(void);
 extern void embed_add_app(Str *path, Str *bytes);
 extern Str *embed_load(Node *call, Str *rel, int as_text);
+extern Vec *embed_folder(Node *call, Str *rel, Vec *endings);
+extern Map *embed_map(Vec *files);
 extern long embed_fingerprint(long h);
 extern void embed_build_put(void (*put)(SB *, long, char *, long), SB *sb, long k_embed, long k_bytes);
 extern int embed_diff_path(Str *path);

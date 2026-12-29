@@ -281,6 +281,8 @@ def main():
             args[0] = '"/x"'
         if label.startswith(("builtin embed(", "builtin embed_bytes(")):  # spec 111: a file that exists, the probe itself
             args = ['"probe.vo"']
+        if label.startswith("builtin embed_dir("):  # spec 147: the probe's folder
+            args = ['"."', '["vo"]']
         # spec 014: a type parameter only the result mentions comes from a declared type
         free = [x for x in re.findall(r"\b[A-Z]\w*\b", ret or "") if x in tvars and not any(re.search(rf"\b{x}\b", t) for _, t in params)]
         annot = vals.inst(ret, tv) if free and not void else None

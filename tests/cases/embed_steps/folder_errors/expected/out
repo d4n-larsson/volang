@@ -1,0 +1,43 @@
+$ vo check src/main.vo
+src/main.vo:6:29: error[E0218]: `embed_dir` cannot read the folder `src/nope/`.
+   6 |     print(str(len(embed_dir("nope", ["js"]))));
+     |                             ^^^^^^
+src/main.vo:7:29: error[E0218]: `embed_dir` cannot read the folder `src/web/a.js/`.
+   7 |     print(str(len(embed_dir("web/a.js", ["js"]))));
+     |                             ^^^^^^^^^^
+src/main.vo:8:29: error[E0218]: `embed_dir` finds no file with these endings in `web`.
+   8 |     print(str(len(embed_dir("web", ["png"]))));
+     |                             ^^^^^
+src/main.vo:9:19: error[E0218]: `embed_dir` takes the folder's path and a list of endings as literals or constants: `embed_dir("web", ["html", "js"])`.
+   9 |     print(str(len(embed_dir("web", new list[str]))));
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/main.vo:10:37: error[E0218]: An ending is what follows the `.` in a file's name, such as `"js"`, and `.js` is not one.
+  10 |     print(str(len(embed_dir("web", [".js"]))));
+     |                                     ^^^^^
+src/main.vo:11:37: error[E0218]: An ending is what follows the `.` in a file's name, such as `"js"`, and `*` is not one.
+  11 |     print(str(len(embed_dir("web", ["*"]))));
+     |                                     ^^^
+src/main.vo:12:19: error[E0218]: `embed_dir` takes the folder's path and a list of endings as literals or constants: `embed_dir("web", ["html", "js"])`.
+  12 |     print(str(len(embed_dir(str(1), ["js"]))));
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+src/main.vo:13:29: error[E0218]: `embed_dir` takes a path relative to this file's directory, and `` is not one.
+  13 |     print(str(len(embed_dir("", ["js"]))));
+     |                             ^^
+src/main.vo:14:29: error[E0218]: `embed_dir` takes a path relative to this file's directory, and `/etc` is not one.
+  14 |     print(str(len(embed_dir("/etc", ["conf"]))));
+     |                             ^^^^^^
+src/main.vo:15:29: error[E0218]: `embed_dir` embeds files inside the entry file's git repository (not one at or above the home directory), or inside the entry's directory without one: `../..` is outside it (links followed).
+  15 |     print(str(len(embed_dir("../..", ["js"]))));
+     |                             ^^^^^^^
+src/main.vo:16:29: error[E0218]: `embed_dir` follows no links, and `src/linked/b.txt` is one: put the file itself in the folder.
+  16 |     print(str(len(embed_dir("linked", ["js"]))));
+     |                             ^^^^^^^^
+src/main.vo:17:29: error[E0218]: `embed_dir` needs file names in UTF-8, and one in `src/bytes/` is not.
+  17 |     print(str(len(embed_dir("bytes", ["js"]))));
+     |                             ^^^^^^^
+src/main.vo:18:29: error[E0218]: `embed_dir` embeds a file, and `pipe/p.js` is not one.
+  18 |     print(str(len(embed_dir("pipe", ["js"]))));
+     |                             ^^^^^^
+13 errors, 0 warnings
+--- stderr
+--- exit 65
