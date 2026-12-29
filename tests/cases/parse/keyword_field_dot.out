@@ -1,0 +1,5 @@
+keyword_field_dot.vo:8:5: error[E0110]: Expected a name, found `let`.
+   8 |     let y = 3;
+     |     ^^^
+  expected `name`, found `let`
+1 error, 0 warnings

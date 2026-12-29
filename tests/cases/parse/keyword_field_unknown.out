@@ -1,0 +1,10 @@
+keyword_field_unknown.vo:7:5: error[E0110]: `test` is a keyword and cannot name a field. Give the field another name; for the JSON key `test`, write `@json("test")` on the line above it.
+   7 |     test: int;
+     |     ^^^^
+keyword_field_unknown.vo:11:27: error[E0304]: `P` has no field `test`.
+  11 |     let p = new P { a: 1, test: 2 };
+     |                           ^^^^
+keyword_field_unknown.vo:12:17: error[E0304]: `P` has no field `match`.
+  12 |     print(str(p.match));
+     |                 ^^^^^
+3 errors, 0 warnings

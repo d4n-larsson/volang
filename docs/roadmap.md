@@ -150,7 +150,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [143](../specs/143-rollups/) | Totals that follow their rows | Waiting: no program needs it yet |
 | [144](../specs/144-native-code/) | Native code for the functions a program runs | **Implemented** on x86-64 and ARM64 ([results](../specs/144-native-code/results.md)); RISC-V stays on the interpreter |
 | [145](../specs/145-run-port/) | `vo run --port N`: another port at start-up | **Implemented** ([results](../specs/145-run-port/results.md)) |
-| [146](../specs/146-keyword-fields/) | Keywords as field names | Draft, for review |
+| [146](../specs/146-keyword-fields/) | Keywords as field names | The error that shows `@json` is **implemented** ([results](../specs/146-keyword-fields/results.md)); keywords as names wait for a program that needs them |
 | [147](../specs/147-embed-folder/) | Embedding a folder | Draft, for review |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 

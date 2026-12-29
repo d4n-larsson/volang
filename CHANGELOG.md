@@ -24,6 +24,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   do. A function that is not listed counts as pure, as before: when it gains an effect, `vo check` reports E0504. Records with
   `pure` lines are still read, and the next `vo effects --update` leaves those lines out. The record that `vo effects FILE`
   prints is shorter too; its first lines, for `main` and the tests, are the same.
+- **A keyword as a field name** (`result: int;`) is now one error, which shows how to keep the word as the JSON key:
+  `@json("result")` above a field with another name.
 - **`case _` in a `match`** is now reported as one error that says to write `else`, with a fix.
 - **Fixed, the fix of E0505** (an anonymous function that captures a `var`): in the condition of a `while` it copied the
   variable once, before the loop, which could then never end; now it copies on every pass. In an `else if`, and

@@ -392,6 +392,34 @@ static Node *p_name(void)
     return n;
 }
 
+static int p_is_keyword(int k)
+{
+    return k >= T_KW_FIRST && k <= T_KW_LAST;
+}
+
+/* `name:` ahead tokens from here, as in a record literal (spec 146: or a keyword in the name's place). */
+static int p_at_field(long ahead)
+{
+    int k = p_kind_at(ahead);
+    return (k == T_IDENT || p_is_keyword(k)) && p_kind_at(ahead + 1) == T_COLON;
+}
+
+/* A record field's name. Spec 146: a keyword is read as the name where only a field can stand (before a `:`, or
+ * right after a `.`), so that nothing else goes wrong there; its declaration is the one E0110. */
+static Node *p_field_name(int declared)
+{
+    Token *t = p_tok();
+    int after_dot = p_pos > 0 && t[-1].kind == T_DOT && t[-1].end == t->start; /* (`x.` before a line's `let`: no) */
+    if (p_failed() || !p_is_keyword(p_kind()) || !(after_dot || p_kind_at(1) == T_COLON)) return p_name();
+    Node *n = p_node(N_NAME);
+    n->a.s = p_tok_str(p_next());
+    if (declared)
+        diag_add(e0110, SEV_ERROR, (int)cur_file, t->start, t->end,
+                 msg("`$1` is a keyword and cannot name a field. Give the field another name; for the JSON key `$1`, "
+                     "write `@json(\"$1\")` on the line above it.", n->a.s, 0, 0));
+    return n;
+}
+
 /* Spec 058: `m.n` (at p_at_module) as one N_NAME whose text is `m.n` and whose span covers both. */
 static Node *p_qual_name(void)
 {
@@ -633,7 +661,7 @@ static void parse_record_literal(Node *n)
  * hidden record (named `Type.case`), marked E = 1 (built without `new`), as n's payload. */
 static void p_case_fields(Node *n)
 {
-    if (p_failed() || p_kind() != T_LBRACE || p_kind_at(1) != T_IDENT || p_kind_at(2) != T_COLON) return;
+    if (p_failed() || p_kind() != T_LBRACE || !p_at_field(1)) return;
     Node *lit = node_new(N_NEW_RECORD, p_start(), p_start());
     Node *name = node_new(N_NAME, n->a.n->start, n->b.n->end);
     name->a.s = str_concat(str_concat(n->a.n->a.s, str_from_cstr(".")), n->b.n->a.s);
@@ -652,7 +680,7 @@ static void parse_field_inits(Node *n)
     do {
         long start = p_start();
         Node *init = p_node(N_FINIT);
-        init->a.n = p_name();
+        init->a.n = p_field_name(0);
         p_expect(T_COLON);
         init->b.n = parse_expr();
         vec_push(n->b.v, p_finish(init, start));
@@ -856,7 +884,7 @@ static Node *parse_postfix(void)
             p_next();
             Node *f = node_new(N_FIELD, 0, 0);
             f->a.n = n;
-            f->b.n = p_name();
+            f->b.n = p_field_name(0);
             /* `x.f(...)`: a field call, or `xs.len()` (no methods): the checker decides */
             if (f->b.n && p_kind() == T_LPAREN) {
                 p_finish(f, start);
@@ -1562,7 +1590,7 @@ static Vec *parse_members(int kind)
         Node *m = p_node(kind);
         if (kind == N_FIELD_DECL) m->c.v = notes;
         notes = 0;
-        m->a.n = p_name();
+        m->a.n = kind == N_FIELD_DECL ? p_field_name(1) : p_name();
         if (kind == N_FIELD_DECL) {
             p_expect(T_COLON);
             m->b.n = parse_type();
@@ -2070,7 +2098,7 @@ static int p_elif(void)
 static int p_record_braces(long ahead)
 {
     if (p_kind_at(ahead) != T_LBRACE) return 0;
-    return p_kind_at(ahead + 1) == T_RBRACE || (p_kind_at(ahead + 1) == T_IDENT && p_kind_at(ahead + 2) == T_COLON);
+    return p_kind_at(ahead + 1) == T_RBRACE || p_at_field(ahead + 1);
 }
 
 /* At `Type {`: E0110 with a fix inserting `new ` (the caller parses the record literal). */

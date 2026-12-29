@@ -1,0 +1,14 @@
+# Spec 146: what the error for `result: int;` advises: another name, with the key kept.
+import std.json;
+
+record Reply {
+    @json("result")
+    outcome: int;
+    ok: bool;
+}
+
+fn main() -> result[void] uses console {
+    let r: Reply = try json.from_json(try json.parse_json("{\"result\":3,\"ok\":true}"));
+    print(json.encode(r));
+    return ok();
+}

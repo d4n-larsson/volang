@@ -2,7 +2,7 @@
 
 **Created**: 2026-12-29
 
-**Status**: Draft, for review
+**Status**: User Story 1 implemented (D1, 2026-12-29), see [results.md](results.md). User Story 2 waits for a program that needs it.
 
 **Input**: the agent that built the game `spy_vs_spy`: "I wanted `result` as a field name in a message to the page
 and had to use `outcome`. `match` and `record` are also natural names in a game."
@@ -29,8 +29,8 @@ doesn't say so, and that the name in the source is not the one its author wanted
 - **D2. If the language changes, only record fields do** (User Story 2). After a `.`, before the `:` in
   `new Name { ... }`, and in a record's declaration, a keyword can be nothing but a name, so the parser needs no
   guessing.
-- **D3. Not the fields of a variant's case.** A `case` binds them as variables, and `match` or `result` cannot be a
-  variable's name.
+- **D3. The fields of a variant's case are a record's fields** (spec 060): `case go(g)` binds one value, read as
+  `g.places`, and `@json` works on them. So the error and D2 hold there too. (The draft said otherwise.)
 - **D4. Not functions, parameters, variables or constants.** Those stand where a statement or an expression begins.
 - **D5. What User Story 2 costs:** the parser, `vo fmt`, `vo edit rename` and `add-field`, `vo query`, the
   language server, and three editor grammars, two of which colour by word and would show such a field as a keyword.
@@ -41,8 +41,9 @@ doesn't say so, and that the name in the source is not the one its author wanted
 
 1. **Given** a record field named by a keyword, **when** it is checked, **then** there is one error that says the word
    is a keyword and shows `@json("result")` above a field of another name, and no second error follows from it.
-2. **Given** the same in a variant's case, **then** the error says it is a keyword, without the annotation if it has
-   no effect there.
+2. **Given** the same in a variant's case with fields, **then** the error is the same.
+3. **Given** `r.match` or `new R { match: 1 }` where no record declares such a field, **then** the error is the one for an
+   unknown field.
 
 ### User Story 2 - A keyword names a record's field (Priority: P2, not recommended now)
 

@@ -136,7 +136,7 @@ The parser found a token that cannot appear here.
 
 Fixable: sometimes
 
-The parser expected one kind of token and found another. The message names both (`expected`, `found`). When exactly one token fits, the fix inserts it. A common cause is leaving out the braces of an `if`, `while` or `for` body; braces are always required.
+The parser expected one kind of token and found another. The message names both (`expected`, `found`). When exactly one token fits, the fix inserts it. A common cause is leaving out the braces of an `if`, `while` or `for` body; braces are always required. A keyword cannot name a record's field (`result: int;`): give the field another name, and write `@json("result")` on the line above it when JSON needs that key.
 
 ### Example
 

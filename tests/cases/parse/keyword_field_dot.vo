@@ -1,0 +1,10 @@
+# Spec 146: a `.` at the end of an unfinished line does not take the next line's keyword as a field.
+record P {
+    a: int;
+}
+
+fn unfinished(p: P) -> int {
+    let n = p.
+    let y = 3;
+    return n + y;
+}

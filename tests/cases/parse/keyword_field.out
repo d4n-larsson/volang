@@ -1,0 +1,10 @@
+keyword_field.vo:3:5: error[E0110]: `result` is a keyword and cannot name a field. Give the field another name; for the JSON key `result`, write `@json("result")` on the line above it.
+   3 |     result: int;
+     |     ^^^^^^
+keyword_field.vo:5:5: error[E0110]: `match` is a keyword and cannot name a field. Give the field another name; for the JSON key `match`, write `@json("match")` on the line above it.
+   5 |     match: str;
+     |     ^^^^^
+keyword_field.vo:9:10: error[E0110]: `list` is a keyword and cannot name a field. Give the field another name; for the JSON key `list`, write `@json("list")` on the line above it.
+   9 |     go { list: int; steps: int; }
+     |          ^^^^
+3 errors, 0 warnings

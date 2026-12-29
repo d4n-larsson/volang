@@ -1,0 +1,22 @@
+# Spec 146: a keyword as a field name is one error, at the declaration; its uses add none.
+record Reply {
+    result: int;
+    @size(1, 3)
+    match: str;
+}
+
+variant Move {
+    go { list: int; steps: int; }
+    stay;
+}
+
+fn main() uses console {
+    var r = new Reply { result: 1, match: "a" };
+    set r.result = r.result + 1;
+    print(str(r.result) + r.match);
+    let m = Move.go { list: 1, steps: 2 };
+    match m {
+        case go(g) { print(str(g.list + g.steps)); }
+        case stay { print("stay"); }
+    }
+}

@@ -1,0 +1,13 @@
+# Spec 146: a keyword after a `.` or in `new` that the record does not declare is an unknown field, not a syntax error.
+record P {
+    a: int;
+}
+
+record Q {
+    test: int;
+}
+
+fn main() uses console {
+    let p = new P { a: 1, test: 2 };
+    print(str(p.match));
+}
