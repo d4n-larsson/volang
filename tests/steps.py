@@ -40,7 +40,8 @@ each line of `steps` runs there, in order:
   no-children                   (spec 016) `out` gets how many processes still run in the case's directory
                                 (left-over tasks), after up to 2 s for them to end
   request-many N METHOD PATH    sends N requests at once; `out` gets their bodies sorted (numbers by value)
-                                and whether every one was answered within 1 s
+                                and whether every one was answered within 1 s (10 s with VO_GC_STRESS, whose
+                                collections alone can take a second)
   wait MS                       lets MS milliseconds pass
   signal TERM|INT               signals the started vo and waits; its stdout, stderr and exit status go to `out`
   vo~ ARGS...                   like vo, but its stdout is left out of `out` (it may differ between
@@ -139,7 +140,7 @@ def request_many(port, n, method, path):
     for th in threads:
         th.join()
     bodies = sorted((b for b, _ in results), key=lambda b: (0, int(b)) if b.strip().isdigit() else (1, b))
-    fast = all(dt <= 1.0 for _, dt in results)
+    fast = all(dt <= (10.0 if os.environ.get("VO_GC_STRESS") else 1.0) for _, dt in results)
     return b"\n".join(bodies) + b"\nwithin 1 s: " + (b"yes" if fast else b"no") + b"\n"
 
 
