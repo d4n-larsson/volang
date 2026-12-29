@@ -1,0 +1,12 @@
+# Spec 145: declares a port nothing here can use twice; --port gives another.
+import std.http;
+
+fn answer(req: http.Request) -> http.Response {
+    return new http.Response { status: 200, headers: new list[http.Header], body: req.path + "\n" };
+}
+
+fn main() -> result[void] uses console, serve("1") {
+    try http.serve("1", answer);
+    print("stopped");
+    return ok();
+}

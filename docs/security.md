@@ -99,7 +99,8 @@ Each property is a claim the review must try to break; each break is a finding.
   connection and no listening socket, only pipes to their server) and for `process` (spec 017); signals
   are sent only to those children and their process groups; no native code
   loading (SQLite is built without extension loading), no raw sockets, no file descriptors a program
-  can name. No environment variable, file or
+  can name. `vo run --port N` (spec 145) moves an HTTP server to another port for the person who starts it:
+  never to another interface, and a program cannot read or set it. No environment variable, file or
   argument outside the grant changes what a program may do.
 - **S4 Memory safety.** No program and no input (A1-A3) makes the toolchain read or write memory it
   does not own, or run code other than the program's: overflows, out-of-bounds access, division by zero,

@@ -1,0 +1,34 @@
+# A server in a worker keeps its port: --port is the program's.
+import std.http;
+import std.workers;
+
+fn answer(_req: http.Request) -> http.Response {
+    return new http.Response { status: 200, headers: new list[http.Header], body: "worker\n" };
+}
+
+fn serve_in_worker(address: str, link: workers.Link[int, int]) uses serve {
+    match http.serve(address, answer) {
+        case ok() {
+        }
+        case err(_) {
+            match workers.emit(link, 1) {
+                case ok() {
+                }
+                case err(_) {
+                }
+            }
+        }
+    }
+}
+
+fn main() -> result[void] uses serve {
+    let address = args()[0];
+    let started: result[workers.Worker[int, int], workers.WorkerError] = workers.start_worker(
+        fn(link) {
+            serve_in_worker(address, link);
+        }
+    );
+    let w = try map_err(started, workers.worker_error_text);
+    let _ = try map_err(workers.receive(w, workers.Wait.forever), workers.worker_error_text);
+    return ok();
+}

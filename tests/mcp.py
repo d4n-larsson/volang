@@ -93,7 +93,7 @@ DIFF = "".join(difflib.unified_diff(EDITED_TOTAL.splitlines(True), FILES["main.v
 
 TOOLS = {  # contracts/mcp.md: tool -> (arguments, required, hint)
     "check": ("paths", "paths", "r"),
-    "run": ("file args stdin timeout seed clock_ms max_memory mem_stats ca_files workers", "file", "x"),
+    "run": ("file args stdin timeout seed clock_ms max_memory mem_stats ca_files workers port", "file", "x"),
     "test": ("paths filter tests specs diff mode max_mutants timeout seed clock_ms max_memory mem_stats ca_files",
              "paths", "x"),
     "spec": ("entry id timeout seed clock_ms max_memory mem_stats ca_files", "entry", "x"),
@@ -298,6 +298,7 @@ def equivalence(work):
         ("run", {"file": "bad.vo"}, ["run", "--json", "bad.vo"]),
         ("run", {"file": "main.vo", "max_memory": 0}, ["run", "--json", "--max-memory", "0", "main.vo"]),
         ("run", {"file": "main.vo", "workers": 2}, ["run", "--json", "--workers", "2", "main.vo"]),
+        ("run", {"file": "main.vo", "port": 8099}, ["run", "--json", "--port", "8099", "main.vo"]),
         ("run", {"file": "main.vo", "ca_files": ["nope.pem"]}, ["run", "--json", "--ca-file", "nope.pem", "main.vo"]),
         ("test", {"paths": ["main.vo"]}, ["test", "--json", "main.vo"]),
         ("test", {"paths": ["main.vo"], "filter": "tot"}, ["test", "--json", "--filter", "tot", "main.vo"]),

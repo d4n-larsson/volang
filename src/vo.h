@@ -1954,7 +1954,7 @@ extern void rt_serve_reply(Str *text);
 extern Variant *rt_serve_call(void *fn, long request, Node *call);
 extern Variant *rt_serve_call_n(void *fn, long *vals, long n, Node *call);
 extern Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call);
-extern long sv_listener, opt_workers;
+extern long sv_listener, opt_workers, opt_port;
 extern long opt_log_level, opt_drain; /* spec 055 */
 extern long sv_wake_at;
 extern int sv_hard;

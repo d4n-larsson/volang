@@ -699,7 +699,7 @@ fn main() -> result[void] uses file.read("data/"), file.write("data/"), serve("8
 }
 ```
 
-`vo run --workers N main.vo` overrides the count. A handler that fails answers 500 and its worker goes
+`vo run --workers N main.vo` overrides the count, and `--port N` the port. A handler that fails answers 500 and its worker goes
 on; a worker that dies is replaced; Ctrl-C or SIGTERM answers the requests already read, then
 `serve_workers` returns `ok()`. A recording keeps each request's inputs together, and `vo replay` runs
 the requests one at a time in one process, with the same responses. For an API, `std.web` adds routes,

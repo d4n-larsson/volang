@@ -29,7 +29,8 @@ each line of `steps` runs there, in order:
                                 as git repositories over HTTPS (certificate NAME); OPTIONs make one hostile
   stop-server                   stops it ({port} keeps its number: a refused connection)
   start vo ARGS...              starts bin/vo in the background (spec 011) with {vport} a free port, and
-                                waits until it accepts connections (or exits); {vport} reads `{vport}`
+                                waits until it accepts connections (or exits); {vport} reads `{vport}`;
+                                `start app PATH ARGS...` (spec 145) starts a built executable the same way
   request METHOD PATH [BODY]    sends one HTTP/1.1 request to {vport}; the raw response goes to `out`
   request-raw TEXT              sends TEXT as is (\\r, \\n and \\xNN escapes; {bytes:N} is N bytes `a`)
   request-open NAME TEXT        (spec 016) sends TEXT like request-raw on a connection NAME that stays open,
@@ -205,7 +206,10 @@ def run_case(case):
             words = shlex.split(line_sub.replace("{port}", str(port)) if port else line_sub)
             if words[0] == "start":
                 o, e = tempfile.TemporaryFile(), tempfile.TemporaryFile()
-                proc = subprocess.Popen([VO] + words[2:], cwd=work, stdin=subprocess.DEVNULL, stdout=o, stderr=e)
+                env = dict(os.environ)
+                if words[1] == "app":  # spec 145: a built executable, as an `app` step runs it
+                    env["VO_BIN"] = os.path.join(work, words.pop(2))
+                proc = subprocess.Popen([VO] + words[2:], cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=o, stderr=e)
                 started = (proc, o, e)
                 servers.append(proc)
                 wait_listening(vport, proc)

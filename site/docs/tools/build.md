@@ -44,7 +44,7 @@ relative to the directory it is started in.
 | `--vo-effects` | Print what `main` declares, for example `main uses console, file.read("data/")`, and run nothing. With `--vo-json`: a `capabilities` record. |
 | `--vo-record FILE` | Record the run, as `vo run --record`. |
 | `--vo-replay FILE` | Replay a recording with the program inside the executable, as [vo replay](replay.md); a recording made by `vo run` of the same sources works too. |
-| `--vo-seed N`, `--vo-clock-ms N`, `--vo-max-memory MiB`, `--vo-mem-stats`, `--vo-trace FILE`, `--vo-trace-limit N`, `--vo-ca-file FILE`, `--vo-workers N`, `--vo-json` | As the same option of [vo run](run.md). |
+| `--vo-seed N`, `--vo-clock-ms N`, `--vo-max-memory MiB`, `--vo-mem-stats`, `--vo-trace FILE`, `--vo-trace-limit N`, `--vo-ca-file FILE`, `--vo-workers N`, `--vo-port N`, `--vo-json` | As the same option of [vo run](run.md). |
 | `--vo-timeout SEC` | A time limit. Unlike `vo run`, an executable has none by default. |
 | `--vo-version` | Print the toolchain version it was built with. |
 

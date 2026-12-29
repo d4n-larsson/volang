@@ -17,6 +17,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   On ARM64 the mean is 1.8×. A program starts about 0.4 ms later (measured on x86-64). Nothing to turn on. RISC-V runs as
   before, and so do `--trace`, `--coverage`, `--mutate`, and systems that refuse executable memory. Tests that are mostly
   loops can therefore take about 5 times as long with `--coverage` as without.
+- **`vo run --port N`** (`--vo-port N` for a built executable) serves HTTP on another port than the declared one, without a
+  change to the source or `vo.effects`: for two copies beside each other, or a port that is taken. Who can reach the server stays
+  as declared.
 - **Shorter `vo.effects`:** the record no longer lists pure functions and tests, so it changes only when a program's effects
   do. A function that is not listed counts as pure, as before: when it gains an effect, `vo check` reports E0504. Records with
   `pure` lines are still read, and the next `vo effects --update` leaves those lines out. The record that `vo effects FILE`

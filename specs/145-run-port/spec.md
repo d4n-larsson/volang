@@ -2,7 +2,7 @@
 
 **Created**: 2026-12-29
 
-**Status**: Draft, for review
+**Status**: Implemented, see [results.md](results.md)
 
 **Input**: the agent that built the game `spy_vs_spy`: "The port is part of the declared effect, `serve("8095")`.
 Every test server on another port meant copying the source, editing the constant, updating `vo.effects` and
@@ -45,6 +45,7 @@ test, or a machine where the port is taken.
 - **`--port 0`**, a word, or more than 65535: a usage error (T0001).
 - **`--port` with `check`, `test` or `replay`**: a usage error, as for `--workers`.
 - **`--record`**: the recording holds the declared address, so it replays without the option.
+- **A server in a `std.workers` worker** keeps its own port: with the program's, the two would want the same one.
 - **A program that serves twice, one server after the other**: both use the port.
 
 ## Requirements *(mandatory)*

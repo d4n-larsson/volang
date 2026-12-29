@@ -1,0 +1,12 @@
+# A server on a std.tcp listener keeps the listener's port, here the program's argument.
+import std.http;
+import std.tcp;
+
+fn answer(_req: http.Request) -> http.Response {
+    return new http.Response { status: 200, headers: new list[http.Header], body: "listener\n" };
+}
+
+fn main() -> result[void] uses serve {
+    let l = try map_err(tcp.listen(args()[0]), tcp.tcp_error_text);
+    return http.serve(tcp.serve_address(l), answer);
+}

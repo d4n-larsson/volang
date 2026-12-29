@@ -1,0 +1,36 @@
+# The declared port 1 is one nobody may open here: only --port can make this answer.
+start vo run --port {vport} main.vo
+request GET /hello
+vo run --port {vport} main.vo
+signal TERM
+start vo run --port {vport} all.vo
+request GET /all
+signal TERM
+vo run --port 9 denied.vo
+# A std.tcp listener and a worker keep their own ports.
+start vo run --port 9 listener.vo -- {vport}
+request GET /
+signal TERM
+start vo run --port 9 worker.vo -- {vport}
+request GET /
+signal TERM
+# In a built executable, --vo-port; the grant it prints is the declared one.
+vo build main.vo -o app
+start app app --vo-port {vport}
+request GET /built
+signal TERM
+app app --vo-effects
+app app --vo-port 0
+# The recording holds the declared address and replays without the option.
+start vo run --record r.jsonl --port {vport} main.vo
+request GET /recorded
+signal TERM
+vo replay r.jsonl
+# What it takes, and where.
+vo run --port 0 main.vo
+vo run --port 65536 main.vo
+vo run --port 0.0.0.0:9000 main.vo
+vo run --port
+vo test --port 9 main.vo
+vo check --port 9 main.vo
+vo replay --port 9 r.jsonl

@@ -1,0 +1,11 @@
+# All interfaces stay all interfaces, with several workers.
+import std.http;
+
+fn answer(_n: int, req: http.Request) -> http.Response {
+    return new http.Response { status: 200, headers: new list[http.Header], body: req.path + "\n" };
+}
+
+fn main() -> result[void] uses serve("0.0.0.0:1") {
+    let setup: fn() -> result[int] = fn() => ok(0);
+    return http.serve_workers("0.0.0.0:1", 2, setup, answer);
+}

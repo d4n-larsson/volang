@@ -1643,6 +1643,8 @@ Variant *io_serve_listen(Str *address)
         r = e->result == EVR_OK ? make_result(0, e->value.i) : make_result(1, e->value.i);
         if (e->result == EVR_OK) serve_deadline(0);
     } else {
+        if (label && opt_port)
+            sv_note(str_from_cstr("--port has no effect: this program serves on a port it opened with std.tcp"));
         r = label ? rt_serve_on(tcp_listener_take(lid)) : rt_serve_listen(tls ? plain : address);
         if (tls && r->tag == 0) tls_front_note(r->pay.i, pn);
         if (rcd_mode) {

@@ -1,0 +1,135 @@
+$ request GET /hello
+HTTP/1.1 200 OK
+Content-Length: 7
+
+/hello
+
+--- end
+$ vo run --port {vport} main.vo
+--- stderr
+note: serving on `{vport}` (--port) instead of `1`
+error: `{vport}` is already in use
+--- exit 1
+$ signal TERM
+stopped
+--- stderr
+note: serving on `{vport}` (--port) instead of `1`
+{"time":"{time}","level":"info","message":"stopped","drain_s":30,"drained":0,"cut_off":0}
+--- exit 0
+$ request GET /all
+HTTP/1.1 200 OK
+Content-Length: 5
+
+/all
+
+--- end
+$ signal TERM
+--- stderr
+note: serving on `0.0.0.0:{vport}` (--port) instead of `0.0.0.0:1`
+{"time":"{time}","level":"info","message":"stopped","drain_s":30,"drained":0,"cut_off":0}
+--- exit 0
+$ vo run --port 9 denied.vo
+--- stderr
+std/http.vo:526:24: runtime error[R0010]: serve("0.0.0.0:2") is not allowed: `main` declares serve("2").
+ 526 |     let listener = try __serve_listen(address);
+     |                        ^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at serve_loop (std/http.vo:526:24)
+      address: str = "0.0.0.0:2", answer: fn(str) -> str = <fn(str) -> str>
+  at serve (std/http.vo:468:12)
+      address: str = "0.0.0.0:2", handle: fn(Request) -> Response = <fn(Request) -> Response>, answer: fn(str) -> str = <fn(str) -> str>
+  at main (denied.vo:10:12)
+      address: str = "0.0.0.0:2"
+--- exit 70
+$ request GET /
+HTTP/1.1 200 OK
+Content-Length: 9
+
+listener
+
+--- end
+$ signal TERM
+--- stderr
+note: --port has no effect: this program serves on a port it opened with std.tcp
+{"time":"{time}","level":"info","message":"stopped","drain_s":30,"drained":0,"cut_off":0}
+--- exit 0
+$ request GET /
+HTTP/1.1 200 OK
+Content-Length: 7
+
+worker
+
+--- end
+$ signal TERM
+--- stderr
+--- exit -15
+$ vo build main.vo -o app
+built app: 1 file, 0 bytes
+--- stderr
+--- exit 0
+$ request GET /built
+HTTP/1.1 200 OK
+Content-Length: 7
+
+/built
+
+--- end
+$ signal TERM
+stopped
+--- stderr
+note: serving on `{vport}` (--port) instead of `1`
+{"time":"{time}","level":"info","message":"stopped","drain_s":30,"drained":0,"cut_off":0}
+--- exit 0
+$ app app --vo-effects
+main uses console, serve("1")
+--- stderr
+--- exit 0
+$ app app --vo-port 0
+--- stderr
+error[T0001]: `--vo-port` needs a whole number from 1 to 65535.
+--- exit 64
+$ request GET /recorded
+HTTP/1.1 200 OK
+Content-Length: 10
+
+/recorded
+
+--- end
+$ signal TERM
+stopped
+--- stderr
+note: serving on `{vport}` (--port) instead of `1`
+{"time":"{time}","level":"info","message":"stopped","drain_s":30,"drained":0,"cut_off":0}
+--- exit 0
+$ vo replay r.jsonl
+stopped
+--- stderr
+--- exit 0
+$ vo run --port 0 main.vo
+--- stderr
+error[T0001]: `--port` needs a whole number from 1 to 65535.
+--- exit 64
+$ vo run --port 65536 main.vo
+--- stderr
+error[T0001]: `--port` needs a whole number from 1 to 65535.
+--- exit 64
+$ vo run --port 0.0.0.0:9000 main.vo
+--- stderr
+error[T0001]: `--port` needs a whole number from 1 to 65535.
+--- exit 64
+$ vo run --port
+--- stderr
+error[T0001]: `--port` needs a whole number from 1 to 65535.
+--- exit 64
+$ vo test --port 9 main.vo
+error[T0001]: `--port` only works with `run`.
+--- stderr
+--- exit 64
+$ vo check --port 9 main.vo
+error[T0001]: `--port` only works with `run`.
+--- stderr
+--- exit 64
+$ vo replay --port 9 r.jsonl
+--- stderr
+error[T0001]: `--port` only works with `run`.
+--- exit 64

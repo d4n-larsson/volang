@@ -49,6 +49,14 @@ Variant *rt_serve_listen(Str *address)
     long all = 0;
     long port = serve_address_port(address, &all);
     if (!port) return sv_err("`$1` is not a serve address: write \"PORT\" or \"0.0.0.0:PORT\", or listen with tcp.listen(\"0\") and serve on tcp.serve_address(listener)", address);
+    if (opt_port) { /* spec 145: the interface stays the declared one, which the grant was checked for */
+        Str *declared = address;
+        port = opt_port;
+        address = msg(all ? "0.0.0.0:$1" : "$1", int_to_str(port), 0, 0);
+        GC_ROOT(&address);
+        if (!str_eq(address, declared)) sv_note(msg("serving on `$1` (--port) instead of `$2`", address, declared, 0));
+        GC_UNROOT(1);
+    }
     long fd = vo_syscall3(SYS_socket, AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     if (fd < 0) return sv_err("cannot open a socket for `$1`", address);
     int one = 1;

@@ -28,6 +28,7 @@ long opt_timeout = 10;
 long opt_timeout_given; /* spec 093: `--timeout` was given (R0009 names the default otherwise) */
 long opt_mem_stats;
 long opt_workers; /* spec 028: vo run --workers N (0: as declared) */
+long opt_port;    /* spec 145: vo run --port N (0: as declared) */
 long opt_log_level = 1; /* spec 055: --log-level: 0 debug, 1 info, 2 warn, 3 error */
 long opt_drain = 30;     /* spec 055: --drain SECONDS */
 static long opt_ops_given; /* --log-level or --drain written (only with run) */
@@ -352,6 +353,10 @@ int vo_main(long argc, char **argv, char **env)
             if (i >= argc || option_number(argv[i++], &v) || v < 1 || v > 64)
                 usage_error(str_from_cstr("`--workers` needs a whole number from 1 to 64."));
             opt_workers = v;
+        } else if (cstr_eq(a, "--port")) { /* spec 145 */
+            if (i >= argc || option_number(argv[i++], &v) || v < 1 || v > 65535)
+                usage_error(str_from_cstr("`--port` needs a whole number from 1 to 65535."));
+            opt_port = v;
         } else if (cstr_eq(a, "--log-level")) { /* spec 055 */
             static char *const levels[] = {"debug", "info", "warn", "error", 0};
             long k = 0;
@@ -379,7 +384,7 @@ int vo_main(long argc, char **argv, char **env)
                 usage_error_arg("Unknown option `$1`. Options: --json, --timeout SEC, --filter TEXT, --check, --update, "
                                 "--seed N, --clock-ms N, --max-memory MiB, --mem-stats, --trace FILE, --trace-limit N, "
                                 "--record FILE|DIR, --replay DIR, --redact NAME, --diff FILE, --dry-run, --list, --test ID, --spec ID, --coverage, "
-                                "--mutate, --max-mutants N, --ca-file FILE, --workers N, --log-level LEVEL, --drain SEC.",
+                                "--mutate, --max-mutants N, --ca-file FILE, --workers N, --port N, --log-level LEVEL, --drain SEC.",
                                 a);
             i += (int)used;
         }
@@ -501,6 +506,7 @@ void opt_spec006_check(void)
     if (opt_redact && !(cmd == CMD_TEST && opt_record))
         usage_error(str_from_cstr("`--redact` needs `vo test --record DIR`."));
     if (opt_workers && cmd != CMD_RUN) only_with("--workers", "run"); /* spec 028 */
+    if (opt_port && cmd != CMD_RUN) only_with("--port", "run"); /* spec 145 */
     if (opt_run_given && cmd != CMD_RUN && cmd != CMD_TEST && cmd != CMD_REPLAY) /* (replay refuses a seed below) */
         only_with(opt_run_given, opt_run_given[2] == 's' || opt_run_given[2] == 'c' ? "run` or `test" : "run`, `test` or `replay");
     if (opt_filter && cmd != CMD_TEST) only_with("--filter", "test");

@@ -1,0 +1,11 @@
+# The grant is checked for the declared address: --port cannot make a refused one fit.
+import std.http;
+
+fn answer(_req: http.Request) -> http.Response {
+    return new http.Response { status: 200, headers: new list[http.Header], body: "" };
+}
+
+fn main() -> result[void] uses serve("2") {
+    let address = "0.0.0.0:2";
+    return http.serve(address, answer);
+}

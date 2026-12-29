@@ -908,6 +908,7 @@ static void worker_child(int *a, int *b, Closure *fn, Node *call, long parent, l
     cap_on = 0;         /* its output goes up the pipe; the program captures it */
     recover_point = 0;  /* a runtime error here is the worker's own (interp.c hands it to worker_fail) */
     task_recover_base = 0;
+    opt_port = 0;       /* spec 145: --port is the program's: a server here would want the same one */
     rcd_mode = 0;       /* a recording holds what the program got from the worker, not what the worker read */
     deadline_ms = 0;    /* --timeout is the program's: it ends the program, and the workers with it */
     rt_task_seed((number + 1) << 20); /* its own random sequence, by its number among the workers */
