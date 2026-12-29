@@ -398,8 +398,9 @@ int vm_for_value(Instr *pc, W *slots)
  * the accumulator (f's first argument and its result), the element (its second).
  *
  * pc is HOF_STEP. first: sets the state up; otherwise takes the result of the call before. Then the next
- * call's frame, which becomes the current one, or 0 with the whole result in slot a. */
-Frame *vm_hof(Instr *pc, W *slots, int first)
+ * call's frame, which becomes the current one, or 0 with the whole result in slot a.
+ * (Inline: as a call it made generic functions and function values 5% slower in the interpreter.) */
+__attribute__((always_inline)) static inline Frame *hof_frame(Instr *pc, W *slots, int first)
 {
     long *st = &SL(pc->b), op = pc->c.i;
     if (first) {
@@ -457,6 +458,12 @@ Frame *vm_hof(Instr *pc, W *slots, int first)
     nf->rdst = rdst;
     tick(pc->node); /* the call counts as a step (call_value) */
     return nf;
+}
+
+/* The same for native code (spec 144). */
+Frame *vm_hof(Instr *pc, W *slots, int first)
+{
+    return hof_frame(pc, slots, first);
 }
 
 /* Runs the compiled function of a frame made by vm_push until that frame returns; the result.
@@ -973,14 +980,14 @@ op_jne_str_k:
     if (x != y && !str_eq((Str *)x, (Str *)y)) JUMP;
     NEXT;
 
-    /* ---- spec 125: map, filter and fold as a loop in the VM (vm_hof) ---- */
+    /* ---- spec 125: map, filter and fold as a loop in the VM (hof_frame) ---- */
 op_hof_init:
     cur_node = (long)pc->node; /* (as builtin_call) */
     pc++; /* (as if back from f, with nothing to take) */
-    nf = vm_hof(pc, slots, 1);
+    nf = hof_frame(pc, slots, 1);
     goto hof_next;
 op_hof_step: /* back from f */
-    nf = vm_hof(pc, slots, 0);
+    nf = hof_frame(pc, slots, 0);
 hof_next:
     if (!nf) NEXT;
     frame = nf;
