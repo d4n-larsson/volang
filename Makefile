@@ -48,11 +48,6 @@ else ifdef PROFILE
 # (tests/vm_profile.py reads them); never shipped.
 BUILD := build-profile$(SUFFIX)
 CFLAGS += -DVO_PROFILE
-# Spec 144: PROFILE=1 NATIVE=1 counts what native code hands to the interpreter (vm_profile.py --native).
-ifeq ($(NATIVE),1)
-BUILD := build-profile-native$(SUFFIX)
-CFLAGS += -DVO_NATIVE=1
-endif
 endif
 # Spec 144: NATIVE=0 leaves out the machine code made at run time: the interpreter alone, which defines what
 # a program does and which the native build is compared with (build-interp). Also with the builds above
@@ -60,6 +55,13 @@ endif
 ifeq ($(NATIVE),0)
 BUILD := $(if $(filter build$(SUFFIX),$(BUILD)),build-interp$(SUFFIX),$(BUILD)-interp)
 CFLAGS += -DVO_NATIVE=0
+endif
+# NATIVE=1 makes it where it isn't made otherwise: ARCH=aarch64 (build-native-aarch64), and PROFILE=1, which then
+# counts what native code hands to the interpreter (build-profile-native; vm_profile.py --native).
+ifeq ($(NATIVE),1)
+BUILD := $(if $(filter build$(SUFFIX),$(BUILD)),build-native$(SUFFIX),$(BUILD)-native)
+CFLAGS += -DVO_NATIVE=1
+export VO_BIN ?= $(abspath $(BUILD)/vo)
 endif
 # Spec 008: the toolchain is C plus one platform file (research R5), the only assembly.
 C_SRCS   := $(wildcard src/*.c)
@@ -173,7 +175,7 @@ cm-noasm:
 	@for f in $(CM_SRCS); do $(CC) $(CFLAGS) $(CM_FLAGS) -I $$(dirname $$f) -E $$f | \
 	  awk -v f=$$f -f tools/cm_noasm.awk || exit 1; done
 # Spec 144 (SC-005): line numbers only; where each variable is would be five times the code.
-$(BUILD)/native.o $(BUILD)/native_x86_64.o: CFLAGS += -g1
+$(BUILD)/native.o $(BUILD)/native_x86_64.o $(BUILD)/native_aarch64.o: CFLAGS += -g1
 # memcpy and friends must not be turned back into calls to themselves.
 $(BUILD)/vo_c.o: CFLAGS += -fno-tree-loop-distribute-patterns
 
@@ -448,7 +450,7 @@ prop-eval: all
 	python3 tests/prop_eval.py
 
 clean:
-	rm -rf build build-stress build-ubtrap build-instrumented build-profile build-profile-native build-interp build-*-interp build-fault-* build-riscv64 build-*-riscv64 build-aarch64 build-*-aarch64
+	rm -rf build build-stress build-ubtrap build-instrumented build-profile build-native build-*-native build-interp build-*-interp build-fault-* build-riscv64 build-*-riscv64 build-aarch64 build-*-aarch64
 
 # Spec 015: the documentation site (build/site), built with pinned MkDocs in build/site-venv (created once:
 # needs the network the first time). site-check: links, agent files, search lookups, contrast, install steps.

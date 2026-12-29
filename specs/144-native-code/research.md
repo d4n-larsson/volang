@@ -141,7 +141,7 @@ The same selection and liveness, another encoder: 31 registers, three-operand ar
 `smulh` for the overflow check. Correctness is checked under qemu, as the platform's suite is now.
 
 **Open:** no ARM64 machine is at hand, and CI runs only on x86-64, so SC-003 can't be measured today.
-GitHub offers hosted ARM64 runners, but whether this repository can use them hasn't been checked.
+GitHub offers hosted ARM64 runners to public repositories; the job `arm64` in `.github/workflows/gate.yml` uses one.
 **Decision:** ARM64 is the last phase and ships only after it has been timed on real hardware. x86-64
 doesn't wait for it.
 

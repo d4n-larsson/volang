@@ -454,3 +454,32 @@ program that runs as native code.
 `test/prop_case_state` failed once in `make gc-check` with a full collection at every allocation: 10 s were not enough
 for one of its tests while something else was compiling on the machine. It takes 6.7 to 8.3 s with native code and 6.9 to
 7.4 s without, so native code isn't the reason. The case, which isn't about time, now has 50 s.
+
+---
+
+## Phase 6: ARM64
+
+`src/native_aarch64.c` has 345 lines. It is made only with `make ARCH=aarch64 NATIVE=1` (`build-native-aarch64`);
+releases for ARM64 stay on the interpreter until it has been timed on real hardware (T042).
+
+`src/native.c` needed two changes, both without effect on x86-64:
+
+- **Reach:** a conditional jump crosses at most 1 MB and any other 128 MB. A function whose code would be larger than
+  the first runs in the interpreter, and so does a program whose code could be larger than the second.
+- **Caches:** the instruction cache is flushed before the memory is made executable. qemu can't show whether that works.
+
+### Behaviour, under qemu (T041)
+
+| Check | Result |
+|---|---|
+| Every form of the encoder against the assembler, now in `tests/native.py` | 6,635 of 6,635 equal; a wrong opcode put in is reported |
+| The whole suite | 1,786 of 1,787, and `image/fit_sizes` passes alone |
+| The cases three times over, and the scripts | 350 of 350, and 100 of 100 |
+| `diff_engines.py` against x86-64's interpreter: 10,000 programs, and 10,000 with a collection every 64 allocations | 0 disagreements in each |
+| `run.sh --stress 1`, `run/native_*` and `generic/*` | 54 of 57; the other three print what they should without a time limit |
+
+The four that failed took too long: `image/fit_sizes` decodes images in C (5.3 s of its 10 s alone, 5.4 s without native
+code). `generic/run_time_types`, `generic/infer_avl` and `run/native_slots` take 22, 21 and 70 s with the collector
+stressed, and 20, 20 and 92 s on ARM64's interpreter.
+
+Not done for ARM64: `tests/native/breaks.py`, whose breakages of an encoder are x86-64's.

@@ -80,3 +80,23 @@ jobs:
           name: diff-failures
           path: build/diff-failures
           if-no-files-found: ignore
+
+  # Spec 144: native code on a real ARM64 processor. Under qemu, as in the gate, a missing flush of the
+  # instruction cache would not show, and times say nothing (SC-003: at least 1.7x on the VM-bound mean, which
+  # the last step prints; it fails when the mean over all the programs is below 1.25x).
+  arm64:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build with native code, and the interpreter alone
+        run: make NATIVE=1 && make NATIVE=0
+      - name: Run the cases with native code
+        run: VO_BIN=$PWD/build-native/vo tests/run.sh
+      - name: Memory maps, refused memory, recordings
+        run: VO_BIN=$PWD/build-native/vo python3 tests/native.py
+      - name: Generated programs against the interpreter
+        run: VO_BIN=$PWD/build-native/vo python3 tests/diff_engines.py --oracle build-interp/vo --count 10000 --seed 1
+      - name: Speed against the interpreter
+        run: python3 tests/speed.py --vm --baseline build-interp/vo --new build-native/vo --max-geomean 0.8

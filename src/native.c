@@ -1126,10 +1126,11 @@ static void find_live(void)
     }
 }
 
-/* Makes F's code at nx_p. 0 when there is no room. */
+/* Makes F's code at nx_p. 0 when there is no room, or when a conditional jump might not reach its target. */
 static int make(void)
 {
     long n = F->n;
+    const unsigned char *end = limit - nx_p < NX_REACH - 0x4000 ? limit : nx_p + NX_REACH - 0x4000;
     for (long i = 0; i < n; i++) {
         op_of[i] = (signed char)opcode(F->code[i].handler);
         uses_of[i] = uses(F->code + i, op_of[i]);
@@ -1140,7 +1141,7 @@ static int make(void)
     find_live();
     nfixes = 0;
     for (long i = 0; i < n; i++) {
-        if (nx_p > limit) return 0;
+        if (nx_p > end) return 0;
         if (op_of[i] != OPC_HOF_STEP) at[i] = nx_p;
         emit(F->code + i, op_of[i]);
         if (uses_of[i].form == CALLS && op_of[i] != OPC_HOF_INIT) reload(live[i + 1]);
@@ -1149,7 +1150,7 @@ static int make(void)
     unsigned char *last = 0;
     for (long k = 0; k < nfixes; k++) {
         Place *f = fixes + k;
-        if (nx_p > limit) return 0;
+        if (nx_p > end) return 0;
         if (f->kind == TO) {
             nx_patch(f->at, at[f->to - F->code]);
             continue;
@@ -1170,7 +1171,7 @@ static int make(void)
         int after = i && (uses_of[i - 1].form == HAND || calls_native(last_op) || last_op == OPC_CALL_GENERIC ||
                           last_op == OPC_CALL_VALUE || op_of[i] == OPC_HOF_STEP);
         if (uses_of[i].form == HAND || !(!i || is_target[i] || after)) continue;
-        if (nx_p > limit) return 0;
+        if (nx_p > end) return 0;
         F->nat[i] = nx_p;
         reload(live[i]);
         nx_patch(nx_jmp(), at[i]);
@@ -1209,6 +1210,7 @@ void native_start(CompiledFn *fns, void *enter)
        that are not written cost nothing */
     long size = (total * 192 + count * 32 + 0x20000) & ~0xFFFL;
     long scratch_size = (most + 2) * (long)(1 + sizeof *uses_of + sizeof *live + 1 + sizeof *at + 6 * sizeof *fixes) + most_slots * 9 + 64;
+    if (size > NX_SPAN) return; /* (a program of 700,000 instructions on ARM64) */
     unsigned char *code = sys_map(size), *scratch = code ? sys_map(scratch_size) : 0;
     if (!scratch) {
         if (code) sys_unmap(code, size);
@@ -1248,6 +1250,7 @@ void native_start(CompiledFn *fns, void *enter)
     sys_unmap(scratch, scratch_size);
     long used = (nx_p - code + 0xFFF) & ~0xFFFL;
     if (used < size) sys_unmap(code + used, size - used);
+    __builtin___clear_cache((char *)code, (char *)nx_p); /* (nothing to do on x86-64) */
     if (!sys_make_executable(code, used)) { /* never writable and executable at once */
         sys_unmap(code, used);
         return;

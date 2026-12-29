@@ -170,10 +170,10 @@ generator.
 
 ## Phase 6: ARM64
 
-- [ ] T040 The encoder `src/native_aarch64.c` with its self-test, and the cache flush in `src/native.c`
+- [X] T040 The encoder `src/native_aarch64.c` with its self-test, and the cache flush in `src/native.c`
   (research R10).
-- [ ] T041 The full suite, `diff_engines.py` and `tests/native.py` under qemu.
-- [ ] T042 SC-003 on real hardware. Until it is done, `native_start` generates nothing on ARM64 in a
+- [X] T041 The full suite, `diff_engines.py` and `tests/native.py` under qemu.
+- [ ] T042 SC-003 on real hardware (the job `arm64` in `.github/workflows/gate.yml`). Until it is done, `native_start` generates nothing on ARM64 in a
   release.
 
 ---

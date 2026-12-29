@@ -4,7 +4,8 @@
   native.py            all of them (part of `make test`)
   native.py --values   only: tests/cases/run/native_values.out is what Python computes too
 
-  encoder   the bytes of every machine instruction vo can write, against the assembler's (x86-64 hosts)
+  encoder   the bytes of every machine instruction vo can write, against the assembler's, for x86-64 and
+            ARM64 (x86-64 hosts)
   maps      while a program runs, no memory of its process is both writable and executable, and the
             native code is there
   refused   the tests/cases/run programs do the same where the system refuses to make memory executable
@@ -35,8 +36,9 @@ MACHINES = {62: "x86_64", 183: "aarch64", 243: "riscv64"}  # ELF e_machine
 PR_SET_MDWE, PR_MDWE_REFUSE_EXEC_GAIN = 65, 1
 LIBC = ctypes.CDLL(None, use_errno=True)
 INT_MIN = -2**63
-# A build that makes native code: x86-64, and not one of `make NATIVE=0`, whose directory ends so.
-NATIVE = os.uname().machine == "x86_64" and not os.path.dirname(os.path.realpath(VO)).endswith("-interp")
+# A build that makes native code: that of x86-64, or of `make NATIVE=1`, and not that of `make NATIVE=0`.
+BUILD = os.path.basename(os.path.dirname(os.path.realpath(VO)))
+NATIVE = not BUILD.endswith("-interp") and (os.uname().machine == "x86_64" or BUILD == "build-native")
 
 
 def direct():
@@ -132,6 +134,30 @@ def disassembled(raw, d):
             ins = f"{jump[1]} {(int(jump[2], 16) - at // 64 * 64) % 2**64:x}"
         blocks.setdefault(at // 64, []).append(ins)
     return blocks
+
+
+def check_encoder_aarch64():
+    """Each instruction has one encoding, so the bytes are compared."""
+    cross = "aarch64-linux-gnu-"
+    with tempfile.TemporaryDirectory() as d:
+        exe, asm, obj = (os.path.join(d, n) for n in ("emit", "text.s", "text.o"))
+        subprocess.run([cross + "gcc", "-std=gnu11", "-O1", "-w", "-static", "-I", os.path.join(ROOT, "src"), "-o", exe,
+                        os.path.join(ROOT, "tests", "native", "encoder_aarch64.c")], check=True)
+        out = subprocess.run(["qemu-aarch64", exe], capture_output=True, text=True, check=True).stdout
+        forms = [line.split("\t") for line in out.splitlines()]
+        with open(asm, "w", encoding="utf-8") as f:
+            f.writelines(f".p2align 6, 0xCC\n{text}\n" for _, text in forms)
+            f.write(".p2align 6, 0xCC\n")
+        subprocess.run([cross + "as", "-o", obj, asm], check=True)
+        subprocess.run([cross + "objcopy", "-O", "binary", "-j", ".text", obj, obj + ".bin"], check=True)
+        with open(obj + ".bin", "rb") as f:
+            want = f.read()
+    blocks = [want[i:i + 64] for i in range(0, len(want), 64)]
+    if len(blocks) != len(forms):
+        return [f"encoder, ARM64: {len(blocks)} blocks for {len(forms)} forms"], len(forms)
+    bad = [f"encoder, ARM64: `{text}` is {hexed}, not {block.hex()}" for (hexed, text), block in zip(forms, blocks)
+           if bytes.fromhex(hexed).ljust(64, b"\xCC") != block]
+    return bad[:20], len(forms)
 
 
 def check_encoder():
@@ -333,7 +359,9 @@ def main():
         if os.uname().machine == "x86_64":
             more, n = check_encoder()
             failures += more
-            said.append(f"encoder, {n} forms")
+            arm, m = check_encoder_aarch64()
+            failures += arm
+            said.append(f"encoder, {n} forms and {m} for ARM64")
         if not direct():
             said.append("maps and refused skipped (vo runs under qemu)")
         else:

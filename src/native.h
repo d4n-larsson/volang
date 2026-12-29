@@ -8,7 +8,9 @@
 #define VO_NATIVE_H
 /* (Without vo.h, so that an encoder stays small and knows nothing of vo's structures.) */
 
-#ifndef VO_NATIVE /* make NATIVE=0 sets 0, make PROFILE=1 NATIVE=1 sets 1 */
+/* make NATIVE=0 and NATIVE=1 decide otherwise. ARM64 has code too, but until it has been timed on real
+ * hardware (T042) only NATIVE=1 makes it. */
+#ifndef VO_NATIVE
 #if defined(__x86_64__) && !defined(VO_PROFILE) /* (a profile counts the interpreter's instructions) */
 #define VO_NATIVE 1
 #else
@@ -23,6 +25,14 @@
 enum { T0 = 0 /* rax */, T1 = 1 /* rcx */, T2 = 2 /* rdx */, SLOTS = 3 /* rbx */, STEPS = 15 /* r15 */ };
 enum { NX_EQ = 4, NX_NE = 5, NX_LT = 12, NX_GE = 13, NX_LE = 14, NX_GT = 15, NX_AE = 3 /* unsigned >= */ };
 #define NX_REGS 9
+#define NX_REACH (1L << 30) /* the bytes a conditional jump can cross; it stays within a function */
+#define NX_SPAN (1L << 30)  /* and any other jump */
+#elif defined(__aarch64__)
+enum { T0 = 0, T1 = 1, T2 = 2, SLOTS = 19, STEPS = 20 };
+enum { NX_EQ = 0, NX_NE = 1, NX_LT = 11, NX_GE = 10, NX_LE = 13, NX_GT = 12, NX_AE = 2 /* unsigned >= */ };
+#define NX_REGS 13
+#define NX_REACH (1L << 20)
+#define NX_SPAN (1L << 27)
 #endif
 extern const unsigned char nx_slot_regs[NX_REGS];
 extern long steps, cur_frame, nx_sp; /* (as in vo.h) */
