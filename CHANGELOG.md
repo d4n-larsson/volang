@@ -17,6 +17,11 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   On ARM64 the mean is 1.8×. A program starts about 0.4 ms later (measured on x86-64). Nothing to turn on. RISC-V runs as
   before, and so do `--trace`, `--coverage`, `--mutate`, and systems that refuse executable memory. Tests that are mostly
   loops can therefore take about 5 times as long with `--coverage` as without.
+- **Shorter `vo.effects`:** the record no longer lists pure functions and tests, so it changes only when a program's effects
+  do. A function that is not listed counts as pure, as before: when it gains an effect, `vo check` reports E0504. Records with
+  `pure` lines are still read, and the next `vo effects --update` leaves those lines out. The record that `vo effects FILE`
+  prints is shorter too; its first lines, for `main` and the tests, are the same.
+- **`case _` in a `match`** is now reported as one error that says to write `else`, with a fix.
 - **Fixed, the fix of E0505** (an anonymous function that captures a `var`): in the condition of a `while` it copied the
   variable once, before the loop, which could then never end; now it copies on every pass. In an `else if`, and
   in a function inside another's `=> expr`, it gave text that does not parse; now the copy goes before the whole statement.

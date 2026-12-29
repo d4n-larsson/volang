@@ -1,3 +1,2 @@
 # vo effects record: update with `vo effects --update`
-main.vo:hello pure
 main.vo:main uses console

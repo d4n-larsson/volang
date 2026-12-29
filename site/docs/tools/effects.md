@@ -8,17 +8,16 @@
 vo effects [--json] [--update] FILE
 ```
 
-`FILE` is the program's entry file. The record `vo.effects` lists every function and test of the program
-with its effects, one line each, sorted:
+`FILE` is the program's entry file. The record `vo.effects` lists the functions and tests of the program
+that have effects, one line each, sorted:
 
 ```text
 # vo effects record: update with `vo effects --update`
 main.vo:main uses console, file.write("out/")
 main.vo:save uses file.write("out/")
-main.vo:test "nothing to save" pure
 ```
 
-It lives next to the entry file, or in an ancestor directory. [vo check](check.md) compares the program
+A function or test that is not listed is pure, so adding one does not change the record. It lives next to the entry file, or in an ancestor directory. [vo check](check.md) compares the program
 with it. A function or test that gained an effect or a wider scope is [E0504](../errors/E0504.md), fewer
 effects are [W0502](../errors/W0502.md), a rename with unchanged effects is [W0503](../errors/W0503.md), and a
 program of several files without a record is [W0504](../errors/W0504.md). Only `vo effects --update` changes
@@ -66,7 +65,7 @@ A program with check errors prints its diagnostics, as `vo check` does, and writ
 
 ## Example
 
-The record was written when `label` was pure; since then it started reading the clock, and so did `main`,
+The record was written when `label` was pure, so it does not list it; since then it started reading the clock, and so did `main`,
 which calls it:
 
 ```vo
@@ -88,7 +87,6 @@ fn main() uses console, clock {
 ```vo
 # file: vo.effects
 # vo effects record: update with `vo effects --update`
-lib.vo:label pure
 main.vo:main uses console
 ```
 

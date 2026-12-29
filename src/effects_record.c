@@ -1,7 +1,8 @@
 /* The effects record `vo.effects` (contracts/effects-record.md; ported from src/effects_record.s,
  * spec 008).
  *
- * An entry is one top-level function or test: path (relative to the project root), name
+ * An entry is one top-level function or test (the file lists those with effects; a `pure` line, written up to
+ * 0.45, is still read): path (relative to the project root), name
  * (`name` or `test "name"`), declared effect set, and where to point diagnostics (the function's
  * name, or the record line for entries read from the file). The record is found in the nearest
  * ancestor directory of the entry file and registered in the file table, so E0510 and W0502 can
@@ -537,10 +538,12 @@ void rec_change_diag(void *change)
     }
 }
 
-/* One record line: `<path>:<name> uses <effects>` or `<path>:<name> pure`, with a newline. */
+/* One record line: `<path>:<name> uses <effects>`, with a newline. A pure function or test gets none: a
+ * name the record does not list is pure (rec_compare). */
 void rec_line(SB *sb, void *entry)
 {
     Rec *e = entry;
+    if (es_is_empty(e->set)) return;
     sb_str(sb, e->path);
     sb_byte(sb, ':');
     Str *nm = e->name; /* a quoted name: its \\, ", line breaks escaped, so the line reads back */

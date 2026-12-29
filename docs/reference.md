@@ -342,13 +342,12 @@ not set
 
 ### Reviewing effects
 
-`vo.effects`, next to the entry file (or in an ancestor directory), lists the effects of every function and test, one line each, sorted:
+`vo.effects`, next to the entry file (or in an ancestor directory), lists the functions and tests with effects (the others are pure), sorted:
 
 ```text
 # vo effects record: update with `vo effects --update`
 main.vo:main uses console, file.write("out/")
 report.vo:save_report uses file.write("out/reports/")
-util.vo:clamp pure
 ```
 
 `vo check` compares the program with it. A function or test that gained an effect or a wider scope is E0504, noting the calls that brought it in. Fewer effects are W0502, a rename with unchanged effects is W0503, and a multi-file program without a record is W0504. Only `vo effects --update` changes the record, printing exactly the changes it writes, so a reviewer approves "save_report gains file.write". `vo effects FILE` prints the capabilities of `main` and of each test.

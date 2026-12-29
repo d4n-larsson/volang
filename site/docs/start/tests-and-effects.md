@@ -221,7 +221,7 @@ The full list of effects (`console`, `input`, `file.read`, `file.write`, `net`, 
 ## Reviewing effects: vo.effects
 
 Effects show a function's reach in its signature, and `vo.effects` shows changes to that reach in
-review. It is a plain text file next to the program that lists the effects of every function and test. `vo effects --update` writes it and prints exactly the changes:
+review. It is a plain text file next to the program that lists the functions and tests that have effects. `vo effects --update` writes it and prints exactly the changes:
 
 ```vo
 fn count_items(text: str) -> int {
@@ -263,12 +263,11 @@ The file it writes:
 
 ```text
 # vo effects record: update with `vo effects --update`
-main.vo:count_items pure
 main.vo:load uses file.read("data/")
 main.vo:main uses console, file.read("data/")
 ```
 
-Commit it with the code. From then on, `vo check` compares the program with the record. If a later change
+`count_items` is pure, so it is not listed. Commit the file with the code. From then on, `vo check` compares the program with the record. If a later change
 makes `load` read from `"./"` (the whole directory) instead of `data/`, the check fails with
 [E0504](../errors/E0504.md), naming the call that brought the new effect in:
 

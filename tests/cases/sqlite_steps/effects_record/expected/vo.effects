@@ -2,4 +2,3 @@
 main.vo:add uses file.read, file.write
 main.vo:main uses console, file.read, file.write
 main.vo:names uses file.read, file.write
-main.vo:scratch pure

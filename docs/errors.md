@@ -3579,7 +3579,7 @@ A function or test now has effects that the project's `vo.effects` record does n
 
 Fixable: no
 
-`vo.effects` (in the entry file's directory or an ancestor) lists the effects of every function and test. When code gains an effect or a wider scope, `vo check` fails with one E0504 per grown function, with related notes on the calls that brought the effect in. A person approves the change by running `vo effects --update`, which rewrites the record; its diff shows exactly what changed. There is no automatic fix, because approving new capabilities is a review decision.
+`vo.effects` (in the entry file's directory or an ancestor) lists the functions and tests that have effects; one it does not list is pure. When code gains an effect or a wider scope, `vo check` fails with one E0504 per grown function, with related notes on the calls that brought the effect in. A person approves the change by running `vo effects --update`, which rewrites the record; its diff shows exactly what changed. There is no automatic fix, because approving new capabilities is a review decision.
 
 ### Example
 
@@ -3591,7 +3591,7 @@ fn main() uses console {
 
 ```text
 # file: vo.effects
-main.vo:main pure
+# vo effects record: update with `vo effects --update`
 ```
 
 ### Fixed
@@ -3750,7 +3750,7 @@ A line of `vo.effects` cannot be read.
 
 Fixable: no
 
-Each line of the record is `<path>:<name> uses <effects>` or `<path>:<name> pure`, where the effects use the `uses` syntax. Lines starting with `#` are comments. Fix the line, or delete the record and write it again with `vo effects --update`.
+Each line of the record is `<path>:<name> uses <effects>`, where the effects use the `uses` syntax. A pure function or test needs no line; `<path>:<name> pure`, which vo wrote up to 0.45, is still read. Lines starting with `#` are comments. Fix the line, or delete the record and write it again with `vo effects --update`.
 
 ### Example
 
@@ -4623,7 +4623,6 @@ fn main() uses console {
 
 ```text
 # file: vo.effects
-geom.vo:area pure
 main.vo:main uses console
 ```
 

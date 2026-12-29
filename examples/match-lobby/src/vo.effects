@@ -1,41 +1,21 @@
 # vo effects record: update with `vo effects --update`
-game.vo:start pure
-game.vo:take pure
-game.vo:taken pure
-game.vo:test "moves outside the rules are refused" pure
-game.vo:test "the second player moves after the first" pure
-game.vo:test "whoever takes the last stone loses" pure
 lobby.vo:join_lobby uses serve
-lobby.vo:lobby_app pure
-lobby.vo:memory pure
 lobby.vo:on_message uses serve, D
 lobby.vo:play_now uses serve, D
-lobby.vo:player_name pure
 lobby.vo:test "a player waiting at the stop no longer waits" uses serve
 lobby.vo:test "the first player waits, the second opens a match room with the first" uses serve
-lobby.vo:waiting_count pure
 main.vo:main uses console, file.read("data/"), file.write("data/"), serve("8093")
 matches.vo:close uses serve
-matches.vo:interrupted_count pure
-matches.vo:memory pure
 matches.vo:move_in uses serve
-matches.vo:names pure
 matches.vo:on_room uses serve, D
-matches.vo:start_match pure
-matches.vo:state pure
 matches.vo:test "a move changes the room's state; a move out of turn changes nothing" uses serve
 matches.vo:test "a player who leaves ends the match for the other" uses serve
 matches.vo:test "a player who waits 30 ticks loses" uses serve
 matches.vo:test "at the stop a match is saved as interrupted" uses serve
 matches.vo:test "whoever takes the last stone loses, and the room closes" uses serve
-matches.vo:ticked pure
-matches.vo:too_slow pure
 notify.vo:announce uses serve
 notify.vo:tell uses serve
-store.vo:close_lobby pure
-store.vo:memory pure
 store.vo:open_lobby uses file.read("data/"), file.write("data/")
 store.vo:prepare uses D
 store.vo:reset uses file.read("data/"), file.write("data/")
 store.vo:save_interrupted uses D
-store.vo:test "a teardown closes the worker's database" pure

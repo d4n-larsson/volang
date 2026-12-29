@@ -1,0 +1,8 @@
+underscore.vo:6:9: error[E0110]: The arm for every other value is `else`, not `case _`.
+   6 |         case _ { print("other"); }
+     |         ^^^^^^
+  fix: replace with `else`
+underscore.vo:8:9: warning[W0201]: `unused` is never used.
+   8 |     let unused = 1;
+     |         ^^^^^^
+1 error, 1 warning

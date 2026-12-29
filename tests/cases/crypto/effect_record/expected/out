@@ -7,7 +7,6 @@ $ vo effects --update main.vo
 $ vo effects main.vo
 main uses console, entropy
 
-helper.vo:label pure
 main.vo:main uses console, entropy
 main.vo:token uses entropy
 0 errors, 0 warnings

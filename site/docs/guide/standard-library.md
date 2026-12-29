@@ -640,7 +640,6 @@ fn main() -> result[void] uses serve("8000") {
 $ vo effects main.vo
 main uses serve("8000")
 
-main.vo:answer pure
 main.vo:main uses serve("8000")
 0 errors, 0 warnings
 ```

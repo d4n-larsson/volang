@@ -1,0 +1,9 @@
+# `case _` is `else` in vo: one error, with the fix, and the rest is still read.
+fn main() uses console {
+    let x = 3;
+    match x {
+        case 1 { print("one"); }
+        case _ { print("other"); }
+    }
+    let unused = 1;
+}

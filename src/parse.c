@@ -1177,6 +1177,17 @@ static Node *parse_stmt(void)
                 vec_push(n->b.v, p_finish(e, arm_start));
                 break;
             }
+            if (a == T_CASE && p_kind_at(1) == T_UNDERSCORE && p_kind_at(2) == T_LBRACE) { /* `case _ {`: read as `else {` */
+                Node *e = p_node(N_ELSE_ARM);
+                p_next();
+                long end = p_tok()->end;
+                Diag *d = p_soft_err("E0110", arm_start, end, "The arm for every other value is `else`, not `case _`.");
+                p_fix(d, arm_start, end, "else");
+                p_next();
+                e->c.n = parse_block();
+                vec_push(n->b.v, p_finish(e, arm_start));
+                break;
+            }
             Node *arm = p_node(N_ARM);
             arm->e.i = -1;
             p_expect(T_CASE);

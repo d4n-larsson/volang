@@ -481,8 +481,8 @@ In `vo run`, `--seed N` fixes `random_int` and `--clock-ms N` makes `now_ms` ret
 ## Reviewing effects: `vo.effects`
 
 `vo.effects` is a plain text file next to the entry file (or in a directory above it) that lists the
-effects of every function and test of the program, one line each, sorted. It is the record a reviewer
-approves:
+functions and tests of the program that have effects, one line each, sorted. One that is not listed is
+pure. It is the record a reviewer approves:
 
 ```vo
 # file: report.vo
@@ -522,7 +522,6 @@ $ vo effects main.vo
 main uses console, file.write("out/")
 
 main.vo:main uses console, file.write("out/")
-report.vo:render pure
 report.vo:save uses file.write("out/")
 0 errors, 0 warnings
 ```
@@ -534,11 +533,11 @@ the capabilities of `main` and of each test first, then the record lines. The re
 ```text
 # vo effects record: update with `vo effects --update`
 main.vo:main uses console, file.write("out/")
-report.vo:render pure
 report.vo:save uses file.write("out/")
 ```
 
-Commit `vo.effects` with the code. From then on, `vo check` compares the program with it:
+`render` is pure, so it has no line: adding, renaming or removing pure functions and tests never changes
+the record. Commit `vo.effects` with the code. From then on, `vo check` compares the program with it:
 
 - A function or test that **gained** an effect or a wider scope is error [E0504](../errors/E0504.md),
   with notes on the calls that brought it in. There is no automatic fix, because approving a new

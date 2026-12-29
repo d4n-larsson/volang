@@ -1,63 +1,14 @@
 # vo effects record: update with `vo effects --update`
 arena.vo:after uses serve
 arena.vo:announce uses serve
-arena.vo:app pure
-arena.vo:get pure
 arena.vo:on_message uses serve
 arena.vo:on_room uses serve
 arena.vo:out uses serve
-arena.vo:own_origins pure
 arena.vo:play uses serve
-arena.vo:player_name pure
-arena.vo:show_page pure
 arena.vo:tell uses serve
 arena.vo:test "a ninth player is told the arena is full and leaves the room" uses serve
 arena.vo:test "a player joins, presses fire, and the next tick shows the shot" uses serve
-arena.vo:test "only the server's own page may open the conversation" pure
 arena.vo:test "the clock stops when the last player leaves" uses serve
 arena.vo:test "the first player opens the room with an empty world" uses serve
 arena.vo:test "the page is served, and a name must be letters and digits" uses serve
-game.vo:angle pure
-game.vo:apart pure
-game.vo:axis pure
-game.vo:duel pure
-game.vo:empty pure
-game.vo:enter pure
-game.vo:fading pure
-game.vo:fly pure
-game.vo:free_slot pure
-game.vo:hits pure
-game.vo:holds pure
-game.vo:in_wall pure
-game.vo:leave pure
-game.vo:overlaps pure
-game.vo:place pure
-game.vo:prop "whatever the players press, they stay in the arena and out of the walls" pure
-game.vo:push_back pure
-game.vo:shoot pure
-game.vo:steer pure
-game.vo:steering pure
-game.vo:step pure
-game.vo:steps pure
-game.vo:stopped pure
-game.vo:test "a diagonal step is no longer than a straight one" pure
-game.vo:test "a hit pushes a player the way the shot flew, and then they stand still" pure
-game.vo:test "a wall stops a player who is pushed" pure
-game.vo:test "a wall stops a player, who slides along it" pure
-game.vo:test "a wall stops a shot" pure
-game.vo:test "players start far apart, each with a slot of their own" pure
-game.vo:test "the shots of a player who leaves go with them" pure
-game.vo:test "three hits put a player down, and they come back with full health" pure
-game.vo:walk pure
-game.vo:walls pure
 main.vo:main uses console, serve("8094")
-main.vo:setup pure
-wire.vo:frame pure
-wire.vo:hello pure
-wire.vo:input pure
-wire.vo:put pure
-wire.vo:roster pure
-wire.vo:seat pure
-wire.vo:test "a frame holds the tick, the players and the shots" pure
-wire.vo:test "the roster and the seat name the slot" pure
-wire.vo:text pure

@@ -1,4 +1,2 @@
 # vo effects record: update with `vo effects --update`
-main.vo:greeting pure
 main.vo:main uses console
-main.vo:test "greeting names who it greets" pure

@@ -26,7 +26,6 @@ test "an in-memory database needs no effect" pure
 main.vo:count uses D
 main.vo:main uses console, file.read("data/", "imports/"), file.write("data/")
 main.vo:setup uses D
-main.vo:test "an in-memory database needs no effect" pure
 0 errors, 0 warnings
 --- stderr
 --- exit 0

@@ -1,5 +1,8 @@
 # Contract: The Effects Record (`vo.effects`)
 
+> Amended 2026-12-29: `--update` no longer writes `pure` lines (nor does `vo effects` print them in the record). A name the
+> record does not list is pure, as the comparison always had it; `pure` lines in older records are still read.
+
 ## Location
 
 The project root is the nearest ancestor directory of the entry file (including its own directory) that contains `vo.effects`. When no such directory exists, `vo effects --update` creates the record in the entry file's directory.
