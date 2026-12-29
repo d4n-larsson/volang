@@ -56,12 +56,10 @@ ifeq ($(NATIVE),0)
 BUILD := $(if $(filter build$(SUFFIX),$(BUILD)),build-interp$(SUFFIX),$(BUILD)-interp)
 CFLAGS += -DVO_NATIVE=0
 endif
-# NATIVE=1 makes it where it isn't made otherwise: ARCH=aarch64 (build-native-aarch64), and PROFILE=1, which then
-# counts what native code hands to the interpreter (build-profile-native; vm_profile.py --native).
+# PROFILE=1 NATIVE=1 counts what native code hands to the interpreter (build-profile-native; vm_profile.py --native).
 ifeq ($(NATIVE),1)
-BUILD := $(if $(filter build$(SUFFIX),$(BUILD)),build-native$(SUFFIX),$(BUILD)-native)
+BUILD := $(BUILD)-native
 CFLAGS += -DVO_NATIVE=1
-export VO_BIN ?= $(abspath $(BUILD)/vo)
 endif
 # Spec 008: the toolchain is C plus one platform file (research R5), the only assembly.
 C_SRCS   := $(wildcard src/*.c)
@@ -450,7 +448,7 @@ prop-eval: all
 	python3 tests/prop_eval.py
 
 clean:
-	rm -rf build build-stress build-ubtrap build-instrumented build-profile build-native build-*-native build-interp build-*-interp build-fault-* build-riscv64 build-*-riscv64 build-aarch64 build-*-aarch64
+	rm -rf build build-stress build-ubtrap build-instrumented build-profile build-*-native build-interp build-*-interp build-fault-* build-riscv64 build-*-riscv64 build-aarch64 build-*-aarch64
 
 # Spec 015: the documentation site (build/site), built with pinned MkDocs in build/site-venv (created once:
 # needs the network the first time). site-check: links, agent files, search lookups, contrast, install steps.

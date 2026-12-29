@@ -8,10 +8,8 @@
 #define VO_NATIVE_H
 /* (Without vo.h, so that an encoder stays small and knows nothing of vo's structures.) */
 
-/* make NATIVE=0 and NATIVE=1 decide otherwise. ARM64 has code too, but until it has been timed on real
- * hardware (T042) only NATIVE=1 makes it. */
-#ifndef VO_NATIVE
-#if defined(__x86_64__) && !defined(VO_PROFILE) /* (a profile counts the interpreter's instructions) */
+#ifndef VO_NATIVE /* make NATIVE=0 sets 0, make PROFILE=1 NATIVE=1 sets 1 */
+#if (defined(__x86_64__) || defined(__aarch64__)) && !defined(VO_PROFILE) /* (a profile counts the interpreter's instructions) */
 #define VO_NATIVE 1
 #else
 #define VO_NATIVE 0

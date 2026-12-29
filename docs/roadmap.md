@@ -148,7 +148,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [141](../specs/141-request-cache/) | Caching across requests | Closed: measured three times; the faster collector took a third of what it could save |
 | [142](../specs/142-loop-closed-forms/) | Loops as algebra | Closed: the count found no loop that qualifies |
 | [143](../specs/143-rollups/) | Totals that follow their rows | Waiting: no program needs it yet |
-| [144](../specs/144-native-code/) | Native code for the functions a program runs | **Implemented** on x86-64 ([results](../specs/144-native-code/results.md)); ARM64 is next, RISC-V stays on the interpreter |
+| [144](../specs/144-native-code/) | Native code for the functions a program runs | **Implemented** on x86-64 and ARM64 ([results](../specs/144-native-code/results.md)); RISC-V stays on the interpreter |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code

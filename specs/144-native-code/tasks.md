@@ -164,7 +164,7 @@ generator.
 - [X] T038 `make gate` in the `Makefile`: the hand-over limit (one per 1,000 steps), `diff_engines.py`
   against `build-interp/vo` with 10,000 programs plain and stressed, and the instrumented suite with
   `NATIVE=0`.
-- [ ] T039 `BASE_REV` in the `Makefile` moves to this spec's last engine commit; then `make gate`.
+- [X] T039 `BASE_REV` in the `Makefile` moves to this spec's last engine commit; then `make gate`.
 
 ---
 
@@ -173,7 +173,7 @@ generator.
 - [X] T040 The encoder `src/native_aarch64.c` with its self-test, and the cache flush in `src/native.c`
   (research R10).
 - [X] T041 The full suite, `diff_engines.py` and `tests/native.py` under qemu.
-- [ ] T042 SC-003 on real hardware (the job `arm64` in `.github/workflows/gate.yml`). Until it is done, `native_start` generates nothing on ARM64 in a
+- [X] T042 SC-003 on real hardware (the job `arm64` in `.github/workflows/gate.yml`). Until it is done, `native_start` generates nothing on ARM64 in a
   release.
 
 ---

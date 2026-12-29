@@ -36,9 +36,8 @@ MACHINES = {62: "x86_64", 183: "aarch64", 243: "riscv64"}  # ELF e_machine
 PR_SET_MDWE, PR_MDWE_REFUSE_EXEC_GAIN = 65, 1
 LIBC = ctypes.CDLL(None, use_errno=True)
 INT_MIN = -2**63
-# A build that makes native code: that of x86-64, or of `make NATIVE=1`, and not that of `make NATIVE=0`.
-BUILD = os.path.basename(os.path.dirname(os.path.realpath(VO)))
-NATIVE = not BUILD.endswith("-interp") and (os.uname().machine == "x86_64" or BUILD == "build-native")
+# A build that makes native code: x86-64 and ARM64, but not one of `make NATIVE=0`, whose directory ends so.
+NATIVE = os.uname().machine in ("x86_64", "aarch64") and not os.path.dirname(os.path.realpath(VO)).endswith("-interp")
 
 
 def direct():

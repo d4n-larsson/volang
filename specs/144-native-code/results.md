@@ -434,6 +434,9 @@ ones each time, never freed: about a million calls ended with R0006. Equal ones 
 saved frames on every call. With the smallest pool (`__asan_default_options` in `src/platform/hosted.c`) the case
 takes 4.2 s.
 
+The whole gate passed on GitHub on 2026-12-29, for commit `c96b960e`, in 67 minutes; the nightly gate had stopped
+early on `main` for at least the eight nights before. There the VM-bound mean against the new baseline was 0.999.
+
 ### Two older requirements
 
 Two checks compared something with plain vo code, and failed because that code is now faster:
@@ -459,14 +462,15 @@ for one of its tests while something else was compiling on the machine. It takes
 
 ## Phase 6: ARM64
 
-`src/native_aarch64.c` has 345 lines. It is made only with `make ARCH=aarch64 NATIVE=1` (`build-native-aarch64`);
-releases for ARM64 stay on the interpreter until it has been timed on real hardware (T042).
+`src/native_aarch64.c` has 345 lines. Until it had been timed on real hardware only `make ARCH=aarch64 NATIVE=1` made
+native code; since then every ARM64 build does.
 
 `src/native.c` needed two changes, both without effect on x86-64:
 
 - **Reach:** a conditional jump crosses at most 1 MB and any other 128 MB. A function whose code would be larger than
   the first runs in the interpreter, and so does a program whose code could be larger than the second.
-- **Caches:** the instruction cache is flushed before the memory is made executable. qemu can't show whether that works.
+- **Caches:** the instruction cache is flushed before the memory is made executable. qemu can't show whether that works; the
+  ARM64 machine below can.
 
 ### Behaviour, under qemu (T041)
 
@@ -483,3 +487,28 @@ code). `generic/run_time_types`, `generic/infer_avl` and `run/native_slots` take
 stressed, and 20, 20 and 92 s on ARM64's interpreter.
 
 Not done for ARM64: `tests/native/breaks.py`, whose breakages of an encoder are x86-64's.
+
+### On an ARM64 machine (T042)
+
+GitHub's `ubuntu-24.04-arm`, 2026-12-29, the job `arm64` for commit `cd358ca2`: 1,787 of 1,787 cases; `tests/native.py`
+with the memory maps and refused memory; 10,000 generated programs, 0 disagreements. The times are medians, both builds
+in turns:
+
+| | interpreter | native | ratio |
+|---|---|---|---|
+| calls | 405 ms | 203 ms | 0.503 |
+| closures_generics | 316 ms | 172 ms | 0.545 |
+| int_loop | 455 ms | 292 ms | 0.641 |
+| list_work | 482 ms | 278 ms | 0.577 |
+| map_count | 352 ms | 348 ms | 0.990 |
+| records | 383 ms | 235 ms | 0.614 |
+| str_build | 390 ms | 376 ms | 0.965 |
+| text_scan | 262 ms | 137 ms | 0.523 |
+| VM-bound mean | | | 0.565, 1.77× |
+
+- **SC-003 is met:** 1.77× (1.7×), in one run on one kind of machine.
+- **SC-002 is met there too:** nothing is slower.
+- **Size:** 36,536 bytes more than ARM64's interpreter.
+- **Not measured on ARM64:** how much later a program starts (SC-004). `fib`, which is nearly all start, takes 5 ms on both.
+
+The job stays in the nightly gate, and fails when the mean over all nine programs is below 1.25× (it was 1.47×).

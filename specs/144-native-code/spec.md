@@ -4,8 +4,7 @@
 
 **Created**: 2026-12-28
 
-**Status**: Planned. D1–D8 were accepted on 2026-12-28. A prototype was built and measured (below);
-nothing is in `src/`.
+**Status**: Implemented on x86-64 and ARM64 ([results](results.md)). D1–D8 were accepted on 2026-12-28.
 
 **Input**: the gap list against larger languages, 2026-12-28: "start with speed: native code or a JIT".
 Spec 125 took the interpreter as far as it goes and measured what is left: call-heavy code about 5× behind

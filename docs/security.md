@@ -106,7 +106,7 @@ Each property is a claim the review must try to break; each break is a finding.
   stack exhaustion and allocation failure are runtime errors with a code, not undefined behavior.
   SQLite's memory is its own fixed heap (64 MiB, outside the collected heap); a damaged database file is
   an `err("corrupt: ...")`, never a crash (tests/sqlite_fuzz.py).
-  **Generated code (spec 144):** on x86-64, vo translates a program's functions to machine code when it
+  **Generated code (spec 144):** on x86-64 and ARM64, vo translates a program's functions to machine code when it
   starts. It comes only from bytecode that vo itself compiled from the checked program, and makes the same
   overflow, bounds and stack checks as the interpreter. The memory is written first and then made executable
   and read-only: none is ever both writable and executable, and nothing is generated later. Where the system
