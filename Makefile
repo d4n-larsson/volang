@@ -198,7 +198,8 @@ check-tools:
 	  echo "check-tools: all present"
 
 # Spec 008 T065 (FR-005, FR-012, SC-008): the strict-warning C build for every architecture; no
-# assembly outside src/platform/, and at most 300 lines per platform file.
+# assembly outside src/platform/, and at most 300 lines per platform file. Spec 144 (constitution 1.9.0):
+# at most 800 per encoder of native code.
 lint:
 	@fail=0; \
 	  for a in x86_64 aarch64 riscv64; do $(MAKE) -s --no-print-directory ARCH=$$a lint-c || fail=1; done; \
@@ -206,10 +207,12 @@ lint:
 	  if [ -n "$$stray" ]; then echo "lint: assembly outside src/platform/: $$stray"; fail=1; fi; \
 	  for f in src/platform/*.S; do n=$$(wc -l < $$f); \
 	    if [ $$n -gt 300 ]; then echo "lint: $$f has $$n lines (at most 300)"; fail=1; fi; done; \
+	  for f in src/native_*.c; do n=$$(wc -l < $$f); \
+	    if [ $$n -gt 800 ]; then echo "lint: $$f has $$n lines (an encoder has at most 800)"; fail=1; fi; done; \
 	  tools/vendor_core_math.sh --verify >/dev/null || fail=1; \
 	  tools/vendor_sqlite.sh --verify >/dev/null || fail=1; \
 	  tools/vendor_monocypher.sh --verify >/dev/null || fail=1; \
-	  if [ $$fail = 0 ]; then echo "lint: clean (C for x86_64, aarch64 and riscv64; platform files; vendored CORE-MATH, SQLite and Monocypher)"; fi; \
+	  if [ $$fail = 0 ]; then echo "lint: clean (C for x86_64, aarch64 and riscv64; platform files; encoders; vendored CORE-MATH, SQLite and Monocypher)"; fi; \
 	  exit $$fail
 # Spec 019 (FR-012, FR-013, research R11): the vendored cryptography's self-tests and known-answer
 # vectors, built from the same sources and configuration as vo for each platform (a static test
@@ -317,7 +320,7 @@ build-oracle/vo:
 # The speed baseline (spec 006 FR-016; spec 125 D5: its last engine commit): no tests/speed/vm program
 # may be more than 5% slower than it, checked by `make gate` with `python3 tests/speed.py --vm --baseline
 # build-base/vo`. Rebuilt when BASE_REV moves; `clean` keeps it. Move it when a spec makes the VM faster.
-BASE_REV := 38f09a95
+BASE_REV := 26f993b5
 
 baseline: build-base/vo
 
@@ -378,7 +381,7 @@ gate-step: all asm
 	  python3 tests/steps.py --repeat 20 tests/cases/fs_steps tests/cases/process_steps
 	@echo "== gate: agent testing determinism" && tests/run.sh --repeat 20 tests/cases/test tests/cases/coverage tests/cases/mutate && \
 	  python3 tests/steps.py --repeat 20 tests/cases/test_steps
-	@echo "== gate: agent testing scale" && python3 tests/test_scale.py && python3 tests/mutate_eval.py
+	@echo "== gate: agent testing scale" && $(MAKE) -s NATIVE=0 && python3 tests/test_scale.py && python3 tests/mutate_eval.py
 	@echo "== gate: https determinism" && tests/run.sh --repeat 20 tests/cases/https && \
 	  python3 tests/steps.py --repeat 20 tests/cases/https_steps
 	@echo "== gate: https interop, fuzz, speed" && $(MAKE) -s --no-print-directory tls-deps && \
@@ -404,11 +407,17 @@ gate-step: all asm
 RV_BUILD := build$(if $(filter riscv64,$(HOST)),,-riscv64)
 gate: gate-step
 	@echo "== gate: gc-check" && $(MAKE) -s gc-check
+	@echo "== gate: native code against the interpreter (spec 144)" && $(MAKE) -s NATIVE=0 && \
+	  python3 tests/diff_engines.py --oracle build-interp/vo --count 10000 --seed 1 && \
+	  python3 tests/diff_engines.py --oracle build-interp/vo --count 10000 --seed 2 --stress
+	@echo "== gate: instrumented" && $(MAKE) -s instrumented
 	@echo "== gate: serve_workers_speed" && python3 tests/serve_workers_speed.py
 	@echo "== gate: web_speed" && python3 tests/web_speed.py
 	@echo "== gate: speed" && $(MAKE) -s ARCH=riscv64 && \
 	  python3 tests/speed.py --baseline build-asm/vo --new $(RV_BUILD)/vo --max-geomean 1.10
 	@echo "== gate: remembered calls (spec 140)" && $(MAKE) -s PROFILE=1 && python3 tests/pure_calls.py
+	@echo "== gate: what native code hands over (spec 144)" && $(MAKE) -s PROFILE=1 NATIVE=1 && \
+	  python3 tests/vm_profile.py --native
 	@echo "== gate: VM speed against the baseline (spec 125)" && $(MAKE) -s baseline && \
 	  python3 tests/speed.py --vm --baseline build-base/vo
 	@echo "== gate: passed"
@@ -439,7 +448,7 @@ prop-eval: all
 	python3 tests/prop_eval.py
 
 clean:
-	rm -rf build build-stress build-ubtrap build-instrumented build-profile build-fault-* build-riscv64 build-*-riscv64 build-aarch64 build-*-aarch64
+	rm -rf build build-stress build-ubtrap build-instrumented build-profile build-profile-native build-interp build-*-interp build-fault-* build-riscv64 build-*-riscv64 build-aarch64 build-*-aarch64
 
 # Spec 015: the documentation site (build/site), built with pinned MkDocs in build/site-venv (created once:
 # needs the network the first time). site-check: links, agent files, search lookups, contrast, install steps.

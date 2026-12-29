@@ -415,3 +415,42 @@ A case written for this phase ran out of memory on the interpreter too, as a bui
 arguments made at run time were remembered by the address of the caller's, and a recursive generic call got new
 ones each time, never freed: about a million calls ended with R0006. Equal ones are now the same (`targs_of` in
 `src/types.c`, case `generic/recursion_memory`). In the changelog.
+
+---
+
+## Phase 5: release on x86-64
+
+### What the gate checks now (T037 to T039)
+
+| Check | Result |
+|---|---|
+| An encoder has at most 800 lines (`make lint`) | 382; fails when the limit is set to 300 |
+| Hand-overs per 1,000 steps, at most 1 (`vm_profile.py --native`) | at most 0.02; fails when the limit is set to 0.01 |
+| `diff_engines.py` against `build-interp`, 10,000 programs plain and 10,000 with `--stress` | 0 disagreements in each |
+| The suite on both sanitizer builds | 1,787 of 1,787 on each |
+| VM speed against the new baseline, `26f993b5`, at most 1.05 | mean 1.006, highest 1.046 (`calls`) |
+
+`h11_cyclic_eq` no longer fails there: it wasn't stuck, but slow (47 s). AddressSanitizer searched its full pool of
+saved frames on every call. With the smallest pool (`__asan_default_options` in `src/platform/hosted.c`) the case
+takes 4.2 s.
+
+### Two older requirements
+
+Two checks compared something with plain vo code, and failed because that code is now faster:
+
+| | Limit | Interpreter | Native code |
+|---|---|---|---|
+| Spec 018, SC-004: a test run with `--coverage` | at most 2× the time | 1.14× | 4.7× |
+| Spec 115, SC-003: `nearest` against plain vo | at least 30× as fast | 36× | 22× |
+| Spec 115, SC-003: `matmul` | at least 30× | 61× | 20× |
+| Spec 115, SC-003: `solve` | at least 30× | 36× | 9× |
+
+Coverage and the kernels take as long as before. Decided by the user on 2026-12-29: both are measured on the
+interpreter build, with the same limits, and both specs say so. What is no longer promised: how they compare with a
+program that runs as native code.
+
+### A time limit in the collector's stress run
+
+`test/prop_case_state` failed once in `make gc-check` with a full collection at every allocation: 10 s were not enough
+for one of its tests while something else was compiling on the machine. It takes 6.7 to 8.3 s with native code and 6.9 to
+7.4 s without, so native code isn't the reason. The case, which isn't about time, now has 50 s.

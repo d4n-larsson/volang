@@ -155,13 +155,13 @@ generator.
 
 ## Phase 5: Release on x86-64
 
-- [ ] T034 [P] `docs/security.md`: the 44th system call in S3, generated code in S4, and what happens when
+- [X] T034 [P] `docs/security.md`: the 64th system call in S3, generated code in S4, and what happens when
   it is refused.
-- [ ] T035 [P] `docs/roadmap.md`: the status row, and native code out of "Out of scope for now" and the
+- [X] T035 [P] `docs/roadmap.md`: the status row, and native code out of "Out of scope for now" and the
   lines that point there.
-- [ ] T036 [P] `CHANGELOG.md`: the measured speedups, helpdesk's included.
-- [ ] T037 `make lint` in the `Makefile` fails when an encoder has over 800 lines (constitution 1.9.0).
-- [ ] T038 `make gate` in the `Makefile`: the hand-over limit (one per 1,000 steps), `diff_engines.py`
+- [X] T036 [P] `CHANGELOG.md`: the measured speedups, helpdesk's included.
+- [X] T037 `make lint` in the `Makefile` fails when an encoder has over 800 lines (constitution 1.9.0).
+- [X] T038 `make gate` in the `Makefile`: the hand-over limit (one per 1,000 steps), `diff_engines.py`
   against `build-interp/vo` with 10,000 programs plain and stressed, and the instrumented suite with
   `NATIVE=0`.
 - [ ] T039 `BASE_REV` in the `Makefile` moves to this spec's last engine commit; then `make gate`.

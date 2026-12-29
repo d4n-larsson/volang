@@ -148,6 +148,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [141](../specs/141-request-cache/) | Caching across requests | Closed: measured three times; the faster collector took a third of what it could save |
 | [142](../specs/142-loop-closed-forms/) | Loops as algebra | Closed: the count found no loop that qualifies |
 | [143](../specs/143-rollups/) | Totals that follow their rows | Waiting: no program needs it yet |
+| [144](../specs/144-native-code/) | Native code for the functions a program runs | **Implemented** on x86-64 ([results](../specs/144-native-code/results.md)); ARM64 is next, RISC-V stays on the interpreter |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code
@@ -182,7 +183,7 @@ vo programs used to run by walking the checked syntax tree. Now:
   - memory figures moved;
   - recursion goes about 418,000 calls deep, up from between 100,000 and 200,000.
 - **Speed:** 4.6× faster on average on six compute-heavy programs (2.3× to 8.6×). The 10-million-iteration loop takes 0.69 s, faster than Python's 0.99 s.
-- **Not done:** native code or a JIT. Builtin-heavy programs gain least, since most builtins still go through the general builtin path.
+- **Not done:** native code (now spec 144). Builtin-heavy programs gain least, since most builtins still go through the general builtin path.
 
 ### 005: typed holes, property tests and contracts (done)
 
@@ -1009,6 +1010,5 @@ The next specs start from C. The qemu-only effects (the pinned page offsets) are
 
 ## Out of scope for now
 
-- Compiling to machine code: vo runs bytecode (004), and native code waits until that becomes the bottleneck for agent-sized programs.
 - User-defined interfaces or traits: generics with `ordered` and effect parameters cover the cases seen so far.
 - Rendering pages (decided 2026-11-23, spec 053): vo is for backend services; templates, client scripts and static files belong to the frontend in front of them.

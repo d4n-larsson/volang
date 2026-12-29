@@ -299,7 +299,10 @@ what is R0012, and an example.
   most 100 ms per call.
 - **SC-002**: On the native x86-64 build, `matmul` of two 500 × 500 matrices takes at most 500 ms.
 - **SC-003**: Every kernel is at least 30× faster than its plain-vo reference at the sizes in SC-001
-  and SC-002 (and at a 200 × 200 `solve`).
+  and SC-002 (and at a 200 × 200 `solve`). *Amended 2026-12-29: both are measured on the interpreter*
+  (`make NATIVE=0`). Spec 144's native code makes the plain-vo reference 2 to 4 times faster and leaves
+  the kernels as they were: `nearest` 39×, `matmul` 56× and `solve` 34× on the interpreter, 22×, 20× and
+  9× on x86-64 with native code, where no ratio is promised.
 - **SC-004**: 100% of the reference comparisons in FR-013 are equal bit for bit, and the same output
   is byte-identical on all three platforms.
 - **SC-005**: Every err kind and every R0012 path has a golden case that triggers it.

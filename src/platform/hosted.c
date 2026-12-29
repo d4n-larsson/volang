@@ -15,6 +15,14 @@ void jmp_restore_raw(void *buf, long value) NORETURN;
 #define RLIMIT_STACK 3
 #define HOSTED_STACK (1UL << 30) /* instrumented frames are large: room for the R7 depths */
 
+/* ASan keeps some stack frames apart to notice use after return. When a deep recursion has used them all, it
+ * searches the whole pool on every call: 47 s for security/h11_cyclic_eq, 4 s with the smallest pool. */
+const char *__asan_default_options(void);
+const char *__asan_default_options(void)
+{
+    return "min_uar_stack_size_log=16:max_uar_stack_size_log=16";
+}
+
 /* ASan must forget the poisoned frames that the restore skips: the stack from here up to the saved stack
  * pointer (word 1 of the buffer, src/platform/x86_64.S). The compiler calls __asan_handle_no_return
  * before every call of a noreturn function, which does it for the whole stack and, with more than 64

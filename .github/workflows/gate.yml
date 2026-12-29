@@ -1,5 +1,5 @@
 # Every push to main and every pull request runs `make lint test` (about 15 minutes). The whole quality
-# gate (`make gate`: also the UB-trap and collector stress suites, generated programs against the frozen
+# gate (`make gate`: also the UB-trap, sanitizer and collector stress suites, generated programs against the frozen
 # reference builds, the determinism repeats and the speed checks, over an hour) runs nightly and on
 # demand. The gate builds its reference binaries from earlier commits, so the checkout takes the full
 # history.

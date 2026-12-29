@@ -48,7 +48,7 @@ interpreter runs it.
   needs Linux 6.3.
 - ARM64 has separate instruction and data caches: `__builtin___clear_cache` after writing, from libgcc,
   which is linked already. x86-64 needs nothing.
-- `mprotect` is the 44th system call: 10 on x86-64, 226 on ARM64.
+- `mprotect` is the 64th system call (the security page still said 43): 10 on x86-64, 226 on ARM64.
 
 ## R4. What runs where
 

@@ -6,8 +6,9 @@
 SC-001  nearest over 10,000 x 1,536 rows, k = 10: at most 100 ms per call (5 calls averaged)
 SC-002  matmul of two 500 x 500 matrices: at most 500 ms
 SC-003  each kernel at least 30x faster than the same algorithm in plain vo: nearest at 1,000 x 256,
-        matmul at 120 x 120, solve at 200 x 200 (the spec's size)
---quick runs SC-003 only, at half those sizes (a smoke check: the ratio must be at least 5x there).
+        matmul at 120 x 120, solve at 200 x 200 (the spec's size), both on the interpreter (build-interp/vo,
+        `make NATIVE=0`): native code makes the plain vo faster, not the kernels slower (spec 144)
+--quick runs SC-003 only, on build/vo and at half those sizes (a smoke check: the ratio must be at least 5x there).
 Each figure is the median of 5 whole `vo run` processes; the program times only the calls (now_ms), not
 building the inputs. Native build (VO_BIN picks another).
 """
@@ -19,6 +20,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VO = os.environ.get("VO_BIN", os.path.join(ROOT, "build", "vo"))
+INTERP = os.path.join(ROOT, "build-interp", "vo")
 QUICK = "--quick" in sys.argv
 
 PROGRAM = """import std.matrix;
@@ -189,7 +191,7 @@ BODIES = {
 }
 
 
-def median_ms(d, name, reps=1, **sizes):
+def median_ms(d, name, reps=1, vo=VO, **sizes):
     path = os.path.join(d, name + ".vo")
     with open(path, "w") as f:
         body = BODIES[name]
@@ -198,7 +200,7 @@ def median_ms(d, name, reps=1, **sizes):
         f.write(PROGRAM.replace("{body}", body))
     times = []
     for _ in range(5):
-        p = subprocess.run([VO, "run", "--timeout", "600", path], capture_output=True, text=True)
+        p = subprocess.run([vo, "run", "--timeout", "600", path], capture_output=True, text=True)
         if p.returncode != 0 or not p.stdout.strip().isdigit():
             print(f"matrix_speed: {name} failed: {p.stdout[:200]} {p.stderr[:400]}")
             sys.exit(1)
@@ -210,6 +212,7 @@ def main():
     failures = []
     scale = 2 if QUICK else 1
     need = 5 if QUICK else 30
+    vo = VO if QUICK else INTERP
     with tempfile.TemporaryDirectory() as d:
         if not QUICK:
             n1 = median_ms(d, "nearest", rows=10000, cols=1536, reps=5)
@@ -225,8 +228,8 @@ def main():
         for name, sizes, c_sizes in [("nearest", {"rows": 1000 // scale, "cols": 256 // scale}, {"reps": 200}),
                                      ("matmul", {"n": 120 // scale}, {"reps": 200}),
                                      ("solve", {"n": 200 // scale}, {"reps": 200})]:
-            fast = median_ms(d, name, **sizes, reps=c_sizes["reps"] * scale * scale)
-            slow = median_ms(d, "vo_" + name, reps=4 * scale * scale, **sizes)
+            fast = median_ms(d, name, vo=vo, **sizes, reps=c_sizes["reps"] * scale * scale)
+            slow = median_ms(d, "vo_" + name, vo=vo, reps=4 * scale * scale, **sizes)
             ratio = slow / max(fast, 0.01)
             size = " x ".join(str(v) for v in sizes.values())
             print(f"matrix_speed: SC-003 {name} at {size}: C {fast:.2f} ms, plain vo {slow:.0f} ms, {ratio:.0f}x (need {need}x)")

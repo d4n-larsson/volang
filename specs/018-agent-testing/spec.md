@@ -384,6 +384,10 @@ warning has a case.
   entry that coverage adds now weighs more in a tight loop: 1.55-1.62x on a fast CPU at every loop size,
   so the nightly gate failed on some runners and passed on others (1.06x to 1.54x for the same commit).
   Coverage itself did not get slower; the profile build shows the fused instructions are kept with it.
+  *Amended 2026-12-29: both are measured on the interpreter* (`make NATIVE=0`). Spec 144 runs programs as
+  native code on x86-64, but not with coverage, which stays as fast as it was (0.27 s) while the run
+  without went from 0.24 s to 0.06 s. On the interpreter coverage costs 1.15x; beside native code a test
+  that is one tight loop takes 4.7 times as long with it, and no limit is promised for that.
 - **SC-005**: On a fixture set of programs, each with a known boundary and tests that miss it, mutation
   testing reports that boundary's change as surviving for every program, and as caught once the missing
   test is added (amended in planning, research R14: the bench2 reference solutions keep their logic in

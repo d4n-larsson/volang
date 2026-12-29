@@ -93,8 +93,8 @@ Each property is a claim the review must try to break; each break is a finding.
   that connections in other processes see one index; with `file.read` alone both are opened and
   mapped read-only. Nothing outside the database's directory is reached.
 - **S3 No other capabilities.** The only things a program can do are the effects above. The binary
-  reaches 43 system calls (`src/platform/*.h`; spec 026 added `pread64`, `pwrite64`, `fsync` and
-  `ftruncate` for SQLite's files). Processes are created only for tasks (spec 016: copies
+  reaches 64 system calls (`src/platform/*.h`). The latest is `mprotect` (spec 144), called once, at the
+  start, to make generated code executable (S4). Processes are created only for tasks (spec 016: copies
   of the program, which share nothing), for server workers (spec 028: copies of the program that hold no
   connection and no listening socket, only pipes to their server) and for `process` (spec 017); signals
   are sent only to those children and their process groups; no native code
@@ -106,6 +106,14 @@ Each property is a claim the review must try to break; each break is a finding.
   stack exhaustion and allocation failure are runtime errors with a code, not undefined behavior.
   SQLite's memory is its own fixed heap (64 MiB, outside the collected heap); a damaged database file is
   an `err("corrupt: ...")`, never a crash (tests/sqlite_fuzz.py).
+  **Generated code (spec 144):** on x86-64, vo translates a program's functions to machine code when it
+  starts. It comes only from bytecode that vo itself compiled from the checked program, and makes the same
+  overflow, bounds and stack checks as the interpreter. The memory is written first and then made executable
+  and read-only: none is ever both writable and executable, and nothing is generated later. Where the system
+  refuses executable memory (systemd's `MemoryDenyWriteExecute=yes`, SELinux), the interpreter runs the
+  whole program, with the same results; there is nothing to configure. A seccomp filter must let `mprotect`
+  through or answer it with an error: one that kills the process on it kills vo. `tests/native.py` checks the
+  memory maps and the refusal.
 - **S5 Bounded resources.** Time (`--timeout`, default 10 s, per request for servers), live memory
   (`--max-memory`; for `serve_workers`, per worker, as `--timeout` is per handler call and per setup), stack depth, HTTP responses (16 MiB), server requests (head 64 KiB, 100 headers, body
   16 MiB, 10 s to arrive) are limited, and reaching a limit is a reported error. `--timeout 0` turns the

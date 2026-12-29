@@ -4,7 +4,9 @@
 SC-001: 200 tests and properties in 20 files are listed in under 1 s, and every listed identifier
 selects exactly that test. SC-004: running the tests with --coverage takes at most 2 times as long
 as without, on a compute-heavy suite (the median of 5 runs of each). It was 1.5 until spec 125 made
-the plain VM faster: a fast CPU now measures 1.55-1.62x (spec 018, SC-004 amended 2026-12-20).
+the plain VM faster: a fast CPU now measures 1.55-1.62x (spec 018, SC-004 amended 2026-12-20). Both sides
+run on the interpreter (build-interp/vo, `make NATIVE=0`): coverage always does, and beside native code
+the ratio would measure that instead (amended 2026-12-29).
 """
 import json
 import os
@@ -17,6 +19,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VO = os.environ.get("VO_BIN", os.path.join(ROOT, "bin", "vo"))
+INTERP = os.path.join(ROOT, "build-interp", "vo")
 
 FILE = """fn f{k}(n: int) -> int {{
     var t = 0;
@@ -69,9 +72,9 @@ test "heavy" {
 """
 
 
-def run(args, cwd):
+def run(args, cwd, vo=VO):
     start = time.monotonic()
-    p = subprocess.run([VO] + args, cwd=cwd, capture_output=True, text=True, timeout=600)
+    p = subprocess.run([vo] + args, cwd=cwd, capture_output=True, text=True, timeout=600)
     return p, time.monotonic() - start
 
 
@@ -96,11 +99,11 @@ def main():
         bad += wrong != 0
         print(f"test_scale: every identifier selects exactly its test: {len(entries) - wrong} of {len(entries)}")
         open(os.path.join(d, "heavy.vo"), "w").write(HEAVY)
-        plain = statistics.median(run(["test", "heavy.vo"], d)[1] for _ in range(5))
-        cov = statistics.median(run(["test", "--coverage", "heavy.vo"], d)[1] for _ in range(5))
+        plain = statistics.median(run(["test", "heavy.vo"], d, INTERP)[1] for _ in range(5))
+        cov = statistics.median(run(["test", "--coverage", "heavy.vo"], d, INTERP)[1] for _ in range(5))
         ok = cov <= plain * 2.0
         bad += not ok
-        print(f"test_scale: coverage overhead {cov / plain:.2f}x ({plain:.3f} s without, {cov:.3f} s with; "
+        print(f"test_scale: coverage overhead on the interpreter {cov / plain:.2f}x ({plain:.3f} s without, {cov:.3f} s with; "
               f"limit 2x){'' if ok else ' FAILED'}")
     finally:
         shutil.rmtree(d)

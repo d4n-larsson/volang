@@ -6,6 +6,17 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **Faster on x86-64:** vo now translates a program's functions to machine code when it starts (spec 144). What programs
+  print, their errors and their recordings are the same. Programs that run mostly in vo's own code are about 2× as fast on
+  the geometric mean:
+  - reading text character by character 2.6×, function calls 2.5×;
+  - arithmetic loops, records, generic functions and function values 2×;
+  - a mix of list work with `sort` 1.3×, building text 1.1×;
+  - counting in maps, and servers that mostly parse HTTP and query SQLite, about as before.
+
+  A program starts about 0.4 ms later. Nothing to turn on. ARM64 and RISC-V run as before, and so do `--trace`,
+  `--coverage`, `--mutate`, and systems that refuse executable memory. Tests that are mostly loops can therefore take
+  about 5 times as long with `--coverage` as without.
 - **Fixed, the fix of E0505** (an anonymous function that captures a `var`): in the condition of a `while` it copied the
   variable once, before the loop, which could then never end; now it copies on every pass. In an `else if`, and
   in a function inside another's `=> expr`, it gave text that does not parse; now the copy goes before the whole statement.

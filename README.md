@@ -144,9 +144,10 @@ RISC-V 64.
 ```sh
 make test           # the suite: golden cases, determinism, fuzzing, fixes, catalog, reference,
                     # formatter corpus, migration, effects-record change sets, scope fuzzing
-make lint           # strict-warning C for all three architectures, platform file sizes
-make gate           # the quality gate, over an hour: lint, test, the UB-trap and collector stress
-                    # suites, 2,000 programs against the last assembly release, and the speed checks
+make lint           # strict-warning C for all three architectures, platform and encoder file sizes
+make gate           # the quality gate, over an hour: lint, test, the UB-trap, sanitizer and collector
+                    # stress suites, generated programs against the last assembly release and against the
+                    # interpreter, and the speed checks
 make instrumented   # the suite under ASan and UBSan (x86-64)
 make security-check # the security review's races (1,000 runs each), the std.fs link-swap race, and server attacks
 make speed-check    # native speed against the assembly release under qemu (SC-003, SC-004)
