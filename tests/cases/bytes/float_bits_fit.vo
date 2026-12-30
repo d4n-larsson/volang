@@ -1,0 +1,6 @@
+# Spec 155: bits that do not fit the width are R0007.
+import std.bytes;
+
+fn main() uses console {
+    print(str(bytes.float_from_bits(4294967296, 4)));
+}

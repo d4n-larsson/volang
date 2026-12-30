@@ -1,0 +1,6 @@
+# Spec 155: a width other than 4 or 8 is R0007.
+import std.bytes;
+
+fn main() uses console {
+    print(str(bytes.float_to_bits(1.0, 2)));
+}

@@ -6,6 +6,13 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **Parquet files: `std.parquet`.** The typed, compressed tables of DuckDB, Spark, pandas and warehouses.
+  `parquet.open_table(path, max_bytes)` reads a file's description, `each_row` gives its rows as your records, reading only the
+  columns they have, and `read_column` one column of a file you don't know; `record_text` writes the record that fits a file.
+  `write_rows`, or `create`, `add_row` and `finish` for more rows than fit in memory, write one. Lists, maps and structs in a column, and
+  Zstandard, are not read.
+- **Numbers of binary formats in `std.bytes`:** `from_uint_le` and `to_uint_le`, least significant byte first, and
+  `float_to_bits` and `float_from_bits`.
 - **`http.fetch`: a URL that somebody else chose.** For link previews, feeds and imports. It connects to public addresses only,
   checked where the connection is made, follows redirects under the same check, and stops at the time and size you
   state. `get`, `post` and `send` are as they were.

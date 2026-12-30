@@ -50,10 +50,10 @@ static Str *field_key(Node *field)
     return a ? ((Node *)vec_get(a->b.v, 0))->a.s : field->a.n->a.s;
 }
 
-/* Whether t is the standard library's variant `name` of the module file `file`. */
-static int is_std_variant(Type *t, char *name, char *file)
+/* Whether t is the standard library's variant or record (kind) `name` of the module file `file`. */
+static int is_std_type(Type *t, int kind, char *name, char *file)
 {
-    if (t->kind != TY_VARIANT || !str_eq_cstr(t->decl.n->a.n->a.s, name)) return 0;
+    if (t->kind != kind || !str_eq_cstr(t->decl.n->a.n->a.s, name)) return 0;
     FileRec *f = file_get((int)t->decl.n->file);
     long n = 0;
     while (file[n]) n++;
@@ -63,13 +63,19 @@ static int is_std_variant(Type *t, char *name, char *file)
 /* Spec 076: whether t is std.option's Option: JSON's nullable value (none is null, some(v) is v's form). */
 static int is_option(Type *t)
 {
-    return is_std_variant(t, "Option", "option.vo");
+    return is_std_type(t, TY_VARIANT, "Option", "option.vo");
 }
 
 /* Whether t is std.json's own Json type: converted as itself. */
 static int is_json_type(Type *t)
 {
-    return is_std_variant(t, "Json", "json.vo");
+    return is_std_type(t, TY_VARIANT, "Json", "json.vo");
+}
+
+/* Spec 155: whether t is std.decimal's Decimal. */
+static int is_decimal(Type *t)
+{
+    return is_std_type(t, TY_RECORD, "Decimal", "decimal.vo");
 }
 
 /* ---- to JSON ---- */
@@ -979,8 +985,8 @@ static long web_record(long j, Type *t, int *ok)
 
 /* Spec 148: what a command-line flag for a field of type t holds: `int`, `float`, `bool`, `str`, `bytes` or
  * an enum-like variant's cases (`json|text`), after `list ` for a list and `option ` for an Option; "" when no
- * flag can give the type. */
-static Str *flag_kind(Type *t)
+ * flag can give the type. column (std.parquet, spec 155): and `decimal`. */
+static Str *flag_kind(Type *t, int column)
 {
     SB *sb = sb_new();
     GC_ROOT(&sb);
@@ -1003,6 +1009,7 @@ static Str *flag_kind(Type *t)
             sb_str(sb, member_name(t, i));
         }
         break;
+    case TY_RECORD: name = column && is_decimal(t) ? "decimal" : 0; break;
     default: break;
     }
     if (name) sb_cstr(sb, name);
@@ -1031,8 +1038,9 @@ static Str *default_text(Node *field, Type *ft)
 }
 
 /* `__json_fields(xs)` with xs a list[T] (empty: only its type counts): T's field names, in order. With a second
- * argument (std.cli, spec 148), three texts for each field: its name, its flag_kind and its default_text. */
-List *json_fields(Node *call)
+ * argument (1: std.cli, spec 148; 2: std.parquet, spec 155), three texts for each field: its name, its flag_kind and
+ * its default_text. */
+List *json_fields(Node *call, long mode)
 {
     Type *t = rt_concrete(rt_concrete(((Node *)vec_get(call->b.v, 0))->type)->a.t);
     int flags = call->b.v->n > 1;
@@ -1044,7 +1052,7 @@ List *json_fields(Node *call)
         list_push(out, (long)m->a.n->a.s);
         if (!flags) continue;
         Type *ft = rt_concrete(field_type_in(t, m->b.n->type));
-        list_push(out, (long)flag_kind(ft));
+        list_push(out, (long)flag_kind(ft, mode == 2));
         list_push(out, (long)default_text(m, ft));
     }
     GC_UNROOT(1);
@@ -1052,7 +1060,8 @@ List *json_fields(Node *call)
 }
 
 /* The field a column's value gives directly, or 0 when it takes from_record's rules to say (another type,
- * a blob, null for no Option). v's cases are std.sqlite's Value: integer, real, text, blob, null. */
+ * null for no Option). v's cases are std.sqlite's Value: integer, real, text, blob, null; and, in std.parquet's
+ * (spec 155), boolean and decimal. */
 static int row_field(Variant *v, Type *t, long *out)
 {
     long tag = (long)(uint32_t)v->tag;
@@ -1065,8 +1074,10 @@ static int row_field(Variant *v, Type *t, long *out)
     *out = v->pay.i;
     switch (t->kind) {
     case TY_INT: return tag == 0;
-    case TY_BOOL: return tag == 0 && (v->pay.i == 0 || v->pay.i == 1);
+    case TY_BOOL: return tag == 5 || (tag == 0 && (v->pay.i == 0 || v->pay.i == 1));
     case TY_STR: return tag == 2;
+    case TY_BYTES: return tag == 3;
+    case TY_RECORD: return tag == 6 && is_decimal(t);
     case TY_FLOAT:
         if (tag == 0) *out = double_to_bits((double)v->pay.i);
         return tag <= 1;
@@ -1099,6 +1110,35 @@ static Record *row_record(Record *row, Type *t)
     }
     GC_UNROOT(1);
     return ok ? rec : 0;
+}
+
+/* Spec 155: `__record_values(r)`: r's fields as row_field's values, in order; a case without a value is its name, as in
+ * JSON. A type with no value (std.parquet refuses those first, by their flag_kind) is null. */
+List *record_values(Record *r, Node *call)
+{
+    Type *t = rt_concrete(((Node *)vec_get(call->b.v, 0))->type);
+    GC_ROOT(&r);
+    List *out = list_new(8);
+    GC_ROOT(&out);
+    long at = 0;
+    Node *m;
+    for (long i = 0; t->kind == TY_RECORD && (m = next_member(t->decl.n->b.v, &at)); i++) {
+        Type *ft = rt_concrete(field_type_in(t, m->b.n->type));
+        long v = r->fields[i].i;
+        int none = 0;
+        if (is_option(ft)) {
+            none = (uint32_t)((Variant *)v)->tag != 0;
+            v = ((Variant *)v)->pay.i;
+            ft = rt_concrete(pg_member(ft, 0));
+        }
+        int tag = none ? 4 : ft->kind == TY_INT ? 0 : ft->kind == TY_FLOAT ? 1 : ft->kind == TY_STR ? 2
+                  : ft->kind == TY_BYTES ? 3 : ft->kind == TY_BOOL ? 5 : is_decimal(ft) ? 6 : 4;
+        if (!none && ft->kind == TY_VARIANT && !pg_member(ft, (long)(uint32_t)((Variant *)v)->tag))
+            tag = 2, v = (long)member_name(ft, (long)(uint32_t)((Variant *)v)->tag);
+        list_push(out, (long)make_result(tag, tag == 4 ? 0 : v)); /* (a Variant of case tag) */
+    }
+    GC_UNROOT(2);
+    return out;
 }
 
 /* result[T] for `__from_json(j, mode)`: T from the call's type. */

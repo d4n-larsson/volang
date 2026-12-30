@@ -89,4 +89,5 @@
 {"v":1,"kind":"doc","module":"std.csv","name":"std.csv","item":"module","signature":"std.csv","description":"Comma- (or semicolon-) separated values, RFC 4180: reading a spreadsheet export and writing one."}
 {"v":1,"kind":"doc","module":"std.cli","name":"std.cli","item":"module","signature":"std.cli","description":"A program's command line as a record: flags with types, defaults and limits, commands, and the usage text."}
 {"v":1,"kind":"doc","module":"std.shared","name":"std.shared","item":"module","signature":"std.shared","description":"What a server's workers share in memory: limits on how often a caller may do something."}
+{"v":1,"kind":"doc","module":"std.parquet","name":"std.parquet","item":"module","signature":"std.parquet","description":"Reading and writing Parquet files, the typed, compressed tables of DuckDB, Spark, pandas and warehouses."}
 {"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":62}

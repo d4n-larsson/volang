@@ -1,0 +1,70 @@
+# Spec 155: bytes.float_to_bits and float_from_bits, the same on every platform.
+import std.bytes;
+
+fn hex8(x: float) -> str {
+    return bytes.to_hex(bytes.from_uint_be(bytes.float_to_bits(x, 8), 8));
+}
+
+fn hex4(x: float) -> str {
+    return bytes.to_hex(bytes.from_uint_be(bytes.float_to_bits(x, 4), 4));
+}
+
+fn from4(n: int) -> float {
+    return bytes.float_from_bits(n, 4);
+}
+
+fn from8(n: int) -> float {
+    return bytes.float_from_bits(n, 8);
+}
+
+test "8 bytes" {
+    let zero = 0.0;
+    expect(hex8(0.0) == "0000000000000000");
+    expect(hex8(-zero) == "8000000000000000");
+    expect(hex8(1.0 / zero) == "7ff0000000000000");
+    expect(hex8(-1.0 / zero) == "fff0000000000000");
+    expect(hex8(5e-324) == "0000000000000001");
+    expect(hex8(1.7976931348623157e308) == "7fefffffffffffff");
+    expect(hex8(0.1) == "3fb999999999999a");
+    # x86-64 makes this one with the sign bit set, ARM64 and RISC-V without it
+    expect(hex8(zero / zero) == "7ff8000000000000");
+    expect(hex8(-(zero / zero)) == "7ff8000000000000");
+}
+
+test "4 bytes, rounded to the nearest" {
+    let zero = 0.0;
+    expect(hex4(0.1) == "3dcccccd");
+    expect(hex4(-zero) == "80000000");
+    # halfway: to the even one
+    expect(hex4(16777217.0) == "4b800000");
+    expect(hex4(16777219.0) == "4b800002");
+    expect(hex4(3.4028234663852886e38) == "7f7fffff");
+    expect(hex4(1e39) == "7f800000");
+    expect(hex4(-1e39) == "ff800000");
+    expect(hex4(1.401298464324817e-45) == "00000001");
+    expect(hex4(1e-46) == "00000000");
+    expect(hex4(zero / zero) == "7fc00000");
+}
+
+test "reading" {
+    expect(from4(1) == 1.401298464324817e-45);
+    expect(from4(2139095040) == 1.0 / 0.0);
+    # a NaN
+    expect(from4(4294967295) != from4(4294967295));
+    # a signaling NaN
+    expect(from8(9218868437227405313) != from8(9218868437227405313));
+    expect(hex8(from8(9218868437227405313)) == "7ff8000000000000");
+}
+
+prop "8 bytes and back" (x: float) {
+    let n = bytes.float_to_bits(x, 8);
+    let y = from8(n);
+    expect(bytes.float_to_bits(y, 8) == n);
+    expect(x != x or y == x);
+}
+
+prop "4 bytes and back" (n: int) {
+    let bits = (n % 4294967296 + 4294967296) % 4294967296;
+    let x = from4(bits);
+    expect(x != x or bytes.float_to_bits(x, 4) == bits);
+}

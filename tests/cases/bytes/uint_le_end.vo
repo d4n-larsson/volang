@@ -1,0 +1,6 @@
+# Spec 155: reading past the end is R0007, as for to_uint_be.
+import std.bytes;
+
+fn main() uses console {
+    print(str(bytes.to_uint_le(bytes.from_ints([1, 2, 3]), 1, 4)));
+}

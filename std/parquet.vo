@@ -1,0 +1,2440 @@
+# std.parquet: Reading and writing Parquet files, the typed, compressed tables of DuckDB, Spark, pandas and warehouses.
+# Part of the vo standard library (spec 155). Import the module, `import std.parquet;`, and write its items as `parquet.NAME`.
+# Flat columns only: a list, map or struct column is described with its `problem` and cannot be read. Compression: none,
+# Snappy and gzip are read, none and gzip written. An err names the part of the file it concerns: the footer, or the row
+# group and column. Nothing is rounded or cut silently.
+import std.bits;
+import std.bytes;
+import std.decimal;
+import std.fs;
+import std.json;
+
+# What a column holds, and so the type of the field that takes it: int for integer, date, time and timestamp; float for
+# number; str for text and uuid; bool; bytes for binary; and decimal.Decimal.
+#     Kind.integer == Kind.integer is true
+export variant Kind {
+    # Whole numbers.
+    integer;
+    # Floating-point numbers.
+    number;
+    # UTF-8 text.
+    text;
+    # true and false.
+    boolean;
+    # Bytes without a known meaning.
+    binary;
+    # Exact decimal numbers.
+    decimal(Digits);
+    # Days since 1970-01-01.
+    date;
+    # The time of day, counted from midnight (read only).
+    time(Clock);
+    # A point in time, counted from 1970-01-01 00:00.
+    timestamp(Clock);
+    # A UUID, as crypto.uuid4 writes it (read only).
+    uuid;
+}
+
+# How many digits a decimal column has: precision in all (1 to 18), scale of them after the point.
+#     new Digits { precision: 10, scale: 2 }.scale is 2
+export record Digits {
+    # The digits in all.
+    precision: int;
+    # The digits after the point.
+    scale: int;
+}
+
+# How a time or timestamp counts.
+#     new Clock { unit: "ms", utc: true }.unit is "ms"
+export record Clock {
+    # "ms", "us" (microseconds) or "ns" (nanoseconds).
+    unit: str;
+    # Whether it counts in UTC. When false, the file doesn't say which time zone it means.
+    utc: bool;
+}
+
+# One column of a file, read or to be written.
+#     column("id", Kind.integer).name is "id"
+export record Column {
+    # The name.
+    name: str;
+    # What it holds.
+    kind: Kind;
+    # Whether it can hold null.
+    optional: bool;
+    # The compression: "none", "gzip", "snappy" or another name; "" in a file without rows.
+    codec: str;
+    # Why it cannot be read, or "" when it can.
+    problem: str;
+}
+
+# One value of a column, as read_column gives it.
+#     Cell.integer(1) == Cell.integer(1) is true
+export variant Cell {
+    # A whole number, date, time or timestamp.
+    integer(int);
+    # A floating-point number.
+    number(float);
+    # Text, or a UUID.
+    text(str);
+    # Bytes.
+    binary(bytes);
+    # No value.
+    null;
+    # true or false.
+    boolean(bool);
+    # A decimal number.
+    decimal(decimal.Decimal);
+}
+
+# How a file stores a column (std.parquet's own).
+#     new Storage { physical: 1, width: 0, unsigned: false }.physical is 1
+export record Storage {
+    # The physical type's number in the format.
+    physical: int;
+    # The bytes of a value of fixed length, else 0.
+    width: int;
+    # Whether a whole number has no sign.
+    unsigned: bool;
+}
+
+# Where a row group has a column's data (std.parquet's own).
+#     new Chunk { codec: 0, start: 4, size: 20, problem: "" }.start is 4
+export record Chunk {
+    # The compression's number in the format.
+    codec: int;
+    # The first byte.
+    start: int;
+    # The number of bytes.
+    size: int;
+    # Why this part cannot be read, or "".
+    problem: str;
+}
+
+# A group of rows, stored together (std.parquet's own).
+#     new RowGroup { rows: 0, chunks: new list[Chunk] }.rows is 0
+export record RowGroup {
+    # The number of rows.
+    rows: int;
+    # Each column's data.
+    chunks: list[Chunk];
+}
+
+# An open file: its description, from the footer alone. The rows are read by each_row and read_column.
+#     new Table { columns: [column("id", Kind.integer)], rows: 2, created_by: "", groups: new list[RowGroup], storage: new list[Storage], max_bytes: 1000, read: fn(at, n) => err("closed") }.rows is 2
+export record Table[E: effects] {
+    # The columns, in the file's order.
+    columns: list[Column];
+    # The number of rows.
+    rows: int;
+    # The program that wrote it, or "".
+    created_by: str;
+    # The row groups (std.parquet's own).
+    groups: list[RowGroup];
+    # How each column is stored (std.parquet's own).
+    storage: list[Storage];
+    # The memory limit it was opened with.
+    max_bytes: int;
+    # Reads n bytes from a position (std.parquet's own).
+    read: fn(int, int) -> result[bytes] uses E;
+}
+
+# --- the memory limit -----------------------------------------------------------------------------------------------
+
+record Budget {
+    max: int;
+    used: int;
+}
+
+# What a value or a parsed number of the footer is counted as, beside its text: about what it takes in memory.
+const cell_bytes = 48;
+
+fn charge(b: Budget, n: int) -> result[void] {
+    if n < 0 or n > b.max - b.used {
+        return err("it needs more memory than max_bytes allows (" + str(b.max) + ")");
+    }
+    set b.used = b.used + n;
+    return ok();
+}
+
+fn charge_each(b: Budget, n: int, each: int) -> result[void] {
+    # n of them at each: a file's own n times each could be more than an int holds
+    if n > b.max {
+        return charge(b, n);
+    }
+    return charge(b, n * each);
+}
+
+# --- Thrift's compact protocol, which the footer and the page headers are written in --------------------------------
+
+variant Thrift {
+    number(int);
+    raw(bytes);
+    items(list[Thrift]);
+    fields(map[int, Thrift]);
+}
+
+record Cursor {
+    b: bytes;
+    at: int;
+    budget: Budget;
+}
+
+fn next_byte(c: Cursor) -> result[int] {
+    if c.at >= len(c.b) {
+        return err("it is cut short");
+    }
+    set c.at = c.at + 1;
+    return ok(c.b[c.at - 1]);
+}
+
+fn varint(c: Cursor) -> result[int] {
+    var n = 0;
+    var shift = 0;
+    while shift < 64 {
+        let x = try next_byte(c);
+        set n = bits.bit_or(n, bits.shift_left(bits.bit_and(x, 127), shift));
+        if x < 128 {
+            return ok(n);
+        }
+        set shift = shift + 7;
+    }
+    return err("a number in it has more than 64 bits");
+}
+
+fn unzigzag(n: int) -> int {
+    return bits.bit_xor(bits.shift_right_logical(n, 1), 0 - bits.bit_and(n, 1));
+}
+
+fn thrift_value(c: Cursor, code: int, depth: int) -> result[Thrift] {
+    try charge(c.budget, cell_bytes);
+    if depth > 32 {
+        return err("it is nested too deeply");
+    }
+    if code == 1 or code == 2 {
+        return ok(Thrift.number(2 - code));
+    }
+    if code == 3 {
+        return ok(Thrift.number(try next_byte(c)));
+    }
+    if code >= 4 and code <= 6 {
+        return ok(Thrift.number(unzigzag(try varint(c))));
+    }
+    if code == 7 or code == 8 or code == 13 {
+        var n = 8;
+        if code == 8 {
+            set n = try varint(c);
+        } else if code == 13 {
+            set n = 16;
+        }
+        if n < 0 or n > len(c.b) - c.at {
+            return err("a length in it goes past its end");
+        }
+        try charge(c.budget, n);
+        set c.at = c.at + n;
+        return ok(Thrift.raw(slice(c.b, c.at - n, c.at)));
+    }
+    if code == 9 or code == 10 {
+        let head = try next_byte(c);
+        var n = head / 16;
+        if n == 15 {
+            set n = try varint(c);
+        }
+        if n < 0 or n > len(c.b) - c.at {
+            return err("a count in it goes past its end");
+        }
+        let out = new list[Thrift];
+        for _ in 0..n {
+            if head % 16 <= 2 {
+                try charge(c.budget, cell_bytes);
+                push(out, Thrift.number(try next_byte(c) % 2));
+            } else {
+                push(out, try thrift_value(c, head % 16, depth + 1));
+            }
+        }
+        return ok(Thrift.items(out));
+    }
+    if code == 11 {
+        let n = try varint(c);
+        if n < 0 or n > len(c.b) - c.at {
+            return err("a count in it goes past its end");
+        }
+        if n > 0 {
+            let kinds = try next_byte(c);
+            for _ in 0..n {
+                let _ = try thrift_value(c, kinds / 16, depth + 1);
+                let _ = try thrift_value(c, kinds % 16, depth + 1);
+            }
+        }
+        return ok(Thrift.items(new list[Thrift]));
+    }
+    if code == 12 {
+        return ok(Thrift.fields(try thrift_fields(c, depth + 1)));
+    }
+    return err("a type in it is unknown");
+}
+
+fn thrift_fields(c: Cursor, depth: int) -> result[map[int, Thrift]] {
+    let out = new map[int, Thrift];
+    var id = 0;
+    while true {
+        let head = try next_byte(c);
+        if head == 0 {
+            return ok(out);
+        }
+        if head / 16 == 0 {
+            set id = unzigzag(try varint(c));
+        } else {
+            set id = id + head / 16;
+        }
+        if id < 0 or id > 32767 {
+            return err("a field number in it cannot be");
+        }
+        set out[id] = try thrift_value(c, head % 16, depth);
+    }
+}
+
+fn number_in(m: map[int, Thrift], id: int, missing: int) -> int {
+    if not has(m, id) {
+        return missing;
+    }
+    match m[id] {
+        case number(n) {
+            return n;
+        }
+        case raw(_) {
+        }
+        case items(_) {
+        }
+        case fields(_) {
+        }
+    }
+    return missing;
+}
+
+fn text_in(m: map[int, Thrift], id: int) -> str {
+    if not has(m, id) {
+        return "";
+    }
+    match m[id] {
+        case raw(b) {
+            return bytes.to_text_lossy(b);
+        }
+        case number(_) {
+        }
+        case items(_) {
+        }
+        case fields(_) {
+        }
+    }
+    return "";
+}
+
+fn items_in(m: map[int, Thrift], id: int) -> list[Thrift] {
+    if not has(m, id) {
+        return new list[Thrift];
+    }
+    match m[id] {
+        case items(xs) {
+            return xs;
+        }
+        case number(_) {
+        }
+        case raw(_) {
+        }
+        case fields(_) {
+        }
+    }
+    return new list[Thrift];
+}
+
+fn fields_in(m: map[int, Thrift], id: int) -> map[int, Thrift] {
+    if has(m, id) {
+        return fields_of(m[id]);
+    }
+    return new map[int, Thrift];
+}
+
+fn fields_of(t: Thrift) -> map[int, Thrift] {
+    match t {
+        case fields(m) {
+            return m;
+        }
+        case number(_) {
+        }
+        case raw(_) {
+        }
+        case items(_) {
+        }
+    }
+    return new map[int, Thrift];
+}
+
+# --- opening and describing -----------------------------------------------------------------------------------------
+
+# Opens the file at path and reads its description, from the footer alone (needs file.read). max_bytes is the most
+# memory that reading it may use at one time, counted roughly: a few bytes in a file can stand for gigabytes. A row group
+# is held as a whole, so it follows the size of the file's row groups, not of the file: 268435456 is a usual value.
+#     value_or(open_table("no-such-file.vo-doc", 1000000), new Table { columns: new list[Column], rows: -1, created_by: "", groups: new list[RowGroup], storage: new list[Storage], max_bytes: 1000, read: fn(at, n) => err("closed") }).rows is -1
+export fn open_table(path: str, max_bytes: int) -> result[Table[uses file.read]] uses file.read {
+    match try fs.info(path) {
+        case file(size) {
+            return open_with(size, max_bytes, fn(at, n) => read_file_at(path, at, n));
+        }
+        case missing {
+            return err("not found");
+        }
+        case directory {
+            return err("a directory");
+        }
+        case other {
+            return err("not a regular file");
+        }
+    }
+}
+
+fn read_file_at(path: str, at: int, n: int) -> result[bytes] uses file.read {
+    let parts = new list[bytes];
+    var done = 0;
+    while done < n {
+        let piece = try fs.read_at(path, at + done, min(n - done, 16777216));
+        if len(piece) == 0 {
+            return err("the file is shorter than it was");
+        }
+        push(parts, piece);
+        set done = done + len(piece);
+    }
+    return ok(joined(parts, 0, len(parts)));
+}
+
+# Opens a file that is already in memory, such as an upload: as open_table, without an effect.
+#     value_or(open_table_bytes(from_text("hello, world"), 1000), new Table { columns: new list[Column], rows: -1, created_by: "", groups: new list[RowGroup], storage: new list[Storage], max_bytes: 1000, read: fn(at, n) => err("closed") }).rows is -1
+export fn open_table_bytes(b: bytes, max_bytes: int) -> result[Table] {
+    return open_with(len(b), max_bytes, fn(at, n) => ok(slice(b, at, at + n)));
+}
+
+fn open_with[E: effects](
+    size: int,
+    max_bytes: int,
+    read: fn(int, int) -> result[bytes] uses E
+) -> result[Table[uses E]] uses E {
+    if size < 12 {
+        return err("not a Parquet file: it has " + str(size) + " bytes");
+    }
+    let head = bytes.to_hex(try read(0, 4));
+    let tail = try read(size - 8, 8);
+    let mark = bytes.to_hex(slice(tail, 4, 8));
+    # PARE, at the end or at both ends
+    if mark == "50415245" {
+        return err("the file is encrypted");
+    }
+    if head != "50415231" {
+        return err("not a Parquet file");
+    }
+    if mark != "50415231" {
+        return err("the file is cut short: it does not end as a Parquet file does");
+    }
+    let n = bytes.to_uint_le(tail, 0, 4);
+    if n > size - 12 {
+        return err("the footer: its length goes past the start of the file");
+    }
+    let budget = new Budget { max: max_bytes, used: 0 };
+    match footer(budget, n, size, max_bytes, read) {
+        case ok(f) {
+            return ok(f);
+        }
+        case err(m) {
+            return err("the footer: " + m);
+        }
+    }
+}
+
+record Leaf {
+    column: Column;
+    storage: Storage;
+    # the column's number in a row group
+    at: int;
+}
+
+fn footer[E: effects](
+    budget: Budget,
+    n: int,
+    size: int,
+    max_bytes: int,
+    read: fn(int, int) -> result[bytes] uses E
+) -> result[Table[uses E]] uses E {
+    try charge(budget, n);
+    let c = new Cursor { b: try read(size - 8 - n, n), at: 0, budget: budget };
+    let meta = try thrift_fields(c, 0);
+    let schema = items_in(meta, 2);
+    if len(schema) == 0 {
+        return err("it has no schema");
+    }
+    let leaves = new list[Leaf];
+    var at = 1;
+    var count = 0;
+    while at < len(schema) {
+        let e = fields_of(schema[at]);
+        let first = count;
+        # the elements under this one: a group's number of children comes with it
+        var open_groups = 1;
+        while open_groups > 0 {
+            if at >= len(schema) {
+                return err("its schema is cut short");
+            }
+            let children = number_in(fields_of(schema[at]), 5, 0);
+            if children < 0 or children > len(schema) {
+                return err("a group in its schema has " + str(children) + " children");
+            }
+            if children == 0 {
+                set count = count + 1;
+            }
+            set open_groups = open_groups - 1 + children;
+            set at = at + 1;
+        }
+        push(leaves, leaf_of(e, first));
+    }
+    let rows = number_in(meta, 3, -1);
+    let groups = new list[RowGroup];
+    var total = 0;
+    for g, item in items_in(meta, 4) {
+        let group = fields_of(item);
+        let own = number_in(group, 3, -1);
+        let chunks = items_in(group, 1);
+        if own < 0 or own > rows - total {
+            return err("the rows of its row groups are not the file's");
+        }
+        if len(chunks) != count {
+            return err(
+                "row group " + str(g + 1) + " has " + str(len(chunks)) + " columns, the schema " + str(count)
+            );
+        }
+        set total = total + own;
+        push(groups, new RowGroup {
+            rows: own,
+            chunks: map(leaves, fn(l) => chunk_of(fields_of(chunks[l.at]), l, own, size))
+        });
+    }
+    if total != rows {
+        return err("the rows of its row groups are not the file's");
+    }
+    return ok(new Table {
+        columns: map(leaves, fn(l) => l.column),
+        rows: rows,
+        created_by: text_in(meta, 6),
+        groups: groups,
+        storage: map(leaves, fn(l) => l.storage),
+        max_bytes: max_bytes,
+        read: read
+    });
+}
+
+fn leaf_of(e: map[int, Thrift], at: int) -> Leaf {
+    let storage = new Storage {
+        physical: number_in(e, 1, -1),
+        width: number_in(e, 2, 0),
+        unsigned: false
+    };
+    let col = new Column {
+        name: text_in(e, 4),
+        kind: Kind.binary,
+        optional: number_in(e, 3, 0) == 1,
+        codec: "",
+        problem: ""
+    };
+    let leaf = new Leaf { column: col, storage: storage, at: at };
+    if number_in(e, 5, 0) > 0 {
+        set col.problem = "it is nested (a list, map or struct)";
+    } else if number_in(e, 3, 0) == 2 {
+        set col.problem = "it is repeated";
+    } else if storage.physical < 0 or storage.physical > 7 {
+        set col.problem = "its physical type is unknown";
+    } else if storage.physical == 7 and (storage.width < 1 or storage.width > 1048576) {
+        set col.problem = "its values have a length of " + str(storage.width);
+    } else {
+        find_kind(leaf, e);
+    }
+    return leaf;
+}
+
+fn plain_kind(physical: int) -> Kind {
+    if physical == 0 {
+        return Kind.boolean;
+    }
+    if physical == 1 or physical == 2 {
+        return Kind.integer;
+    }
+    if physical == 3 {
+        # INT96, which only timestamps use
+        return Kind.timestamp(new Clock { unit: "ns", utc: false });
+    }
+    if physical == 4 or physical == 5 {
+        return Kind.number;
+    }
+    return Kind.binary;
+}
+
+fn find_kind(leaf: Leaf, e: map[int, Thrift]) {
+    # The logical type, or the older ConvertedType, where it fits the physical one; else the physical type.
+    let p = leaf.storage.physical;
+    let whole = p == 1 or p == 2;
+    let logical = fields_in(e, 10);
+    let old = number_in(e, 6, -1);
+    set leaf.column.kind = plain_kind(p);
+    if len(logical) > 0 {
+        if p == 6 and (has(logical, 1) or has(logical, 4) or has(logical, 12)) {
+            set leaf.column.kind = Kind.text;
+        } else if has(logical, 5) and p != 0 and p != 3 and p != 4 and p != 5 {
+            let d = fields_in(logical, 5);
+            decimal_kind(leaf.column, number_in(d, 2, 0), number_in(d, 1, 0));
+        } else if p == 1 and has(logical, 6) {
+            set leaf.column.kind = Kind.date;
+        } else if whole and has(logical, 7) or (whole or p == 7 and leaf.storage.width == 12) and has(logical, 8) {
+            var id = 7;
+            if has(logical, 8) {
+                set id = 8;
+            }
+            let t = fields_in(logical, id);
+            let units = fields_in(t, 2);
+            var unit = "";
+            if has(units, 1) {
+                set unit = "ms";
+            } else if has(units, 2) {
+                set unit = "us";
+            } else if has(units, 3) {
+                set unit = "ns";
+            }
+            let clock = new Clock { unit: unit, utc: number_in(t, 1, 0) == 1 };
+            if unit == "" {
+                set leaf.column.problem = "its unit of time is unknown";
+            } else if id == 7 {
+                set leaf.column.kind = Kind.time(clock);
+            } else {
+                set leaf.column.kind = Kind.timestamp(clock);
+            }
+        } else if whole and has(logical, 10) {
+            set leaf.storage.unsigned = number_in(fields_in(logical, 10), 2, 1) == 0;
+        } else if p == 7 and leaf.storage.width == 16 and has(logical, 14) {
+            set leaf.column.kind = Kind.uuid;
+        }
+        return;
+    }
+    if p == 6 and (old == 0 or old == 4 or old == 19) {
+        set leaf.column.kind = Kind.text;
+    } else if old == 5 and p != 0 and p != 3 and p != 4 and p != 5 {
+        decimal_kind(leaf.column, number_in(e, 8, 0), number_in(e, 7, 0));
+    } else if p == 1 and old == 6 {
+        set leaf.column.kind = Kind.date;
+    } else if whole and (old == 7 or old == 8) {
+        set leaf.column.kind = Kind.time(new Clock { unit: ["ms", "us"][old - 7], utc: true });
+    } else if whole and (old == 9 or old == 10) {
+        set leaf.column.kind = Kind.timestamp(new Clock { unit: ["ms", "us"][old - 9], utc: true });
+    } else if whole and old >= 11 and old <= 14 {
+        set leaf.storage.unsigned = true;
+    }
+}
+
+fn decimal_kind(col: Column, precision: int, scale: int) {
+    set col.kind = Kind.decimal(new Digits { precision: precision, scale: scale });
+    if scale < 0 or scale > 18 {
+        set col.problem = "a decimal with " + str(scale) + " digits after the point (at most 18)";
+    }
+}
+
+fn codec_name(codec: int) -> str {
+    let names = ["none", "snappy", "gzip", "lzo", "brotli", "lz4", "zstd", "lz4_raw"];
+    if codec < 0 or codec >= len(names) {
+        return "codec " + str(codec);
+    }
+    return names[codec];
+}
+
+fn chunk_of(c: map[int, Thrift], leaf: Leaf, rows: int, size: int) -> Chunk {
+    let meta = fields_in(c, 3);
+    let out = new Chunk {
+        codec: number_in(meta, 4, -1),
+        start: number_in(meta, 9, -1),
+        size: number_in(meta, 7, -1),
+        problem: ""
+    };
+    let dictionary = number_in(meta, 11, 0);
+    if dictionary > 0 and dictionary < out.start {
+        set out.start = dictionary;
+    }
+    let col = leaf.column;
+    if col.codec == "" and has(meta, 4) {
+        set col.codec = codec_name(out.codec);
+    }
+    if has(c, 8) or has(c, 9) or not has(c, 3) {
+        set out.problem = "it is encrypted";
+    } else if text_in(c, 1) != "" {
+        set out.problem = "its data is in another file";
+    } else if out.codec < 0 or out.codec > 2 {
+        set out.problem = "its compression, " + codec_name(out.codec) + ", is not supported (none, snappy and gzip are)";
+    } else if number_in(meta, 5, -1) != rows and col.problem == "" {
+        set out.problem = "its number of values is not the row group's number of rows";
+    } else if out.start < 4 or out.size < 0 or out.size > size - out.start {
+        set out.problem = "its place is outside the file";
+    } else if number_in(meta, 1, -1) != leaf.storage.physical and col.problem == "" {
+        set out.problem = "its type is not the schema's";
+    } else {
+        # Old writers left the dictionary's page header out of the size (PARQUET-816), which 100 bytes make up for, as in
+        # other readers. What is read stops at the last row.
+        set out.size = min(out.size + 100, size - out.start);
+    }
+    if col.problem == "" and rows > 0 {
+        set col.problem = out.problem;
+    }
+    return out;
+}
+
+# The text of a vo record with a field for each column of the file, ready to paste. A column that cannot be read, or whose
+# name is no field name, is a comment that says so.
+#     record_text([column("id", Kind.integer)], "Trip") is "record Trip {\n    id: int;\n}\n"
+export fn record_text(columns: list[Column], name: str) -> str {
+    let out = ["record " + name + " {"];
+    let seen = new map[str, bool];
+    for col in columns {
+        if col.problem != "" {
+            push(out, "    # " + shown(col.name) + " cannot be read: " + col.problem);
+        } else if not field_name(col.name) {
+            push(out, "    # " + shown(col.name) + " is not a name a field can have");
+        } else if has(seen, col.name) {
+            push(out, "    # " + shown(col.name) + ": the file has two columns of this name");
+        } else {
+            set seen[col.name] = true;
+            let note = meaning(col.kind).note;
+            if note != "" {
+                push(out, "    # " + note);
+            }
+            var t = meaning(col.kind).field;
+            if t == "decimal" {
+                set t = "decimal.Decimal";
+            }
+            if col.optional {
+                set t = "option.Option[" + t + "]";
+            }
+            push(out, "    " + col.name + ": " + t + ";");
+        }
+    }
+    push(out, "}\n");
+    return join(out, "\n");
+}
+
+fn shown(name: str) -> str {
+    return "`" + join(split(join(split(name, "\n"), " "), "\r"), " ") + "`";
+}
+
+const keywords = " fn record variant test import let var set if else while for in match case return break continue try new and or not true false int float bool str list map result void uses prop requires ensures export bytes ";
+
+fn field_name(name: str) -> bool {
+    if len(name) == 0 or find(keywords, " " + name + " ") >= 0 {
+        return false;
+    }
+    for i in 0..len(name) {
+        let c = byte_at(name, i);
+        let letter = c >= 97 and c <= 122 or c >= 65 and c <= 90 or c == 95;
+        if not letter and (i == 0 or c < 48 or c > 57) {
+            return false;
+        }
+    }
+    return true;
+}
+
+record Meaning {
+    # the field's type
+    field: str;
+    # what the number or text means, for a person
+    note: str;
+    # a decimal's digits after the point, else -1
+    scale: int;
+    # how many make a millisecond; -1 for days, 0 for what does not count time
+    per_ms: int;
+}
+
+fn meaning(kind: Kind) -> Meaning {
+    match kind {
+        case integer {
+            return new Meaning { field: "int", note: "", scale: -1, per_ms: 0 };
+        }
+        case number {
+            return new Meaning { field: "float", note: "", scale: -1, per_ms: 0 };
+        }
+        case text {
+            return new Meaning { field: "str", note: "", scale: -1, per_ms: 0 };
+        }
+        case boolean {
+            return new Meaning { field: "bool", note: "", scale: -1, per_ms: 0 };
+        }
+        case binary {
+            return new Meaning { field: "bytes", note: "", scale: -1, per_ms: 0 };
+        }
+        case decimal(d) {
+            let note = "at most " + str(d.precision) + " digits, " + str(d.scale) + " of them after the point";
+            return new Meaning { field: "decimal", note: note, scale: d.scale, per_ms: 0 };
+        }
+        case date {
+            return new Meaning {
+                field: "int",
+                note: "days since 1970-01-01",
+                scale: -1,
+                per_ms: -1
+            };
+        }
+        case time(c) {
+            return new Meaning {
+                field: "int",
+                note: c.unit + " since midnight" + zone(c),
+                scale: -1,
+                per_ms: per_ms(c)
+            };
+        }
+        case timestamp(c) {
+            return new Meaning {
+                field: "int",
+                note: c.unit + " since 1970-01-01" + zone(c),
+                scale: -1,
+                per_ms: per_ms(c)
+            };
+        }
+        case uuid {
+            return new Meaning { field: "str", note: "a UUID", scale: -1, per_ms: 0 };
+        }
+    }
+}
+
+fn per_ms(c: Clock) -> int {
+    if c.unit == "ns" {
+        return 1000000;
+    }
+    if c.unit == "us" {
+        return 1000;
+    }
+    return 1;
+}
+
+fn zone(c: Clock) -> str {
+    if c.utc {
+        return ", UTC";
+    }
+    return ", in a time zone the file doesn't state";
+}
+
+# A date, time or timestamp n of a column of this kind in milliseconds, rounded down: what std.time works with. Another
+# kind stops the program with R0012.
+#     as_ms(Kind.date, 1) is 86400000
+#     as_ms(Kind.timestamp(new Clock { unit: "us", utc: true }), -1) is -1
+export fn as_ms(kind: Kind, n: int) -> int
+    requires meaning(kind).per_ms != 0 {
+    let by = meaning(kind).per_ms;
+    if by < 0 {
+        return n * 86400000;
+    }
+    if n % by < 0 {
+        return n / by - 1;
+    }
+    return n / by;
+}
+
+# --- decoding -------------------------------------------------------------------------------------------------------
+
+fn joined(parts: list[bytes], from: int, to: int) -> bytes {
+    # the pieces from..to as one: by halves, so that each byte is copied few times
+    if to - from <= 0 {
+        return bytes.from_ints(new list[int]);
+    }
+    if to - from == 1 {
+        return parts[from];
+    }
+    let half = (from + to) / 2;
+    return joined(parts, from, half) + joined(parts, half, to);
+}
+
+fn unsnappy(b: bytes, want: int) -> result[bytes] {
+    # Snappy's raw format: a length, then pieces that are either given or copied from what came before.
+    let c = new Cursor { b: b, at: 0, budget: new Budget { max: 0, used: 0 } };
+    if try varint(c) != want {
+        return err("its Snappy data has another length than the page says");
+    }
+    let bad = "its Snappy data is damaged";
+    let end = len(b);
+    let out = new list[int];
+    var at = c.at;
+    while at < end {
+        let tag = b[at];
+        let kind = tag % 4;
+        set at = at + 1;
+        if kind == 0 {
+            var n = tag / 4 + 1;
+            if n > 60 {
+                let extra = n - 60;
+                if extra > end - at {
+                    return err(bad);
+                }
+                set n = bytes.to_uint_le(b, at, extra) + 1;
+                set at = at + extra;
+            }
+            if n > end - at or n > want - len(out) {
+                return err(bad);
+            }
+            for i in at..at + n {
+                push(out, b[i]);
+            }
+            set at = at + n;
+        } else {
+            var n = tag / 4 + 1;
+            var back = 0;
+            let size = [0, 1, 2, 4][kind];
+            if size > end - at {
+                return err(bad);
+            }
+            set back = bytes.to_uint_le(b, at, size);
+            if kind == 1 {
+                set n = tag / 4 % 8 + 4;
+                set back = back + tag / 32 * 256;
+            }
+            set at = at + size;
+            let from = len(out) - back;
+            if back < 1 or from < 0 or n > want - len(out) {
+                return err(bad);
+            }
+            for i in from..from + n {
+                push(out, out[i]);
+            }
+        }
+    }
+    if len(out) != want {
+        return err(bad);
+    }
+    return ok(bytes.from_ints(out));
+}
+
+fn unpacked(budget: Budget, codec: int, b: bytes, want: int) -> result[bytes] {
+    if codec == 0 {
+        if len(b) != want {
+            return err("a page's two lengths differ, and it is not compressed");
+        }
+        return ok(b);
+    }
+    try charge(budget, want);
+    if codec == 1 {
+        # (while it is made, a list with 8 bytes for each)
+        try charge_each(budget, want, 8);
+        let out = try unsnappy(b, want);
+        set budget.used = budget.used - want * 8;
+        return ok(out);
+    }
+    match bytes.from_gzip(b, want) {
+        case ok(out) {
+            if len(out) != want {
+                return err("its gzip data has another length than the page says");
+            }
+            return ok(out);
+        }
+        case err(m) {
+            return err(m);
+        }
+    }
+}
+
+fn unpack_bits(b: bytes, at: int, width: int, n: int, out: list[int]) {
+    # n numbers of width bits each (0 to 64), packed from bit 0 of the byte at `at`, added to out. The caller has checked
+    # that they are there.
+    if width == 0 {
+        for _ in 0..n {
+            push(out, 0);
+        }
+        return;
+    }
+    let mask = bits.shift_right_logical(-1, 64 - width);
+    let end = len(b);
+    var bit = at * 8;
+    for _ in 0..n {
+        let first = bit / 8;
+        let skip = bit % 8;
+        let needed = (skip + width + 7) / 8;
+        var x = 0;
+        if first + 8 <= end {
+            set x = bits.shift_right_logical(bytes.to_uint_le(b, first, 8), skip);
+        } else {
+            set x = bits.shift_right_logical(bytes.to_uint_le(b, first, min(needed, 8)), skip);
+        }
+        if needed == 9 {
+            set x = bits.bit_or(x, bits.shift_left(b[first + 8], 64 - skip));
+        }
+        push(out, bits.bit_and(x, mask));
+        set bit = bit + width;
+    }
+}
+
+fn hybrid(b: bytes, at: int, end: int, width: int, n: int) -> result[list[int]] {
+    # n numbers in the hybrid of runs and packed bits that levels, dictionary indexes and some booleans use, from b[at..end].
+    let out = new list[int];
+    let c = new Cursor { b: b, at: at, budget: new Budget { max: 0, used: 0 } };
+    let short = "its data is cut short";
+    let value_bytes = (width + 7) / 8;
+    while len(out) < n {
+        if c.at >= end {
+            return err(short);
+        }
+        let head = try varint(c);
+        let left = n - len(out);
+        let many = bits.shift_right_logical(head, 1);
+        if bits.bit_and(head, 1) == 1 {
+            # many groups of 8; the last ones may stand for nothing
+            let take = min(left, min(many, left) * 8);
+            if take == 0 or (take * width + 7) / 8 > end - c.at {
+                return err(short);
+            }
+            unpack_bits(b, c.at, width, take, out);
+            set c.at = c.at + min(min(many, end) * width, end - c.at);
+        } else {
+            if many == 0 or value_bytes > end - c.at {
+                return err(short);
+            }
+            var x = 0;
+            if value_bytes > 0 {
+                set x = bytes.to_uint_le(b, c.at, value_bytes);
+            }
+            set c.at = c.at + value_bytes;
+            for _ in 0..min(many, left) {
+                push(out, x);
+            }
+        }
+    }
+    return ok(out);
+}
+
+record Deltas {
+    values: list[int];
+    # the first byte after them
+    at: int;
+}
+
+fn deltas(b: bytes, at: int, n: int) -> result[Deltas] {
+    # DELTA_BINARY_PACKED: exactly n numbers from b[at] on.
+    let c = new Cursor { b: b, at: at, budget: new Budget { max: 0, used: 0 } };
+    let block = try varint(c);
+    let minis = try varint(c);
+    let total = try varint(c);
+    var last = unzigzag(try varint(c));
+    if total != n {
+        return err("its deltas are " + str(total) + " values, not " + str(n));
+    }
+    if minis < 1 or block < 1 or block > 1048576 or minis > block or block % minis != 0 or block / minis % 8 != 0 {
+        return err("its deltas have a block size that cannot be");
+    }
+    let each = block / minis;
+    let out = new list[int];
+    if n > 0 {
+        push(out, last);
+    }
+    while len(out) < n {
+        let least = unzigzag(try varint(c));
+        let widths = c.at;
+        if minis > len(b) - c.at {
+            return err("its data is cut short");
+        }
+        set c.at = c.at + minis;
+        for m in 0..minis {
+            if len(out) < n {
+                let width = b[widths + m];
+                let size = each / 8 * width;
+                if width > 64 {
+                    return err("its deltas are wider than 64 bits");
+                }
+                let take = min(each, n - len(out));
+                if (take * width + 7) / 8 > len(b) - c.at {
+                    return err("its data is cut short");
+                }
+                let found = new list[int];
+                unpack_bits(b, c.at, width, take, found);
+                for d in found {
+                    set last = bits.wrapping_add(last, bits.wrapping_add(least, d));
+                    push(out, last);
+                }
+                set c.at = min(c.at + size, len(b));
+            }
+        }
+    }
+    return ok(new Deltas { values: out, at: c.at });
+}
+
+variant Raw {
+    # A page's values before their meaning: whole numbers (for a float, its bits) or bytes.
+    numbers(list[int]);
+    pieces(list[bytes]);
+}
+
+fn number_width(s: Storage) -> int {
+    # the bytes of an INT32, INT64, FLOAT or DOUBLE; 0 for the others
+    return [0, 4, 8, 0, 4, 8, 0, 0][s.physical];
+}
+
+fn piece_width(s: Storage) -> int {
+    # the bytes of an INT96 or FIXED_LEN_BYTE_ARRAY
+    if s.physical == 3 {
+        return 12;
+    }
+    return s.width;
+}
+
+fn plain(b: bytes, at: int, s: Storage, n: int, budget: Budget) -> result[Raw] {
+    let short = "its data is cut short";
+    let left = len(b) - at;
+    if s.physical == 0 {
+        if (n + 7) / 8 > left {
+            return err(short);
+        }
+        let out = new list[int];
+        unpack_bits(b, at, 1, n, out);
+        return ok(Raw.numbers(out));
+    }
+    let width = number_width(s);
+    if width > 0 {
+        if n > left / width {
+            return err(short);
+        }
+        let out = new list[int];
+        for i in 0..n {
+            push(out, bytes.to_uint_le(b, at + i * width, width));
+        }
+        return ok(Raw.numbers(out));
+    }
+    let out = new list[bytes];
+    if s.physical != 6 {
+        let w = piece_width(s);
+        if n > left / w {
+            return err(short);
+        }
+        try charge(budget, n * w);
+        for i in 0..n {
+            push(out, slice(b, at + i * w, at + (i + 1) * w));
+        }
+        return ok(Raw.pieces(out));
+    }
+    try charge(budget, left);
+    var from = at;
+    for _ in 0..n {
+        if len(b) - from < 4 {
+            return err(short);
+        }
+        let size = bytes.to_uint_le(b, from, 4);
+        set from = from + 4;
+        if size > len(b) - from {
+            return err(short);
+        }
+        push(out, slice(b, from, from + size));
+        set from = from + size;
+    }
+    return ok(Raw.pieces(out));
+}
+
+fn delta_pieces(b: bytes, at: int, n: int, budget: Budget) -> result[list[bytes]] {
+    # DELTA_LENGTH_BYTE_ARRAY: the lengths, then the bytes
+    let lengths = try deltas(b, at, n);
+    try charge(budget, len(b) - lengths.at);
+    var from = lengths.at;
+    let out = new list[bytes];
+    for size in lengths.values {
+        if size < 0 or size > len(b) - from {
+            return err("its data is cut short");
+        }
+        push(out, slice(b, from, from + size));
+        set from = from + size;
+    }
+    return ok(out);
+}
+
+fn decoded(b: bytes, at: int, encoding: int, s: Storage, n: int, budget: Budget) -> result[Raw] {
+    let width = number_width(s);
+    if encoding == 0 {
+        return plain(b, at, s, n, budget);
+    }
+    if encoding == 3 and s.physical == 0 {
+        if len(b) - at < 4 {
+            return err("its data is cut short");
+        }
+        let size = bytes.to_uint_le(b, at, 4);
+        if size > len(b) - at - 4 {
+            return err("its data is cut short");
+        }
+        return ok(Raw.numbers(try hybrid(b, at + 4, at + 4 + size, 1, n)));
+    }
+    if encoding == 5 and (s.physical == 1 or s.physical == 2) {
+        return ok(Raw.numbers((try deltas(b, at, n)).values));
+    }
+    if encoding == 6 and s.physical == 6 {
+        return ok(Raw.pieces(try delta_pieces(b, at, n, budget)));
+    }
+    if encoding == 7 and (s.physical == 6 or s.physical == 7) {
+        # DELTA_BYTE_ARRAY: how much each shares with the one before, then the rest of each
+        let shared = try deltas(b, at, n);
+        let rests = try delta_pieces(b, shared.at, n, budget);
+        var before = bytes.from_text("");
+        let out = new list[bytes];
+        for i, rest in rests {
+            let same = shared.values[i];
+            if same < 0 or same > len(before) {
+                return err("its data shares more with the value before than that has");
+            }
+            try charge(budget, same);
+            set before = slice(before, 0, same) + rest;
+            if s.physical == 7 and len(before) != s.width {
+                return err("a value has another length than the schema says");
+            }
+            push(out, before);
+        }
+        return ok(Raw.pieces(out));
+    }
+    if encoding == 9 and (width > 0 or s.physical == 7) {
+        # BYTE_STREAM_SPLIT: every value's first byte, then every second one, ...
+        let w = max(width, s.width);
+        if width > 0 {
+            if n > (len(b) - at) / width {
+                return err("its data is cut short");
+            }
+            let out = new list[int];
+            for i in 0..n {
+                var x = 0;
+                for k in 0..width {
+                    set x = bits.bit_or(x, bits.shift_left(b[at + k * n + i], 8 * k));
+                }
+                push(out, x);
+            }
+            return ok(Raw.numbers(out));
+        }
+        if n > (len(b) - at) / w {
+            return err("its data is cut short");
+        }
+        try charge(budget, n * w);
+        let out = new list[bytes];
+        for i in 0..n {
+            push(out, bytes.from_ints(map(range(w), fn(k) => b[at + k * n + i])));
+        }
+        return ok(Raw.pieces(out));
+    }
+    return err(
+        "its encoding, number " + str(encoding) + ", is not one for its type, or not supported"
+    );
+}
+
+fn range(n: int) -> list[int] {
+    let out = new list[int];
+    for i in 0..n {
+        push(out, i);
+    }
+    return out;
+}
+
+const most_units = 999999999999999999;
+
+fn as_decimal(units: int, scale: int) -> result[Cell] {
+    if units > most_units or units < -most_units {
+        return err("a decimal has more than 18 digits");
+    }
+    return ok(Cell.decimal(new decimal.Decimal { units: units, places: scale }));
+}
+
+fn number_cells(raw: list[int], col: Column, s: Storage) -> result[list[Cell]] {
+    let out = new list[Cell];
+    if s.physical == 4 or s.physical == 5 {
+        let width = number_width(s);
+        for x in raw {
+            push(out, Cell.number(bytes.float_from_bits(x, width)));
+        }
+        return ok(out);
+    }
+    if s.physical == 0 {
+        for x in raw {
+            push(out, Cell.boolean(x == 1));
+        }
+        return ok(out);
+    }
+    let scale = meaning(col.kind).scale;
+    if scale >= 0 {
+        for x in raw {
+            var n = x;
+            if s.physical == 1 {
+                set n = signed(x);
+            }
+            push(out, try as_decimal(n, scale));
+        }
+        return ok(out);
+    }
+    if s.physical == 1 and s.unsigned {
+        for x in raw {
+            push(out, Cell.integer(bits.bit_and(x, 4294967295)));
+        }
+    } else if s.physical == 1 {
+        for x in raw {
+            push(out, Cell.integer(signed(x)));
+        }
+    } else {
+        for x in raw {
+            if s.unsigned and x < 0 {
+                return err("an unsigned number is larger than an int holds");
+            }
+            push(out, Cell.integer(x));
+        }
+    }
+    return ok(out);
+}
+
+fn signed(x: int) -> int {
+    # the low 32 bits as a signed number
+    return bits.shift_right(bits.shift_left(x, 32), 32);
+}
+
+fn piece_cells(raw: list[bytes], col: Column, s: Storage) -> result[list[Cell]] {
+    let out = new list[Cell];
+    if s.physical == 3 {
+        # INT96: the nanoseconds of the day, then the Julian day
+        for b in raw {
+            let nanos = bytes.to_uint_le(b, 0, 8);
+            let day = signed(bytes.to_uint_le(b, 8, 4)) - 2440588;
+            if day < -106751 or day > 106750 or nanos < 0 or nanos >= 86400000000000 {
+                return err(
+                    "a timestamp is outside the years 1677 to 2262, which nanoseconds in an int reach"
+                );
+            }
+            push(out, Cell.integer(day * 86400000000000 + nanos));
+        }
+        return ok(out);
+    }
+    let means = meaning(col.kind);
+    if means.field == "int" {
+        # a timestamp of 12 bytes
+        for b in raw {
+            let n = bytes.to_uint_le(b, 0, 8);
+            if signed(bytes.to_uint_le(b, 8, 4)) != bits.shift_right(n, 63) {
+                return err("a timestamp is larger than an int holds");
+            }
+            push(out, Cell.integer(n));
+        }
+        return ok(out);
+    }
+    if col.kind == Kind.text {
+        for b in raw {
+            match bytes.to_text(b) {
+                case ok(t) {
+                    push(out, Cell.text(t));
+                }
+                case err(m) {
+                    return err("a text is " + m);
+                }
+            }
+        }
+    } else if means.field == "str" {
+        for b in raw {
+            let h = bytes.to_hex(b);
+            let parts = [
+                slice(h, 0, 8),
+                slice(h, 8, 12),
+                slice(h, 12, 16),
+                slice(h, 16, 20),
+                slice(h, 20, 32)
+            ];
+            push(out, Cell.text(join(parts, "-")));
+        }
+    } else if means.scale >= 0 {
+        for b in raw {
+            push(out, try as_decimal(try big_number(b), means.scale));
+        }
+    } else {
+        for b in raw {
+            push(out, Cell.binary(b));
+        }
+    }
+    return ok(out);
+}
+
+fn big_number(b: bytes) -> result[int] {
+    # a signed number of any length, most significant byte first
+    if len(b) == 0 {
+        return err("a decimal has no bytes");
+    }
+    let extra = max(len(b) - 8, 0);
+    let width = len(b) - extra;
+    var n = bytes.to_uint_be(b, extra, width);
+    if width < 8 {
+        set n = bits.shift_right(bits.shift_left(n, 64 - 8 * width), 64 - 8 * width);
+    }
+    var fill = 0;
+    if n < 0 {
+        set fill = 255;
+    }
+    for i in 0..extra {
+        if b[i] != fill {
+            return err("a decimal has more than 18 digits");
+        }
+    }
+    return ok(n);
+}
+
+fn cells_of(raw: Raw, col: Column, s: Storage) -> result[list[Cell]] {
+    match raw {
+        case numbers(xs) {
+            return number_cells(xs, col, s);
+        }
+        case pieces(xs) {
+            return piece_cells(xs, col, s);
+        }
+    }
+}
+
+# --- a column's pages -----------------------------------------------------------------------------------------------
+
+fn crc_table() -> list[int] {
+    let out = new list[int];
+    for i in 0..256 {
+        var x = i;
+        for _ in 0..8 {
+            if x % 2 == 1 {
+                set x = bits.bit_xor(x / 2, 0xEDB88320);
+            } else {
+                set x = x / 2;
+            }
+        }
+        push(out, x);
+    }
+    return out;
+}
+
+fn crc32(table: list[int], b: bytes) -> int {
+    var x = 0xFFFFFFFF;
+    for i in 0..len(b) {
+        set x = bits.bit_xor(table[bits.bit_xor(x, b[i]) % 256], x / 256);
+    }
+    return bits.bit_xor(x, 0xFFFFFFFF);
+}
+
+fn levels(page: bytes, encoding: int, n: int) -> result[Deltas] {
+    # The levels of a page of an optional column, 1 for a value and 0 for null, and where its values start.
+    if encoding == 4 {
+        # BIT_PACKED, which old writers used: from the highest bit of each byte
+        let size = (n + 7) / 8;
+        if size > len(page) {
+            return err("its data is cut short");
+        }
+        return ok(new Deltas {
+            values: map(range(n), fn(i) => bits.shift_right(page[i / 8], 7 - i % 8) % 2),
+            at: size
+        });
+    }
+    if encoding != 3 {
+        return err("its levels have an encoding they cannot have");
+    }
+    if len(page) < 4 or bytes.to_uint_le(page, 0, 4) > len(page) - 4 {
+        return err("its data is cut short");
+    }
+    let end = 4 + bytes.to_uint_le(page, 0, 4);
+    return ok(new Deltas { values: try hybrid(page, 4, end, 1, n), at: end });
+}
+
+fn chunk_values[E: effects](
+    f: Table[uses E],
+    group: int,
+    at: int,
+    budget: Budget
+) -> result[list[Cell]] uses E {
+    # The values of one column in one row group: rows of them, nulls included.
+    let col = f.columns[at];
+    let s = f.storage[at];
+    let rows = f.groups[group].rows;
+    let chunk = f.groups[group].chunks[at];
+    if col.problem != "" {
+        return err(col.problem);
+    }
+    if chunk.problem != "" and rows > 0 {
+        return err(chunk.problem);
+    }
+    if rows == 0 {
+        return ok(new list[Cell]);
+    }
+    try charge(budget, chunk.size);
+    let read = f.read;
+    let c = new Cursor { b: try read(chunk.start, chunk.size), at: 0, budget: budget };
+    var table = new list[int];
+    let out = new list[Cell];
+    var dictionary = new list[Cell];
+    var has_dictionary = false;
+    while len(out) < rows {
+        let before = budget.used;
+        let head = try thrift_fields(c, 0);
+        let kind = number_in(head, 1, -1);
+        let want = number_in(head, 2, -1);
+        let size = number_in(head, 3, -1);
+        if want < 0 or size < 0 or size > len(c.b) - c.at {
+            return err("a page goes past the column's data");
+        }
+        let body = slice(c.b, c.at, c.at + size);
+        set c.at = c.at + size;
+        if has(head, 4) {
+            if len(table) == 0 {
+                set table = crc_table();
+            }
+            if crc32(table, body) != bits.bit_and(number_in(head, 4, 0), 4294967295) {
+                return err("a page's checksum is wrong: its data is damaged");
+            }
+        }
+        if kind == 2 {
+            let about = fields_in(head, 7);
+            let n = number_in(about, 1, -1);
+            if has_dictionary or n < 0 {
+                return err("its dictionary is damaged");
+            }
+            let encoding = number_in(about, 2, -1);
+            if encoding != 0 and encoding != 2 {
+                return err(
+                    "its dictionary has encoding number " + str(encoding) + ", which is not supported"
+                );
+            }
+            try charge_each(budget, n, cell_bytes);
+            let page = try unpacked(budget, chunk.codec, body, want);
+            set dictionary = try cells_of(try plain(page, 0, s, n, budget), col, s);
+            set has_dictionary = true;
+        } else if kind == 0 or kind == 3 {
+            var about = fields_in(head, 5);
+            if kind == 3 {
+                set about = fields_in(head, 8);
+            }
+            let n = number_in(about, 1, -1);
+            if n < 0 or n > rows - len(out) {
+                return err("its pages have more values than the row group has rows");
+            }
+            # (numbers on their way to values, and the values)
+            try charge_each(budget, n, cell_bytes + 16);
+            var page = body;
+            var defined = new list[int];
+            var from = 0;
+            var encoding = number_in(about, 2, -1);
+            if kind == 0 {
+                set page = try unpacked(budget, chunk.codec, body, want);
+                if col.optional {
+                    let found = try levels(page, number_in(about, 3, -1), n);
+                    set defined = found.values;
+                    set from = found.at;
+                }
+            } else {
+                set encoding = number_in(about, 4, -1);
+                # repetition levels, which some writers give a flat column too, then the definition levels
+                let skipped = number_in(about, 6, -1);
+                let own = number_in(about, 5, -1);
+                if skipped < 0 or own < 0 or skipped > min(size, want) or own > min(size, want) - skipped {
+                    return err("its levels are damaged");
+                }
+                let level_bytes = skipped + own;
+                if col.optional {
+                    set defined = try hybrid(body, skipped, level_bytes, 1, n);
+                }
+                set page = slice(body, level_bytes, size);
+                if number_in(about, 7, 1) == 1 and (size > level_bytes or want > level_bytes) {
+                    set page = try unpacked(budget, chunk.codec, page, want - level_bytes);
+                }
+            }
+            var some = n;
+            if col.optional {
+                set some = sum(defined);
+            }
+            var cells = new list[Cell];
+            if some > 0 and (encoding == 2 or encoding == 8) {
+                if not has_dictionary {
+                    return err("it has no dictionary");
+                }
+                if from >= len(page) or page[from] > 32 {
+                    return err("its dictionary indexes are damaged");
+                }
+                for i in try hybrid(page, from + 1, len(page), page[from], some) {
+                    if i >= len(dictionary) {
+                        return err("an index is past the end of its dictionary");
+                    }
+                    push(cells, dictionary[i]);
+                }
+            } else if some > 0 {
+                set cells = try cells_of(
+                    try decoded(page, from, encoding, s, some, budget),
+                    col,
+                    s
+                );
+            }
+            if some == n {
+                for v in cells {
+                    push(out, v);
+                }
+            } else {
+                var next = 0;
+                for d in defined {
+                    if d == 1 {
+                        push(out, cells[next]);
+                        set next = next + 1;
+                    } else {
+                        push(out, Cell.null);
+                    }
+                }
+            }
+            # what stays: the values, with their bytes; the page itself goes
+            set budget.used = before;
+            try charge(budget, n * cell_bytes + held_bytes(cells, encoding));
+        }
+    }
+    return ok(out);
+}
+
+fn sum(xs: list[int]) -> int {
+    var n = 0;
+    for x in xs {
+        set n = n + x;
+    }
+    return n;
+}
+
+fn held_bytes(cells: list[Cell], encoding: int) -> int {
+    # the length of the texts and bytes that cells hold (a dictionary's are held once, and counted with it)
+    if encoding == 2 or encoding == 8 {
+        return 0;
+    }
+    var n = 0;
+    for v in cells {
+        match v {
+            case text(t) {
+                set n = n + len(t);
+            }
+            case binary(b) {
+                set n = n + len(b);
+            }
+            case integer(_) {
+            }
+            case number(_) {
+            }
+            case null {
+            }
+            case boolean(_) {
+            }
+            case decimal(_) {
+            }
+        }
+    }
+    return n;
+}
+
+fn place(group: int, name: str, m: str) -> str {
+    return "row group " + str(group + 1) + ", column " + shown(name) + ": " + m;
+}
+
+# --- reading --------------------------------------------------------------------------------------------------------
+
+fn column_named(columns: list[Column], name: str) -> result[int] {
+    var at = -1;
+    for i, col in columns {
+        if col.name == name {
+            if at >= 0 {
+                return err("the file has two columns of this name");
+            }
+            set at = i;
+        }
+    }
+    if at < 0 {
+        return err("the file has no such column");
+    }
+    return ok(at);
+}
+
+# Every value of the column name, in the rows' order (needs what the file was opened with). For a file whose columns are not
+# known when the program is written; each_row gives typed records.
+#     let t: Table = new Table { columns: new list[Column], rows: 0, created_by: "", groups: new list[RowGroup], storage: new list[Storage], max_bytes: 1000, read: fn(at, n) => err("closed") }; read_column(t, "id") == err("column `id`: the file has no such column") is true
+export fn read_column[E: effects](f: Table[uses E], name: str) -> result[list[Cell]] uses E {
+    var at = 0;
+    match column_named(f.columns, name) {
+        case ok(i) {
+            set at = i;
+        }
+        case err(m) {
+            return err("column " + shown(name) + ": " + m);
+        }
+    }
+    let budget = new Budget { max: f.max_bytes, used: 0 };
+    let out = new list[Cell];
+    for g in 0..len(f.groups) {
+        let before = budget.used;
+        match chunk_values(f, g, at, budget) {
+            case ok(cells) {
+                for v in cells {
+                    push(out, v);
+                }
+                set budget.used = before;
+                match charge(budget, len(cells) * cell_bytes + held_bytes(cells, 0)) {
+                    case ok() {
+                    }
+                    case err(m) {
+                        return err(place(g, name, m));
+                    }
+                }
+            }
+            case err(m) {
+                return err(place(g, name, m));
+            }
+        }
+    }
+    return ok(out);
+}
+
+# Calls visit with each row as a record of type T, in order (needs what the file was opened with, and visit's effects).
+# Each field of T takes the column of its name, of the type Kind describes; an option.Option field takes null as none. Only
+# those columns are read, and one row group is held at a time. visit answers ok(true) to go on, ok(false) to stop
+# (each_row then returns ok()), or an error, which each_row returns. A field without a column that fits is an err before any
+# row, which lists every such field.
+#     let t: Table = new Table { columns: new list[Column], rows: 0, created_by: "", groups: new list[RowGroup], storage: new list[Storage], max_bytes: 1000, read: fn(at, n) => err("closed") }; let visit: fn(bool) -> result[bool] = fn(b) => ok(true); each_row(t, visit) == err("the rows' type is not a record with fields") is true
+export fn each_row[T: json, E: effects, F: effects](
+    f: Table[uses E],
+    visit: fn(T) -> result[bool] uses F
+) -> result[void] uses E, F {
+    let fields: list[str] = __json_fields(new list[T], 2);
+    if len(fields) == 0 {
+        return err("the rows' type is not a record with fields");
+    }
+    let names = new list[str];
+    let places = new list[int];
+    let wrong = new list[str];
+    for i in 0..len(fields) / 3 {
+        let name = fields[i * 3];
+        match field_column(f.columns, name, fields[i * 3 + 1]) {
+            case ok(at) {
+                push(names, name);
+                push(places, at);
+            }
+            case err(m) {
+                push(wrong, shown(name) + ": " + m);
+            }
+        }
+    }
+    if len(wrong) > 0 {
+        return err(join(wrong, "; "));
+    }
+    var before = 0;
+    for g, group in f.groups {
+        if group.rows > 0 {
+            if not try group_rows(f, g, names, places, before, visit) {
+                return ok();
+            }
+        }
+        set before = before + group.rows;
+    }
+    return ok();
+}
+
+fn field_column(columns: list[Column], name: str, wanted: str) -> result[int] {
+    let at = try column_named(columns, name);
+    let col = columns[at];
+    if col.problem != "" {
+        return err(col.problem);
+    }
+    var want = wanted;
+    if starts(want, "option ") {
+        set want = slice(want, 7, len(want));
+    }
+    let m = type_problem(meaning(col.kind).field, want);
+    if m != "" {
+        return err(m);
+    }
+    return ok(at);
+}
+
+fn type_problem(given: str, field: str) -> str {
+    if given == field {
+        return "";
+    }
+    let known = find(" int float str bool bytes decimal ", " " + field + " ") >= 0;
+    if field == "" or starts(field, "list ") {
+        return "the column is " + given + ", the field of another type";
+    }
+    if given == "str" and not known {
+        # a variant whose cases have no values: their names
+        return "";
+    }
+    return "the column is " + given + ", the field " + field;
+}
+
+fn starts(s: str, with: str) -> bool {
+    return len(s) >= len(with) and slice(s, 0, len(with)) == with;
+}
+
+record Row {
+    columns: list[str];
+    values: list[Cell];
+}
+
+fn group_rows[T: json, E: effects, F: effects](
+    f: Table[uses E],
+    g: int,
+    names: list[str],
+    places: list[int],
+    before: int,
+    visit: fn(T) -> result[bool] uses F
+) -> result[bool] uses E, F {
+    # (a function of its own: when it returns, the group's values are garbage)
+    let budget = new Budget { max: f.max_bytes, used: 0 };
+    let cols = new list[list[Cell]];
+    for i, at in places {
+        match chunk_values(f, g, at, budget) {
+            case ok(cells) {
+                push(cols, cells);
+            }
+            case err(m) {
+                return err(place(g, names[i], m));
+            }
+        }
+    }
+    for i in 0..f.groups[g].rows {
+        let values = new list[Cell];
+        for col in cols {
+            push(values, col[i]);
+        }
+        let row = new Row { columns: names, values: values };
+        # The plain case is made directly, as sqlite.row_as does; a field with an annotation, and an err, go the long way.
+        var made: result[T] = __from_json(row, 64);
+        match made {
+            case ok(_) {
+            }
+            case err(_) {
+                set made = slow_row(row);
+            }
+        }
+        match made {
+            case ok(v) {
+                if not try visit(v) {
+                    return ok(false);
+                }
+            }
+            case err(m) {
+                return err("row " + str(before + i + 1) + ": " + m);
+            }
+        }
+    }
+    return ok(true);
+}
+
+fn slow_row[T: json](row: Row) -> result[T] {
+    let object = new map[str, json.Json];
+    for i, name in row.columns {
+        match row.values[i] {
+            case integer(n) {
+                set object[name] = json.Json.integer(n);
+            }
+            case number(x) {
+                set object[name] = json.Json.number(x);
+            }
+            case text(t) {
+                set object[name] = json.Json.text(t);
+            }
+            case binary(b) {
+                # (from_row's form of a BLOB)
+                set object[name] = json.Json.array([json.Json.text(bytes.to_base64(b))]);
+            }
+            case null {
+                set object[name] = json.Json.null;
+            }
+            case boolean(b) {
+                set object[name] = json.Json.boolean(b);
+            }
+            case decimal(d) {
+                set object[name] = json.to_json(d);
+            }
+        }
+    }
+    return __from_json(json.Json.object(object), 24);
+}
+
+# --- writing --------------------------------------------------------------------------------------------------------
+
+# A required column to write, compressed with gzip. Kind.time and Kind.uuid cannot be written.
+#     column("id", Kind.integer).codec is "gzip"
+export fn column(name: str, kind: Kind) -> Column {
+    return new Column { name: name, kind: kind, optional: false, codec: "gzip", problem: "" };
+}
+
+# A column to write that can hold null, from an option.Option field; otherwise as column.
+#     optional_column("note", Kind.text).optional is true
+export fn optional_column(name: str, kind: Kind) -> Column {
+    let col = column(name, kind);
+    set col.optional = true;
+    return col;
+}
+
+# A file being written from records of type T, made by create.
+#     new Writer[bool] { path: "x.parquet", columns: new list[Column], rows: 0, waiting: 0, group: 0, at: 4, fields: new list[int], values: new list[list[bytes]], flags: new list[list[int]], groups: new list[bytes], failed: "", none: new list[bool] }.rows is 0
+export record Writer[T] {
+    # Where the file will be.
+    path: str;
+    # The columns.
+    columns: list[Column];
+    # The rows added.
+    rows: int;
+    # The bytes of the values not yet written (std.parquet's own, as the rest).
+    waiting: int;
+    # The rows of the group being filled.
+    group: int;
+    # Where the next group goes.
+    at: int;
+    # The number of each column's field in T.
+    fields: list[int];
+    # Each column's values, encoded.
+    values: list[list[bytes]];
+    # Each optional column's levels, and the values of each bool column.
+    flags: list[list[int]];
+    # The row groups written, for the footer.
+    groups: list[bytes];
+    # Why nothing more can be added, or "".
+    failed: str;
+    # Nothing: it ties the writer to T.
+    none: list[T];
+}
+
+const group_rows_max = 100000;
+const group_bytes_max = 67108864;
+
+fn part_path(path: str) -> str {
+    return path + ".part";
+}
+
+# Starts a file at path whose rows are records of type T (needs file.write): `let w: parquet.Writer[Trip] = try
+# parquet.create("trips.parquet", columns);`. Each column takes the field of its name, of the type Kind describes, and
+# each field needs a column. The rows go to PATH.part, 100,000 at a time, which finish moves to path: a program that stops
+# halfway leaves path as it was. Only one program at a time can write a path.
+#     let w: result[Writer[Digits]] = create("x.parquet", [column("precision", Kind.integer)]); w == err("`scale`: no column takes this field") is true
+export fn create[T: json](path: str, columns: list[Column]) -> result[Writer[T]] uses file.write {
+    if len(columns) == 0 {
+        return err("a file needs at least one column");
+    }
+    let about: list[str] = __json_fields(new list[T], 2);
+    let used = new map[str, bool];
+    let fields = new list[int];
+    let wrong = new list[str];
+    for col in columns {
+        var at = -1;
+        for i in 0..len(about) / 3 {
+            if about[i * 3] == col.name {
+                set at = i;
+            }
+        }
+        var m = column_problem(col);
+        if m == "" and has(used, col.name) {
+            set m = "two columns have this name";
+        } else if m == "" and at < 0 {
+            set m = "the rows have no such field";
+        } else if m == "" {
+            set m = field_problem(col, about[at * 3 + 1]);
+        }
+        if m != "" {
+            push(wrong, shown(col.name) + ": " + m);
+        }
+        set used[col.name] = true;
+        push(fields, at);
+    }
+    for i in 0..len(about) / 3 {
+        if not has(used, about[i * 3]) {
+            push(wrong, shown(about[i * 3]) + ": no column takes this field");
+        }
+    }
+    if len(wrong) > 0 {
+        return err(join(wrong, "; "));
+    }
+    try fs.write_bytes(part_path(path), bytes.from_text("PAR1"));
+    return ok(new Writer[T] {
+        path: path,
+        columns: map(columns, fn(col) => clone(col)),
+        rows: 0,
+        waiting: 0,
+        group: 0,
+        at: 4,
+        fields: fields,
+        values: map(columns, fn(col) => new list[bytes]),
+        flags: map(columns, fn(col) => new list[int]),
+        groups: new list[bytes],
+        failed: "",
+        none: new list[T]
+    });
+}
+
+fn column_problem(col: Column) -> str {
+    if col.codec != "gzip" and col.codec != "none" {
+        return "its compression is " + shown(col.codec) + ", not gzip or none";
+    }
+    match col.kind {
+        case time(_) {
+            return "a time cannot be written";
+        }
+        case uuid {
+            return "a UUID cannot be written: use text";
+        }
+        case decimal(d) {
+            if d.precision < 1 or d.precision > 18 or d.scale < 0 or d.scale > d.precision {
+                return "a decimal has 1 to 18 digits, and at most all of them after the point";
+            }
+        }
+        case timestamp(c) {
+            if c.unit != "ms" and c.unit != "us" and c.unit != "ns" {
+                return "the unit of a timestamp is ms, us or ns";
+            }
+        }
+        case integer {
+        }
+        case number {
+        }
+        case text {
+        }
+        case boolean {
+        }
+        case binary {
+        }
+        case date {
+        }
+    }
+    return "";
+}
+
+fn field_problem(col: Column, kind: str) -> str {
+    var has_type = kind;
+    if starts(kind, "option ") {
+        if not col.optional {
+            return "the field can be none, and the column is not optional";
+        }
+        set has_type = slice(kind, 7, len(kind));
+    }
+    return type_problem(meaning(col.kind).field, has_type);
+}
+
+# Adds one row (needs file.write: the rows are written when there are enough). An err names the row and the column, and
+# ends the file: nothing more can be added, and finish gives the same err.
+#     let w: result[Writer[bool]] = create("x.parquet", new list[Column]); w == err("a file needs at least one column") is true
+export fn add_row[T: json](w: Writer[T], row: T) -> result[void] uses file.write {
+    if w.failed != "" {
+        return err(w.failed);
+    }
+    let given: list[Cell] = __record_values(row);
+    for i, col in w.columns {
+        match encoded(col, given[w.fields[i]], w.flags[i]) {
+            case ok(b) {
+                if len(b) > 0 {
+                    push(w.values[i], b);
+                    set w.waiting = w.waiting + len(b);
+                }
+            }
+            case err(m) {
+                set w.failed = "row " + str(w.rows + 1) + ", column " + shown(col.name) + ": " + m;
+                return err(w.failed);
+            }
+        }
+    }
+    set w.rows = w.rows + 1;
+    set w.group = w.group + 1;
+    if w.group >= group_rows_max or w.waiting >= group_bytes_max {
+        return write_group(w);
+    }
+    return ok();
+}
+
+fn encoded(col: Column, v: Cell, flags: list[int]) -> result[bytes] {
+    # The value's PLAIN form. A bool goes to flags instead, as do an optional column's levels: 0 null, 1 a value (or
+    # false), 2 true.
+    match v {
+        case null {
+            if not col.optional {
+                return err("null, and the column is not optional");
+            }
+            push(flags, 0);
+            return ok(bytes.from_text(""));
+        }
+        case boolean(b) {
+            if b {
+                push(flags, 2);
+            } else {
+                push(flags, 1);
+            }
+            return ok(bytes.from_text(""));
+        }
+        case integer(n) {
+            if col.optional {
+                push(flags, 1);
+            }
+            if col.kind == Kind.date {
+                if n < -2147483648 or n > 2147483647 {
+                    return err("the date " + str(n) + " does not fit 32 bits");
+                }
+                return ok(bytes.from_uint_le(bits.bit_and(n, 4294967295), 4));
+            }
+            return ok(bytes.from_uint_le(n, 8));
+        }
+        case number(x) {
+            if col.optional {
+                push(flags, 1);
+            }
+            return ok(bytes.from_uint_le(bytes.float_to_bits(x, 8), 8));
+        }
+        case text(t) {
+            return with_length(col, bytes.from_text(t), flags);
+        }
+        case binary(b) {
+            return with_length(col, b, flags);
+        }
+        case decimal(d) {
+            if col.optional {
+                push(flags, 1);
+            }
+            return decimal_bytes(col, d);
+        }
+    }
+}
+
+fn with_length(col: Column, b: bytes, flags: list[int]) -> result[bytes] {
+    if col.optional {
+        push(flags, 1);
+    }
+    if len(b) > 1073741824 {
+        return err("a value has more than 1 GiB");
+    }
+    return ok(bytes.from_uint_le(len(b), 4) + b);
+}
+
+fn decimal_bytes(col: Column, d: decimal.Decimal) -> result[bytes] {
+    var precision = 0;
+    match col.kind {
+        case decimal(digits) {
+            set precision = digits.precision;
+        }
+        case integer {
+        }
+        case number {
+        }
+        case text {
+        }
+        case boolean {
+        }
+        case binary {
+        }
+        case date {
+        }
+        case time(_) {
+        }
+        case timestamp(_) {
+        }
+        case uuid {
+        }
+    }
+    let scale = meaning(col.kind).scale;
+    let shown_as = decimal.decimal_text(d);
+    var n = d.units;
+    for _ in scale..d.places {
+        if n % 10 != 0 {
+            return err(shown_as + " has more than " + str(scale) + " digits after the point");
+        }
+        set n = n / 10;
+    }
+    var most = 1;
+    for _ in 0..precision {
+        set most = most * 10;
+    }
+    for _ in d.places..scale {
+        if n >= most or n <= -most {
+            return err(shown_as + " has more than " + str(precision) + " digits");
+        }
+        set n = n * 10;
+    }
+    if n >= most or n <= -most {
+        return err(shown_as + " has more than " + str(precision) + " digits");
+    }
+    return ok(bytes.from_uint_le(n, 8));
+}
+
+# Writes what is left and the file's description, and moves the file to its path (needs file.write and file.delete). A file
+# without rows is a valid file. After an err there is no file at path, or the one that was there before.
+#     let w: result[Writer[bool]] = create("x.parquet", new list[Column]); w == err("a file needs at least one column") is true
+export fn finish[T: json](w: Writer[T]) -> result[void] uses file.write, file.delete {
+    if w.failed == "" and w.group > 0 {
+        match write_group(w) {
+            case ok() {
+            }
+            case err(m) {
+                set w.failed = m;
+            }
+        }
+    }
+    if w.failed != "" {
+        match fs.delete(part_path(w.path)) {
+            case ok() {
+            }
+            case err(_) {
+            }
+        }
+        return err(w.failed);
+    }
+    let schema = [struct_of([text_field(4, "schema"), int_field(5, len(w.columns))])];
+    for col in w.columns {
+        push(schema, schema_element(col));
+    }
+    let about = struct_of([
+        int_field(1, 2),
+        list_field(2, 12, schema),
+        long_field(3, w.rows),
+        list_field(4, 12, w.groups),
+        text_field(6, "vo std.parquet")
+    ]);
+    try fs.append_bytes(
+        part_path(w.path),
+        about + bytes.from_uint_le(len(about), 4) + bytes.from_text("PAR1")
+    );
+    set w.failed = "the file is finished";
+    return fs.replace_file(part_path(w.path), w.path);
+}
+
+# Writes a file of these rows whole: create, add_row for each row, and finish (needs file.write and file.delete).
+#     write_rows("x.parquet", new list[Column], [true]) == err("a file needs at least one column") is true
+export fn write_rows[T: json](path: str, columns: list[Column], rows: list[T]) -> result[void]
+    uses file.write, file.delete {
+    let w: Writer[T] = try create(path, columns);
+    for row in rows {
+        match add_row(w, row) {
+            case ok() {
+            }
+            case err(_) {
+                return finish(w);
+            }
+        }
+    }
+    return finish(w);
+}
+
+fn pack_flags(flags: list[int], least: int) -> bytes {
+    # one bit for each, set where it is least or more
+    let out = new list[int];
+    var x = 0;
+    for i, v in flags {
+        if v >= least {
+            set x = x + bits.shift_left(1, i % 8);
+        }
+        if i % 8 == 7 {
+            push(out, x);
+            set x = 0;
+        }
+    }
+    if len(flags) % 8 != 0 {
+        push(out, x);
+    }
+    return bytes.from_ints(out);
+}
+
+fn write_group[T: json](w: Writer[T]) -> result[void] uses file.write {
+    # ponytail: one page for each column of a group, PLAIN, without a dictionary; the results of spec 155 have its measured cost.
+    let chunks = new list[bytes];
+    let start = w.at;
+    var raw_total = 0;
+    for i, col in w.columns {
+        var body = joined(w.values[i], 0, len(w.values[i]));
+        if col.kind == Kind.boolean {
+            set body = pack_flags(filter(w.flags[i], fn(v) => v > 0), 2);
+        }
+        if col.optional {
+            # the levels, as one run of packed bits
+            let packed = pack_flags(w.flags[i], 1);
+            let run = varint_bytes(len(packed) * 2 + 1) + packed;
+            set body = bytes.from_uint_le(len(run), 4) + run + body;
+        }
+        let raw = len(body);
+        var codec = 0;
+        if col.codec == "gzip" {
+            set codec = 2;
+            set body = bytes.to_gzip(body);
+        }
+        if max(raw, len(body)) > 2147483647 {
+            return err("column " + shown(col.name) + ": a row group has more than 2 GiB of it");
+        }
+        let data = struct_of([
+            int_field(1, w.group),
+            int_field(2, 0),
+            int_field(3, 3),
+            int_field(4, 3)
+        ]);
+        let head = struct_of([
+            int_field(1, 0),
+            int_field(2, raw),
+            int_field(3, len(body)),
+            int_field(4, signed(crc32(crc_table(), body))),
+            struct_field(5, data)
+        ]);
+        try fs.append_bytes(part_path(w.path), head + body);
+        let meta = struct_of([
+            int_field(1, physical_of(col.kind)),
+            list_field(2, 5, [zigzag_bytes(0), zigzag_bytes(3)]),
+            list_field(3, 8, [text_bytes(col.name)]),
+            int_field(4, codec),
+            long_field(5, w.group),
+            long_field(6, len(head) + raw),
+            long_field(7, len(head) + len(body)),
+            long_field(9, w.at)
+        ]);
+        push(chunks, struct_of([long_field(2, 0), struct_field(3, meta)]));
+        set raw_total = raw_total + len(head) + raw;
+        set w.at = w.at + len(head) + len(body);
+        set w.values[i] = new list[bytes];
+        set w.flags[i] = new list[int];
+    }
+    push(w.groups, struct_of([
+        list_field(1, 12, chunks),
+        long_field(2, raw_total),
+        long_field(3, w.group),
+        long_field(5, start),
+        long_field(6, w.at - start)
+    ]));
+    set w.group = 0;
+    set w.waiting = 0;
+    return ok();
+}
+
+fn physical_of(kind: Kind) -> int {
+    let field = meaning(kind).field;
+    if field == "bool" {
+        return 0;
+    }
+    if kind == Kind.date {
+        return 1;
+    }
+    if field == "float" {
+        return 5;
+    }
+    if field == "str" or field == "bytes" {
+        return 6;
+    }
+    return 2;
+}
+
+fn schema_element(col: Column) -> bytes {
+    var repetition = 0;
+    if col.optional {
+        set repetition = 1;
+    }
+    let fields = [
+        int_field(1, physical_of(col.kind)),
+        int_field(3, repetition),
+        text_field(4, col.name)
+    ];
+    let nothing = struct_of(new list[Field]);
+    match col.kind {
+        case text {
+            push(fields, int_field(6, 0));
+            push(fields, struct_field(10, struct_of([struct_field(1, nothing)])));
+        }
+        case decimal(d) {
+            push(fields, int_field(6, 5));
+            push(fields, int_field(7, d.scale));
+            push(fields, int_field(8, d.precision));
+            push(fields, struct_field(10, struct_of([
+                struct_field(5, struct_of([int_field(1, d.scale), int_field(2, d.precision)]))
+            ])));
+        }
+        case date {
+            push(fields, int_field(6, 6));
+            push(fields, struct_field(10, struct_of([struct_field(6, nothing)])));
+        }
+        case timestamp(c) {
+            # (the older ConvertedType has no nanoseconds, and means UTC)
+            var unit = 3;
+            if c.unit == "ms" {
+                set unit = 1;
+            } else if c.unit == "us" {
+                set unit = 2;
+            }
+            if unit < 3 and c.utc {
+                push(fields, int_field(6, 8 + unit));
+            }
+            let clock = struct_of([
+                bool_field(1, c.utc),
+                struct_field(2, struct_of([struct_field(unit, nothing)]))
+            ]);
+            push(fields, struct_field(10, struct_of([struct_field(8, clock)])));
+        }
+        case integer {
+        }
+        case number {
+        }
+        case boolean {
+        }
+        case binary {
+        }
+        case time(_) {
+        }
+        case uuid {
+        }
+    }
+    return struct_of(fields);
+}
+
+record Field {
+    # One field of a Thrift struct: its number, its type in the compact protocol and its bytes.
+    id: int;
+    code: int;
+    body: bytes;
+}
+
+fn varint_bytes(n: int) -> bytes {
+    let out = new list[int];
+    var left = n;
+    while left < 0 or left > 127 {
+        push(out, bits.bit_or(bits.bit_and(left, 127), 128));
+        set left = bits.shift_right_logical(left, 7);
+    }
+    push(out, left);
+    return bytes.from_ints(out);
+}
+
+fn zigzag_bytes(n: int) -> bytes {
+    return varint_bytes(bits.bit_xor(bits.shift_left(n, 1), bits.shift_right(n, 63)));
+}
+
+fn text_bytes(s: str) -> bytes {
+    let b = bytes.from_text(s);
+    return varint_bytes(len(b)) + b;
+}
+
+fn int_field(id: int, n: int) -> Field {
+    return new Field { id: id, code: 5, body: zigzag_bytes(n) };
+}
+
+fn long_field(id: int, n: int) -> Field {
+    return new Field { id: id, code: 6, body: zigzag_bytes(n) };
+}
+
+fn text_field(id: int, s: str) -> Field {
+    return new Field { id: id, code: 8, body: text_bytes(s) };
+}
+
+fn bool_field(id: int, b: bool) -> Field {
+    var code = 2;
+    if b {
+        set code = 1;
+    }
+    return new Field { id: id, code: code, body: bytes.from_text("") };
+}
+
+fn struct_field(id: int, body: bytes) -> Field {
+    return new Field { id: id, code: 12, body: body };
+}
+
+fn list_field(id: int, code: int, items: list[bytes]) -> Field {
+    var head = bytes.from_ints([min(len(items), 15) * 16 + code]);
+    if len(items) >= 15 {
+        set head = head + varint_bytes(len(items));
+    }
+    return new Field { id: id, code: 9, body: head + joined(items, 0, len(items)) };
+}
+
+fn struct_of(fields: list[Field]) -> bytes {
+    # (the fields' numbers rise by less than 16)
+    let parts = new list[bytes];
+    var last = 0;
+    for f in fields {
+        push(parts, bytes.from_ints([(f.id - last) * 16 + f.code]) + f.body);
+        set last = f.id;
+    }
+    push(parts, bytes.from_ints([0]));
+    return joined(parts, 0, len(parts));
+}

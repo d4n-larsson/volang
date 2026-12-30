@@ -1,0 +1,6 @@
+PASS 8 bytes (0ms)
+PASS 4 bytes, rounded to the nearest (0ms)
+PASS reading (0ms)
+PASS 8 bytes and back (100 cases, 0ms)
+PASS 4 bytes and back (100 cases, 0ms)
+5 passed, 0 failed

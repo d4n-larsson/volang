@@ -148,3 +148,4 @@ modules:
   std.csv Comma- (or semicolon-) separated values, RFC 4180: reading a spreadsheet export and writing one.
   std.cli A program's command line as a record: flags with types, defaults and limits, commands, and the usage text.
   std.shared What a server's workers share in memory: limits on how often a caller may do something.
+  std.parquet Reading and writing Parquet files, the typed, compressed tables of DuckDB, Spark, pandas and warehouses.

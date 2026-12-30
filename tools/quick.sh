@@ -57,6 +57,7 @@ cases() {
     json) echo "json doc library" ;; # spec 117
     text) echo "text doc run library" ;;
     shared) echo "shared web effects doc" ;; # spec 149
+    parquet) echo "parquet_steps bytes doc" ;; # spec 155
     path|cli_flags) echo "library doc" ;; # spec 114, 148
     matrix) echo "library doc" ;; # spec 115
     time) echo "time sleep_steps doc library" ;; # spec 114: library/intervals_lists_durations
@@ -87,6 +88,7 @@ scripts() { # one per line, with arguments
     serve_workers) printf '%s\n' doc_conformance.py "serve_workers.py --quick" ;;
     web) printf '%s\n' doc_conformance.py "web_fuzz.py --quick" "form_parts.py --quick" ;;
     shared) printf '%s\n' ref_examples.py doc_conformance.py std_names.py "shared.py --quick" ;; # spec 149
+    parquet) printf '%s\n' ref_examples.py doc_conformance.py std_names.py ;; # spec 155
     cli_flags) printf '%s\n' ref_examples.py doc_conformance.py std_names.py ;; # spec 148
     path) printf '%s\n' ref_examples.py doc_conformance.py "std_batch.py --group paths --quick" ;; # spec 114
     matrix) printf '%s\n' ref_examples.py doc_conformance.py matrix_seeds.py "matrix_speed.py --quick" ;; # spec 115
@@ -193,6 +195,7 @@ area_of() {
     std/json.vo) echo json ;;
     std/path.vo) echo path ;; # spec 114
     src/rt_shared.c|std/shared.vo|tests/shared.py) echo shared ;; # spec 149
+    std/parquet.vo|tests/parquet_*.py) echo parquet ;; # spec 155
     std/cli.vo) echo cli_flags ;; # spec 148
     src/matrix.c|std/matrix.vo|tests/matrix_*.py) echo matrix ;; # spec 115
     tests/std_batch.py) echo "path text http time json" ;; # spec 114, 117

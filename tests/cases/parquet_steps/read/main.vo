@@ -1,0 +1,194 @@
+# Spec 155: reading Parquet files made by pyarrow and DuckDB, and by older writers (data/README.md).
+import std.bytes;
+import std.decimal;
+import std.fs;
+import std.json;
+import std.option;
+import std.parquet;
+
+# The columns every trips file has: the same records must come from each.
+record Trip {
+    id: int;
+    km: float;
+    city: str;
+    note: option.Option[str];
+    paid: bool;
+    raw: bytes;
+    fee: option.Option[decimal.Decimal];
+    day: int;
+    at: int;
+    local: option.Option[int];
+    clock: option.Option[int];
+    small: option.Option[int];
+}
+
+# Fields in another order than the file's, one with a limit.
+record Short {
+    city: str;
+    @range(0, 10)
+    id: int;
+}
+
+record Strict {
+    id: int;
+    note: str;
+}
+
+record Wrong {
+    id: str;
+    km: int;
+    missing: bool;
+    tags: list[str];
+    note: option.Option[str];
+}
+
+const most = 10000000;
+
+fn trips_of(path: str) -> result[list[Trip]] uses file.read {
+    let f = try parquet.open_table(path, most);
+    let out = new list[Trip];
+    let visit: fn(Trip) -> result[bool] = fn(t) {
+        push(out, t);
+        return ok(true);
+    };
+    try parquet.each_row(f, visit);
+    return ok(out);
+}
+
+fn show(path: str) uses console, file.read {
+    match parquet.open_table(path, most) {
+        case err(m) {
+            print(path + ": " + m);
+        }
+        case ok(f) {
+            print(path + ": " + str(f.rows) + " rows, " + str(len(f.groups)) + " groups");
+            print(parquet.record_text(f.columns, "Row"));
+            for col in f.columns {
+                match parquet.read_column(f, col.name) {
+                    case ok(values) {
+                        print(
+                            col.name + " (" + col.codec + "): " + str(len(values)) + " " + join(map(slice(values, 0, min(len(values), 4)), shown), " ")
+                        );
+                    }
+                    case err(m) {
+                        print(m);
+                    }
+                }
+            }
+            print("");
+        }
+    }
+}
+
+fn shown(v: parquet.Cell) -> str {
+    match v {
+        case integer(n) {
+            return str(n);
+        }
+        case number(x) {
+            return str(x);
+        }
+        case text(t) {
+            return json.quote(t);
+        }
+        case binary(b) {
+            return "0x" + bytes.to_hex(b);
+        }
+        case null {
+            return "null";
+        }
+        case boolean(b) {
+            return str(b);
+        }
+        case decimal(d) {
+            return decimal.decimal_text(d);
+        }
+    }
+}
+
+fn ended(r: result[void]) -> str {
+    match r {
+        case ok() {
+            return "ok";
+        }
+        case err(m) {
+            return m;
+        }
+    }
+}
+
+fn said[T](r: result[T]) -> str {
+    match r {
+        case ok(_) {
+            return "ok";
+        }
+        case err(m) {
+            return m;
+        }
+    }
+}
+
+fn main() -> result[void] uses console, file.read {
+    let trips = try trips_of("data/trips_snappy.parquet");
+    for t in slice(trips, 0, 5) {
+        print(json.encode(t));
+    }
+    print(str(len(trips)) + " trips");
+    print(
+        "the same with other encodings: " + str(try trips_of("data/trips_deltas.parquet") == trips)
+    );
+    let duck = try trips_of("data/trips_duckdb.parquet");
+    for t in duck {
+        # DuckDB has a time of day in microseconds
+        set t.clock = option.Option.some(option.or_else(t.clock, 0) / 1000);
+    }
+    print("the same from DuckDB: " + str(duck == trips));
+    let f = try parquet.open_table_bytes(try fs.read_bytes("data/trips_snappy.parquet"), most);
+    print("rows from bytes: " + str(f.rows) + "\n");
+    let short: fn(Short) -> result[bool] uses console = fn(r) {
+        print(r.city + " " + str(r.id));
+        return ok(r.id < 2);
+    };
+    try parquet.each_row(f, short);
+    let every: fn(Short) -> result[bool] = fn(r) => ok(true);
+    print(ended(parquet.each_row(f, every)));
+    let strict: fn(Strict) -> result[bool] = fn(r) => ok(true);
+    print(ended(parquet.each_row(f, strict)));
+    let wrong: fn(Wrong) -> result[bool] = fn(r) => ok(true);
+    print(ended(parquet.each_row(f, wrong)));
+    let stops: fn(Short) -> result[bool] = fn(r) => err("stopped at " + str(r.id));
+    print(ended(parquet.each_row(f, stops)));
+    print(said(parquet.read_column(f, "no such")));
+    print(said(parquet.read_column(try parquet.open_table("data/million.parquet", most), "same")));
+    print(said(parquet.open_table("data/trips_snappy.parquet", 100)) + "\n");
+    for name in [
+        "trips_snappy",
+        "trips_duckdb",
+        "alltypes_plain.snappy",
+        "datapage_v2.snappy",
+        "nation.dict-malformed",
+        "rle_boolean_encoding",
+        "flba12_timestamp",
+        "empty_data_pages_v2",
+        "no_rows",
+        "zstd",
+        "too_large",
+        "columns_encrypted",
+        "all_encrypted"
+    ] {
+        show("data/" + name + ".parquet");
+    }
+    show("data/README.md");
+    show("data");
+    show("data/none.parquet");
+    let whole = try fs.read_bytes("data/zstd.parquet");
+    print(said(parquet.open_table_bytes(slice(whole, 0, len(whole) - 20), most)));
+    print(said(parquet.open_table_bytes(bytes.from_text("PAR1    zzzzPAR1"), most)));
+    # one wrong bit in a page with a checksum
+    let good = try fs.read_bytes("data/trips_snappy.parquet");
+    let bad = slice(good, 0, 60) + bytes.from_ints([(good[60] + 1) % 256]) + slice(good, 61, len(
+        good
+    ));
+    print(said(parquet.read_column(try parquet.open_table_bytes(bad, most), "id")));
+    return ok();
+}

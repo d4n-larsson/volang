@@ -1,0 +1,37 @@
+# Spec 155: bytes.from_uint_le and to_uint_le, little-endian unsigned numbers of 1 to 8 bytes.
+import std.bits;
+import std.bytes;
+
+test "values" {
+    expect(bytes.to_hex(bytes.from_uint_le(0, 1)) == "00");
+    expect(bytes.to_hex(bytes.from_uint_le(443, 2)) == "bb01");
+    expect(bytes.to_hex(bytes.from_uint_le(70000, 3)) == "701101");
+    expect(bytes.to_hex(bytes.from_uint_le(9223372036854775807, 8)) == "ffffffffffffff7f");
+    expect(bytes.to_hex(bytes.from_uint_le(-2, 8)) == "feffffffffffffff");
+}
+
+test "reading" {
+    let b = bytes.from_ints([9, 187, 1, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255]);
+    expect(bytes.to_uint_le(b, 0, 1) == 9);
+    expect(bytes.to_uint_le(b, 1, 4) == 443);
+    expect(bytes.to_uint_le(b, 5, 4) == 4294967295);
+    expect(bytes.to_uint_le(b, 5, 8) == -1);
+}
+
+prop "round trip at every width and offset, and the other order reversed" (
+    n: int,
+    w: int,
+    pad: bytes
+) {
+    let width = (w % 8 + 8) % 8 + 1;
+    var v = n;
+    if width < 8 {
+        set v = bits.bit_and(n, bits.shift_left(1, 8 * width) - 1);
+    }
+    let b = bytes.from_uint_le(v, width);
+    expect(bytes.to_uint_le(pad + b + pad, len(pad), width) == v);
+    let other = bytes.from_uint_be(v, width);
+    for i in 0..width {
+        expect(b[i] == other[width - 1 - i]);
+    }
+}

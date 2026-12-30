@@ -110,9 +110,10 @@ static void be_width(long width, Node *node)
     rt_raise("R0007", msg("The width is $1, not 1 to 8.", int_to_str(width), 0, 0), std_user_call(node));
 }
 
-/* Spec 118: __bytes_be(n, width), n as width bytes, most significant first. n fits when it is 0 to
- * 256^width - 1; at width 8 every int does (its 64-bit pattern, as std.bits sees it). */
-Str *bytes_be(long n, long width, Node *node)
+/* Spec 118: __bytes_be(n, width), n as width bytes, most significant first; spec 155: __bytes_le, little: least
+ * significant first. n fits when it is 0 to 256^width - 1; at width 8 every int does (its 64-bit pattern, as std.bits
+ * sees it). */
+Str *bytes_of_uint(long n, long width, int little, Node *node)
 {
     be_width(width, node);
     if (width < 8 && (n < 0 || n >> (8 * width) != 0)) {
@@ -125,12 +126,13 @@ Str *bytes_be(long n, long width, Node *node)
     }
     Str *s = bytes_alloc(width);
     unsigned long u = (unsigned long)n;
-    for (long i = width - 1; i >= 0; i--, u >>= 8) s->data[i] = (char)(u & 0xFF);
+    for (long i = 0; i < width; i++, u >>= 8) s->data[little ? i : width - 1 - i] = (char)(u & 0xFF);
     return s;
 }
 
-/* Spec 118: __bytes_unbe(b, at, width), the width bytes of b from index at, most significant first. */
-long bytes_unbe(Str *b, long at, long width, Node *node)
+/* Spec 118: __bytes_unbe(b, at, width), the width bytes of b from index at, most significant first; spec 155:
+ * __bytes_unle, little: least significant first. */
+long bytes_to_uint(Str *b, long at, long width, int little, Node *node)
 {
     be_width(width, node);
     if (at < 0 || at > b->len - width) {
@@ -142,8 +144,42 @@ long bytes_unbe(Str *b, long at, long width, Node *node)
         rt_raise("R0007", msg("$2 bytes from index $1 run past the end: the length is $3.", a, w, n), std_user_call(node));
     }
     unsigned long u = 0;
-    for (long i = 0; i < width; i++) u = u << 8 | (unsigned char)b->data[at + i];
+    for (long i = 0; i < width; i++) u = u << 8 | (unsigned char)b->data[at + (little ? width - 1 - i : i)];
     return (long)u;
+}
+
+/* Spec 155: R0007 unless width is 4 or 8. */
+static void float_width(long width, Node *node)
+{
+    if (width == 4 || width == 8) return;
+    rt_raise("R0007", msg("The width is $1, not 4 or 8.", int_to_str(width), 0, 0), std_user_call(node));
+}
+
+/* Spec 155: __float_bits(x, width), the IEEE 754 bits of the float whose bits are x, at width 4 rounded to the nearest
+ * float32. Every NaN gives the one quiet NaN: which one an operation makes differs by processor. */
+long float_to_bits(long x, long width, Node *node)
+{
+    float_width(width, node);
+    double d = bits_to_double(x);
+    if (d != d) return width == 4 ? 0x7FC00000 : 0x7FF8000000000000;
+    if (width == 8) return x;
+    float f = (float)d;
+    unsigned int u;
+    mem_copy((char *)&u, (char *)&f, 4);
+    return (long)u;
+}
+
+/* Spec 155: __bits_float(n, width), the float (as bits) that n holds the bits of; at width 4 n is 0 to 2^32 - 1. */
+long float_of_bits(long n, long width, Node *node)
+{
+    float_width(width, node);
+    if (width == 8) return n;
+    if (n < 0 || n > 0xFFFFFFFF)
+        rt_raise("R0007", msg("$1 does not fit 4 bytes: 0 to 4294967295.", int_to_str(n), 0, 0), std_user_call(node));
+    unsigned int u = (unsigned int)n;
+    float f;
+    mem_copy((char *)&f, (char *)&u, 4);
+    return double_to_bits(f);
 }
 
 List *bytes_to_ints(Str *b)

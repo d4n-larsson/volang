@@ -56,7 +56,7 @@ fn pick[T](xs: list[T]) -> result[T] uses random
 With `--json`, each item is a `doc` record with `signature`, `params`, `returns`, `effects`,
 `description` and `example`. The same pages are on this site: [std.json](../std/json.md),
 [std.time](../std/time.md), [std.text](../std/text.md), [std.random](../std/random.md),
-[std.http](../std/http.md), [std.tcp](../std/tcp.md), [std.bits](../std/bits.md), [std.decimal](../std/decimal.md), [std.lists](../std/lists.md), [std.workers](../std/workers.md), [std.terminal](../std/terminal.md), [std.sse](../std/sse.md), [std.websocket](../std/websocket.md), [std.log](../std/log.md), [std.metrics](../std/metrics.md), [std.collections](../std/collections.md), [std.path](../std/path.md), [std.matrix](../std/matrix.md), [std.cli](../std/cli.md) and [std.shared](../std/shared.md). Event streams and WebSockets have their own chapter, [Events and WebSockets](events.md).
+[std.http](../std/http.md), [std.tcp](../std/tcp.md), [std.bits](../std/bits.md), [std.decimal](../std/decimal.md), [std.lists](../std/lists.md), [std.workers](../std/workers.md), [std.terminal](../std/terminal.md), [std.sse](../std/sse.md), [std.websocket](../std/websocket.md), [std.log](../std/log.md), [std.metrics](../std/metrics.md), [std.collections](../std/collections.md), [std.path](../std/path.md), [std.matrix](../std/matrix.md), [std.cli](../std/cli.md), [std.parquet](../std/parquet.md) and [std.shared](../std/shared.md). Event streams and WebSockets have their own chapter, [Events and WebSockets](events.md).
 
 ## Effects of library functions
 
@@ -834,6 +834,10 @@ not UTF-8 at byte 4
 - **Binary numbers**: `from_uint_be(n, width)` writes n as 1 to 8 bytes, most significant first, as
   protocols and file formats write lengths and ports; `to_uint_be(b, at, width)` reads one back from
   index `at`. A frame's 4-byte length is `bytes.to_uint_be(head, 0, 4)`.
+  `from_uint_le` and `to_uint_le` are the same with the least significant byte first, as many file formats have them.
+  `float_to_bits(x, 8)` is the number whose bits are those of the float x, or of x as a 4-byte float with width 4, and
+  `float_from_bits(n, width)` goes back: a little-endian double is
+  `bytes.float_from_bits(bytes.to_uint_le(b, at, 8), 8)`.
 - **Text from outside**: `to_text_lossy` reads bytes that may be cut short or not UTF-8, with U+FFFD for
   each bad sequence; `from_latin1` reads Latin-1 (an older bank export); `without_bom` drops a leading
   byte order mark.
@@ -1540,6 +1544,104 @@ Coffee; large | -45,00
 ```
 
 A cut-off quote is `err("invalid CSV: line N: an unclosed quote")`. Details: [std.csv](../std/csv.md).
+
+## std.parquet: tables for data tools
+
+Parquet is the file format of DuckDB, Spark, pandas and data warehouses: a table with typed columns, stored column
+by column and compressed. This program writes one and reads it back:
+
+```vo
+import std.option;
+import std.parquet;
+
+record Trip {
+    id: int;
+    city: str;
+    km: option.Option[float];
+}
+
+# The columns a reader needs: the others are not read.
+record City {
+    city: str;
+}
+
+fn columns() -> list[parquet.Column] {
+    return [
+        parquet.column("id", parquet.Kind.integer),
+        parquet.column("city", parquet.Kind.text),
+        parquet.optional_column("km", parquet.Kind.number)
+    ];
+}
+
+fn main() -> result[void] uses console, file.read, file.write, file.delete {
+    let trips = [
+        new Trip { id: 1, city: "Lund", km: option.Option.some(12.5) },
+        new Trip { id: 2, city: "Malmö", km: option.Option.none }
+    ];
+    try parquet.write_rows("trips.parquet", columns(), trips);
+
+    let t = try parquet.open_table("trips.parquet", 50000000);
+    print(str(t.rows) + " rows");
+    print(parquet.record_text(t.columns, "Trip"));
+    let visit: fn(City) -> result[bool] uses console = fn(c) {
+        print(c.city);
+        return ok(true);
+    };
+    try parquet.each_row(t, visit);
+    return ok();
+}
+```
+
+```output
+2 rows
+record Trip {
+    id: int;
+    city: str;
+    km: option.Option[float];
+}
+
+Lund
+Malmö
+```
+
+**Reading.** `open_table(path, max_bytes)` reads the description at the end of the file, and `open_table_bytes` does the
+same for an upload already in memory. `max_bytes` is the most memory that reading may use at one time. It has no
+default, because a small file from outside can expand to gigabytes. `each_row` calls your function with one record at
+a time and holds one group of rows, not the file. A missing column, or one of another type, is an `err` before the first
+row, and the function stops the reading with `ok(false)`. For a file you know nothing about, `t.columns` says what each
+column holds, `record_text` writes the record to paste into the program, and `read_column` gives all values of one column.
+
+**Writing.** `write_rows` takes a list. For more rows than that, `create` starts a file, `add_row` adds to it and `finish`
+completes it: `let w: parquet.Writer[Trip] = try parquet.create("trips.parquet", columns());`. The rows go to
+`trips.parquet.part`, which `finish` moves into place, so a program that stops halfway leaves no file that looks whole. The
+same rows always give the same bytes.
+
+| Kind of column | Field |
+| --- | --- |
+| `integer` | `int` |
+| `number` | `float` |
+| `text`, `uuid` | `str` |
+| `boolean` | `bool` |
+| `binary` | `bytes` |
+| `decimal` | `decimal.Decimal` |
+| `date` | `int`: days since 1970-01-01 |
+| `time`, `timestamp` | `int`, in the column's unit: since midnight, or since 1970-01-01 |
+
+A column with nulls takes an `option.Option` field. `parquet.as_ms(kind, n)` turns a date, time or timestamp into the
+milliseconds that `std.time` works with.
+
+Some files have what `std.parquet` does not handle. It says so in an `err`, or in the column's `problem`:
+
+| Not supported | Instead |
+| --- | --- |
+| Lists, maps and structs in a column | The file's other columns are read |
+| Zstandard, Brotli, LZ4 and LZO compression | Write the file with Snappy or gzip: `COPY t TO 'f.parquet' (FORMAT parquet, COMPRESSION snappy)` in DuckDB |
+| Decimals of more than 18 digits, unsigned numbers and timestamps beyond an `int` | An `err` at the value: nothing is rounded or cut |
+| Encrypted files and columns | A file's unencrypted columns are read when its footer is readable |
+| Writing Snappy, times of day and UUIDs | gzip or no compression; a UUID as `text` |
+| Files in several parts, and adding to a finished file | One `open_table` for each part; a new file |
+
+Details: [std.parquet](../std/parquet.md).
 
 ## std.cli: the command line
 

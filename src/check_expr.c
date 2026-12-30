@@ -25,7 +25,7 @@ static int is_ok_or_err(Node *n); /* spec 056 */
 #define B_MIN 34
 #define B_MAX 35
 #define B_SERVE_CALL 59 /* spec 011 */
-#define B_COUNT 161 /* names up to here (50, 51 and 83 are internal and unnamed) */
+#define B_COUNT 166 /* names up to here (50, 51 and 83 are internal and unnamed) */
 
 static const char *const builtin_names[B_COUNT + 1] = {
     0,          "print",       "write",     "eprint",  "read_line",    "read_all",     "read_file",
@@ -84,6 +84,7 @@ static const char *const builtin_names[B_COUNT + 1] = {
     "__seal", "__unseal", /* spec 150 */
     "__gzip", /* spec 151 */
     "__find_from", /* spec 152 */
+    "__bytes_le", "__bytes_unle", "__float_bits", "__bits_float", "__record_values", /* spec 155 */
 };
 
 /* Fixed signatures: argument codes, '>', result code. i int, f float, b bool, s str, v void,
@@ -125,6 +126,7 @@ static const char *const builtin_sigs[B_COUNT + 1] = {
     [157] = "sii>i", /* spec 149: __shared_take */
     [160] = "y>y", /* spec 151: __gzip */
     [161] = "ssi>i", /* spec 152: __find_from */
+    [162] = "ii>y", [163] = "yii>i", [164] = "fi>i", [165] = "ii>f", /* spec 155: __bytes_le, __bytes_unle, __float_bits, __bits_float */
     [158] = "yys>y", [159] = "yys>Y", /* spec 150: __seal, __unseal */
     [140] = "i>v", /* spec 105: __advance */
     [123] = "iss>r", /* spec 070 */
@@ -456,6 +458,11 @@ Type *check_builtin(Node *call, long id, Type *expected)
         check_arg(call, 0, 0);
         if (flags) check_arg(call, 1, t_int);
         return ty_list(t_str);
+    }
+    if (id == B_RECORD_VALUES) { /* spec 155: std.parquet's list[Cell], which the wrapper declares */
+        if (!check_argc(call, 1)) return t_error;
+        check_arg(call, 0, 0);
+        return expected ? expected : infer_error(call, expected);
     }
     if (id == B_TO_JSON || id == B_FROM_JSON) { /* spec 029: std.json's to_json / from_json (typed loosely: the
                                                    wrappers declare the types; the value's type drives it) */

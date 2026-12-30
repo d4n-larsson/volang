@@ -1,0 +1,266 @@
+$ vo run main.vo
+{"id":0,"km":0.0,"city":"Lund","note":"note 0","paid":true,"raw":"AP8=","fee":{"units":-1000,"places":2},"day":-39546,"at":1767225600000000,"local":0,"clock":0,"small":0}
+{"id":1,"km":0.25,"city":"Malmö","note":null,"paid":false,"raw":"Af4=","fee":{"units":-875,"places":2},"day":-39506,"at":1767225600001500,"local":1000000007,"clock":60000,"small":9}
+{"id":2,"km":0.5,"city":"Göteborg","note":null,"paid":false,"raw":"Av0=","fee":{"units":-750,"places":2},"day":-39466,"at":1767225600003000,"local":2000000014,"clock":120000,"small":18}
+{"id":3,"km":0.75,"city":"Lund","note":null,"paid":false,"raw":"A/w=","fee":{"units":-625,"places":2},"day":-39426,"at":1767225600004500,"local":3000000021,"clock":180000,"small":27}
+{"id":4,"km":1.0,"city":"Malmö","note":"note 4","paid":false,"raw":"BPs=","fee":{"units":-500,"places":2},"day":-39386,"at":1767225600006000,"local":4000000028,"clock":240000,"small":36}
+30 trips
+the same with other encodings: true
+the same from DuckDB: true
+rows from bytes: 30
+
+Lund 0
+Malmö 1
+Göteborg 2
+row 12: id: at most 10
+row 2: note: expected string, got null
+`id`: the column is int, the field str; `km`: the column is float, the field int; `missing`: the file has no such column; `tags`: it is nested (a list, map or struct)
+stopped at 0
+column `no such`: the file has no such column
+row group 1, column `same`: it needs more memory than max_bytes allows (10000000)
+the footer: it needs more memory than max_bytes allows (100)
+
+data/trips_snappy.parquet: 30 rows, 3 groups
+record Row {
+    id: int;
+    km: float;
+    city: str;
+    note: option.Option[str];
+    paid: bool;
+    raw: bytes;
+    # at most 9 digits, 2 of them after the point
+    fee: option.Option[decimal.Decimal];
+    # days since 1970-01-01
+    day: int;
+    # us since 1970-01-01, UTC
+    at: int;
+    # ns since 1970-01-01, in a time zone the file doesn't state
+    local: option.Option[int];
+    # ms since midnight, in a time zone the file doesn't state
+    clock: option.Option[int];
+    small: option.Option[int];
+    # `tags` cannot be read: it is nested (a list, map or struct)
+}
+
+id (snappy): 30 0 1 2 3
+km (snappy): 30 0.0 0.25 0.5 0.75
+city (snappy): 30 "Lund" "Malmö" "Göteborg" "Lund"
+note (snappy): 30 "note 0" null null null
+paid (snappy): 30 true false false false
+raw (snappy): 30 0x00ff 0x01fe 0x02fd 0x03fc
+fee (snappy): 30 -10.00 -8.75 -7.50 -6.25
+day (snappy): 30 -39546 -39506 -39466 -39426
+at (snappy): 30 1767225600000000 1767225600001500 1767225600003000 1767225600004500
+local (snappy): 30 0 1000000007 2000000014 3000000021
+clock (snappy): 30 0 60000 120000 180000
+small (snappy): 30 0 9 18 27
+row group 1, column `tags`: it is nested (a list, map or struct)
+
+data/trips_duckdb.parquet: 30 rows, 1 groups
+record Row {
+    id: option.Option[int];
+    km: option.Option[float];
+    city: option.Option[str];
+    note: option.Option[str];
+    paid: option.Option[bool];
+    raw: option.Option[bytes];
+    # at most 9 digits, 2 of them after the point
+    fee: option.Option[decimal.Decimal];
+    # days since 1970-01-01
+    day: option.Option[int];
+    # us since 1970-01-01, UTC
+    at: option.Option[int];
+    # ns since 1970-01-01, in a time zone the file doesn't state
+    local: option.Option[int];
+    # us since midnight, in a time zone the file doesn't state
+    clock: option.Option[int];
+    small: option.Option[int];
+    # a UUID
+    key: option.Option[str];
+}
+
+id (snappy): 30 0 1 2 3
+km (snappy): 30 0.0 0.25 0.5 0.75
+city (snappy): 30 "Lund" "Malmö" "Göteborg" "Lund"
+note (snappy): 30 "note 0" null null null
+paid (snappy): 30 true false false false
+raw (snappy): 30 0x00ff 0x01fe 0x02fd 0x03fc
+fee (snappy): 30 -10.00 -8.75 -7.50 -6.25
+day (snappy): 30 -39546 -39506 -39466 -39426
+at (snappy): 30 1767225600000000 1767225600001500 1767225600003000 1767225600004500
+local (snappy): 30 0 1000000007 2000000014 3000000021
+clock (snappy): 30 0 60000000 120000000 180000000
+small (snappy): 30 0 9 18 27
+key (snappy): 30 "00000000-0000-4000-8000-000000000010" "00000000-0000-4000-8000-000000000011" "00000000-0000-4000-8000-000000000012" "00000000-0000-4000-8000-000000000013"
+
+data/alltypes_plain.snappy.parquet: 2 rows, 1 groups
+record Row {
+    id: option.Option[int];
+    bool_col: option.Option[bool];
+    tinyint_col: option.Option[int];
+    smallint_col: option.Option[int];
+    int_col: option.Option[int];
+    bigint_col: option.Option[int];
+    float_col: option.Option[float];
+    double_col: option.Option[float];
+    date_string_col: option.Option[bytes];
+    string_col: option.Option[bytes];
+    # ns since 1970-01-01, in a time zone the file doesn't state
+    timestamp_col: option.Option[int];
+}
+
+id (snappy): 2 6 7
+bool_col (snappy): 2 true false
+tinyint_col (snappy): 2 0 1
+smallint_col (snappy): 2 0 1
+int_col (snappy): 2 0 1
+bigint_col (snappy): 2 0 10
+float_col (snappy): 2 0.0 1.100000023841858
+double_col (snappy): 2 0.0 10.1
+date_string_col (snappy): 2 0x30342f30312f3039 0x30342f30312f3039
+string_col (snappy): 2 0x30 0x31
+timestamp_col (snappy): 2 1238544000000000000 1238544060000000000
+
+data/datapage_v2.snappy.parquet: 5 rows, 1 groups
+record Row {
+    a: option.Option[str];
+    b: int;
+    c: float;
+    d: bool;
+    # `e` cannot be read: it is nested (a list, map or struct)
+}
+
+a (snappy): 5 "abc" "abc" "abc" null
+b (snappy): 5 1 2 3 4
+c (snappy): 5 2.0 3.0 4.0 5.0
+d (snappy): 5 true true true false
+row group 1, column `e`: it is nested (a list, map or struct)
+
+data/nation.dict-malformed.parquet: 25 rows, 1 groups
+record Row {
+    nation_key: option.Option[int];
+    name: option.Option[bytes];
+    region_key: option.Option[int];
+    comment_col: option.Option[bytes];
+}
+
+nation_key (none): 25 0 1 2 3
+name (none): 25 0x414c4745524941 0x415247454e54494e41 0x4252415a494c 0x43414e414441
+region_key (none): 25 0 1 1 1
+comment_col (none): 25 0x20686167676c652e206361726566756c6c792066696e616c206465706f736974732064657465637420736c796c792061676169 0x616c20666f7865732070726f6d69736520736c796c79206163636f7264696e6720746f2074686520726567756c6172206163636f756e74732e20626f6c6420726571756573747320616c6f6e 0x7920616c6f6e6773696465206f66207468652070656e64696e67206465706f736974732e206361726566756c6c79207370656369616c207061636b61676573206172652061626f7574207468652069726f6e696320666f726765732e20736c796c79207370656369616c20 0x6561732068616e672069726f6e69632c2073696c656e74207061636b616765732e20736c796c7920726567756c6172207061636b616765732061726520667572696f75736c79206f76657220746865207469746865732e20666c756666696c7920626f6c64
+
+data/rle_boolean_encoding.parquet: 68 rows, 1 groups
+record Row {
+    datatype_boolean: option.Option[bool];
+}
+
+datatype_boolean (gzip): 68 true false null true
+
+data/flba12_timestamp.parquet: 6 rows, 1 groups
+record Row {
+    # ms since 1970-01-01, UTC
+    timestamp_millis: option.Option[int];
+    # us since 1970-01-01, UTC
+    timestamp_micros: option.Option[int];
+    # ns since 1970-01-01, UTC
+    timestamp_nanos: option.Option[int];
+}
+
+timestamp_millis (none): 6 0 1000 -1000 9223372036000
+timestamp_micros (none): 6 0 1000000 -1000000 9223372036000000
+row group 1, column `timestamp_nanos`: a timestamp is larger than an int holds
+
+data/empty_data_pages_v2.parquet: 3 rows, 1 groups
+record Row {
+    int64: int;
+}
+
+int64 (none): 3 1 2 3
+
+data/no_rows.parquet: 0 rows, 1 groups
+record Row {
+    id: int;
+    km: float;
+    city: str;
+    note: option.Option[str];
+    paid: bool;
+    raw: bytes;
+    # at most 9 digits, 2 of them after the point
+    fee: option.Option[decimal.Decimal];
+    # days since 1970-01-01
+    day: int;
+    # us since 1970-01-01, UTC
+    at: int;
+    # ns since 1970-01-01, in a time zone the file doesn't state
+    local: option.Option[int];
+    # ms since midnight, in a time zone the file doesn't state
+    clock: option.Option[int];
+    small: option.Option[int];
+    # `tags` cannot be read: it is nested (a list, map or struct)
+}
+
+id (snappy): 0 
+km (snappy): 0 
+city (snappy): 0 
+note (snappy): 0 
+paid (snappy): 0 
+raw (snappy): 0 
+fee (snappy): 0 
+day (snappy): 0 
+at (snappy): 0 
+local (snappy): 0 
+clock (snappy): 0 
+small (snappy): 0 
+row group 1, column `tags`: it is nested (a list, map or struct)
+
+data/zstd.parquet: 30 rows, 1 groups
+record Row {
+    # `id` cannot be read: its compression, zstd, is not supported (none, snappy and gzip are)
+    # `city` cannot be read: its compression, zstd, is not supported (none, snappy and gzip are)
+}
+
+row group 1, column `id`: its compression, zstd, is not supported (none, snappy and gzip are)
+row group 1, column `city`: its compression, zstd, is not supported (none, snappy and gzip are)
+
+data/too_large.parquet: 2 rows, 1 groups
+record Row {
+    u: option.Option[int];
+    # at most 30 digits, 0 of them after the point
+    wide: option.Option[decimal.Decimal];
+}
+
+row group 1, column `u`: an unsigned number is larger than an int holds
+row group 1, column `wide`: a decimal has more than 18 digits
+
+data/columns_encrypted.parquet: 50 rows, 1 groups
+record Row {
+    boolean_field: bool;
+    # ms since midnight, UTC
+    int32_field: int;
+    # `int64_field` cannot be read: it is repeated
+    # ns since 1970-01-01, in a time zone the file doesn't state
+    int96_field: int;
+    # `float_field` cannot be read: it is encrypted
+    # `double_field` cannot be read: it is encrypted
+    ba_field: option.Option[bytes];
+    flba_field: bytes;
+}
+
+boolean_field (snappy): 50 true false true false
+int32_field (snappy): 50 0 1 2 3
+row group 1, column `int64_field`: it is repeated
+row group 1, column `int96_field`: a timestamp is outside the years 1677 to 2262, which nanoseconds in an int reach
+row group 1, column `float_field`: it is encrypted
+row group 1, column `double_field`: it is encrypted
+ba_field (snappy): 50 0x70617271756574303030 null 0x70617271756574303032 null
+flba_field (snappy): 50 0x00000000000000000000 0x01010101010101010101 0x02020202020202020202 0x03030303030303030303
+
+data/all_encrypted.parquet: the file is encrypted
+data/README.md: not a Parquet file
+data: a directory
+data/none.parquet: not found
+the file is cut short: it does not end as a Parquet file does
+the footer: its length goes past the start of the file
+row group 1, column `id`: a page's checksum is wrong: its data is damaged
+--- stderr
+--- exit 0

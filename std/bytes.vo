@@ -45,6 +45,35 @@ export fn to_uint_be(b: bytes, at: int, width: int) -> int {
     return __bytes_unbe(b, at, width);
 }
 
+# n as width bytes, least significant first (little-endian), as Parquet, ZIP and most file formats write numbers (spec
+# 155); otherwise as from_uint_be.
+#     to_hex(from_uint_le(443, 4)) is "bb010000"
+export fn from_uint_le(n: int, width: int) -> bytes {
+    return __bytes_le(n, width);
+}
+
+# The number in width bytes of b from index at, least significant first (spec 155); otherwise as to_uint_be.
+#     to_uint_le(from_ints([0, 187, 1]), 1, 2) is 443
+export fn to_uint_le(b: bytes, at: int, width: int) -> int {
+    return __bytes_unle(b, at, width);
+}
+
+# The IEEE 754 bits of x, for writing it with from_uint_le or from_uint_be (spec 155). width is 8, or 4 for the nearest
+# 32-bit float, which is infinite when x is too large for one; another width stops the program with R0007. Every NaN
+# gives the same bits.
+#     to_hex(from_uint_be(float_to_bits(1.5, 8), 8)) is "3ff8000000000000"
+#     to_hex(from_uint_le(float_to_bits(1.5, 4), 4)) is "0000c03f"
+export fn float_to_bits(x: float, width: int) -> int {
+    return __float_bits(x, width);
+}
+
+# The float whose IEEE 754 bits n holds (spec 155): float_to_bits read back. At width 4, n is 0 to 2^32 - 1. Another
+# number or width stops the program with R0007.
+#     float_from_bits(to_uint_le(from_ints([0, 0, 192, 63]), 0, 4), 4) is 1.5
+export fn float_from_bits(n: int, width: int) -> float {
+    return __bits_float(n, width);
+}
+
 # Two lowercase hex digits per byte.
 #     to_hex(from_text("hi")) is "6869"
 export fn to_hex(b: bytes) -> str {

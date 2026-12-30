@@ -1,0 +1,46 @@
+$ vo run main.vo
+record All {
+    n: int;
+    x: float;
+    s: str;
+    b: bool;
+    raw: bytes;
+    # at most 18 digits, 3 of them after the point
+    fee: decimal.Decimal;
+    # days since 1970-01-01
+    day: int;
+    # ms since 1970-01-01, UTC
+    at: int;
+    size: str;
+    maybe_n: option.Option[int];
+    maybe_s: option.Option[str];
+    maybe_b: option.Option[bool];
+}
+vo std.parquet
+read back the same: true
+{"n":9223372036854775805,"x":0.6666666666666666,"s":"å2","b":false,"raw":"AgD/","fee":{"units":-505,"places":3},"day":-3,"at":1767225600002,"size":"large","maybe_n":-2,"maybe_s":"","maybe_b":false}
+`fee`: no column takes this field
+`fee`: the column is float, the field decimal
+`id`: two columns have this name; `fee`: its compression is `snappy`, not gzip or none; `more`: the rows have no such field
+`fee`: a UUID cannot be written: use text
+`fee`: a decimal has 1 to 18 digits, and at most all of them after the point
+`fee`: the field can be none, and the column is not optional
+1 file
+
+99.99: ok
+99.990: ok
+0.001: row 2, column `fee`: 0.001 has more than 2 digits after the point
+100.00: row 2, column `fee`: 100.00 has more than 4 digits
+-100: row 2, column `fee`: -100 has more than 4 digits
+9223372036854775807: row 2, column `fee`: 9223372036854775807 has more than 4 digits
+row 1, column `fee`: 0.001 has more than 2 digits after the point
+row 1, column `fee`: 0.001 has more than 2 digits after the point
+row 1, column `fee`: 0.001 has more than 2 digits after the point
+2 rows are still there
+the file is finished
+0 rows
+all.parquet
+empty.parquet
+small.parquet
+--- stderr
+--- exit 0

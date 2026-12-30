@@ -495,7 +495,12 @@
 #define B_UNSEAL (159) /* spec 150: __unseal(key, sealed, context) -> result[bytes] */
 #define B_GZIP (160) /* spec 151: __gzip(b) -> bytes (src/deflate.c) */
 #define B_FIND_FROM (161) /* spec 152: __find_from(s, sub, from) -> int */
-#define B_LAST (161) /* the last builtin id with a btab entry */
+#define B_BYTES_LE (162) /* spec 155: __bytes_le(n, width) -> bytes: __bytes_be, least significant first */
+#define B_BYTES_UNLE (163) /* spec 155: __bytes_unle(b, at, width) -> int */
+#define B_FLOAT_BITS (164) /* spec 155: __float_bits(x, width) -> int: IEEE 754 bits, width 4 or 8 (src/bytes.c) */
+#define B_BITS_FLOAT (165) /* spec 155: __bits_float(n, width) -> float */
+#define B_RECORD_VALUES (166) /* spec 155: __record_values(r) -> list[Cell] of std.parquet (src/json_derive.c) */
+#define B_LAST (166) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -2005,7 +2010,8 @@ extern void check_field_annotations(Node *record);
 extern int check_regex_literal(Node *lit);
 extern long json_to(long v, Node *call);            /* json_derive.c */
 extern Variant *json_from(long j, long mode, Node *call);
-extern List *json_fields(Node *call);
+extern List *json_fields(Node *call, long mode);
+extern List *record_values(Record *r, Node *call); /* spec 155 */
 extern void json_quote(SB *sb, Str *s);
 extern Variant *json_parse(Str *s, Node *call);
 extern Variant *json_write(long j, long pretty, Node *call);
@@ -2163,8 +2169,10 @@ extern int crypto_ed25519_verify(Str *pub, Str *msg, Str *sig);
 extern Str *crypto_seal(Str *key, Str *plain, Str *context, Node *call); /* spec 150 */
 extern Variant *crypto_unseal(Str *key, Str *sealed, Str *context);
 extern Str *bytes_lossy(Str *b); /* spec 117 */
-extern Str *bytes_be(long n, long width, Node *node); /* spec 118 */
-extern long bytes_unbe(Str *b, long at, long width, Node *node);
+extern Str *bytes_of_uint(long n, long width, int little, Node *node); /* spec 118, 155 */
+extern long bytes_to_uint(Str *b, long at, long width, int little, Node *node);
+extern long float_to_bits(long x, long width, Node *node); /* spec 155 */
+extern long float_of_bits(long n, long width, Node *node);
 extern int es_pair_covered(EffSet *set, long bit, Str *str);
 extern int es_has_pair(EffSet *set, long bit, Str *str);
 extern int es_has_evar(EffSet *set, void *param);

@@ -1,0 +1,189 @@
+# Spec 155: writing Parquet files. made/all.parquet is compared byte for byte; tests/parquet_oracle.py reads such files with
+# pyarrow and DuckDB.
+import std.bytes;
+import std.decimal;
+import std.fs;
+import std.json;
+import std.option;
+import std.parquet;
+
+variant Size {
+    small;
+    large;
+}
+
+record All {
+    n: int;
+    x: float;
+    s: str;
+    b: bool;
+    raw: bytes;
+    fee: decimal.Decimal;
+    day: int;
+    at: int;
+    size: Size;
+    maybe_n: option.Option[int];
+    maybe_s: option.Option[str];
+    maybe_b: option.Option[bool];
+}
+
+record Small {
+    id: int;
+    fee: option.Option[decimal.Decimal];
+}
+
+fn all_columns() -> list[parquet.Column] {
+    let plain = parquet.column("s", parquet.Kind.text);
+    set plain.codec = "none";
+    return [
+        parquet.column("n", parquet.Kind.integer),
+        parquet.column("x", parquet.Kind.number),
+        plain,
+        parquet.column("b", parquet.Kind.boolean),
+        parquet.column("raw", parquet.Kind.binary),
+        parquet.column("fee", parquet.Kind.decimal(new parquet.Digits { precision: 18, scale: 3 })),
+        parquet.column("day", parquet.Kind.date),
+        parquet.column("at", parquet.Kind.timestamp(new parquet.Clock { unit: "ms", utc: true })),
+        parquet.column("size", parquet.Kind.text),
+        parquet.optional_column("maybe_n", parquet.Kind.integer),
+        parquet.optional_column("maybe_s", parquet.Kind.text),
+        parquet.optional_column("maybe_b", parquet.Kind.boolean)
+    ];
+}
+
+fn row(i: int) -> All {
+    let zero = 0.0;
+    let r = new All {
+        n: 9223372036854775807 - i,
+        x: float(i) / 3.0,
+        s: "å" + str(i),
+        b: i % 3 == 0,
+        raw: bytes.from_ints([i, 0, 255]),
+        fee: decimal.decimal(i * 250 - 1005, 3),
+        day: i - 5,
+        at: 1767225600000 + i,
+        size: Size.small,
+        maybe_n: option.Option.none,
+        maybe_s: option.Option.none,
+        maybe_b: option.Option.none
+    };
+    if i % 2 == 0 {
+        set r.maybe_n = option.Option.some(-i);
+        set r.maybe_s = option.Option.some("");
+        set r.maybe_b = option.Option.some(i % 4 == 0);
+        set r.size = Size.large;
+    }
+    if i == 1 {
+        set r.x = -zero;
+    }
+    if i == 3 {
+        set r.x = 1.0 / zero;
+    }
+    return r;
+}
+
+fn small(fee: decimal.Decimal) -> Small {
+    return new Small { id: 1, fee: option.Option.some(fee) };
+}
+
+fn small_columns(precision: int, scale: int) -> list[parquet.Column] {
+    let digits = new parquet.Digits { precision: precision, scale: scale };
+    return [
+        parquet.column("id", parquet.Kind.integer),
+        parquet.optional_column("fee", parquet.Kind.decimal(digits))
+    ];
+}
+
+fn ended(r: result[void]) -> str {
+    match r {
+        case ok() {
+            return "ok";
+        }
+        case err(m) {
+            return m;
+        }
+    }
+}
+
+fn started(columns: list[parquet.Column]) -> str uses file.write("made/") {
+    let w: result[parquet.Writer[Small]] = parquet.create("made/none.parquet", columns);
+    match w {
+        case ok(_) {
+            return "ok";
+        }
+        case err(m) {
+            return m;
+        }
+    }
+}
+
+fn main() -> result[void]
+    uses console, file.read("made/"), file.write("made/"), file.delete("made/") {
+    var rows = new list[All];
+    for i in 0..11 {
+        push(rows, row(i));
+    }
+    try parquet.write_rows("made/all.parquet", all_columns(), rows);
+    let f = try parquet.open_table("made/all.parquet", 1000000);
+    print(parquet.record_text(f.columns, "All") + f.created_by);
+    let back = new list[All];
+    let visit: fn(All) -> result[bool] = fn(r) {
+        push(back, r);
+        return ok(true);
+    };
+    try parquet.each_row(f, visit);
+    print("read back the same: " + str(back == rows));
+    print(json.encode(back[2]));
+    # columns that do not fit the record
+    let id = parquet.column("id", parquet.Kind.integer);
+    let fee = parquet.optional_column("fee", parquet.Kind.number);
+    let odd = parquet.column("fee", parquet.Kind.text);
+    set odd.codec = "snappy";
+    print(started([id]));
+    print(started([id, fee]));
+    print(started([id, id, odd, parquet.column("more", parquet.Kind.text)]));
+    print(started([id, parquet.column("fee", parquet.Kind.uuid)]));
+    print(started(small_columns(19, 2)));
+    print(started([
+        id,
+        parquet.column("fee", parquet.Kind.decimal(new parquet.Digits { precision: 4, scale: 2 }))
+    ]));
+    print(str(len(try fs.list_dir("made"))) + " file\n");
+    # a row that does not fit ends the file, and what was at the path stays
+    try fs.write_bytes("made/small.parquet", bytes.from_text("old"));
+    for d in [
+        decimal.decimal(9999, 2),
+        decimal.decimal(99990, 3),
+        decimal.decimal(1, 3),
+        decimal.decimal(10000, 2),
+        decimal.decimal(-100, 0),
+        decimal.decimal(9223372036854775807, 0)
+    ] {
+        print(
+            decimal.decimal_text(d) + ": " + ended(parquet.write_rows(
+                "made/small.parquet",
+                small_columns(4, 2),
+                [small(decimal.from_int(1)), small(d)]
+            ))
+        );
+    }
+    let w: parquet.Writer[Small] = try parquet.create("made/small.parquet", small_columns(4, 2));
+    print(ended(parquet.add_row(w, small(decimal.decimal(1, 3)))));
+    print(ended(parquet.add_row(w, small(decimal.decimal(1, 2)))));
+    print(ended(parquet.finish(w)));
+    print(
+        str((try parquet.open_table("made/small.parquet", 100000)).rows) + " rows are still there"
+    );
+    # no rows; and nothing after the end
+    let empty: parquet.Writer[Small] = try parquet.create("made/empty.parquet", small_columns(
+        4,
+        2
+    ));
+    try parquet.finish(empty);
+    print(ended(parquet.add_row(empty, small(decimal.decimal(1, 2)))));
+    print(str((try parquet.open_table("made/empty.parquet", 100000)).rows) + " rows");
+    for e in try fs.list_dir("made") {
+        print(e.name);
+    }
+    return ok();
+}

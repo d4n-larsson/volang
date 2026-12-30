@@ -10,6 +10,14 @@ fn from_uint_be(n: int, width: int) -> bytes
     n as width bytes, most significant first (big-endian, network order), as binary formats and protocols write lengths, ports and counts (spec 118). width is 1 to 8, and n must fit: 0 to 256^width - 1; at width 8 any int, as its 64-bit pattern (-1 is eight 255s). Anything else stops the program with R0007.
 fn to_uint_be(b: bytes, at: int, width: int) -> int
     The number in width bytes of b from index at, most significant first (spec 118): from_uint_be read back. width is 1 to 8; at width 8 a top bit set gives a negative int (the 64-bit pattern). Bytes past the end of b stop the program with R0007, as an index would: check len(b) first.
+fn from_uint_le(n: int, width: int) -> bytes
+    n as width bytes, least significant first (little-endian), as Parquet, ZIP and most file formats write numbers (spec 155); otherwise as from_uint_be.
+fn to_uint_le(b: bytes, at: int, width: int) -> int
+    The number in width bytes of b from index at, least significant first (spec 155); otherwise as to_uint_be.
+fn float_to_bits(x: float, width: int) -> int
+    The IEEE 754 bits of x, for writing it with from_uint_le or from_uint_be (spec 155). width is 8, or 4 for the nearest 32-bit float, which is infinite when x is too large for one; another width stops the program with R0007. Every NaN gives the same bits.
+fn float_from_bits(n: int, width: int) -> float
+    The float whose IEEE 754 bits n holds (spec 155): float_to_bits read back. At width 4, n is 0 to 2^32 - 1. Another number or width stops the program with R0007.
 fn to_hex(b: bytes) -> str
     Two lowercase hex digits per byte.
 fn from_hex(s: str) -> result[bytes]

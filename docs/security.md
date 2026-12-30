@@ -230,6 +230,11 @@ Each property is a claim the review must try to break; each break is a finding.
   - *a copy of the session storage*: it holds the SHA-256 of each session value, never the value;
   - *guessing*: 128 random bits per session; *brute force* is not limited: every refusal is a security
     event with the name, which an application can count to slow or lock an account.
+- **Parquet files from outside** (`std.parquet`, spec 155): a few kilobytes can stand for gigabytes, so `open_table` and
+  `open_table_bytes` take the most memory that reading may use at one time, `max_bytes`, and there is no default. The footer,
+  pages, dictionaries and values are counted before they are made, roughly, and what goes past it is an `err`. Every length,
+  offset, count and index in the file is checked, and page checksums where the file has them. It does not limit time, which
+  `--timeout` and a job's own deadline do, nor what `visit` keeps.
 - **Event streams and WebSockets** (spec 063): a conversation is a connection, so it is covered by the
   effects that already exist: reading a stream or opening a WebSocket needs `net` with the host and
   port in its scope (R0010 otherwise, before anything is sent), answering one needs `serve`. A
