@@ -159,6 +159,17 @@ test "notes are kept" uses net("127.0.0.1:5432"), entropy {
 `vo run --record` keeps everything the server sent, and [`vo replay`](../tools/replay.md) runs the
 program again on that recording with no server. The recording never holds the password.
 
+## Background jobs
+
+[vo-jobs](https://github.com/d4n-larsson/vo-jobs) keeps work that must not be lost, such as a letter to send, in a table of
+the program's own database. A job is added in the transaction of what it belongs to, and is tried again when it fails. It has one
+package for PostgreSQL and one for SQLite, with the same functions:
+
+```text
+vo package main.vo jobs https://github.com/d4n-larsson/vo-jobs#postgres
+vo package main.vo jobs https://github.com/d4n-larsson/vo-jobs#sqlite
+```
+
 ## What `std.sqlite` checks that this package cannot
 
 `vo check` knows `std.sqlite`'s `sql` and checks its SQL before the program runs: the syntax, one

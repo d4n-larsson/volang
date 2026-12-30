@@ -957,6 +957,56 @@ def group_replay():
              f"{len(seen)} different results in {same_runs} runs; {one[0][-200:]!r} {one[1][-200:]!r} {one[2]}")
 
 
+# ---- the program's stop (spec 120) ----
+
+STOP = """
+import std.http;
+
+fn careful(link: Link[int, int]) uses clock, serve {
+    var n = 0;
+    while not http.stopping() {
+        sleep(50);
+    }
+    for _ in 0..5 {
+        sleep(50);
+        set n = n + 1;
+    }
+    give(link, n);
+}
+
+fn main() uses console, clock, serve {
+    let w = started(start_worker(careful));
+    while not http.stopping() {
+        sleep(50);
+    }
+    match receive(w, Wait.at_most(20000)) {
+        case ok(n) {
+            print("tidied up in " + str(n));
+        }
+        case err(e) {
+            print(why(e));
+        }
+    }
+}
+"""
+
+
+def group_stop():
+    """A worker that asked stopping() ends its work, also when every process gets the signal (systemd, Ctrl-C) and the
+    program's own signal to its workers comes on top (spec 154)."""
+    with tempfile.TemporaryDirectory(dir=os.path.join(ROOT, "build")) as d:
+        with open(os.path.join(d, "main.vo"), "w") as f:
+            f.write(module_form(PRELUDE + STOP))
+        for name, send in (("the-program", os.kill), ("every-process", os.killpg)):
+            for sig in (signal.SIGTERM, signal.SIGINT):
+                p = subprocess.Popen([VO, "run", "--timeout", "0", "main.vo"], cwd=d, stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT, text=True, start_new_session=True)
+                time.sleep(0.5 * SLOW)
+                send(p.pid, sig)
+                out = p.communicate(timeout=60)[0]
+                case(f"stop/{sig.name}-to-{name}", out == "tidied up in 5\n", out[-300:])
+
+
 # ---- input (spec 081) ----
 
 INPUT_SHOW = """
@@ -1272,7 +1322,7 @@ def group_input():
 
 
 GROUPS = {"exchange": group_exchange, "leaks": group_leaks, "deadline": group_deadline, "speed": group_speed,
-          "replay": group_replay, "input": group_input}
+          "replay": group_replay, "stop": group_stop, "input": group_input}
 
 
 def main():

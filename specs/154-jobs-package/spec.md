@@ -2,7 +2,7 @@
 
 **Created**: 2026-12-30
 
-**Status**: Draft
+**Status**: Implemented 2026-12-30 ([results](results.md))
 
 **Input**: finding 15 of `docs/reports/feedback-std-sweep-2026-12-13.md`. kvitter has a job queue on PostgreSQL
 (`src/jobs.vo`, 129 lines), and vorelay has one on SQLite (`src/jobs.vo` and `src/deliver.vo`). Both keep work that

@@ -186,8 +186,9 @@ APIs, with `std.security` for access control; logs and metrics; event streams an
 thousands of connections held per instance; image uploads; and workers that run beside the program.
 
 Packages come from git repositories over HTTPS, pinned by content hash, with their effects recorded in
-`vo.effects` like the program's own. A PostgreSQL client, [vo-postgres](https://github.com/d4n-larsson/vo-postgres),
-is one of them.
+`vo.effects` like the program's own. Two of them are a PostgreSQL client,
+[vo-postgres](https://github.com/d4n-larsson/vo-postgres), and background jobs on SQLite or PostgreSQL,
+[vo-jobs](https://github.com/d4n-larsson/vo-jobs).
 
 What a version promises is in [`docs/stability.md`](docs/stability.md), the changes in each release in
 [`CHANGELOG.md`](CHANGELOG.md), and how to contribute in [`CONTRIBUTING.md`](CONTRIBUTING.md).

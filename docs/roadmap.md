@@ -158,6 +158,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [151](../specs/151-gzip-writing/) | `bytes.to_gzip`, compressed answers | **Implemented** ([results](../specs/151-gzip-writing/results.md)); zip files wait for a program that needs them |
 | [152](../specs/152-multipart/) | `web.form_parts`, `http.multipart` | **Implemented** ([results](../specs/152-multipart/results.md)) |
 | [153](../specs/153-safe-fetch/) | `http.fetch` for URLs that others choose | **Implemented** ([results](../specs/153-safe-fetch/results.md)) |
+| [154](../specs/154-jobs-package/) | vo-jobs, a package for background jobs on SQLite and PostgreSQL | **Implemented** ([results](../specs/154-jobs-package/results.md)) |
 | [155](../specs/155-parquet/) | `std.parquet`: reading and writing Parquet files | **Implemented** ([results](../specs/155-parquet/results.md)) |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 

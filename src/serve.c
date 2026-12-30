@@ -117,7 +117,9 @@ int stop_poll(void)
     sys_close((int)st_sig);
     st_sig = -1;
     unsigned long mask = (1UL << (SIGINT - 1)) | (1UL << (SIGTERM - 1));
-    vo_syscall4(SYS_rt_sigprocmask, 1 /* SIG_UNBLOCK */, (long)&mask, 0, 8);
+    /* (a worker keeps them blocked: systemd and Ctrl-C signal every process, and the program then signals its workers
+     * again below; a worker ends with the program, so nothing is left to end it by a second signal) */
+    if (!worker_self) vo_syscall4(SYS_rt_sigprocmask, 1 /* SIG_UNBLOCK */, (long)&mask, 0, 8);
     st_drain_end = sys_clock_ms() + opt_drain * 1000;
     if (!deadline_ms || st_drain_end < deadline_ms) deadline_ms = st_drain_end;
     workers_signal(SIGTERM);

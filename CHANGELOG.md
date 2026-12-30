@@ -6,6 +6,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **Fixed: a worker that asked `http.stopping()` was ended by the stop when every process of the program got the signal**, as
+  `systemd` and Ctrl-C send it. It now finishes, as it did when only the program got it.
 - **Parquet files: `std.parquet`.** The typed, compressed tables of DuckDB, Spark, pandas and warehouses.
   `parquet.open_table(path, max_bytes)` reads a file's description, `each_row` gives its rows as your records, reading only the
   columns they have, and `read_column` one column of a file you don't know; `record_text` writes the record that fits a file.
