@@ -130,6 +130,7 @@ modules:
   std.option a value that may be absent: Option[T] is some(value) or none.
   std.crypto Hashes, message signatures, secret random bytes and password storage.
   std.tcp TCP connections: connect, send, read, TLS, listen and accept, for protocols other than HTTP.
+  std.udp Datagrams over IPv4: sending them, and receiving each with its sender.
   std.bits The bits of an int: and, or, xor, shifts, rotations, arithmetic that wraps, hex and binary text.
   std.decimal Exact decimal numbers: amounts of money and other quantities with decimal places.
   std.security Access control for std.web applications: rules saying who may call what, signing in with passwords, tokens or keys, and the user in operations.
@@ -145,3 +146,4 @@ modules:
   std.path Paths taken apart and put together, as text: base name, directory, extension, clean, join, relative, glob.
   std.matrix Matrices of floats and the few kernels a service needs: products, cosine ranking, solving and fitting.
   std.csv Comma- (or semicolon-) separated values, RFC 4180: reading a spreadsheet export and writing one.
+  std.cli A program's command line as a record: flags with types, defaults and limits, commands, and the usage text.

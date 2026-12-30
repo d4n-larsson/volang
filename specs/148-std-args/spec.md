@@ -2,7 +2,7 @@
 
 **Created**: 2026-12-30
 
-**Status**: Draft
+**Status**: Implemented as `std.cli` (2026-12-30), see [results.md](results.md) for what differs from the decisions
 
 **Input**: finding 6 of `docs/reports/feedback-std-sweep-2026-12-13.md`. `args()` gives a list of strings and every
 program parses it by hand: 160 lines in voke (`src/cli.vo`), 60 in vositegen, 25 in voledger. Specs 114 and 117 left

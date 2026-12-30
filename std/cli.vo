@@ -1,0 +1,363 @@
+# std.cli: A program's command line as a record: flags with types, defaults and limits, commands, and the usage text.
+# Part of the vo standard library (spec 148). Import the module, `import std.cli;`, and write its items as `cli.NAME`.
+# A record describes the flags, as one describes a JSON body: the field max_output is `--max-output 5` or
+# `--max-output=5`. A field without @default must be given, except a bool (false), a list (empty) and an Option (none).
+# Everyone on the machine can see a command line: take a secret from env. Nothing here needs an effect.
+import std.json;
+import std.text;
+
+# What parse_args and usage know about the flags of T beyond its fields.
+#     new Options[NoFlags] { words: "", flags: [] }.words is ""
+export record Options[T] {
+    # The list[str] field that takes the words without a flag; "": such a word is an error.
+    words: str;
+    # A cli.flag for each field with a letter or a description.
+    flags: list[Flag];
+}
+
+# A field's letter and description, made by flag.
+#     flag("dry", "n", "run nothing").about is "run nothing"
+export record Flag {
+    # The field of the record.
+    field: str;
+    # Its one-letter flag, "" for none.
+    short: str;
+    # What usage says about it, "" for nothing.
+    about: str;
+}
+
+# The letter and the description of a field's flag, "" for none: flag("jobs", "j", "steps at a time") reads `-j 4` as `--jobs 4`.
+#     flag("jobs", "j", "steps at a time").short is "j"
+export fn flag(field: str, short: str, about: str) -> Flag {
+    return new Flag { field: field, short: short, about: about };
+}
+
+# The flags of a command that takes none.
+#     new NoFlags {} == new NoFlags {} is true
+export record NoFlags {
+}
+
+record Field {
+    # as __json_fields(xs, 1) describes it
+    name: str;
+    # int, float, bool, str, bytes or a variant's cases, `a|b`; after "list " or "option "
+    kind: str;
+    # "=" and the default, or ""
+    default_text: str;
+}
+
+record Problem {
+    # the word it is about, or the number of words
+    at: int;
+    text: str;
+}
+
+fn fields_of[T: json](_options: Options[T]) -> list[Field] {
+    let parts: list[str] = __json_fields(new list[T], 1);
+    let out = new list[Field];
+    for i in 0..len(parts) / 3 {
+        push(out, new Field {
+            name: parts[3 * i],
+            kind: parts[3 * i + 1],
+            default_text: parts[3 * i + 2]
+        });
+    }
+    return out;
+}
+
+fn flags_can_hold_every_field[T: json](options: Options[T]) -> bool {
+    # T: json also allows records and maps, which no flag can give
+    return all(fields_of(options), fn(f) => f.kind != "");
+}
+
+fn options_match_the_fields[T: json](options: Options[T]) -> bool {
+    # only fields of T, a list[str] for the words, and each letter once
+    let fields = fields_of(options);
+    if options.words != "" and not any(fields, fn(f) => f.name == options.words and f.kind == "list str") {
+        return false;
+    }
+    let letters = new map[str, bool];
+    for o in options.flags {
+        if not any(fields, fn(f) => f.name == o.field) or has(letters, o.short) or len(chars(o.short)) > 1 or o.short == "-" {
+            return false;
+        }
+        if o.short != "" {
+            set letters[o.short] = true;
+        }
+    }
+    return true;
+}
+
+fn long_flag(field: str) -> str {
+    return "--" + text.replace(field, "_", "-");
+}
+
+fn is_bool(f: Field) -> bool {
+    return f.kind == "bool" or f.kind == "option bool";
+}
+
+fn is_list(f: Field) -> bool {
+    return text.starts_with(f.kind, "list ");
+}
+
+fn shown[T](path: str, options: Options[T]) -> str {
+    # the path is `max_output` or `defines[1]`
+    let name = split(path, "[")[0];
+    if name == options.words {
+        return upper(name);
+    }
+    return long_flag(name);
+}
+
+fn unknown_flag(word: str, known: map[str, Field]) -> str {
+    let long = filter(keys(known), fn(k) => text.starts_with(k, "--"));
+    match text.closest(word, long, 2) {
+        case some(k) {
+            return "unknown flag " + word + ", did you mean " + k + "?";
+        }
+        case none {
+            return "unknown flag " + word;
+        }
+    }
+}
+
+# The flags and words of argv as a T, checked as from_json checks: types, limits, defaults, every problem in one err, in
+# the order of the command line. A bool flag takes no value (or `=false`), a list's is given once for each item, and
+# after `--` everything is a word. argv is args(), or what follows the command. A T with a record or a map in it, or
+# options that do not fit T, is R0012.
+#     parse_args(["--x"], new Options[NoFlags] { words: "", flags: [] }) == err("unknown flag --x") is true
+export fn parse_args[T: json](argv: list[str], options: Options[T]) -> result[T]
+    requires flags_can_hold_every_field(options)
+    requires options_match_the_fields(options) {
+    let fields = fields_of(options);
+    # by --name and -letter
+    let known = new map[str, Field];
+    for f in fields {
+        if f.name == options.words {
+            continue;
+        }
+        set known[long_flag(f.name)] = f;
+        for o in options.flags {
+            if o.field == f.name and o.short != "" {
+                set known["-" + o.short] = f;
+            }
+        }
+    }
+    # what is decoded: a text for each field given, for a list an array of them
+    let values = new map[str, json.Json];
+    let items = new map[str, list[json.Json]];
+    # by path (`jobs`, `defines[1]`): the word that gave it, or -1 when it has its problem already
+    let place = new map[str, int];
+    let problems = new list[Problem];
+    var only_words = false;
+    # an unknown flag may have a value: the word after it is no problem of its own
+    var after_unknown = -1;
+    var i = 0;
+    while i < len(argv) {
+        let at = i;
+        let word = argv[i];
+        set i = i + 1;
+        if word == "--" and not only_words {
+            set only_words = true;
+            continue;
+        }
+        if only_words or word == "-" or not text.starts_with(word, "-") {
+            if options.words == "" and at == after_unknown {
+                continue;
+            }
+            if options.words == "" {
+                push(problems, new Problem { at: at, text: "unexpected word \"" + word + "\"" });
+            } else {
+                add_item(items, place, options.words, word, at);
+            }
+            continue;
+        }
+        var name = word;
+        var value = "";
+        let eq = find(word, "=");
+        let joined = eq > 0 and text.starts_with(word, "--");
+        if joined {
+            set name = slice(word, 0, eq);
+            set value = slice(word, eq + 1, len(word));
+        }
+        if not has(known, name) {
+            push(problems, new Problem { at: at, text: unknown_flag(name, known) });
+            if not joined {
+                set after_unknown = i;
+            }
+            continue;
+        }
+        let f = known[name];
+        if not joined {
+            if is_bool(f) {
+                set value = "true";
+            } else if i < len(argv) {
+                set value = argv[i];
+                set i = i + 1;
+            } else {
+                push(problems, new Problem { at: at, text: name + " needs a value" });
+                set place[f.name] = -1;
+                continue;
+            }
+        }
+        if is_list(f) {
+            add_item(items, place, f.name, value, at);
+        } else if has(values, f.name) {
+            push(problems, new Problem { at: at, text: name + " is given twice" });
+        } else {
+            set values[f.name] = json.Json.text(value);
+            set place[f.name] = at;
+        }
+    }
+    for f in fields {
+        if has(items, f.name) {
+            set values[f.name] = json.Json.array(items[f.name]);
+        } else if f.default_text == "" and not has(values, f.name) {
+            if f.kind == "bool" {
+                set values[f.name] = json.Json.text("false");
+            } else if is_list(f) {
+                set values[f.name] = json.Json.array(new list[json.Json]);
+            }
+        }
+    }
+    let decoded: result[T] = __from_json(json.Json.object(values), 3);
+    match decoded {
+        case ok(v) {
+            if len(problems) == 0 {
+                return ok(v);
+            }
+        }
+        case err(e) {
+            for line in split(e, "\n") {
+                let j = try json.parse_json(split(line, "\t")[1]);
+                let path = try json.text_field(j, "field");
+                let at = get_or(place, path, len(argv));
+                if at >= 0 {
+                    push(problems, new Problem {
+                        at: at,
+                        text: shown(path, options) + ": " + try json.text_field(j, "reason")
+                    });
+                }
+            }
+        }
+    }
+    sort_by(problems, fn(p) => p.at);
+    return err(join(map(problems, fn(p) => p.text), "; "));
+}
+
+fn add_item(
+    items: map[str, list[json.Json]],
+    place: map[str, int],
+    field: str,
+    value: str,
+    at: int
+) {
+    if not has(items, field) {
+        set items[field] = new list[json.Json];
+        set place[field] = at;
+    }
+    set place[field + "[" + str(len(items[field])) + "]"] = at;
+    push(items[field], json.Json.text(value));
+}
+
+# The command a command line begins with, when it is one of names; else an err that names the closest one, or all of
+# them. The rest, `slice(argv, 1, len(argv))`, is for parse_args with that command's own record.
+#     command(["serve", "--port", "80"], ["serve", "migrate"]) == ok("serve") is true
+#     command(["migrte"], ["serve", "migrate"]) == err("unknown command \"migrte\", did you mean migrate?") is true
+#     command(new list[str], ["serve", "migrate"]) == err("expected a command: serve, migrate") is true
+export fn command(argv: list[str], names: list[str]) -> result[str] {
+    let expected = "expected a command: " + join(names, ", ");
+    if len(argv) == 0 {
+        return err(expected);
+    }
+    if any(names, fn(n) => n == argv[0]) {
+        return ok(argv[0]);
+    }
+    match text.closest(argv[0], names, 2) {
+        case some(n) {
+            return err("unknown command \"" + argv[0] + "\", did you mean " + n + "?");
+        }
+        case none {
+            return err("unknown command \"" + argv[0] + "\", " + expected);
+        }
+    }
+}
+
+fn value_name(kind: str) -> str {
+    # what usage writes after the flag
+    let parts = split(kind, " ");
+    match parts[len(parts) - 1] {
+        case "bool" {
+            return "";
+        }
+        case "int" {
+            return " N";
+        }
+        case "float" {
+            return " NUMBER";
+        }
+        case "str" {
+            return " TEXT";
+        }
+        case "bytes" {
+            return " BASE64";
+        }
+        else {
+            return " " + parts[len(parts) - 1];
+        }
+    }
+}
+
+# The usage text for the flags of T: a line for program, then one for each flag with its letter, its value's kind, its
+# description and its default. print adds the last line break.
+#     usage("app serve", new Options[NoFlags] { words: "", flags: [] }) is "usage: app serve"
+export fn usage[T: json](program: str, options: Options[T]) -> str
+    requires flags_can_hold_every_field(options)
+    requires options_match_the_fields(options) {
+    let left = new list[str];
+    let right = new list[str];
+    var words = "";
+    for f in fields_of(options) {
+        var short = "";
+        let notes = new list[str];
+        for o in options.flags {
+            if o.field == f.name {
+                set short = o.short;
+                if o.about != "" {
+                    push(notes, o.about);
+                }
+            }
+        }
+        if f.name == options.words {
+            set words = " [" + upper(f.name) + "...]";
+            if len(notes) > 0 {
+                push(left, "  " + upper(f.name));
+                push(right, notes[0]);
+            }
+            continue;
+        }
+        if is_list(f) {
+            push(notes, "(may be repeated)");
+        } else if len(f.default_text) > 1 {
+            push(notes, "(default " + slice(f.default_text, 1, len(f.default_text)) + ")");
+        } else if f.default_text == "" and f.kind != "bool" and not text.starts_with(f.kind, "option ") {
+            push(notes, "(required)");
+        }
+        if short == "" {
+            push(left, "      " + long_flag(f.name) + value_name(f.kind));
+        } else {
+            push(left, "  -" + short + ", " + long_flag(f.name) + value_name(f.kind));
+        }
+        push(right, join(notes, " "));
+    }
+    let head = "usage: " + program;
+    if len(left) == 0 {
+        return head + words;
+    }
+    let width = fold(left, 0, fn(w, l) => max(w, text.display_width(l)));
+    let lines = [head + " [FLAGS]" + words, ""];
+    for i in 0..len(left) {
+        push(lines, text.trim_end(text.align_left(left[i], width) + "  " + right[i]));
+    }
+    return join(lines, "\n");
+}

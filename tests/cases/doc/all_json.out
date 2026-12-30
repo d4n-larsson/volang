@@ -71,6 +71,7 @@
 {"v":1,"kind":"doc","module":"std.option","name":"std.option","item":"module","signature":"std.option","description":"a value that may be absent: Option[T] is some(value) or none."}
 {"v":1,"kind":"doc","module":"std.crypto","name":"std.crypto","item":"module","signature":"std.crypto","description":"Hashes, message signatures, secret random bytes and password storage."}
 {"v":1,"kind":"doc","module":"std.tcp","name":"std.tcp","item":"module","signature":"std.tcp","description":"TCP connections: connect, send, read, TLS, listen and accept, for protocols other than HTTP."}
+{"v":1,"kind":"doc","module":"std.udp","name":"std.udp","item":"module","signature":"std.udp","description":"Datagrams over IPv4: sending them, and receiving each with its sender."}
 {"v":1,"kind":"doc","module":"std.bits","name":"std.bits","item":"module","signature":"std.bits","description":"The bits of an int: and, or, xor, shifts, rotations, arithmetic that wraps, hex and binary text."}
 {"v":1,"kind":"doc","module":"std.decimal","name":"std.decimal","item":"module","signature":"std.decimal","description":"Exact decimal numbers: amounts of money and other quantities with decimal places."}
 {"v":1,"kind":"doc","module":"std.security","name":"std.security","item":"module","signature":"std.security","description":"Access control for std.web applications: rules saying who may call what, signing in with passwords, tokens or keys, and the user in operations."}
@@ -86,4 +87,5 @@
 {"v":1,"kind":"doc","module":"std.path","name":"std.path","item":"module","signature":"std.path","description":"Paths taken apart and put together, as text: base name, directory, extension, clean, join, relative, glob."}
 {"v":1,"kind":"doc","module":"std.matrix","name":"std.matrix","item":"module","signature":"std.matrix","description":"Matrices of floats and the few kernels a service needs: products, cosine ranking, solving and fitting."}
 {"v":1,"kind":"doc","module":"std.csv","name":"std.csv","item":"module","signature":"std.csv","description":"Comma- (or semicolon-) separated values, RFC 4180: reading a spreadsheet export and writing one."}
+{"v":1,"kind":"doc","module":"std.cli","name":"std.cli","item":"module","signature":"std.cli","description":"A program's command line as a record: flags with types, defaults and limits, commands, and the usage text."}
 {"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":62}

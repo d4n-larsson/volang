@@ -56,7 +56,7 @@ fn pick[T](xs: list[T]) -> result[T] uses random
 With `--json`, each item is a `doc` record with `signature`, `params`, `returns`, `effects`,
 `description` and `example`. The same pages are on this site: [std.json](../std/json.md),
 [std.time](../std/time.md), [std.text](../std/text.md), [std.random](../std/random.md),
-[std.http](../std/http.md), [std.tcp](../std/tcp.md), [std.bits](../std/bits.md), [std.decimal](../std/decimal.md), [std.lists](../std/lists.md), [std.workers](../std/workers.md), [std.terminal](../std/terminal.md), [std.sse](../std/sse.md), [std.websocket](../std/websocket.md), [std.log](../std/log.md), [std.metrics](../std/metrics.md), [std.collections](../std/collections.md), [std.path](../std/path.md) and [std.matrix](../std/matrix.md). Event streams and WebSockets have their own chapter, [Events and WebSockets](events.md).
+[std.http](../std/http.md), [std.tcp](../std/tcp.md), [std.bits](../std/bits.md), [std.decimal](../std/decimal.md), [std.lists](../std/lists.md), [std.workers](../std/workers.md), [std.terminal](../std/terminal.md), [std.sse](../std/sse.md), [std.websocket](../std/websocket.md), [std.log](../std/log.md), [std.metrics](../std/metrics.md), [std.collections](../std/collections.md), [std.path](../std/path.md), [std.matrix](../std/matrix.md) and [std.cli](../std/cli.md). Event streams and WebSockets have their own chapter, [Events and WebSockets](events.md).
 
 ## Effects of library functions
 
@@ -1428,6 +1428,128 @@ Coffee; large | -45,00
 ```
 
 A cut-off quote is `err("invalid CSV: line N: an unclosed quote")`. Details: [std.csv](../std/csv.md).
+
+## std.cli: the command line
+
+A record describes a command's flags, as one describes a JSON body: `parse_args` reads
+`--max-output 5` or `--max-output=5` into the field `max_output`, with the field's type, `@default` and
+limits.
+
+```vo
+import std.cli;
+
+record Build {
+    @default(8)
+    @range(1, 64)
+    jobs: int;
+    dry: bool;
+    targets: list[str];
+}
+
+fn options() -> cli.Options[Build] {
+    return new cli.Options[Build] {
+        words: "targets",
+        flags: [
+            cli.flag("jobs", "j", "steps at a time"),
+            cli.flag("dry", "n", "show the steps, run none"),
+            cli.flag("targets", "", "what to build")
+        ]
+    };
+}
+
+fn run(argv: list[str]) uses console {
+    match cli.parse_args(argv, options()) {
+        case ok(b) {
+            print(str(b.jobs) + " jobs, dry " + str(b.dry) + ": " + join(b.targets, " "));
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}
+
+fn main() uses console {
+    run(["app", "-j", "4", "--dry", "tests"]);
+    run(["--jobs", "99", "--drry"]);
+    print(cli.usage("make", options()));
+}
+```
+
+```output
+4 jobs, dry true: app tests
+--jobs: at most 64; unknown flag --drry, did you mean --dry?
+usage: make [FLAGS] [TARGETS...]
+
+  -j, --jobs N  steps at a time (default 8)
+  -n, --dry     show the steps, run none
+  TARGETS       what to build
+```
+
+A program passes `args()`, and on an `err` prints the message to stderr and exits with a status of its
+choice: `parse_args` neither prints nor exits.
+
+- **What may be left out**: a field with `@default`, a `bool` (false), a list (empty) and an
+  `option.Option` (`none`). Any other field is required.
+- **A `bool` takes no value**; `--dry=false` turns one off whose default is true.
+- **A list takes its flag once for each item**: `--define a --define b`. `@size(1, 9)` on it asks for at
+  least one.
+- **A value may begin with `-`**: the word after a flag that takes one is always its value.
+- **After `--` everything is a word**, whatever it begins with. Words go to the list that `words` names;
+  with `words: ""` one is an error.
+- **`-j4` and `-kn` are not read**: write `-j 4` and `-k -n`.
+- **`--help` is a field like any other**: declare `help: bool;` and print `usage` when it is true.
+
+A field that no flag can give, such as a record or a map, and options that name a field the record lacks,
+are mistakes in the program and stop it at the call ([R0012](../errors/R0012.md)).
+
+A program with several commands reads the first word with `command`, then gives the rest to `parse_args`
+with that command's own record, so a flag of another command is refused:
+
+```vo
+import std.cli;
+
+record Serve {
+    @default(8080)
+    port: int;
+}
+
+fn run(argv: list[str]) -> result[str] {
+    match try cli.command(argv, ["serve", "migrate"]) {
+        case "serve" {
+            let options = new cli.Options[Serve] { words: "", flags: [] };
+            let s = try cli.parse_args(slice(argv, 1, len(argv)), options);
+            return ok("serving on " + str(s.port));
+        }
+        else {
+            let options = new cli.Options[cli.NoFlags] { words: "", flags: [] };
+            let _ = try cli.parse_args(slice(argv, 1, len(argv)), options);
+            return ok("migrated");
+        }
+    }
+}
+
+fn main() uses console {
+    for argv in [["serve", "--port", "80"], ["migrte"], ["migrate", "--port", "80"]] {
+        match run(argv) {
+            case ok(s) {
+                print(s);
+            }
+            case err(e) {
+                print(e);
+            }
+        }
+    }
+}
+```
+
+```output
+serving on 80
+unknown command "migrte", did you mean migrate?
+unknown flag --port
+```
+
+Everyone on the machine can see a program's command line while it runs, so take a password or a key from
+the environment (`env`) instead. Details: [std.cli](../std/cli.md).
 
 ## std.regex
 

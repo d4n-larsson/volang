@@ -1,0 +1,5 @@
+cli_field.vo:13:17: runtime error[R0012]: Precondition `flags_can_hold_every_field(options)` of `parse_args` does not hold.
+  13 |     let m = try cli.parse_args(new list[str], new cli.Options[Move] { words: "", flags: [] });
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (cli_field.vo:13:17)

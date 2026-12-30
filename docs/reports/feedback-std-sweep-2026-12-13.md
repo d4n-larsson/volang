@@ -578,7 +578,7 @@ Next: sha1, hmac_sha1 and base32 (10), then the spec for shared state.
 | 3 | std.http/web: form and query encoding, header lookup, resolve_url, lenient parse_url, bearer_token, text_reply | Medium | done (spec 114) |
 | 4 | `std.path` | Small | done (spec 114: `clean`, `join_path`) |
 | 5 | std.fs: atomic write or replacing rename, delete_tree, copy, make_dir with parents and mode, walk options, working_dir | Medium | done (spec 114: `write_atomic`, `delete_tree`, `copy`, `copy_tree`, `walk_relative`, `real_path`, `set_mode` on directories; make_dir already made parents) |
-| 6 | `std.args` | Medium | open |
+| 6 | `std.args` | Medium | done (spec 148, as `std.cli`) |
 | 7 | Backoff and supervise; `workers.retry` (18) | Small | done (spec 114) |
 | 8 | std.time: pattern format, HTTP and mail dates, ago | Small | done in spec 117, except the pattern format |
 | 9 | sha256_hex, random_token, same_text, to_text_lossy, floor_div/mod, json.encode/quote | Small | done in spec 117 |

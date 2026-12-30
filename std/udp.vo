@@ -1,5 +1,6 @@
+# std.udp: Datagrams over IPv4: sending them, and receiving each with its sender.
 # Part of the vo standard library (spec 132). Import the module, `import std.udp;`, and write its items as `udp.NAME`.
-# UDP datagrams over IPv4: a socket on a port the system chooses, sending to a host and port (a multicast
+# A socket on a port the system chooses, sending to a host and port (a multicast
 # address too, such as SSDP's 239.255.255.250:1900), and receiving one datagram at a time with its sender,
 # within a time limit. Enough to ask a router to forward a port over UPnP or NAT-PMP. Sending checks the
 # destination against the grant's `net` scopes, as a TCP connection does; receiving takes datagrams from any
@@ -108,7 +109,7 @@ fn fail(text: str) -> UdpError {
 }
 
 # A UDP socket bound to 0.0.0.0 on a port the system chooses (in its port).
-#     close_udp(new UdpSocket { id: 0, port: 0 }); 1 is 1
+#     let s = new UdpSocket { id: 0, port: 0 }; close_udp(s); 1 is 1
 export fn open_udp() -> result[UdpSocket, UdpError] uses net {
     let id = try map_err(__tcp(10, 0, ""), fail);
     let port = try map_err(__tcp(7, id, ""), fail);
@@ -144,7 +145,7 @@ export fn receive_datagram(s: UdpSocket, timeout_ms: int) -> result[Datagram, Ud
 }
 
 # Closes the socket; later calls on it are err(closed). Harmless to repeat; needs no effect.
-#     close_udp(new UdpSocket { id: 0, port: 0 }); 1 is 1
+#     let s = new UdpSocket { id: 0, port: 0 }; close_udp(s); 1 is 1
 export fn close_udp(s: UdpSocket) {
     match __tcp(12, s.id, "") {
         case ok(_) {

@@ -1,0 +1,5 @@
+cli_options.vo:9:11: runtime error[R0012]: Precondition `options_match_the_fields(options)` of `usage` does not hold.
+   9 |     print(cli.usage("build", new cli.Options[Build] {
+     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (cli_options.vo:9:11)

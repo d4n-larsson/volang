@@ -3,7 +3,7 @@
  * build or read std.json's `Json` values. Decoding is strict and collects every problem with its path;
  * record fields' annotations (src/check_annot.c) give limits and defaults.
  * mode bit 1: texts are accepted for scalars (and lists of scalars) in the top-level record's fields
- * other than `body` (std.web's path, query and header values; settings from the environment).
+ * (settings from the environment, std.cli's flags).
  * mode bit 2: problems come back one per line as `L|S \t {"field":path,"reason":...,"code":...}` (L: a
  * limit, S: the shape; `"params":{...}` too when the code has any), a JSON object without a line break,
  * for std.web's problem bodies; otherwise as `path: reason` joined by `; `.
@@ -629,7 +629,7 @@ static long from_record(Map *obj, Type *t, long depth, int *ok)
             *ok = 0;
         } else {
             Type *ft = rt_concrete(field_type_in(t, field->b.n->type));
-            int text_ok = (jd_mode & 1) && depth == 0 && !str_eq_cstr(key, "body");
+            int text_ok = (jd_mode & 1) && depth == 0;
             if ((jd_mode & 8) && depth == 0) text_ok |= 2; /* a row's column */
             int fok = 1;
             long v = from_j(obj->entries[i].val.i, ft, depth + 1, text_ok, &fok);
@@ -977,15 +977,76 @@ static long web_record(long j, Type *t, int *ok)
     return (long)rec;
 }
 
-/* `__json_fields(xs)` with xs a list[T] (empty: only its type counts): T's field names, in order. */
+/* Spec 148: what a command-line flag for a field of type t holds: `int`, `float`, `bool`, `str`, `bytes` or
+ * an enum-like variant's cases (`json|text`), after `list ` for a list and `option ` for an Option; "" when no
+ * flag can give the type. */
+static Str *flag_kind(Type *t)
+{
+    SB *sb = sb_new();
+    GC_ROOT(&sb);
+    int list = t->kind == TY_LIST;
+    if (list) sb_cstr(sb, "list "), t = rt_concrete(t->a.t);
+    else if (is_option(t)) sb_cstr(sb, "option "), t = rt_concrete(pg_member(t, 0));
+    char *name = 0;
+    switch (t->kind) {
+    case TY_INT: name = "int"; break;
+    case TY_FLOAT: name = "float"; break;
+    case TY_BOOL: name = list ? 0 : "bool"; break;
+    case TY_STR: name = "str"; break;
+    case TY_BYTES: name = "bytes"; break;
+    case TY_VARIANT:
+        name = "";
+        for (long i = 0; i < pg_nmembers(t); i++) {
+            if (pg_member(t, i)) name = 0;
+            if (!name) break;
+            if (i) sb_byte(sb, '|');
+            sb_str(sb, member_name(t, i));
+        }
+        break;
+    default: break;
+    }
+    if (name) sb_cstr(sb, name);
+    Str *r = name ? sb_finish(sb) : str_new("", 0);
+    GC_UNROOT(1);
+    return r;
+}
+
+/* Spec 148: field's `@default` as text after a `=`, or "" without one. */
+static Str *default_text(Node *field, Type *ft)
+{
+    Node *d = annot(field, "default");
+    if (!d) return str_new("", 0);
+    Node *e = vec_get(d->b.v, 0);
+    Node *lit = e->kind == N_UNARY ? e->a.n : e;
+    Str *v = 0;
+    switch (lit->kind) {
+    case N_INT: v = int_to_str(annot_value(e, ft)); break;
+    case N_FLOAT: v = float_to_str(annot_value(e, ft)); break;
+    case N_BOOL: v = str_from_cstr(e->a.i ? "true" : "false"); break;
+    case N_STR: v = e->a.s; break;
+    case N_VCASE: v = e->b.n->a.s; break;
+    default: v = str_new("", 0); /* [] */
+    }
+    return msg("=$1", v, 0, 0);
+}
+
+/* `__json_fields(xs)` with xs a list[T] (empty: only its type counts): T's field names, in order. With a second
+ * argument (std.cli, spec 148), three texts for each field: its name, its flag_kind and its default_text. */
 List *json_fields(Node *call)
 {
     Type *t = rt_concrete(rt_concrete(((Node *)vec_get(call->b.v, 0))->type)->a.t);
+    int flags = call->b.v->n > 1;
     List *out = list_new(4);
     if (t->kind != TY_RECORD) return out;
     GC_ROOT(&out);
     long at = 0;
-    for (Node *m; (m = next_member(t->decl.n->b.v, &at));) list_push(out, (long)m->a.n->a.s);
+    for (Node *m; (m = next_member(t->decl.n->b.v, &at));) {
+        list_push(out, (long)m->a.n->a.s);
+        if (!flags) continue;
+        Type *ft = rt_concrete(field_type_in(t, m->b.n->type));
+        list_push(out, (long)flag_kind(ft));
+        list_push(out, (long)default_text(m, ft));
+    }
     GC_UNROOT(1);
     return out;
 }

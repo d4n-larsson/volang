@@ -1,0 +1,16 @@
+# Spec 148: a field no flag can hold is the program's mistake, whatever the command line.
+import std.cli;
+
+record Point {
+    x: int;
+}
+
+record Move {
+    to: Point;
+}
+
+fn main() -> result[void] uses console {
+    let m = try cli.parse_args(new list[str], new cli.Options[Move] { words: "", flags: [] });
+    print(str(m.to.x));
+    return ok();
+}

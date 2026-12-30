@@ -1173,10 +1173,10 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.sqlite | `open` (`_readonly`, `_memory`) gives a `Database[E]` (`E`: its file effects); `exec`, `query` with `sql("...")` (checked) and `?` parameters; `transaction`; `query_as`, `row_as`: rows as records; `migrate(db, migrations.named("SET"))` applies `migrations/SET/*.sql` once each |
 | std.crypto | `sha256`, `hmac_sha256`, `same_bytes` (constant time); `random_bytes(n)`, `hash_password` (entropy); `verify_password` |
 | std.tcp | TCP as `bytes`: `connect`, `connect_tls`, `start_tls` (net), `listen`, `accept` (serve); `write_all`, `read`, `read_until`, `close_conn` on a `Conn[E]`; `TcpError` |
-| std.udp | IPv4 datagrams (net): `open_udp`, `send_datagram`, `receive_datagram` (with the sender), `local_address`; `UdpError` |
+| std.udp | IPv4 datagrams (net): `open_udp`, `send_datagram`, `receive_datagram` |
 | std.option | `Option[T]` (`some`, `none`) for absence, `or_else`, `is_some`, `to_result` |
 | std.web | APIs over `serve_workers`: `web_app`, `on_get` (etc.), `on_upload`, `bytes_reply`, `embedded`, `serve_app`, `health_routes`, `load_settings` |
-| std.image | `image_info`, `fit(b, max_w, max_h, "jpeg")`: uploads made small, upright, metadata-free |
+| std.image | `image_info`, `fit(b, max_w, max_h, "jpeg")`: uploads made small, metadata-free |
 | std.log | JSON log records (`log`): `log_info`, `log_warn`, `logged()` in tests; secret-like names redacted |
 | std.metrics | `counter`, `gauge`, `histogram`; `add_to`, `set_to`, `observe` (`log`); `metrics_text` |
 | std.security | access control for `std.web`: `policy`, `rule`, `secure`, ways `tokens`, `basic`, `browser(b)` (session cookie, `start_session`, `end_session`); `require_user` |
@@ -1184,10 +1184,11 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.sse | event streams: `read_events` (net) calls `f` per event; `serve_events` answers with one (serve), `subscribe`: the server holds it; `publish(topic, e)` reaches a topic's streams |
 | std.websocket | `ws_connect` (net), `ws_accept` (serve); `send_text`, `receive_message`, `close_socket` on a `Socket[E]`; `ws_hold`: the server holds it, messages to `serve_held`'s function; rooms: state kept per room, a tick |
 | std.workers | processes beside the program: `start_worker(f)`, `tell`, `receive`, `receive_first` (stdin too: `_line_or_first`), `stop_worker`, `with_deadline(ms, f)`, `retry`; inside: `next_message`, `emit` |
-| std.terminal | `key_mode()`: keys at once, restored at exit; `receive_key_or_first(ws, wait)`; `line_mode()`; `size()` (console) |
-| std.path | `base`, `dir`, `ext`, `join_path`, `clean`, `relative`, `glob_match`: no effects |
-| std.matrix | `Matrix`, `matmul`, `solve`, `least_squares`, `nearest(m, q, k)` (cosine), pure |
+| std.terminal | `key_mode()`: keys at once; `receive_key_or_first(ws, wait)`; `line_mode()`; `size()` (console) |
+| std.path | `base`, `dir`, `ext`, `join_path`, `clean`, `relative`, `glob_match` |
+| std.matrix | `matmul`, `solve`, `least_squares`, `nearest(m, q, k)` |
 | std.csv | `parse_csv(s, sep)`, `write_csv(rows, sep)`: RFC 4180 |
+| std.cli | flags as a record (`max_output`: `--max-output`): `parse_args(args(), options)`, `command`, `usage` |
 
 - A library function's effects work like a builtin's: the caller declares them, with any scope (E0501 otherwise), and the call runs with the caller's grant, so `uses net("localhost")` limits `std.http.get` to that host at run time (R0010). Library functions are not listed in `vo.effects`.
 - `https://` URLs are verified: the server's certificate must lead to an authority in the machine's trust store (or a file given with `--ca-file`), be valid and name the host, else an `err`. Nothing turns verification off. TLS 1.3 and 1.2 only.

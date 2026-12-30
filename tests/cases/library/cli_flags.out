@@ -1,0 +1,47 @@
+nothing: {"jobs":8,"dry":false,"color":true,"file":"Vokefile","max_output":0,"format":"plain_text","offset":null,"quiet":null,"defines":[],"targets":[]}
+--jobs 4 --dry: {"jobs":4,"dry":true,"color":true,"file":"Vokefile","max_output":0,"format":"plain_text","offset":null,"quiet":null,"defines":[],"targets":[]}
+--jobs 99 --drry: err --jobs: at most 64; unknown flag --drry, did you mean --dry?
+-j 4: {"jobs":4,"dry":false,"color":true,"file":"Vokefile","max_output":0,"format":"plain_text","offset":null,"quiet":null,"defines":[],"targets":[]}
+build -- -x --dry --: {"jobs":8,"dry":false,"color":true,"file":"Vokefile","max_output":0,"format":"plain_text","offset":null,"quiet":null,"defines":[],"targets":["build","-x","--dry","--"]}
+--jobs=4 --file=a=b --max-output 5 --format json --offset -5 --quiet -D 1 --defines=2 -D 3 x - y: {"jobs":4,"dry":false,"color":true,"file":"a=b","max_output":5,"format":"json","offset":-5,"quiet":true,"defines":[1,2,3],"targets":["x","-","y"]}
+--dry=false --color=false --quiet=false: {"jobs":8,"dry":false,"color":false,"file":"Vokefile","max_output":0,"format":"plain_text","offset":null,"quiet":false,"defines":[],"targets":[]}
+--jobs: err --jobs needs a value
+--jobs=: err --jobs: expected integer, got ""
+--jobs x --max-output=1.5 --offset y --format xml: err --jobs: expected integer, got "x"; --max-output: expected integer, got "1.5"; --offset: expected integer, got "y"; --format: unknown case "xml" (expected one of: json, plain_text)
+--dry=yes --quiet=1: err --dry: expected true or false, got "yes"; --quiet: expected true or false, got "1"
+--dry -n --jobs 1 -j 2 --file a --file b: err -n is given twice; -j is given twice; --file is given twice
+-D 1 -D x -D 3 -D y: err --defines: expected integer, got "x"; --defines: expected integer, got "y"
+-j8 -nf --max_output 1 --targets a --=1 -x=1: err unknown flag -j8; unknown flag -nf; unknown flag --max_output, did you mean --max-output?; unknown flag --targets; unknown flag --; unknown flag -x=1
+order: err unknown flag --what; --ratio: at most 1.0; unexpected word "extra"; --ratio is given twice; --title: missing; --body: missing
+unknown with a value: err unknown flag --what; unexpected word "x"; unknown flag --who; unexpected word "y"; --title: missing; --ratio: missing; --body: missing
+missing: err --title: missing; --ratio: missing; --body: missing
+no value: err --title needs a value
+given: {"title":"","ratio":1.0,"body":7}
+words: {"account":"main","file":["a.csv"]}
+no word: err --account: does not match [a-z]+; FILE: at least 1 item, got 0
+two words: err FILE: at most 1 item, got 2
+command ["serve","-x"]: "serve"
+command ["migrte"]: err unknown command "migrte", did you mean migrate?
+command ["what"]: err unknown command "what", expected a command: serve, migrate
+command [""]: err unknown command "", expected a command: serve, migrate
+command []: err expected a command: serve, migrate
+usage: voke build [FLAGS] [TARGETS...]
+
+  -j, --jobs N                  steps at a time (default 8)
+  -n, --dry                     show the steps, run none
+      --color                   (default true)
+  -f, --file TEXT               (default Vokefile)
+      --max-output N            (default 0)
+      --format json|plain_text  (default plain_text)
+      --offset N
+      --quiet
+  -D, --defines N               a number to pass on (may be repeated)
+  TARGETS                       what to build
+usage: post [FLAGS]
+
+      --title TEXT    (required)
+      --ratio NUMBER  (required)
+      --body N        (required)
+usage: import [FLAGS] [FILE...]
+
+      --account TEXT  (required)

@@ -1,0 +1,121 @@
+# Spec 148: std.cli, a command line as a record; one line per row.
+import std.cli;
+import std.json;
+import std.option;
+
+variant Format {
+    json;
+    plain_text;
+}
+
+record Build {
+    @default(8)
+    @range(1, 64)
+    jobs: int;
+    dry: bool;
+    @default(true)
+    color: bool;
+    @default("Vokefile")
+    file: str;
+    @default(0)
+    max_output: int;
+    @default(Format.plain_text)
+    format: Format;
+    offset: option.Option[int];
+    quiet: option.Option[bool];
+    defines: list[int];
+    targets: list[str];
+}
+
+record Required {
+    title: str;
+    @range(0.0, 1.0)
+    ratio: float;
+    # the settings of spec 029 took this name for std.web's body
+    body: int;
+}
+
+record Import {
+    @pattern("[a-z]+")
+    account: str;
+    @size(1, 1)
+    file: list[str];
+}
+
+fn build_options() -> cli.Options[Build] {
+    return new cli.Options[Build] {
+        words: "targets",
+        flags: [
+            cli.flag("jobs", "j", "steps at a time"),
+            cli.flag("dry", "n", "show the steps, run none"),
+            cli.flag("file", "f", ""),
+            cli.flag("defines", "D", "a number to pass on"),
+            cli.flag("targets", "", "what to build")
+        ]
+    };
+}
+
+fn shown[T: json](r: result[T]) -> str {
+    match r {
+        case ok(v) {
+            return json.encode(v);
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn build(line: str) uses console {
+    print(line + ": " + shown(cli.parse_args(split(line, " "), build_options())));
+}
+
+fn main() uses console {
+    # story 1
+    print("nothing: " + shown(cli.parse_args(new list[str], build_options())));
+    build("--jobs 4 --dry");
+    build("--jobs 99 --drry");
+    build("-j 4");
+    build("build -- -x --dry --");
+    # each type, both spellings, `_` as `-`
+    build(
+        "--jobs=4 --file=a=b --max-output 5 --format json --offset -5 --quiet -D 1 --defines=2 -D 3 x - y"
+    );
+    build("--dry=false --color=false --quiet=false");
+    # what is refused
+    build("--jobs");
+    build("--jobs=");
+    build("--jobs x --max-output=1.5 --offset y --format xml");
+    build("--dry=yes --quiet=1");
+    build("--dry -n --jobs 1 -j 2 --file a --file b");
+    build("-D 1 -D x -D 3 -D y");
+    build("-j8 -nf --max_output 1 --targets a --=1 -x=1");
+    # the order: the command line's, then what is missing
+    let none = new cli.Options[Required] { words: "", flags: [] };
+    print(
+        "order: " + shown(cli.parse_args(["--what", "--ratio", "2", "extra", "--ratio", "1"], none))
+    );
+    print(
+        "unknown with a value: " + shown(cli.parse_args(
+            ["--what", "80", "x", "--who=1", "y"],
+            none
+        ))
+    );
+    print("missing: " + shown(cli.parse_args(new list[str], none)));
+    print("no value: " + shown(cli.parse_args(["--ratio", "0.5", "--body", "7", "--title"], none)));
+    print("given: " + shown(cli.parse_args(["--title", "", "--ratio", "1", "--body", "7"], none)));
+    # limits of the words and of a text
+    let files = new cli.Options[Import] { words: "file", flags: [] };
+    print("words: " + shown(cli.parse_args(["a.csv", "--account", "main"], files)));
+    print("no word: " + shown(cli.parse_args(["--account", "A1"], files)));
+    print("two words: " + shown(cli.parse_args(["a", "--account", "main", "b"], files)));
+    # story 2
+    for argv in [["serve", "-x"], ["migrte"], ["what"], [""], new list[str]] {
+        print(
+            "command " + json.encode(argv) + ": " + shown(cli.command(argv, ["serve", "migrate"]))
+        );
+    }
+    print(cli.usage("voke build", build_options()));
+    print(cli.usage("post", none));
+    print(cli.usage("import", files));
+}

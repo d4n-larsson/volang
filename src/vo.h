@@ -428,7 +428,7 @@
 #define B_SERVE_WORKERS (93) /* spec 028: __serve_workers(workers, setup, answer) -> result[void] */
 #define B_TO_JSON (94) /* spec 029: __to_json(v) -> Json */
 #define B_FROM_JSON (95) /* spec 029: __from_json(j, mode) -> result[T] */
-#define B_JSON_FIELDS (96) /* spec 029: __json_fields(xs: list[T]) -> list[str] */
+#define B_JSON_FIELDS (96) /* spec 029: __json_fields(xs: list[T]) -> list[str]; spec 148: (xs, 1), std.cli's flags */
 #define B_JSON_TEXT (97) /* spec 029: __json_text(v) -> str */
 #define B_JSON_PARSE (98) /* __json_parse(s) -> result[Json] (std.json's parse_json) */
 #define B_JSON_WRITE (99) /* __json_write(j, pretty) -> result[str] (write_json, write_json_pretty) */

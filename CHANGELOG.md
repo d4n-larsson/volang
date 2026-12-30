@@ -6,6 +6,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **`std.cli` reads the command line into a record.** `cli.parse_args(args(), options)` checks flags as `from_json` checks a
+  body: the field `max_output: int` is `--max-output 5`, with its `@default` and limits, and every problem is in one `err`,
+  which names the closest flag for a misspelled one. `cli.command` picks a command and `cli.usage` writes the usage text from the same record.
 - **What may stop a command that worked in 0.46.0:** a folder or file vo is not permitted to read. `vo check DIR`, `vo fmt DIR` and
   `vo test DIR` left out such a folder below DIR, `vo test` printed `0 passed, 0 failed` when it could not read `tests/` or a
   file in it, and `vo run` and `vo build` went on without migrations they could not read. Each is now T0002 (exit 66). Name
@@ -24,6 +27,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   server with R0006. At the default limit, many at once could do it when the program held some 250 MiB itself. The server now checks that
   a request fits beside the program's own data before it takes it, and answers 503 when it doesn't. It also makes two
   copies fewer of each request.
+
+- **Fixed:** a setting called `body` that isn't text could not come from the environment with `web.load_settings`.
+- **Fixed:** `vo doc` left `std.udp` out of its list of modules.
 
 ## 0.46.0
 

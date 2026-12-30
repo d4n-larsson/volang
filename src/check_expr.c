@@ -441,9 +441,12 @@ Type *check_builtin(Node *call, long id, Type *expected)
         check_arg(call, 1, t_int);
         return ty_result(t_str);
     }
-    if (id == B_JSON_FIELDS) { /* spec 029: __json_fields(xs: list[T]) -> list[str] (std.web's settings) */
-        if (!check_argc(call, 1)) return t_error;
+    if (id == B_JSON_FIELDS) { /* spec 029: __json_fields(xs: list[T]) -> list[str] (std.web's settings);
+                                  spec 148: with a second argument, an int, std.cli's flags */
+        int flags = call->b.v->n == 2;
+        if (!flags && !check_argc(call, 1)) return t_error;
         check_arg(call, 0, 0);
+        if (flags) check_arg(call, 1, t_int);
         return ty_list(t_str);
     }
     if (id == B_TO_JSON || id == B_FROM_JSON) { /* spec 029: std.json's to_json / from_json (typed loosely: the

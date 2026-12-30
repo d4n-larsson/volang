@@ -1,0 +1,13 @@
+# Spec 148: options that name a field the record lacks are the program's mistake.
+import std.cli;
+
+record Build {
+    dry: bool;
+}
+
+fn main() uses console {
+    print(cli.usage("build", new cli.Options[Build] {
+        words: "",
+        flags: [cli.flag("drry", "n", "")]
+    }));
+}
