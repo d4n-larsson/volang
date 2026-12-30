@@ -70,7 +70,7 @@ static void rx(int op, int r, int b, int i)
     b1(0);
 }
 
-/* [global]: a 32-bit address (native_start checks that the globals have one) */
+/* [global]: a 32-bit address (vo is linked at a fixed address, -fno-pie, so its globals lie below 2 GiB) */
 static void rg(int op, int r, const void *global)
 {
     rex(r, 0);
