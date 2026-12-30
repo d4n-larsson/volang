@@ -30,11 +30,11 @@ small.vo:7:21: runtime error[R0006]: The program holds 80.2 MiB of live data, ov
 trace:
   at handle (small.vo:7:21)
       r: Request = new Request { method: "POST", path: "/more", query: "", headers: [new Header { name: "Content-Length", value: "16777216" }], body: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..., n: int = 16777216
-  at anonymous function (std/http.vo:456:58)
+  at anonymous function (std/http.vo:532:58)
       raw: str = "@127.0.0.1:{client}\r\nPOST /more HTTP/1.1\r\nContent-Length: 16777216\r\n\r\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..., handle: fn(Request) -> Response = <fn(Request) -> Response>, req: Request = new Request { method: "POST", path: "/more", query: "", headers: [new Header { name: "Content-Length", value: "16777216" }], body: "", peer: "127.0.0.1:{client}" }, body: str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..., r: Request = new Request { method: "POST", path: "/more", query: "", headers: [new Header { name: "Content-Length", value: "16777216" }], body: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...
-  at serve_loop (std/http.vo:532:15)
+  at serve_loop (std/http.vo:608:15)
       address: str = "{vport}", answer: fn(str) -> str = <fn(str) -> str>, listener: int = 4, raw: str = "@127.0.0.1:{client}\r\nPOST /more HTTP/1.1\r\nContent-Length: 16777216\r\n\r\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...
-  at serve (std/http.vo:468:12)
+  at serve (std/http.vo:544:12)
       address: str = "{vport}", handle: fn(Request) -> Response = <fn(Request) -> Response>, answer: fn(str) -> str = <fn(str) -> str>
   at main (small.vo:13:12)
 {"time":"{time}","level":"info","message":"stopped","drain_s":30,"drained":0,"cut_off":0}

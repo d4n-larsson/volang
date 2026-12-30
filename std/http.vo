@@ -352,6 +352,82 @@ export fn post_bytes(url: str, content_type: str, body: bytes) -> result[BytesRe
     );
 }
 
+# One part of a multipart/form-data body (spec 152): a field of a form, or a file. std.web's form_parts reads them from a
+# request, and multipart makes a body of them.
+#     new Part { name: "title", filename: option.Option.none, content_type: "", body: from_text("x") }.name is "title"
+export record Part {
+    # The field's name.
+    name: str;
+    # The file's name, none for a field that is not a file, some("") for a file field left empty. In a request it is what
+    # the client claims: never use it as a path.
+    filename: option.Option[str];
+    # The type of the body, "text/plain" when a request does not say, and only the client's claim. When sending, "" says none.
+    content_type: str;
+    # The field's text or the file's bytes.
+    body: bytes;
+}
+
+# A multipart/form-data body and its Content-Type, as post_bytes takes them (made by multipart).
+#     new Multipart { content_type: "multipart/form-data; boundary=x", body: from_text("--x--") }.content_type is "multipart/form-data; boundary=x"
+export record Multipart {
+    # The Content-Type header's value, which names the boundary.
+    content_type: str;
+    # The body.
+    body: bytes;
+}
+
+# The parts as a form's body, as browsers send it (spec 152): `let form = multipart(parts);` then `post_bytes(url, form.content_type, form.body)`.
+# The same parts always give the same body, and their bytes may be anything. A quote or line break in a name is written %22, %0D or
+# %0A; a content type with other than printable ASCII is sent as application/octet-stream.
+#     len(multipart(new list[Part]).body) is 40
+export fn multipart(parts: list[Part]) -> Multipart {
+    let heads = new list[str];
+    let contents = new list[str];
+    for p in parts {
+        var head = "\r\nContent-Disposition: form-data; name=\"" + form_name(p.name) + "\"";
+        match p.filename {
+            case some(name) {
+                set head = head + "; filename=\"" + form_name(name) + "\"";
+            }
+            case none {
+            }
+        }
+        if p.content_type != "" {
+            var kind = p.content_type;
+            for i in 0..len(kind) {
+                if byte_at(kind, i) < 32 or byte_at(kind, i) > 126 {
+                    set kind = "application/octet-stream";
+                    break;
+                }
+            }
+            set head = head + "\r\nContent-Type: " + kind;
+        }
+        push(heads, head + "\r\n\r\n");
+        push(contents, head);
+        push(contents, __raw_text(p.body));
+    }
+    # the boundary is a hash of the parts, and of that again for as long as they contain it
+    let content = join(contents, "");
+    var hash = __sha256(__bytes_of_text(content));
+    while find(content, __bytes_hex(slice(hash, 0, 16))) >= 0 {
+        set hash = __sha256(hash);
+    }
+    let boundary = "vo" + __bytes_hex(slice(hash, 0, 16));
+    let out = new list[str];
+    for i, p in parts {
+        push(out, "--" + boundary + heads[i]);
+        push(out, __raw_text(p.body));
+        push(out, "\r\n");
+    }
+    push(out, "--" + boundary + "--\r\n");
+    return new Multipart { content_type: "multipart/form-data; boundary=" + boundary, body: __bytes_of_text(join(out, "")) };
+}
+
+fn form_name(s: str) -> str {
+    # a part's name or filename as it stands between quotes
+    return join(split(join(split(join(split(s, "\""), "%22"), "\r"), "%0D"), "\n"), "%0A");
+}
+
 fn from_bytes_empty() -> bytes {
     return __bytes_of_text("");
 }

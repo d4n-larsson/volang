@@ -198,14 +198,7 @@ export fn rfind(s: str, sub: str) -> int {
 #     find_from("a-b-c", "-", 2) is 3
 #     find_from("a-b", "-", 2) is -1
 export fn find_from(s: str, sub: str, from: int) -> int {
-    var i = max(from, 0);
-    while i <= len(s) - len(sub) {
-        if bytes_equal(s, i, sub) {
-            return i;
-        }
-        set i = i + 1;
-    }
-    return -1;
+    return __find_from(s, sub, from);
 }
 
 # s with `&`, `<`, `>`, `"` and `'` as `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&#39;` (spec 114), everything else as it

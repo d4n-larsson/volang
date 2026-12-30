@@ -908,8 +908,8 @@ export fn with_cookie(resp: http.Response, c: Cookie) -> result[http.Response] {
 # The value of the cookie called name in the text of a Cookie header (bind it with `@header("Cookie") @default("") cookies: str;`), without surrounding double quotes; the first when it is there twice.
 #     read_cookie("a=1; b=two", "b") == Option.some("two") is true
 export fn read_cookie(header: str, name: str) -> option.Option[str] {
-    for part in split(header, ";") {
-        let pair = trim(part);
+    for piece in split(header, ";") {
+        let pair = trim(piece);
         let at = find(pair, "=");
         if at > 0 and slice(pair, 0, at) == name {
             let v = slice(pair, at + 1, len(pair));
@@ -1905,4 +1905,189 @@ export fn with_response_header(resp: http.Response, name: str, value: str) -> ht
     }
     push(headers, new http.Header { name: name, value: value });
     return new http.Response { status: resp.status, headers: headers, body: resp.body };
+}
+
+# ---- multipart forms (spec 152) ----
+
+# The parts of a multipart/form-data body, what an HTML form with a file, `curl -F` and many webhooks send, in their order: for the
+# operation of an on_upload route. A field sent more than once gives several parts. At most 100 parts, with 8 KiB of headers each.
+# err("unsupported_media: ...") for another content type, and err("bad_request: ...") for a body that is damaged, cut short or over a limit.
+# A part's filename and content_type are what the client claims: never use a filename as a path, and find out what the bytes are
+# (std.image.fit for a picture).
+#     let form = http.multipart([new http.Part { name: "title", filename: option.Option.none, content_type: "", body: bytes.from_text("Tea") }]); let r = request("POST", "/", ""); push(r.headers, new http.Header { name: "Content-Type", value: form.content_type }); part_text(value_or(form_parts(bytes_request(r, form.body)), new list[http.Part]), "title") == ok("Tea") is true
+export fn form_parts(r: http.BytesRequest) -> result[list[http.Part]] {
+    let types = new list[str];
+    for h in r.headers {
+        if lower(h.name) == "content-type" {
+            push(types, h.value);
+        }
+    }
+    if len(types) != 1 {
+        return err("unsupported_media: the request has " + str(len(types)) + " Content-Type headers; send one, multipart/form-data");
+    }
+    let given = lower(trim(split(types[0], ";")[0]));
+    if given != "multipart/form-data" {
+        return err("unsupported_media: the body is `" + given + "`, not multipart/form-data");
+    }
+    let boundary = value_or(param_of(try header_params(types[0]), "boundary"), "");
+    if boundary == "" or len(boundary) > 70 {
+        return err("bad_request: multipart/form-data needs a boundary of 1 to 70 characters");
+    }
+    let out = new list[http.Part];
+    # (raw is searched only; what is taken from the body is sliced as bytes)
+    let raw = __raw_text(r.body);
+    let mark = "\r\n--" + boundary;
+    var at = len(mark) - 2;
+    if slice(r.body, 0, min(at, len(raw))) != bytes.from_text("--" + boundary) {
+        let first = find(raw, mark);
+        if first < 0 {
+            return err("bad_request: the form's boundary is not in its body");
+        }
+        set at = first + len(mark);
+    }
+    while true {
+        let after = slice(r.body, at, min(at + 2, len(raw)));
+        if after == bytes.from_text("--") {
+            return ok(out);
+        }
+        if after != bytes.from_text("\r\n") {
+            return err("bad_request: the form is damaged or cut short at byte " + str(at));
+        }
+        if len(out) == 100 {
+            return err("bad_request: the form has more than 100 parts");
+        }
+        let end = __find_from(raw, "\r\n\r\n", at);
+        if end - at > 8194 {
+            return err("bad_request: a part of the form has more than 8192 bytes of headers");
+        }
+        let next = __find_from(raw, mark, end + 4);
+        if end < 0 or next < 0 {
+            return err("bad_request: the form is cut short");
+        }
+        push(out, try form_part(slice(r.body, min(at + 2, end), end), slice(r.body, end + 4, next)));
+        set at = next + len(mark);
+    }
+}
+
+fn form_part(head: bytes, body: bytes) -> result[http.Part] {
+    var disposition = "";
+    var content_type = "";
+    for line in split(try map_err(bytes.to_text(head), fn(m) => "bad_request: a part's headers are " + m), "\r\n") {
+        let colon = find(line, ":");
+        let name = lower(slice(line, 0, max(colon, 0)));
+        if name == "" or find(name, " ") >= 0 or find(name, "\t") >= 0 or find(line, "\r") >= 0 or find(line, "\n") >= 0 or find(line, "\u{0}") >= 0 {
+            return err("bad_request: a part of the form has a damaged header");
+        }
+        let value = trim(slice(line, colon + 1, len(line)));
+        if (name == "content-disposition" and disposition != "") or (name == "content-type" and content_type != "") {
+            return err("bad_request: a part of the form has two " + name + " headers");
+        }
+        if name == "content-disposition" {
+            set disposition = value;
+        } else if name == "content-type" {
+            set content_type = value;
+        } else if name == "content-transfer-encoding" and not lists.has_item(["7bit", "8bit", "binary"], lower(value)) {
+            return err("bad_request: a part of the form has the transfer encoding `" + value + "`, which forms do not use");
+        }
+    }
+    if find(lower(content_type), "multipart/") == 0 {
+        return err("bad_request: a part of the form is itself multipart");
+    }
+    let params = try header_params(disposition);
+    if lower(trim(split(disposition, ";")[0])) != "form-data" {
+        return err("bad_request: a part of the form has no Content-Disposition: form-data");
+    }
+    var filename: option.Option[str] = option.Option.none;
+    match param_of(params, "filename") {
+        case ok(given) {
+            set filename = option.Option.some(form_name(given));
+        }
+        case err(_) {
+        }
+    }
+    if content_type == "" {
+        set content_type = "text/plain";
+    }
+    return ok(new http.Part {
+        name: form_name(try param_of(params, "name")),
+        filename: filename,
+        content_type: content_type,
+        body: body
+    });
+}
+
+fn form_name(s: str) -> str {
+    # a name as it was before a browser wrote it between quotes
+    return join(split(join(split(join(split(s, "%22"), "\""), "%0D"), "\r"), "%0A"), "\n");
+}
+
+fn param_of(params: list[http.Header], name: str) -> result[str] {
+    for p in params {
+        if p.name == name {
+            return ok(p.value);
+        }
+    }
+    return err("bad_request: a part of the form has no " + name);
+}
+
+fn header_params(s: str) -> result[list[http.Header]] {
+    # The parameters of a header value: `form-data; name="a;b"; x=1` has name and x. One given twice is an err, since
+    # two readers could pick differently. In quotes a backslash is a backslash, as browsers write it.
+    let out = new list[http.Header];
+    var at = find(s, ";");
+    while at >= 0 and trim(slice(s, at + 1, len(s))) != "" {
+        let eq = __find_from(s, "=", at);
+        let name = lower(trim(slice(s, at + 1, max(eq, at + 1))));
+        if name == "" or find(name, ";") >= 0 or find(name, "\"") >= 0 {
+            return err("bad_request: damaged header `" + s + "`");
+        }
+        var value = "";
+        set at = __find_from(s, ";", eq);
+        if eq + 1 < len(s) and byte_at(s, eq + 1) == 34 {
+            let close = __find_from(s, "\"", eq + 2);
+            set at = __find_from(s, ";", max(close, 0));
+            var next = at;
+            if next < 0 {
+                set next = len(s);
+            }
+            if close < 0 or trim(slice(s, close + 1, next)) != "" {
+                return err("bad_request: damaged header `" + s + "`");
+            }
+            set value = slice(s, eq + 2, close);
+        } else if at < 0 {
+            set value = trim(slice(s, eq + 1, len(s)));
+        } else {
+            set value = trim(slice(s, eq + 1, at));
+        }
+        match param_of(out, name) {
+            case ok(_) {
+                return err("bad_request: `" + name + "` is given twice in `" + s + "`");
+            }
+            case err(_) {
+            }
+        }
+        push(out, new http.Header { name: name, value: value });
+    }
+    return ok(out);
+}
+
+# The only part with this name (spec 152): err("bad_request: ...") when there is none, or more than one. Loop over the
+# parts for a field that may come several times.
+#     part(new list[http.Part], "title") == err("bad_request: the form has no field `title`") is true
+export fn part(parts: list[http.Part], name: str) -> result[http.Part] {
+    let found = filter(parts, fn(p) => p.name == name);
+    if len(found) == 0 {
+        return err("bad_request: the form has no field `" + name + "`");
+    }
+    if len(found) > 1 {
+        return err("bad_request: the form has more than one field `" + name + "`");
+    }
+    return ok(found[0]);
+}
+
+# The text of the only part with this name (see part): err("bad_request: ...") also when it is not UTF-8.
+#     part_text(new list[http.Part], "title") == err("bad_request: the form has no field `title`") is true
+export fn part_text(parts: list[http.Part], name: str) -> result[str] {
+    let found = try part(parts, name);
+    return map_err(bytes.to_text(found.body), fn(m) => "bad_request: the field `" + name + "` is " + m);
 }

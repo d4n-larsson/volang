@@ -6,6 +6,10 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **Forms with files: `web.form_parts` and `http.multipart`.** `form_parts(r)` takes a `multipart/form-data` body apart, as
+  browsers, `curl -F` and webhooks send it, in a route made by `on_upload`; `part` and `part_text` read one field.
+  `multipart(parts)` makes such a body for `post_bytes`. A damaged form is answered 400.
+- **`text.find_from` is as fast as `find`.** It compared at every position in vo before.
 - **Writing gzip: `bytes.to_gzip`, and compressed answers: `web.compressed`.** `to_gzip(b)` is what `from_gzip` and the gzip
   tool read, about as small as `gzip -6` makes it. The step `web.compressed("/reports")` sends text and JSON answers under a
   path compressed to clients that accept it. It is never on by itself: compressing a secret together with text a stranger

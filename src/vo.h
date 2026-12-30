@@ -494,7 +494,8 @@
 #define B_SEAL (158) /* spec 150: __seal(key, plain, context) -> bytes (src/crypto.c over third_party/monocypher) */
 #define B_UNSEAL (159) /* spec 150: __unseal(key, sealed, context) -> result[bytes] */
 #define B_GZIP (160) /* spec 151: __gzip(b) -> bytes (src/deflate.c) */
-#define B_LAST (160) /* the last builtin id with a btab entry */
+#define B_FIND_FROM (161) /* spec 152: __find_from(s, sub, from) -> int */
+#define B_LAST (161) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)

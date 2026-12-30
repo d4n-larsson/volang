@@ -550,8 +550,56 @@ fn main() uses console {
 - `bytes_reply` adds `X-Content-Type-Options: nosniff`, so a browser shows the bytes as the type the
   service states or not at all.
 - Tests call these routes with `handle_bytes` and `bytes_request`; `handle_request` is for text.
-- A browser sends a file with `fetch(url, { method: "PUT", body: file })`. Forms that post
-  `multipart/form-data` are not read.
+- A browser sends a file by itself with `fetch(url, { method: "PUT", body: file })`. For a form, see below.
+
+### Forms with files
+
+An HTML form with `enctype="multipart/form-data"`, `curl -F` and many webhooks send several fields and files in
+one body. The route is made by `on_upload`, and `form_parts` takes the body apart. `http.multipart` makes such a
+body, for a test as here, or for another service with `post_bytes(url, form.content_type, form.body)`:
+
+```vo-test
+import std.bytes;
+import std.http;
+import std.option;
+import std.web;
+
+fn add_picture(n: int, r: http.BytesRequest, vars: map[str, str]) -> result[http.Response] {
+    let parts = try web.form_parts(r);
+    let title = try web.part_text(parts, "title");
+    let picture = try web.part(parts, "picture");
+    return ok(web.json_reply(201, title + ": " + str(len(picture.body)) + " bytes"));
+}
+
+test "a form with a picture" {
+    let app: web.App[int] = web.web_app([web.on_upload("POST", "/pictures", 5000000, add_picture)]);
+    let form = http.multipart([
+        new http.Part { name: "title", filename: option.Option.none, content_type: "", body: bytes.from_text("Tea") },
+        new http.Part { name: "picture", filename: option.Option.some("tea.png"), content_type: "image/png", body: bytes.from_ints([137, 80, 78, 71]) }
+    ]);
+    let r = web.request("POST", "/pictures", "");
+    push(r.headers, new http.Header { name: "Content-Type", value: form.content_type });
+    let answer = web.handle_bytes(app, 0, web.bytes_request(r, form.body));
+    expect_eq(answer.status, 201);
+    expect_eq(answer.body, bytes.from_text("\"Tea: 4 bytes\""));
+}
+```
+
+```output
+PASS a form with a picture (0ms)
+1 passed, 0 failed
+```
+
+- **A filename is what the client claims.** Never use it as a path: it can be `../../etc/passwd`. Give the file a name
+  of your own. `content_type` is a claim too, so find out what the bytes are.
+- **`part` and `part_text` want exactly one field with the name.** None, or two, is answered 400. For a field that
+  takes several files, loop over the parts. A file field left empty has the filename `some("")` and no bytes.
+- **A form can be sent from another site.** When the route knows its user from a cookie, make sure the request comes
+  from your own pages. The `browser` way of `std.security` (below) does that; with a cookie of your own, call
+  `security.same_origin`.
+- **A damaged or cut-short body is answered 400.** So is one with more than 100 parts, or more than 8 KiB of headers in
+  a part. Another content type is 415. Call `form_parts` before you store anything.
+- The whole form is in memory, within the route's limit.
 
 ## Files of the program
 

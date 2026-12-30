@@ -30,13 +30,13 @@ trace:
       r: Request = new Request { method: "GET", path: "/tell", query: "", headers: [new Header { name: "Host", value: "localhost" }], body: "", peer: "127.0.0.1:{client}" }
   at anonymous function (main.vo:37:62)
       n: int = 0, r: Request = new Request { method: "GET", path: "/tell", query: "", headers: [new Header { name: "Host", value: "localhost" }], body: "", peer: "127.0.0.1:{client}" }
-  at anonymous function (std/http.vo:703:91)
+  at anonymous function (std/http.vo:779:91)
       r: Request = new Request { method: "GET", path: "/tell", query: "", headers: [new Header { name: "Host", value: "localhost" }], body: "", peer: "127.0.0.1:{client}" }, handle: fn(int, Request) -> Response uses serve = <fn(int, Request) -> Response uses serve>, state: int = 0
-  at answer_text (std/http.vo:721:54)
+  at answer_text (std/http.vo:797:54)
       raw: str = "@127.0.0.1:{client}\r\nGET /tell HTTP/1.1\r\nHost: localhost\r\n\r\n", handle: fn(Request) -> Response uses serve = <fn(Request) -> Response uses serve>, req: Request = new Request { method: "GET", path: "/tell", query: "", headers: [new Header { name: "Host", value: "localhost" }], body: "", peer: "127.0.0.1:{client}" }, body: str = "", r: Request = new Request { method: "GET", path: "/tell", query: "", headers: [new Header { name: "Host", value: "localhost" }], body: "", peer: "127.0.0.1:{client}" }
-  at anonymous function (std/http.vo:703:65)
+  at anonymous function (std/http.vo:779:65)
       state: int = 0, raw: str = "@127.0.0.1:{client}\r\nGET /tell HTTP/1.1\r\nHost: localhost\r\n\r\n", handle: fn(int, Request) -> Response uses serve = <fn(int, Request) -> Response uses serve>
-  at serve_workers (std/http.vo:704:12)
+  at serve_workers (std/http.vo:780:12)
       address: str = "{vport}", workers: int = 2, setup: fn() -> result[int] = <fn() -> result[int]>, handle: fn(int, Request) -> Response uses serve = <fn(int, Request) -> Response uses serve>, serve_one: fn(int, str) -> str uses serve = <fn(int, str) -> str uses serve>
   at main (main.vo:37:12)
 {"time":"{time}","level":"info","message":"stopped","drain_s":30,"drained":0,"cut_off":0}

@@ -2,7 +2,7 @@
 
 **Created**: 2026-12-30
 
-**Status**: Draft
+**Status**: Implemented ([results](results.md))
 
 **Input**: the comparison of vo's library with other languages (2026-12-30). Spec 029 left multipart bodies out.
 `web.on_upload` gives the body as bytes, which works when a page sends a file by itself with `fetch`. An ordinary HTML

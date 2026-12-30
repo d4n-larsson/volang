@@ -1,0 +1,302 @@
+# Spec 152: web.form_parts and http.multipart. The three bodies were captured from one form (a text, a name with a quote,
+# two lines, a picture, two files in one field, and a file field left empty) sent by Chromium 1260 and Firefox 1490 of
+# Playwright, and from curl 8.5.0 (which cannot send the empty one).
+import std.bytes;
+import std.http;
+import std.option;
+import std.text;
+import std.web;
+
+fn sent(content_type: str, body: bytes) -> http.BytesRequest {
+    let r = web.request("POST", "/notes", "");
+    push(r.headers, new http.Header { name: "Content-Type", value: content_type });
+    return web.bytes_request(r, body);
+}
+
+fn form(body: str) -> result[list[http.Part]] {
+    return web.form_parts(sent("multipart/form-data; boundary=b", bytes.from_text(body)));
+}
+
+fn one(headers: str) -> result[list[http.Part]] {
+    return form("--b\r\n" + headers + "\r\n\r\nx\r\n--b--\r\n");
+}
+
+fn error_of(r: result[list[http.Part]]) -> str {
+    match r {
+        case ok(parts) {
+            return "read " + str(len(parts));
+        }
+        case err(m) {
+            return m;
+        }
+    }
+}
+
+fn typed_as(content_type: str) -> str {
+    return error_of(web.form_parts(sent(content_type, bytes.from_text("--b--"))));
+}
+
+fn chromium() -> http.BytesRequest {
+    return sent("multipart/form-data; boundary=----WebKitFormBoundarynONjQwZYwWvgZBYu", value_or(
+        bytes.from_base64(
+            "LS0tLS0tV2ViS2l0Rm9ybUJvdW5kYXJ5bk9OalF3Wll3V3ZnWkJZdQ0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJ0aXRsZSINCg0KQmzDpWLDpHINCi0tLS0tLVdlYktpdEZvcm1Cb3VuZGFyeW5PTmpRd1pZd1d2Z1pCWXUNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0ibmElMjJtZSINCg0KcQ0KLS0tLS0tV2ViS2l0Rm9ybUJvdW5kYXJ5bk9OalF3Wll3V3ZnWkJZdQ0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJub3RlIg0KDQp0d28NCmxpbmVzDQotLS0tLS1XZWJLaXRGb3JtQm91bmRhcnluT05qUXdaWXdXdmdaQll1DQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9InBpY3R1cmUiOyBmaWxlbmFtZT0iYSUyMsOlLnBuZyINCkNvbnRlbnQtVHlwZTogaW1hZ2UvcG5nDQoNColQTkcNChoKAP8NCi0tLS0tLVdlYktpdEZvcm1Cb3VuZGFyeW5PTmpRd1pZd1d2Z1pCWXUNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0iZmlsZXMiOyBmaWxlbmFtZT0iMS50eHQiDQpDb250ZW50LVR5cGU6IHRleHQvcGxhaW4NCg0Kb25lDQotLS0tLS1XZWJLaXRGb3JtQm91bmRhcnluT05qUXdaWXdXdmdaQll1DQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImZpbGVzIjsgZmlsZW5hbWU9IjIuYmluIg0KQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9vY3RldC1zdHJlYW0NCg0KDQotLXgNCi0tLS0tLVdlYktpdEZvcm1Cb3VuZGFyeW5PTmpRd1pZd1d2Z1pCWXUNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0ibm9uZSI7IGZpbGVuYW1lPSIiDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL29jdGV0LXN0cmVhbQ0KDQoNCi0tLS0tLVdlYktpdEZvcm1Cb3VuZGFyeW5PTmpRd1pZd1d2Z1pCWXUtLQ0K"
+        ),
+        bytes.from_text("")
+    ));
+}
+
+fn firefox() -> http.BytesRequest {
+    return sent(
+        "multipart/form-data; boundary=----geckoformboundary6001b66408b44f44ddaa502f051214e6",
+        value_or(
+            bytes.from_base64(
+                "LS0tLS0tZ2Vja29mb3JtYm91bmRhcnk2MDAxYjY2NDA4YjQ0ZjQ0ZGRhYTUwMmYwNTEyMTRlNg0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJ0aXRsZSINCg0KQmzDpWLDpHINCi0tLS0tLWdlY2tvZm9ybWJvdW5kYXJ5NjAwMWI2NjQwOGI0NGY0NGRkYWE1MDJmMDUxMjE0ZTYNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0ibmElMjJtZSINCg0KcQ0KLS0tLS0tZ2Vja29mb3JtYm91bmRhcnk2MDAxYjY2NDA4YjQ0ZjQ0ZGRhYTUwMmYwNTEyMTRlNg0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJub3RlIg0KDQp0d28NCmxpbmVzDQotLS0tLS1nZWNrb2Zvcm1ib3VuZGFyeTYwMDFiNjY0MDhiNDRmNDRkZGFhNTAyZjA1MTIxNGU2DQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9InBpY3R1cmUiOyBmaWxlbmFtZT0iYSUyMsOlLnBuZyINCkNvbnRlbnQtVHlwZTogaW1hZ2UvcG5nDQoNColQTkcNChoKAP8NCi0tLS0tLWdlY2tvZm9ybWJvdW5kYXJ5NjAwMWI2NjQwOGI0NGY0NGRkYWE1MDJmMDUxMjE0ZTYNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0iZmlsZXMiOyBmaWxlbmFtZT0iMS50eHQiDQpDb250ZW50LVR5cGU6IHRleHQvcGxhaW4NCg0Kb25lDQotLS0tLS1nZWNrb2Zvcm1ib3VuZGFyeTYwMDFiNjY0MDhiNDRmNDRkZGFhNTAyZjA1MTIxNGU2DQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9ImZpbGVzIjsgZmlsZW5hbWU9IjIuYmluIg0KQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi9vY3RldC1zdHJlYW0NCg0KDQotLXgNCi0tLS0tLWdlY2tvZm9ybWJvdW5kYXJ5NjAwMWI2NjQwOGI0NGY0NGRkYWE1MDJmMDUxMjE0ZTYNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0ibm9uZSI7IGZpbGVuYW1lPSIiDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL29jdGV0LXN0cmVhbQ0KDQoNCi0tLS0tLWdlY2tvZm9ybWJvdW5kYXJ5NjAwMWI2NjQwOGI0NGY0NGRkYWE1MDJmMDUxMjE0ZTYtLQ0K"
+            ),
+            bytes.from_text("")
+        )
+    );
+}
+
+fn curl() -> http.BytesRequest {
+    return sent(
+        "multipart/form-data; boundary=------------------------LoLcVPrh1oZiDNRoiLZWyK",
+        value_or(
+            bytes.from_base64(
+                "LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS1Mb0xjVlByaDFvWmlETlJvaUxaV3lLDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9InRpdGxlIg0KDQpCbMOlYsOkcg0KLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS1Mb0xjVlByaDFvWmlETlJvaUxaV3lLDQpDb250ZW50LURpc3Bvc2l0aW9uOiBmb3JtLWRhdGE7IG5hbWU9Im5hJTIybWUiDQoNCnENCi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tTG9MY1ZQcmgxb1ppRE5Sb2lMWld5Sw0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJub3RlIg0KDQp0d28KbGluZXMNCi0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tTG9MY1ZQcmgxb1ppRE5Sb2lMWld5Sw0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJwaWN0dXJlIjsgZmlsZW5hbWU9ImElMjLDpS5wbmciDQpDb250ZW50LVR5cGU6IGltYWdlL3BuZw0KDQqJUE5HDQoaCgD/DQotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLUxvTGNWUHJoMW9aaUROUm9pTFpXeUsNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0iZmlsZXMiOyBmaWxlbmFtZT0iMS50eHQiDQpDb250ZW50LVR5cGU6IHRleHQvcGxhaW4NCg0Kb25lDQotLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLUxvTGNWUHJoMW9aaUROUm9pTFpXeUsNCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0iZmlsZXMiOyBmaWxlbmFtZT0iMi5iaW4iDQpDb250ZW50LVR5cGU6IGFwcGxpY2F0aW9uL29jdGV0LXN0cmVhbQ0KDQoNCi0teA0KLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS1Mb0xjVlByaDFvWmlETlJvaUxaV3lLLS0NCg=="
+            ),
+            bytes.from_text("")
+        )
+    );
+}
+
+test "the same form from Chromium, Firefox and curl" {
+    for r in [chromium(), firefox(), curl()] {
+        let parts = value_or(web.form_parts(r), new list[http.Part]);
+        let fields = filter(parts, fn(p) => p.filename == option.Option.none);
+        expect_eq(map(fields, fn(p) => p.name), ["title", "na\"me", "note"]);
+        expect_eq(web.part_text(parts, "title"), ok("Blåbär"));
+        expect_eq(web.part_text(parts, "na\"me"), ok("q"));
+        let note = value_or(web.part_text(parts, "note"), "");
+        expect(note == "two\r\nlines" or note == "two\nlines");
+        expect_eq(web.part(parts, "picture"), ok(new http.Part {
+            name: "picture",
+            filename: option.Option.some("a\"å.png"),
+            content_type: "image/png",
+            body: bytes.from_ints([137, 80, 78, 71, 13, 10, 26, 10, 0, 255])
+        }));
+        let files = filter(parts, fn(p) => p.name == "files");
+        expect_eq(map(files, fn(p) => value_or(bytes.to_text(p.body), "")), ["one", "\r\n--x"]);
+        expect_eq(web.part(parts, "files"), err(
+            "bad_request: the form has more than one field `files`"
+        ));
+        for p in filter(parts, fn(p) => p.name == "none") {
+            expect_eq(p.filename, option.Option.some(""));
+            expect_eq(len(p.body), 0);
+        }
+    }
+    expect_eq(len(value_or(web.form_parts(firefox()), new list[http.Part])), 7);
+}
+
+fn store(n: int, r: http.BytesRequest, vars: map[str, str]) -> result[http.Response] {
+    let parts = try web.form_parts(r);
+    return ok(web.text_reply(201, "text/plain", try web.part_text(parts, "title")));
+}
+
+fn status(r: http.BytesRequest) -> int {
+    let app: web.App[int] = web.web_app([web.on_upload("POST", "/notes", 5000, store)]);
+    return web.handle_bytes(app, 0, r).status;
+}
+
+test "a route: 201, cut short 400, too large 413, another type 415" {
+    let r = chromium();
+    expect_eq(status(r), 201);
+    let short = "--b\r\nContent-Disposition: form-data; name=title\r\n\r\nTea\r\n--b--";
+    for n in 0..len(short) {
+        expect_eq(
+            status(sent("multipart/form-data; boundary=b", bytes.from_text(slice(short, 0, n)))),
+            400
+        );
+    }
+    expect_eq(status(sent(r.headers[0].value, bytes.from_text(text.repeat("x", 5001)))), 413);
+    expect_eq(status(sent("application/json", bytes.from_text("{}"))), 415);
+}
+
+test "the content type and its boundary" {
+    expect_eq(typed_as("Multipart/Form-Data; charset=utf-8; Boundary=\"b\""), "read 0");
+    expect_eq(
+        typed_as("application/json"),
+        "unsupported_media: the body is `application/json`, not multipart/form-data"
+    );
+    let twice = sent("multipart/form-data; boundary=b", bytes.from_text("--b--"));
+    push(twice.headers, twice.headers[0]);
+    expect_eq(
+        error_of(web.form_parts(twice)),
+        "unsupported_media: the request has 2 Content-Type headers; send one, multipart/form-data"
+    );
+    for t in [
+        "multipart/form-data",
+        "multipart/form-data; boundary=",
+        "multipart/form-data; boundary=" + text.repeat("b", 71)
+    ] {
+        expect_eq(
+            typed_as(t),
+            "bad_request: multipart/form-data needs a boundary of 1 to 70 characters"
+        );
+    }
+    expect_eq(
+        typed_as("multipart/form-data; boundary=b; boundary=c"),
+        "bad_request: `boundary` is given twice in `multipart/form-data; boundary=b; boundary=c`"
+    );
+}
+
+test "text around the form is ignored, and a line that only begins like the boundary is an err" {
+    let a = "Content-Disposition: form-data; name=\"a\"\r\n\r\n";
+    expect_eq(error_of(form("before\r\n--b\r\n" + a + "x\r\n--b--\r\nafter\r\n--b\r\n")), "read 1");
+    expect_eq(error_of(form("before--b\r\n" + a + "x\r\n--b--")), "read 0");
+    expect_eq(error_of(form("nothing")), "bad_request: the form's boundary is not in its body");
+    expect_eq(
+        error_of(form("--b\r\n" + a + "x\r\n--bc\r\n--b--")),
+        "bad_request: the form is damaged or cut short at byte 55"
+    );
+    expect_eq(
+        map_err(
+            web.part_text(
+                value_or(form("--b\r\n" + a + "--b\n--b\r\n --b\r\n--b--"), new list[http.Part]),
+                "a"
+            ),
+            fn(m) => m
+        ),
+        ok("--b\n--b\r\n --b")
+    );
+}
+
+test "a part's headers" {
+    expect_eq(
+        error_of(one("content-disposition: FORM-DATA; x=y; name=a; filename*=utf-8''b;")),
+        "read 1"
+    );
+    expect_eq(
+        value_or(
+            one("Content-Disposition: form-data; name=\"a;b\\\"; filename=\"../%22%0D%0A%41\""),
+            new list[http.Part]
+        ),
+        [
+            new http.Part {
+                name: "a;b\\",
+                filename: option.Option.some("../\"\r\n%41"),
+                content_type: "text/plain",
+                body: bytes.from_text("x")
+            }
+        ]
+    );
+    expect_eq(
+        error_of(one(
+            "Content-Disposition: form-data; name=a\r\nContent-Transfer-Encoding: 8BIT\r\nX-Other: 1"
+        )),
+        "read 1"
+    );
+    let errors = new list[str];
+    for h in [
+        "",
+        "Content-Type: text/plain",
+        "Content-Disposition: form-data",
+        "Content-Disposition: attachment; name=a",
+        "Content-Disposition: form-data; filename=a",
+        "Content-Disposition: form-data; name=a; name=b",
+        "Content-Disposition: form-data; name=\"a",
+        "Content-Disposition: form-data; name=\"a\\\"b\"",
+        "Content-Disposition: form-data; name",
+        "Content-Disposition: form-data; name=a\r\nContent-Disposition: form-data; name=b",
+        "Content-Disposition: form-data; name=a\r\nContent-Type: text/plain\r\nContent-Type: text/html",
+        "Content-Disposition: form-data; name=a\r\nContent-Type: Multipart/mixed; boundary=c",
+        "Content-Disposition: form-data; name=a\r\nContent-Transfer-Encoding: base64",
+        "Content-Disposition: form-data;\r\n name=a",
+        "Content-Disposition: form-data; name=\"a\nb\"",
+        "Content-Disposition: form-data; name=\"a\u{0}\"",
+        "no colon"
+    ] {
+        push(errors, error_of(one(h)));
+    }
+    expect_eq(errors, [
+        "bad_request: a part of the form has a damaged header",
+        "bad_request: a part of the form has no Content-Disposition: form-data",
+        "bad_request: a part of the form has no name",
+        "bad_request: a part of the form has no Content-Disposition: form-data",
+        "bad_request: a part of the form has no name",
+        "bad_request: `name` is given twice in `form-data; name=a; name=b`",
+        "bad_request: damaged header `form-data; name=\"a`",
+        "bad_request: damaged header `form-data; name=\"a\\\"b\"`",
+        "bad_request: damaged header `form-data; name`",
+        "bad_request: a part of the form has two content-disposition headers",
+        "bad_request: a part of the form has two content-type headers",
+        "bad_request: a part of the form is itself multipart",
+        "bad_request: a part of the form has the transfer encoding `base64`, which forms do not use",
+        "bad_request: a part of the form has a damaged header",
+        "bad_request: a part of the form has a damaged header",
+        "bad_request: a part of the form has a damaged header",
+        "bad_request: a part of the form has a damaged header"
+    ]);
+}
+
+test "the limits: 100 parts, and 8,192 bytes of headers in each" {
+    let a = "--b\r\nContent-Disposition: form-data; name=a\r\n\r\nx\r\n";
+    let hundred = text.repeat(a, 100);
+    expect_eq(error_of(form(hundred + "--b--")), "read 100");
+    expect_eq(
+        error_of(form(hundred + a + "--b--")),
+        "bad_request: the form has more than 100 parts"
+    );
+    let head = "Content-Disposition: form-data; name=a\r\nX: ";
+    let filler = text.repeat("x", 8192 - len(head));
+    expect_eq(error_of(one(head + filler)), "read 1");
+    expect_eq(
+        error_of(one(head + filler + "x")),
+        "bad_request: a part of the form has more than 8192 bytes of headers"
+    );
+}
+
+test "reading a field: none, several, not text" {
+    let parts = value_or(
+        web.form_parts(sent(
+            "multipart/form-data; boundary=b",
+            bytes.from_text("--b\r\nContent-Disposition: form-data; name=a\r\n\r\n") + bytes.from_ints([65, 255]) + bytes.from_text("\r\n--b--")
+        )),
+        new list[http.Part]
+    );
+    expect_eq(web.part_text(parts, "b"), err("bad_request: the form has no field `b`"));
+    expect_eq(web.part_text(parts, "a"), err("bad_request: the field `a` is not UTF-8 at byte 1"));
+    expect_eq(len(value_or(web.part(parts, "a"), parts[0]).body), 2);
+}
+
+test "what multipart writes" {
+    let parts = [
+        new http.Part {
+            name: "title",
+            filename: option.Option.none,
+            content_type: "",
+            body: bytes.from_text("Te")
+        },
+        new http.Part {
+            name: "a\"\r\nX: 1",
+            filename: option.Option.some("å\n.png"),
+            content_type: "image/png",
+            body: bytes.from_ints([13, 10, 45, 45, 255])
+        },
+        new http.Part {
+            name: "c",
+            filename: option.Option.some(""),
+            content_type: "text/plain\r\nX: 1",
+            body: bytes.from_text("")
+        }
+    ];
+    let made = http.multipart(parts);
+    expect_eq([made.content_type, bytes.to_text_lossy(made.body)], [
+        "multipart/form-data; boundary=vob7195f8b0d674a2d58fee28f15e7ab49",
+        "--vob7195f8b0d674a2d58fee28f15e7ab49\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nTe\r\n--vob7195f8b0d674a2d58fee28f15e7ab49\r\nContent-Disposition: form-data; name=\"a%22%0D%0AX: 1\"; filename=\"å%0A.png\"\r\nContent-Type: image/png\r\n\r\n\r\n--�\r\n--vob7195f8b0d674a2d58fee28f15e7ab49\r\nContent-Disposition: form-data; name=\"c\"; filename=\"\"\r\nContent-Type: application/octet-stream\r\n\r\n\r\n--vob7195f8b0d674a2d58fee28f15e7ab49--\r\n"
+    ]);
+    expect_eq(http.multipart(parts), made);
+    let back = value_or(web.form_parts(sent(made.content_type, made.body)), new list[http.Part]);
+    set parts[0].content_type = "text/plain";
+    set parts[2].content_type = "application/octet-stream";
+    expect_eq(back, parts);
+}

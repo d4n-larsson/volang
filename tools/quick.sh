@@ -85,7 +85,7 @@ scripts() { # one per line, with arguments
     sqlite) printf '%s\n' apply_fixes.py catalog.py doc_conformance.py "sqlite_scope.py --quick" "sqlite_fuzz.py --count 1000" ;;
     structure) printf '%s\n' apply_fixes.py catalog.py structure_corpus.py ;;
     serve_workers) printf '%s\n' doc_conformance.py "serve_workers.py --quick" ;;
-    web) printf '%s\n' doc_conformance.py "web_fuzz.py --quick" ;;
+    web) printf '%s\n' doc_conformance.py "web_fuzz.py --quick" "form_parts.py --quick" ;;
     shared) printf '%s\n' ref_examples.py doc_conformance.py std_names.py "shared.py --quick" ;; # spec 149
     cli_flags) printf '%s\n' ref_examples.py doc_conformance.py std_names.py ;; # spec 148
     path) printf '%s\n' ref_examples.py doc_conformance.py "std_batch.py --group paths --quick" ;; # spec 114

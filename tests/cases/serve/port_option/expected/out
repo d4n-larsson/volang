@@ -30,13 +30,13 @@ note: serving on `0.0.0.0:{vport}` (--port) instead of `0.0.0.0:1`
 --- exit 0
 $ vo run --port 9 denied.vo
 --- stderr
-std/http.vo:526:24: runtime error[R0010]: serve("0.0.0.0:2") is not allowed: `main` declares serve("2").
- 526 |     let listener = try __serve_listen(address);
+std/http.vo:602:24: runtime error[R0010]: serve("0.0.0.0:2") is not allowed: `main` declares serve("2").
+ 602 |     let listener = try __serve_listen(address);
      |                        ^^^^^^^^^^^^^^^^^^^^^^^
 trace:
-  at serve_loop (std/http.vo:526:24)
+  at serve_loop (std/http.vo:602:24)
       address: str = "0.0.0.0:2", answer: fn(str) -> str = <fn(str) -> str>
-  at serve (std/http.vo:468:12)
+  at serve (std/http.vo:544:12)
       address: str = "0.0.0.0:2", handle: fn(Request) -> Response = <fn(Request) -> Response>, answer: fn(str) -> str = <fn(str) -> str>
   at main (denied.vo:10:12)
       address: str = "0.0.0.0:2"

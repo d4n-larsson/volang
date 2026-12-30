@@ -40,6 +40,8 @@ COLLECTIONS = {"ordered_map", "ordered_set", "priority_queue", "deque"}
 
 def doc(*args):
     p = subprocess.run([VO, "doc", "--json", *args], capture_output=True, text=True)
+    if p.returncode:
+        sys.exit(f"FAIL vo doc {' '.join(args)}: exit {p.returncode} {(p.stdout + p.stderr)[:800]}")
     return [r for r in map(json.loads, p.stdout.splitlines()) if r["kind"] == "doc"]
 
 

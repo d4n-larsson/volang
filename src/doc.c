@@ -629,6 +629,7 @@ long doc_module(char *module_word, Str *item_name)
     long file = doc_std_file(sb_finish(sb));
     if (file < 0) return -1;
     check_program((int)file, 0);
+    if (diag_errors) vo_exit(finish_check(1)); /* (only while std itself is being changed) */
     SB *mb = sb_new();
     sb_cstr(mb, "std.");
     sb_cstr(mb, module_word);

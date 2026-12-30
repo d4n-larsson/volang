@@ -195,6 +195,11 @@ Each property is a claim the review must try to break; each break is a finding.
   secrets are: they stay in its memory until it is reused, and a value of type `bytes` shows its first 32 bytes, which is a
   whole key, in a runtime error's trace, in `--trace` output and in a failed `expect_eq`. A recording holds the nonces, and the key
   if it came from a variable or a file. Not covered: getting, changing or storing the key.
+- **Forms with files** (spec 152): `web.form_parts` reads a multipart body strictly. A missing boundary, a body cut short, a
+  parameter or header given twice, nested parts and transfer encodings are refused, not guessed at, since a proxy that reads
+  a form another way could let something past. `web.part` refuses a field that comes twice for the same reason. A
+  part's filename and content type are the client's claims and are given as sent: the documentation says never to use the
+  filename as a path. When sending, a name with a line break or quote is encoded, so it cannot add a header.
 - **Compressed answers** (spec 151): the size of a compressed answer shows how much of it repeats. When an answer holds a
   secret and also text an attacker chooses, and the attacker can make a browser ask for it and see the size, the secret can
   be found byte by byte (BREACH), over TLS too. So `std.web` compresses only where the program adds the step `compressed`,
