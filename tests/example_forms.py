@@ -49,7 +49,7 @@ def main():
     known = [e for e in examples if e in KNOWN]
     examples = [e for e in examples if e not in KNOWN]
     bad = []
-    chunk = 5  # vo shows at most 50 diagnostics: few examples per file, so a syntax error is never cut off
+    chunk = 3  # vo shows at most 50 diagnostics: few examples per file, so a syntax error is never cut off
     with tempfile.TemporaryDirectory() as d:
         for start in range(0, len(examples), chunk):
             part = examples[start:start + chunk]

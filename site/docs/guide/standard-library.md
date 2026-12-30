@@ -872,6 +872,59 @@ true
 false
 ```
 
+### Keeping a secret in a database
+
+A password is hashed, because nobody needs it back. A secret the program must use again, such as a key for
+another service or a two-factor secret, is sealed: `seal(key, data, context)` encrypts it, and
+`unseal(key, sealed, context)` gives it back.
+
+```vo
+import std.bytes;
+import std.crypto;
+
+fn unseal_with(tried: list[bytes], sealed: bytes, context: str) -> result[bytes] {
+    for key in tried {
+        match crypto.unseal(key, sealed, context) {
+            case ok(plain) {
+                return ok(plain);
+            }
+            case err(_) {
+            }
+        }
+    }
+    return err("cannot unseal");
+}
+
+fn main() uses console, entropy {
+    let old = crypto.random_bytes(32);
+    let sealed = crypto.seal(old, bytes.from_text("JBSWY3DPEHPK3PXP"), "users/42/totp");
+    print(str(len(sealed)));
+    print(str(crypto.unseal(old, sealed, "users/42/totp") == ok(bytes.from_text("JBSWY3DPEHPK3PXP"))));
+    print(str(crypto.unseal(old, sealed, "users/43/totp") == err("cannot unseal")));
+    # the key was changed: new values use the new one, and old ones still open
+    let new_key = crypto.random_bytes(32);
+    print(str(unseal_with([new_key, old], sealed, "users/42/totp") == ok(bytes.from_text("JBSWY3DPEHPK3PXP"))));
+}
+```
+
+```output
+57
+true
+true
+true
+```
+
+- **The key** is 32 random bytes. Make it once with `random_bytes(32)` and keep it outside the database, for
+  example in an environment variable as hex. A password is not a key.
+- **The context** says what the value belongs to. A sealed value copied to another user's row then does not
+  open. It is not secret and is not in the result.
+- **There is one error**, `err("cannot unseal")`, for a wrong key, a wrong context and changed data alike.
+- **To change the key**, try the new one first and then the old, as above, and seal each value again when it is used.
+- **What it does not hide**: how long the data is, and that a value was replaced by an older one sealed for
+  the same context.
+- **The form**, for other programs: the byte 1, a 24-byte nonce, the 16-byte tag, then the encrypted data.
+  It is XChaCha20-Poly1305 with the context's UTF-8 text as additional data.
+
 `sha256_hex(s)` is the hex digest of a text, `random_token(32)` makes a session or reset token (it needs
 `entropy`), and `same_text` compares two secrets in a time that does not show where they differ.
 `std.security`'s `sign_webhook` and `check_webhook` sign and check webhook deliveries: an HMAC-SHA256

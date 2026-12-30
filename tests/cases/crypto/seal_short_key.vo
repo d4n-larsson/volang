@@ -1,0 +1,6 @@
+import std.bytes;
+import std.crypto;
+
+fn main() uses console, entropy {
+    print(str(len(crypto.seal(bytes.from_text("a password"), bytes.from_text("hi"), ""))));
+}

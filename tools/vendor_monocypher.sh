@@ -47,8 +47,9 @@ cp "$SRC/src/monocypher.c" "$SRC/src/monocypher.h" "$SRC/src/optional/monocypher
     echo "- License: CC0-1.0 (public domain dedication), or BSD-2-Clause at the user's choice; vo uses CC0."
     echo "  See \`LICENCE.md\`."
     echo "- Used for: Ed25519 (RFC 8032) signing in std.crypto, through \`crypto_ed25519_key_pair\`,"
-    echo "  \`crypto_ed25519_sign\` and \`crypto_ed25519_check\` (src/crypto.c). The rest of the library is"
-    echo "  compiled but not called."
+    echo "  \`crypto_ed25519_sign\` and \`crypto_ed25519_check\`; and XChaCha20-Poly1305 for \`seal\` and \`unseal\`"
+    echo "  (spec 150), through \`crypto_aead_lock\` and \`crypto_aead_unlock\` (src/crypto.c). The rest of the"
+    echo "  library is compiled but not called."
     echo "- Security: <https://monocypher.org/> and the GitHub releases; a release that fixes a vulnerability"
     echo "  is applied in the spec cycle in which it appears (constitution, Implementation Constraints)."
     echo

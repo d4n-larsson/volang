@@ -1,0 +1,5 @@
+seal_short_key.vo:5:19: runtime error[R0012]: Precondition `len(key) == 32` of `seal` does not hold.
+   5 |     print(str(len(crypto.seal(bytes.from_text("a password"), bytes.from_text("hi"), ""))));
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (seal_short_key.vo:5:19)

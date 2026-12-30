@@ -93,6 +93,7 @@ const unsigned short builtin_effects[B_LAST + 1] = {
     [B_ADVANCE] = EF_CLOCK, /* spec 105 */
     [B_SERVE_WORKERS] = EF_SERVE, /* spec 028 */
     [B_ENTROPY] = EF_ENTROPY, /* spec 035 */
+    [B_SEAL] = EF_ENTROPY, /* spec 150 */
     [B_LOCAL_TZ] = EF_CLOCK, /* spec 048 */
     [B_LOG] = EF_LOG, [B_METRIC] = EF_LOG, /* spec 055 */
     [B_SHARED_TAKE] = EF_SHARED, /* spec 149 */

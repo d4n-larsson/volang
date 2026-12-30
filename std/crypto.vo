@@ -196,3 +196,23 @@ export fn ed25519_sign(secret: bytes, message: bytes) -> bytes
 export fn ed25519_verify(public: bytes, message: bytes, signature: bytes) -> bool {
     return __ed25519_verify(public, message, signature);
 }
+
+# plain encrypted under key (32 bytes of random_bytes, R0012 otherwise; a password is not a key), for keeping a secret where
+# others can read it, such as a database. unseal needs the same context, which says what the value belongs to, such as
+# "users/42/totp": one copied to another row does not open. The context is not in the result, nor is it secret. Sealing the
+# same data twice gives different bytes, 41 more than plain: the version 1, a random 24-byte nonce, the 16-byte tag and
+# the encrypted data (XChaCha20-Poly1305, with context as the additional data). The length of plain is not hidden.
+#     len(seal(sha256(from_text("a key")), from_text("hi"), "users/42/totp")) is 43
+#     let key = sha256(from_text("a key")); unseal(key, seal(key, from_text("hi"), "greeting"), "greeting") == ok(from_text("hi")) is true
+export fn seal(key: bytes, plain: bytes, context: str) -> bytes uses entropy
+    requires len(key) == 32 {
+    return __seal(key, plain, context);
+}
+
+# What seal was given, or err("cannot unseal"): another key or context, or a sealed value that was changed or cut
+# short. It does not say which. It cannot tell that a value was replaced by an older one with the same context.
+#     unseal(sha256(from_text("a key")), from_text("hi"), "greeting") == err("cannot unseal") is true
+export fn unseal(key: bytes, sealed: bytes, context: str) -> result[bytes]
+    requires len(key) == 32 {
+    return __unseal(key, sealed, context);
+}

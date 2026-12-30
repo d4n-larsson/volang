@@ -491,7 +491,9 @@
 #define B_SELF_SIGNED (155) /* spec 128: __self_signed(name, seed) -> list[str]: [certificate PEM, key PEM] or ["", reason] (src/tls.c) */
 #define B_EMBED_DIR (156) /* spec 147: embed_dir(path, endings) -> map[str, bytes]: the files under a folder (src/embed.c) */
 #define B_SHARED_TAKE (157) /* spec 149: __shared_take(id, count, window_ms) -> int, std.shared only (src/rt_shared.c) */
-#define B_LAST (157) /* the last builtin id with a btab entry */
+#define B_SEAL (158) /* spec 150: __seal(key, plain, context) -> bytes (src/crypto.c over third_party/monocypher) */
+#define B_UNSEAL (159) /* spec 150: __unseal(key, sealed, context) -> result[bytes] */
+#define B_LAST (159) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -2156,6 +2158,8 @@ extern Str *crypto_hmac_sha1(Str *key, Str *msg);
 extern Str *crypto_ed25519_public(Str *seed); /* spec 126 */
 extern Str *crypto_ed25519_sign_msg(Str *seed, Str *msg);
 extern int crypto_ed25519_verify(Str *pub, Str *msg, Str *sig);
+extern Str *crypto_seal(Str *key, Str *plain, Str *context, Node *call); /* spec 150 */
+extern Variant *crypto_unseal(Str *key, Str *sealed, Str *context);
 extern Str *bytes_lossy(Str *b); /* spec 117 */
 extern Str *bytes_be(long n, long width, Node *node); /* spec 118 */
 extern long bytes_unbe(Str *b, long at, long width, Node *node);

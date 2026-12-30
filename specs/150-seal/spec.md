@@ -2,7 +2,7 @@
 
 **Created**: 2026-12-30
 
-**Status**: Draft
+**Status**: Implemented ([results](results.md))
 
 **Input**: the comparison of vo's library with other languages (2026-12-30). `std.crypto` has hashes, HMAC, passwords
 and signatures, but nothing that keeps data secret. Spec 035 left encryption out on purpose; this reverses that. A

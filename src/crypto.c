@@ -196,3 +196,46 @@ int crypto_ed25519_verify(Str *pub, Str *msg, Str *sig)
     return crypto_ed25519_check((const uint8_t *)sig->data, (const uint8_t *)pub->data, (const uint8_t *)msg->data,
                                 (size_t)msg->len) == 0;
 }
+
+/* Spec 150: XChaCha20-Poly1305 through Monocypher, which wipes what it derives from the key. The sealed form is a
+ * version byte, the nonce, the tag and the encrypted text. Monocypher reads and writes the values' own memory, so
+ * no other copy of the key or the plain data is made here. std.crypto checks the key's length first. */
+#define SEAL_VERSION 1
+#define SEAL_HEAD (1 + 24 + 16)
+
+Str *crypto_seal(Str *key, Str *plain, Str *context, Node *call)
+{
+    GC_ROOT(&key);
+    GC_ROOT(&plain);
+    GC_ROOT(&context);
+    Str *nonce = io_entropy(24, call);
+    GC_ROOT(&nonce);
+    Str *s = alloc_obj(OBJ_STR, SEAL_HEAD + plain->len + 9);
+    GC_UNROOT(4);
+    s->len = SEAL_HEAD + plain->len;
+    s->data[0] = SEAL_VERSION;
+    mem_copy(s->data + 1, nonce->data, 24);
+    crypto_aead_lock((uint8_t *)s->data + SEAL_HEAD, (uint8_t *)s->data + 25, (const uint8_t *)key->data,
+                     (const uint8_t *)nonce->data, (const uint8_t *)context->data, (size_t)context->len,
+                     (const uint8_t *)plain->data, (size_t)plain->len);
+    return s;
+}
+
+/* One error for every cause, so that it tells a caller nothing. Nothing is decrypted unless the tag is right. */
+Variant *crypto_unseal(Str *key, Str *sealed, Str *context)
+{
+    long n = sealed->len - SEAL_HEAD;
+    if (n >= 0 && sealed->data[0] == SEAL_VERSION) {
+        GC_ROOT(&key);
+        GC_ROOT(&sealed);
+        GC_ROOT(&context);
+        Str *s = alloc_obj(OBJ_STR, n + 9);
+        GC_UNROOT(3);
+        s->len = n;
+        const uint8_t *from = (const uint8_t *)sealed->data;
+        if (!crypto_aead_unlock((uint8_t *)s->data, from + 25, (const uint8_t *)key->data, from + 1,
+                                (const uint8_t *)context->data, (size_t)context->len, from + SEAL_HEAD, (size_t)n))
+            return make_result(0, (long)s);
+    }
+    return make_result(1, (long)str_from_cstr("cannot unseal"));
+}

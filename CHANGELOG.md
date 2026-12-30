@@ -6,6 +6,9 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **Encrypting data: `crypto.seal` and `crypto.unseal`.** `seal(key, data, "users/42/totp")` encrypts a secret a program must
+  read again, such as an API key in its database. `unseal` gives it back only with the same key and the same context, else
+  `err("cannot unseal")`. It is XChaCha20-Poly1305, from the Monocypher library already in vo.
 - **Rate limits: `std.shared` and `web.rate_limit`.** `web.rate_limit("/api", shared.limit("api", 10, 60000), key)` is a step
   that lets each caller make 10 requests a minute and answers the rest with 429 and `Retry-After`. All workers of
   a server count together, in memory. `shared.take(limit, key)` is the same for anything else. Both need the new effect

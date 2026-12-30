@@ -10,9 +10,13 @@
   messages give the same public key and signature; verify agrees on the signature, a changed message, a
   changed signature byte and random 32-byte keys (about half are not curve points).
 
+- Spec 150: seal and unseal against XChaCha20-Poly1305 written here from its draft and checked against the draft's own
+  vectors: 1,000 random values each way, and values changed at random, all refused (SC-001, SC-002)
+
   crypto_vectors.py            the checks (part of `make test`)
   crypto_vectors.py --time     SC-003: one hash_password between 50 ms and 1 s (timing-sensitive; the
                                figure is this machine's)
+  crypto_vectors.py --changed N  only spec 150's checks, with N changed values (default 2,000)
 """
 import base64
 import hashlib
@@ -20,6 +24,7 @@ import hmac
 import os
 import random
 import statistics
+import struct
 import subprocess
 import sys
 import tempfile
@@ -154,6 +159,108 @@ def ed25519(rng, fails):
     return len(cases)
 
 
+# draft-irtf-cfrg-xchacha-03 and RFC 8439, for comparison only.
+def _rounds(x):
+    def quarter(a, b, c, d):
+        for p, q, r, n in ((a, b, d, 16), (c, d, b, 12), (a, b, d, 8), (c, d, b, 7)):
+            x[p] = (x[p] + x[q]) & 0xffffffff
+            v = x[r] ^ x[p]
+            x[r] = (v << n | v >> 32 - n) & 0xffffffff
+    for _ in range(10):
+        for i in range(4):
+            quarter(i, 4 + i, 8 + i, 12 + i)
+        for i in range(4):
+            quarter(i, 4 + (i + 1) % 4, 8 + (i + 2) % 4, 12 + (i + 3) % 4)
+    return x
+
+
+def _state(key, last16):
+    return list(struct.unpack("<16I", b"expand 32-byte k" + key + last16))
+
+
+def hchacha20(key, nonce16):
+    x = _rounds(_state(key, nonce16))
+    return struct.pack("<8I", *x[:4], *x[12:])
+
+
+def _stream(key, nonce12, block, n):
+    out = b""
+    while len(out) < n:
+        s = _state(key, struct.pack("<I", block) + nonce12)
+        out += struct.pack("<16I", *((a + b) & 0xffffffff for a, b in zip(s, _rounds(list(s)))))
+        block += 1
+    return out[:n]
+
+
+def xchacha20_poly1305(key, nonce, data, aad, decrypting=False):
+    """(the other text, the tag of the encrypted one)"""
+    subkey, nonce12 = hchacha20(key, nonce[:16]), bytes(4) + nonce[16:]
+    other = bytes(a ^ b for a, b in zip(data, _stream(subkey, nonce12, 1, len(data))))
+    sealed = data if decrypting else other
+    pad = lambda b: b + bytes(-len(b) % 16)  # noqa: E731
+    text = pad(aad) + pad(sealed) + struct.pack("<QQ", len(aad), len(sealed))
+    one = _stream(subkey, nonce12, 0, 32)
+    r, acc = int.from_bytes(one[:16], "little") & 0x0ffffffc0ffffffc0ffffffc0fffffff, 0
+    for i in range(0, len(text), 16):
+        acc = (acc + int.from_bytes(text[i:i + 16] + b"\1", "little")) * r % (2**130 - 5)
+    return other, ((acc + int.from_bytes(one[16:], "little")) % 2**128).to_bytes(16, "little")
+
+
+def sealing(rng, fails, changed):
+    # the draft's own values: section 2.2.1 and appendix A.3.1
+    if hchacha20(bytes(range(32)), bytes.fromhex("000000090000004a0000000031415927")).hex() != \
+            "82413b4227b27bfed30e42508a877d73a0f9e4d58a74a853c12ec41326d3ecdc":
+        fails.append("this file's HChaCha20 against the draft")
+    text = (b"Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, "
+            b"sunscreen would be it.")
+    got = xchacha20_poly1305(bytes(range(0x80, 0xa0)), bytes(range(0x40, 0x58)), text, bytes.fromhex("50515253c0c1c2c3c4c5c6c7"))
+    if got[0].hex() != ("bd6d179d3e83d43b9576579493c0e939572a1700252bfaccbed2902c21396cbb"
+                        "731c7f1b0b4aa6440bf3a82f4eda7e39ae64c6708c54c216cb96b72e1213b452"
+                        "2f8c9ba40db5d945b11b69b982c1bb9e3f3fac2bc369488f76b2383565d3fff9"
+                        "21f9664c97637da9768812f615c68b13b52e") or got[1].hex() != "c0875924c1c7987947deafd8780acf49":
+        fails.append("this file's XChaCha20-Poly1305 against the draft")
+    cases, lines = [], []
+    for i in range(1000):
+        key, nonce, plain = rng.randbytes(32), rng.randbytes(24), rng.randbytes(rng.randrange(0, 301))
+        context = "".join(rng.choice("abc/åλ0 ") for _ in range(rng.randrange(0, 40)))
+        ct, tag = xchacha20_poly1305(key, nonce, plain, context.encode())
+        cases.append((key, plain, context))
+        h = lambda b: f'try from_hex("{b.hex()}")'  # noqa: E731
+        lines.append(f'    print(to_hex(try unseal({h(key)}, {h(bytes([1]) + nonce + tag + ct)}, "{context}")) + " " + '
+                     f'to_hex(seal({h(key)}, {h(plain)}, "{context}")));')
+    out, _ = run("\n".join(lines), "console, entropy")
+    for (key, plain, context), got in zip(cases, out):
+        opened, _, sealed = got.partition(" ")
+        sealed = bytes.fromhex(sealed)
+        back, tag = xchacha20_poly1305(key, sealed[1:25], sealed[41:], context.encode(), True)
+        if opened != plain.hex() or sealed[0] != 1 or tag != sealed[25:41] or back != plain:
+            fails.append(f"seal of {len(plain)} bytes, context {context!r}, key {key.hex()}: {got}")
+    if len(out) != len(cases):
+        fails.append(f"seal: {len(out)} lines for {len(cases)} cases")
+    # one value in four is also cut short; a change never gives the same bytes back
+    out, _ = run(f"""    let key = random_bytes(32);
+    var refused = 0;
+    for i in 0..{changed} {{
+        let sealed = seal(key, random_bytes(i % 70), "c");
+        let ints = to_ints(sealed);
+        for _ in 0..random_int(1, 4) {{
+            let at = random_int(0, len(ints) - 1);
+            set ints[at] = (ints[at] + random_int(1, 63)) % 256;
+        }}
+        var bad = from_ints(ints);
+        if i % 4 == 0 {{
+            set bad = slice(bad, 0, random_int(0, len(bad) - 1));
+        }}
+        if unseal(key, bad, "c") == err("cannot unseal") {{
+            set refused = refused + 1;
+        }}
+    }}
+    print(str(refused));""", "console, entropy, random")
+    if out != [str(changed)]:
+        fails.append(f"changed sealed values: {out} of {changed} refused")
+    return len(cases)
+
+
 def run(body, uses="console", timeout=300):
     src = IMPORTS + f"\nfn main() -> result[void] uses {uses} {{\n{body}\n    return ok();\n}}\n"
     with tempfile.TemporaryDirectory() as d:
@@ -179,6 +286,13 @@ def main():
     if "--time" in sys.argv:
         sys.exit(0 if timing() else 1)
     fails = []
+    if "--changed" in sys.argv:
+        n = int(sys.argv[sys.argv.index("--changed") + 1])
+        done = sealing(random.Random(150), fails, n)
+        for f in fails:
+            print("FAIL", f)
+        print(f"crypto_vectors: {done} sealed values each way, {n} changed ones, {len(fails)} failures")
+        sys.exit(1 if fails else 0)
     rng = random.Random(35)
     cases = [(rng.randbytes(rng.randrange(0, 201)), rng.randbytes(rng.randrange(0, 301))) for _ in range(200)]
     cases += [(b"", b""), (b"k" * 64, b"m" * 64), (b"k" * 65, b"m" * 55), (b"k" * 63, b"m" * 56), (b"", b"m" * 119)]
@@ -207,6 +321,7 @@ def main():
         fails.append(f"verify_password against hashlib.pbkdf2_hmac: {out}")
 
     eds = ed25519(rng, fails)
+    sealed = sealing(random.Random(150), fails, 2000)
 
     tokens = "    for i in 0..1000 {\n        print(to_hex(random_bytes(16)));\n    }"
     a, _ = run(tokens, "console, entropy")
@@ -217,7 +332,8 @@ def main():
         fails.append("SC-002: two runs share a token")
     for f in fails:
         print("FAIL", f)
-    print(f"crypto_vectors: {len(cases)} hashes and signatures, 5 stored passwords, {eds} Ed25519 keys, 2 x 1000 tokens, "
+    print(f"crypto_vectors: {len(cases)} hashes and signatures, 5 stored passwords, {eds} Ed25519 keys, "
+          f"{sealed} sealed values each way, 2 x 1000 tokens, "
           f"{len(fails)} failures")
     sys.exit(1 if fails else 0)
 

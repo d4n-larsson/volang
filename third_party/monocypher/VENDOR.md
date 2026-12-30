@@ -7,8 +7,9 @@ Pinned by `tools/vendor_monocypher.sh 4.0.2 bf275d4c53ff94af6cdc723a4e002e9f080f
 - License: CC0-1.0 (public domain dedication), or BSD-2-Clause at the user's choice; vo uses CC0.
   See `LICENCE.md`.
 - Used for: Ed25519 (RFC 8032) signing in std.crypto, through `crypto_ed25519_key_pair`,
-  `crypto_ed25519_sign` and `crypto_ed25519_check` (src/crypto.c). The rest of the library is
-  compiled but not called.
+  `crypto_ed25519_sign` and `crypto_ed25519_check`; and XChaCha20-Poly1305 for `seal` and `unseal`
+  (spec 150), through `crypto_aead_lock` and `crypto_aead_unlock` (src/crypto.c). The rest of the
+  library is compiled but not called.
 - Security: <https://monocypher.org/> and the GitHub releases; a release that fixes a vulnerability
   is applied in the spec cycle in which it appears (constitution, Implementation Constraints).
 

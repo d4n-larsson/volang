@@ -188,6 +188,13 @@ Each property is a claim the review must try to break; each break is a finding.
   are as sensitive as those inputs. A server's recording keeps each request as it arrived: the
   passwords of sign-in forms and `Authorization` headers, and the session cookies of signed-in
   browsers (spec 052, decided to keep replay exact). Keep it like the application's database. Test recordings (`vo test --record`, spec 054) are meant to be committed: they write the values of `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` and of headers, query parameters and variables named with `--redact` as `[redacted]`; a secret in a body or a URL path is kept, so recording uses test credentials. Log records (`std.log`, spec 055) are written `[redacted]` where a field, a nested member or a header's name looks like a secret (password, passwd, secret, token, key, authorization, cookie, session, and words given to `redact_logs`); a secret under another name is written as it is, and W0506 points at a field whose value is a secret-named variable. The request steps log route patterns, never paths or bodies.
+- **Sealed data** (spec 150): `std.crypto.seal` is XChaCha20-Poly1305 (Monocypher) with a random 24-byte nonce for
+  each value and the context as additional data. A change to any byte, another key or another context gives one error,
+  and nothing is decrypted before the tag is checked. It does not hide the data's length, nor that a value was replaced
+  by an older one with the same context. The key and the data are ordinary values of the program, as `std.crypto`'s other
+  secrets are: they stay in its memory until it is reused, and a value of type `bytes` shows its first 32 bytes, which is a
+  whole key, in a runtime error's trace, in `--trace` output and in a failed `expect_eq`. A recording holds the nonces, and the key
+  if it came from a variable or a file. Not covered: getting, changing or storing the key.
 - **A target that is a value is checked when it is used** (spec 050): a function with scopes may call
   a helper or a package function that is given its target; a target outside the scopes stops the
   program at that operation (R0010), not at `vo check`. Literal targets passed to the file, `env` and

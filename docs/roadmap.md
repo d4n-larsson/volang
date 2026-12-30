@@ -154,6 +154,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [147](../specs/147-embed-folder/) | Embedding a folder | **Implemented** ([results](../specs/147-embed-folder/results.md)) |
 | [148](../specs/148-std-args/) | `std.cli`: the command line as a record | **Implemented** ([results](../specs/148-std-args/results.md)) |
 | [149](../specs/149-shared-store/) | `std.shared`: rate limits shared by a server's workers | Limits are **implemented** ([results](../specs/149-shared-store/results.md)); the cache is declined for now, after measuring |
+| [150](../specs/150-seal/) | `std.crypto.seal`: encrypting data | **Implemented** ([results](../specs/150-seal/results.md)) |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code

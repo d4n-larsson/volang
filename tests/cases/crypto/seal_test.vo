@@ -1,0 +1,183 @@
+# Spec 150: published XChaCha20-Poly1305 vectors, in std.crypto's sealed form (version 1, nonce, tag, encrypted data).
+# Source: Project Wycheproof, testvectors_v1/xchacha20_poly1305_test.json (Apache-2.0), the tcIds named here; a vector's
+# additional data must be text to be a context.
+import std.bits;
+import std.bytes;
+import std.crypto;
+
+record Vector {
+    id: str;
+    key: str;
+    sealed: str;
+    context: str;
+    plain: str;
+    valid: bool;
+}
+
+fn vectors() -> list[Vector] {
+    return [
+        new Vector {
+            id: "tc2",
+            key: "ab1562faea9f47af3ae1c3d6d030e3af230255dff3df583ced6fbbcbf9d606a9",
+            sealed: "016a5e0c4617e07091b605a4de2c02dde117de2ebd53b23497e2697ea6877aba39d9555a00e14db041",
+            context: "",
+            plain: "",
+            valid: true
+        },
+        new Vector {
+            id: "tc4",
+            key: "303ccb2e1567c3d9f629a5c632dbc62a9a82c525674f67988b31bd1dee990538",
+            sealed: "0105188738844ab90a8b11beef38eaec3e100d8f4f85ae7a41d15734f984d749fa3f0550a70c43dddf45",
+            context: "",
+            plain: "62",
+            valid: true
+        },
+        new Vector {
+            id: "tc34",
+            key: "6a1f808358461e75072a054e2fc4e4c3e7f882c57920dda3278d0c860ca704e3",
+            sealed: "0125dc279923c1bcdaa7a36e7b884b51f62343abad71986037afe3c4f050bf001e1dfcb2313dd8edd2732715c60018fb0ed55c14c1fa9a5273",
+            context: "",
+            plain: "f242209c67698ea32c2152f8785b7d82",
+            valid: true
+        },
+        new Vector {
+            id: "tc72",
+            key: "7948151a374363d07dfb12869b7f90502f2de8117d3d72d5133b9b3e3dc78ef7",
+            sealed: "018052acef0423bb07a6fbaf8f63039f1eaa2cdefc61b31b18075248c91d1f246aebaa96c86627d18e764ab84b844b57b0564f63ec70ad12d81dc3a0e65233a9bf06d6b2c653787eb991bc37a885a04509690ab49fd8dedcabe3c346df9036d735de3bf73ab03f5ba7",
+            context: "",
+            plain: "76e03034be5514561e99c32ab58901eabac0f67b40c366202ac8a08ee3f68c3b283c1adeefee6f5544330d4771e5148c5231ec27b3f3f9d81a3dca52e115e1b5",
+            valid: true
+        },
+        new Vector {
+            id: "tc94",
+            key: "9b0400ac1a917c7571430b78eca2c108e1824a078f21eb1995bfeae7fcc51f83",
+            sealed: "0191752e5f97bdadb6a9811c2144e27f73baa9458b6c58c9a03e97e87d976efe3de7d84df933ac980df95dda4c5457dae8daffdf0ba5439ba7",
+            context: "d0926a",
+            plain: "2b512160837e427a04c6bd9105cd2304",
+            valid: true
+        },
+        new Vector {
+            id: "tc122",
+            key: "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+            sealed: "01000102030405060708090a0b0c0d0e0f101112131415161752ca5edfb3c4fca83d5776154188a08d0000000000000000000000000000000000000000000000000000000000000000",
+            context: "00000000000000000000000000000000",
+            plain: "60e28a8f89adf230daab792c94dfebe766eda542d7c092d97ccb7501486fc6a3",
+            valid: true
+        },
+        new Vector {
+            id: "tc124",
+            key: "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+            sealed: "01000102030405060708090a0b0c0d0e0f101112131415161770b88b3bf88b8f11f7513545b8dbfa630000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+            context: "00000000000000000000000000000000",
+            plain: "60e28a8f89adf230daab792c94dfebe766eda542d7c092d97ccb7501486fc6a31ec9568c72a762296f76685b29a5f903cb0198722ad071bde29b48a62d367f3b1e90919140f50187df7df42caa37287538c16d481265de62bbf98c235d595c824575acd33c51e271f13844673cb5dafd249dbd394b866c34aecd42c57f2630e5",
+            valid: true
+        },
+        new Vector {
+            id: "tc146",
+            key: "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+            sealed: "01000102030405060708090a0b0c0d0e0f10111213141516170418b3e73e52c3be2eaba76807b784e1",
+            context: "000102",
+            plain: "",
+            valid: false
+        },
+        new Vector {
+            id: "tc166",
+            key: "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+            sealed: "01000102030405060708090a0b0c0d0e0f10111213141516172464a8ce1a360e8352971c8110885031b70886f2313d015e1fe741365f5e35f1",
+            context: "000102",
+            plain: "000102030405060708090a0b0c0d0e0f",
+            valid: false
+        },
+        new Vector {
+            id: "tc185",
+            key: "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+            sealed: "01000102030405060708090a0b0c0d0e0f1011121314151617ffffffffffffffffffffffffffffffffb70886f2313d015e1fe741365f5e35f1",
+            context: "000102",
+            plain: "000102030405060708090a0b0c0d0e0f",
+            valid: false
+        },
+        new Vector {
+            id: "tc186",
+            key: "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+            sealed: "01000102030405060708090a0b0c0d0e0f10111213141516178161d3df064071df8082a0f813417f05b70886f2313d015e1fe741365f5e35f1080e0f78ccfb51809417e879689418ef98",
+            context: "000102",
+            plain: "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+            valid: false
+        }
+    ];
+}
+
+fn hex(s: str) -> bytes {
+    return value_or(bytes.from_hex(s), bytes.from_text("not hexadecimal"));
+}
+
+test "published vectors" {
+    for v in vectors() {
+        let context = value_or(bytes.to_text(hex(v.context)), "not text");
+        let got = crypto.unseal(hex(v.key), hex(v.sealed), context);
+        let want = expected(v);
+        expect_eq(v.id + " " + shown(got), v.id + " " + shown(want));
+    }
+}
+
+fn expected(v: Vector) -> result[bytes] {
+    if v.valid {
+        return ok(hex(v.plain));
+    }
+    return err("cannot unseal");
+}
+
+fn shown(r: result[bytes]) -> str {
+    match r {
+        case ok(b) {
+            return "ok " + bytes.to_hex(b);
+        }
+        case err(e) {
+            return "err " + e;
+        }
+    }
+}
+
+fn refused(r: result[bytes]) -> bool {
+    return r == err("cannot unseal");
+}
+
+test "what is sealed comes back, empty and 16 MiB" uses entropy {
+    let key = crypto.random_bytes(32);
+    var big = crypto.random_bytes(65536);
+    for _ in 0..8 {
+        set big = big + big;
+    }
+    expect_eq(len(big), 16777216);
+    for plain in [bytes.from_text(""), bytes.from_text("JBSWY3DPEHPK3PXP"), big] {
+        let sealed = crypto.seal(key, plain, "users/42/totp");
+        expect_eq(len(sealed), len(plain) + 41);
+        expect(crypto.unseal(key, sealed, "users/42/totp") == ok(plain));
+    }
+}
+
+test "the same data sealed twice differs" uses entropy {
+    let key = crypto.random_bytes(32);
+    let plain = bytes.from_text("secret");
+    expect(crypto.seal(key, plain, "a") != crypto.seal(key, plain, "a"));
+}
+
+test "a changed bit, a cut, another key or context, and an unknown version are one error"
+    uses entropy {
+    let key = crypto.random_bytes(32);
+    let sealed = crypto.seal(key, bytes.from_text("hi"), "users/42/totp");
+    let ints = bytes.to_ints(sealed);
+    expect_eq(ints[0], 1);
+    for i in 0..len(ints) {
+        for bit in [1, 2, 4, 8, 16, 32, 64, 128] {
+            let changed = clone(ints);
+            set changed[i] = bits.bit_xor(ints[i], bit);
+            expect(refused(crypto.unseal(key, bytes.from_ints(changed), "users/42/totp")));
+        }
+        expect(refused(crypto.unseal(key, slice(sealed, 0, i), "users/42/totp")));
+    }
+    expect(refused(crypto.unseal(crypto.random_bytes(32), sealed, "users/42/totp")));
+    expect(refused(crypto.unseal(key, sealed, "users/43/totp")));
+    expect(refused(crypto.unseal(key, sealed, "")));
+    expect(refused(crypto.unseal(key, sealed + bytes.from_text("x"), "users/42/totp")));
+}

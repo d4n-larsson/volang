@@ -1,0 +1,6 @@
+import std.bytes;
+import std.crypto;
+
+fn main() uses console {
+    print(str(crypto.unseal(bytes.from_text("a password"), bytes.from_text("hi"), "") == err("cannot unseal")));
+}

@@ -1,0 +1,5 @@
+unseal_short_key.vo:5:15: runtime error[R0012]: Precondition `len(key) == 32` of `unseal` does not hold.
+   5 |     print(str(crypto.unseal(bytes.from_text("a password"), bytes.from_text("hi"), "") == err("cannot unseal")));
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (unseal_short_key.vo:5:15)

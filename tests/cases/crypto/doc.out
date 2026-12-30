@@ -34,3 +34,7 @@ fn ed25519_sign(secret: bytes, message: bytes) -> bytes
     The 64-byte Ed25519 signature of message under secret (a KeyPair's 32-byte seed; R0012 otherwise). The same secret and message always give the same signature.
 fn ed25519_verify(public: bytes, message: bytes, signature: bytes) -> bool
     Whether signature is the signature of message under the secret that goes with public. False, never an error, for a key that is not 32 bytes or not a curve point, a signature that is not 64 bytes, or any change to the message.
+fn seal(key: bytes, plain: bytes, context: str) -> bytes uses entropy
+    plain encrypted under key (32 bytes of random_bytes, R0012 otherwise; a password is not a key), for keeping a secret where others can read it, such as a database. unseal needs the same context, which says what the value belongs to, such as "users/42/totp": one copied to another row does not open. The context is not in the result, nor is it secret. Sealing the same data twice gives different bytes, 41 more than plain: the version 1, a random 24-byte nonce, the 16-byte tag and the encrypted data (XChaCha20-Poly1305, with context as the additional data). The length of plain is not hidden.
+fn unseal(key: bytes, sealed: bytes, context: str) -> result[bytes]
+    What seal was given, or err("cannot unseal"): another key or context, or a sealed value that was changed or cut short. It does not say which. It cannot tell that a value was replaced by an older one with the same context.
