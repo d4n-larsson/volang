@@ -1,0 +1,11 @@
+start vo run --max-memory 64 small.vo
+request-raw POST /more HTTP/1.1\r\nContent-Length: 16777216\r\n\r\n{bytes:16777216}
+request GET /
+request-raw POST / HTTP/1.1\r\nContent-Length: 16777216\r\n\r\n{bytes:16777216}
+request GET /
+signal TERM
+start vo run --max-memory 64 full.vo
+request-raw POST / HTTP/1.1\r\nContent-Length: 16777216\r\n\r\n
+request-raw POST / HTTP/1.1\r\nContent-Length: 65536\r\n\r\n{bytes:65536}
+request GET /
+signal TERM

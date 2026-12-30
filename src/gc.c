@@ -207,6 +207,16 @@ static void collect_for(unsigned long need)
     gc_out_of_memory((long)need);
 }
 
+/* 1 when need more bytes of live data fit under the limit with a 64th of it to spare (collecting to find out).
+ * For what somebody outside decides the size of: a server refuses a request that does not fit. */
+int gc_fits(long need)
+{
+    long most = gc_limit - gc_limit / 64 - need;
+    if (gc_live + gc_since <= most) return 1;
+    gc_collect();
+    return gc_live <= most;
+}
+
 /* The lowest free page index (heap_top when every page below it is in use). */
 static unsigned long first_free_page(void)
 {

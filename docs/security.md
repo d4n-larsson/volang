@@ -121,7 +121,8 @@ Each property is a claim the review must try to break; each break is a finding.
   memory maps and the refusal.
 - **S5 Bounded resources.** Time (`--timeout`, default 10 s, per request for servers), live memory
   (`--max-memory`; for `serve_workers`, per worker, as `--timeout` is per handler call and per setup), stack depth, HTTP responses (16 MiB), server requests (head 64 KiB, 100 headers, body
-  16 MiB, 10 s to arrive) are limited, and reaching a limit is a reported error. `--timeout 0` turns the
+  16 MiB, 10 s to arrive) are limited, and reaching a limit is a reported error. A request that
+  the server has no memory left for (the program's own data counts too) is answered 503, and the server goes on. `--timeout 0` turns the
   time limit off on purpose. Regular expressions (spec 025) are safe on hostile patterns and texts:
   matching never backtracks, so one search takes time linear in the text for every pattern; an
   operation over every match (`all_matches`, `replace_matches`, `split_on`) makes one search per match, which for

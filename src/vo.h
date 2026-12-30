@@ -2271,6 +2271,7 @@ extern void *gc_alloc(long size, int kind);
 extern void *gc_find(long addr);
 extern void *gc_check(void *obj, int kind);
 extern void gc_collect(void);
+extern int gc_fits(long need);
 extern void gc_roots_overflow(void);
 extern void gc_roots_check(void);
 extern void size_into(SB *sb, long bytes);

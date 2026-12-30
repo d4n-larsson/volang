@@ -1,0 +1,14 @@
+import std.http;
+
+# The largest body is 16 MiB. With a limit of 64 MiB it reaches the handler; what the handler makes of it may be too much.
+fn handle(r: http.Request) -> http.Response {
+    var n = len(r.body);
+    if r.path == "/more" {
+        set n = len(r.body + r.body + r.body);
+    }
+    return new http.Response { status: 200, headers: new list[http.Header], body: str(n) };
+}
+
+fn main() -> result[void] uses serve("{vport}") {
+    return http.serve("{vport}", handle);
+}

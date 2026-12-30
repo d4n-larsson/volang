@@ -1,0 +1,16 @@
+import std.http;
+
+# A program that holds much of its limit itself: a request there is no room for is refused before it is read.
+fn handle(r: http.Request) -> http.Response {
+    return new http.Response { status: 200, headers: new list[http.Header], body: str(len(r.body)) };
+}
+
+fn main() -> result[void] uses console, serve("{vport}") {
+    var held: list[int] = [];
+    for i in 0..4000000 {
+        push(held, i);
+    }
+    let served = http.serve("{vport}", handle);
+    print(str(len(held)));
+    return served;
+}

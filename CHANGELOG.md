@@ -14,6 +14,10 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - **`embed_dir` refuses a path with control characters.** With a NUL in it, the path could make the checker list a folder
   outside the repository (names only, no contents). A folder whose names cannot be read is now E0218 rather than taken as
   empty or complete.
+- **Large requests no longer stop a server that is short of memory.** With `--max-memory 64`, one 16 MiB request ended the
+  server with R0006. At the default limit, many at once could do it when the program held some 250 MiB itself. The server now checks that
+  a request fits beside the program's own data before it takes it, and answers 503 when it doesn't. It also makes two
+  copies fewer of each request.
 
 ## 0.46.0
 

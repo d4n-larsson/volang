@@ -405,7 +405,7 @@ static void conn_write(Conn *c)
  * ponytail: not for HTTP/1.0 clients asking for keep-alive, nor after a chunked request. */
 static long conns_buffered(void);
 static long conns_budget(void);
-static void conn_refuse(Conn *c, long status);
+static void conn_overload(Conn *c);
 
 static void conn_reply(Conn *c, Str *text)
 {
@@ -415,9 +415,7 @@ static void conn_reply(Conn *c, Str *text)
     if (text->len > 65536) {
         long others = conns_buffered() - (c->in ? c->in->cap : 0);
         if (others > 0 && others + text->len > conns_budget()) {
-            c->in = 0;
-            c->keep = 0; /* (a refusal closes) */
-            conn_refuse(c, 503);
+            conn_overload(c);
             return;
         }
     }
@@ -467,6 +465,30 @@ static long conns_budget(void)
     return gc_limit / 4 > BODY_MAX + HEAD_MAX ? gc_limit / 4 : BODY_MAX + HEAD_MAX;
 }
 
+/* Refuses the request c is sending, or has sent: the server has no memory for it. */
+static void conn_overload(Conn *c)
+{
+    c->in = 0;
+    c->f = (HttpFrame){0};
+    c->keep = 0; /* (a refusal closes) */
+    conn_refuse(c, 503);
+}
+
+/* The most that conn_read may allocate for the next got bytes of c (0: only what it already holds). */
+static long read_need(Conn *c, long got)
+{
+    HttpFrame *f = &c->f;
+    long n = c->in->len + got, need = 4 * got; /* (a head, and the first pieces of a body) */
+    if (n > c->in->cap) need += n > 2 * c->in->cap ? n : 2 * c->in->cap;
+    if (f->body) { /* chunked: the decoded body, and the message made of it */
+        long body = f->body->len + n - f->at;
+        need += body > f->body->cap ? 3 * body : body;
+    } else if (f->head && n >= f->head + f->length) { /* complete: the message */
+        need += n;
+    }
+    return need;
+}
+
 /* Reads what c has (the limits of sv_read before spec 016, unchanged): it becomes ready, is refused, is
  * closed (the client left without sending anything: not a request), or keeps reading. */
 static void conn_read(Conn *c, int buffered) /* buffered: only what a kept connection already holds */
@@ -490,6 +512,10 @@ static void conn_read(Conn *c, int buffered) /* buffered: only what a kept conne
             return;
         }
     } else {
+        if (!gc_fits(read_need(c, buffered ? 0 : got))) {
+            conn_overload(c);
+            return;
+        }
         if (!buffered) sb_bytes(c->in, buf, got);
         r = http_frame(&c->f, c->in->ptr, c->in->len, 0, 0);
         if (r < 0) {
@@ -500,10 +526,10 @@ static void conn_read(Conn *c, int buffered) /* buffered: only what a kept conne
         int grow = !r && c->f.head && !c->f.chunked && c->f.length >= 0 && c->in->cap < need;
         /* All unhandled requests together stay under a quarter of the memory limit (and one request of
          * the largest size always fits): clients announcing or sending large bodies on many connections
-         * are answered 503, where they used to end the server with R0006. */
-        if (!r && conns_buffered() + (grow ? need - c->in->cap : 0) > conns_budget()) {
-            c->in = 0;
-            conn_refuse(c, 503);
+         * are answered 503, where they used to end the server with R0006. So is one that the program's own data
+         * leaves no room for: twice, as it is received and as the handler gets it. */
+        if (!r && (conns_buffered() + (grow ? need - c->in->cap : 0) > conns_budget() || (grow && !gc_fits(2 * need)))) {
+            conn_overload(c);
             return;
         }
         if (grow) {
@@ -569,15 +595,20 @@ long sv_oldest_seq(void)
 }
 
 /* The oldest complete request: its connection is handled from now on and *req gets the framed request;
- * the connection's index, or -1 when no request is complete. */
+ * the connection's index, or -1 when no request is complete. One there is no memory for is refused. */
 long sv_take_ready(Str **req)
 {
-    Conn *best = 0; /* the request that became complete first */
-    for (int i = 0; i < CONN_MAX; i++) {
-        Conn *c = &sv_conns[i];
-        if (c->state == C_READY && (!best || c->seq < best->seq)) best = c;
+    Conn *best; /* the request that became complete first */
+    for (;;) {
+        best = 0;
+        for (int i = 0; i < CONN_MAX; i++) {
+            Conn *c = &sv_conns[i];
+            if (c->state == C_READY && (!best || c->seq < best->seq)) best = c;
+        }
+        if (!best) return -1;
+        if (gc_fits(best->in->len)) break; /* (what is copied below: the message, or what came after it) */
+        conn_overload(best);
     }
-    if (!best) return -1;
     best->state = C_HANDLING;
     int whole = !best->f.chunked && best->f.length >= 0 && best->in; /* where the request ends is known */
     long used = best->f.head + best->f.length;
@@ -591,17 +622,22 @@ long sv_take_ready(Str **req)
             sb_bytes(rest, best->in->ptr + used, best->extra);
         }
     }
+    best->in = rest; /* the request is the handler's now (and its bytes need not be kept for the copy below) */
     *req = best->f.out;
     if (best->peer) { /* spec 124: `@a.b.c.d:port` first, a line no client can write (std/http.vo reads it) */
         SB *sb = sb_new();
+        GC_ROOT(&sb);
         sb_byte(sb, '@');
         sb_str(sb, best->peer);
         sb_cstr(sb, "\r\n");
-        sb_str(sb, best->f.out);
-        *req = sb_finish(sb);
+        Str *s = alloc_obj(OBJ_STR, sb->len + best->f.out->len + 9); /* as str_new; made in place: it may be 16 MiB */
+        GC_UNROOT(1);
+        s->len = sb->len + best->f.out->len;
+        mem_copy(s->data, sb->ptr, sb->len);
+        mem_copy(s->data + sb->len, best->f.out->data, best->f.out->len);
+        *req = s;
     }
     GC_UNROOT(1);
-    best->in = rest; /* the request is the handler's now */
     best->f.out = 0;
     best->f.body = 0;
     return best - sv_conns;
