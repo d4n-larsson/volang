@@ -4,8 +4,10 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.46.0
 
+- **What may change a program written for 0.45.0:** `embed_dir` is a builtin now, so a program that has a function or variable
+  of that name must rename it.
 - **Faster on x86-64 and ARM64:** vo now translates a program's functions to machine code when it starts (spec 144). What programs
   print, their errors and their recordings are the same. Programs that run mostly in vo's own code are about 2× as fast on
   the geometric mean on x86-64:
@@ -22,7 +24,6 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   as declared.
 - **`embed_dir("web", ["html", "js"])`** puts a folder's files into the program, as `embed_bytes` does one: a map from path to
   bytes of the files with these endings. `web.embedded(files, name)` answers a request with one of them and its content type.
-  `embed_dir` is a builtin now, so a program that has a function or variable of that name must rename it.
 - **Shorter `vo.effects`:** the record no longer lists pure functions and tests, so it changes only when a program's effects
   do. A function that is not listed counts as pure, as before: when it gains an effect, `vo check` reports E0504. Records with
   `pure` lines are still read, and the next `vo effects --update` leaves those lines out. The record that `vo effects FILE`
