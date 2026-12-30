@@ -1,0 +1,7 @@
+PASS a window starts at the first use and ends as a whole (0ms)
+PASS other keys, and limits with another name, count or window, are counted apart (0ms)
+PASS a test starts with nothing counted (0ms)
+PASS so does each case of a property (100 cases, 0ms)
+PASS tasks count together (0ms)
+PASS one request too many answers 429 with Retry-After (0ms)
+6 passed, 0 failed

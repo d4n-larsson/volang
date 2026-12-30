@@ -679,6 +679,7 @@ static int pr_try(Node *test, List *args)
         rt_log_reset(); /* and with no records, request id or metrics, as a test does (testrun.c) */
         proc_test_reset(); /* spec 087 */
         rt_metrics_reset();
+        rt_shared_reset(); /* spec 149 */
         held_test_reset(); /* and the rest of what a test starts without (bug sweep 2, finding 25): */
         tr_test(test);       /* spec 006: the trace's test record, for each case */
         vm_run(vm_push(test->d.fx->code, test, 0, &copy->data->i, 0));

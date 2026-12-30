@@ -28,6 +28,7 @@ import std.lists;
 import std.log;
 import std.metrics;
 import std.option;
+import std.shared;
 import std.websocket;
 
 # An application: its routes, the steps around every request, and error kinds beside the defaults.
@@ -1426,6 +1427,48 @@ export fn cors[C, E: effects](origins: list[str]) -> Step[C, uses E] {
             return resp;
         }
     };
+}
+
+# A step for requests under prefix: each counts as one use of l by key(ctx, request), and one too many answers 429 with
+# Retry-After (seconds), without running the operation. A key of none is not counted: for requests that need no limit.
+# The key of a caller nobody has signed in is peer_address(r), or what your proxy says when there is one.
+#     let l = limit("api", 1, 1000); let s: Step[int, uses shared] = rate_limit("/api", l, fn(n, r) => Option.some(peer_address(r))); s.prefix is "/api"
+export fn rate_limit[C, E: effects](
+    prefix: str,
+    l: shared.Limit,
+    key: fn(C, http.Request) -> option.Option[str] uses E
+) -> Step[C, uses shared, E] {
+    return new Step {
+        prefix: prefix,
+        run: fn(
+            ctx: C,
+            r: http.Request,
+            next: fn(http.Request) -> http.Response uses shared, E
+        ) -> http.Response {
+            match key(ctx, r) {
+                case some(k) {
+                    match shared.take(l, k) {
+                        case ok() {
+                        }
+                        case err(ms) {
+                            let seconds = str((ms + 999) / 1000);
+                            return with_response_header(problem_reply(429, "too many requests"), "Retry-After", seconds);
+                        }
+                    }
+                }
+                case none {
+                }
+            }
+            return next(r);
+        }
+    };
+}
+
+# The address of the request's peer without its port, which is another for each connection: "10.0.0.2". Behind a proxy it is
+# the proxy's, the same for every caller. "" for a request made in a test, unless it sets peer.
+#     peer_address(request("GET", "/", "")) is ""
+export fn peer_address(r: http.Request) -> str {
+    return split(r.peer, ":")[0];
 }
 
 # A step for requests under prefix: the `Authorization: Bearer TOKEN` given to check, whose ok(identity) is passed on as the request header X-Identity (bind it with @header("X-Identity")); a missing or refused token answers 401. An X-Identity a client sends is always dropped. The identity is a name: one that is a user in JSON is passed on as a user of that name without roles (roles come from security.secure).

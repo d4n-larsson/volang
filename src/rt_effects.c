@@ -220,6 +220,12 @@ void rt_advance(long ms, Node *node)
     rt_sleep(ms, node);
 }
 
+/* The time limits are measured by (spec 149): a clock nobody sets back, or a fixed clock where it stands. */
+long rt_elapsed_ms(void)
+{
+    return clock_fixed ? clock_next + __atomic_load_n(clock_slept, __ATOMIC_RELAXED) : sys_clock_ms();
+}
+
 long rt_now_ms(void)
 {
     if (clock_fixed) {

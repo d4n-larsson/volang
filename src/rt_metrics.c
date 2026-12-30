@@ -1,7 +1,6 @@
 /* Spec 055: metrics (std.metrics) in one registry per program, in memory mapped shared, so worker processes
  * forked after it is mapped (serve_workers maps it first) update the same series and any worker's /metrics
- * answer shows the totals (research R7). Updates take a lock word holding the owner's pid; a waiter takes over
- * a lock whose owner is gone (a dead worker is replaced). Nothing is allocated while the lock is held: a scrape
+ * answer shows the totals (research R7). Updates take lock_shared's lock, which outlives a dead worker. Nothing is allocated while the lock is held: a scrape
  * copies the registry, then renders the copy.
  * The key std/metrics.vo passes: KIND US NAME US HELP US LABELS US BUCKETS US VALUES (US: byte 31; labels and
  * buckets (float text) joined with byte 30; each value after a byte 30). For op 4, the listed metrics' keys (without VALUES), joined
@@ -63,22 +62,6 @@ void rt_metrics_share(Node *call)
 void rt_metrics_reset(void)
 {
     if (mx) mx->nmetrics = mx->nseries = mx->dropped = 0;
-}
-
-static void mx_lock(void)
-{
-    if (!sys_pid_cache) sys_pid_cache = sys_getpid();
-    for (long n = 1;; n++) {
-        long cur = 0;
-        if (__atomic_compare_exchange_n(&mx->lock, &cur, sys_pid_cache, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) return;
-        if (!(n & 4095) && !sys_alive(cur)) /* its owner died holding it */
-            __atomic_compare_exchange_n(&mx->lock, &cur, 0, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED);
-    }
-}
-
-static void mx_unlock(void)
-{
-    __atomic_store_n(&mx->lock, 0, __ATOMIC_RELEASE);
 }
 
 /* ---- the key ---- */
@@ -209,7 +192,7 @@ static void mx_update(long op, Part *f, double x, long n, Node *call)
     why = 0;
     double b[MX_BUCKETS];
     long nb = buckets_of(f[4], b);
-    mx_lock();
+    lock_shared(&mx->lock);
     long mi = nb < 0 ? -1 : mx_metric(f, b, nb);
     if (nb < 0) conflict("has more than 32 buckets.", f[1]);
     if (mi >= 0) {
@@ -233,7 +216,7 @@ static void mx_update(long op, Part *f, double x, long n, Node *call)
             }
         }
     }
-    mx_unlock();
+    unlock_shared(&mx->lock);
     if (why) rt_raise("R0016", str_from_cstr(why_buf), std_user_call(call));
 }
 
@@ -397,7 +380,7 @@ static Str *mx_text(Str *key, Node *call)
         nb[i] = split_at(defs[i].p, defs[i].n, 31, f, 6) >= 5 ? buckets_of(f[4], b[i]) : -1;
     }
     why = 0;
-    mx_lock();
+    lock_shared(&mx->lock);
     for (long i = 0; i < nd && !why; i++) {
         Part f[6] = {{0}};
         split_at(defs[i].p, defs[i].n, 31, f, 6);
@@ -406,7 +389,7 @@ static Str *mx_text(Str *key, Node *call)
     Mx *r = mx_copy;
     mem_copy((char *)r, (char *)mx, (long)((char *)&mx->m[mx->nmetrics] - (char *)mx));
     mem_copy((char *)r->s, (char *)mx->s, mx->nseries * (long)sizeof(MxSeries));
-    mx_unlock();
+    unlock_shared(&mx->lock);
     if (why) rt_raise("R0016", str_from_cstr(why_buf), std_user_call(call));
     return render(r);
 }

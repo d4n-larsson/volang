@@ -1,0 +1,5 @@
+bad_limit.vo:4:11: runtime error[R0012]: Precondition `count >= 1` of `limit` does not hold.
+   4 |     print(shared.limit("a", 0, 1000).name);
+     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (bad_limit.vo:4:11)

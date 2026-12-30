@@ -951,6 +951,7 @@ static Variant *w_start(Closure *fn, Node *call)
         out_flush(); /* nothing pending is inherited and written twice */
         tr_flush();
         rcd_flush();
+        rt_shared_map(); /* spec 149 */
         long parent = sys_getpid();
         long pid = sys_fork();
         if (pid < 0) w_internal("cannot start a worker (the system refused to create a process)");

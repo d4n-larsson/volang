@@ -292,23 +292,24 @@ test "loads fixtures" uses file.read("fixtures/") { ... }
 
 | Effect | Covers |
 |---|---|
-| console | `print`, `write`, `eprint` (stdout and stderr) |
+| console | `print`, `write`, `eprint` |
 | input | `read_line`, `read_all` |
 | file.read, file.write | `read_file`, `write_file`; `std.fs` |
 | file.delete | `std.fs.delete` and `rename` |
 | net | `std.http`, `std.tcp.connect`, `std.udp`, `std.sse.read_events`, `std.websocket.ws_connect` |
 | clock | `now_ms`, `std.time.sleep`, `local_zone` |
-| random | `random_int` (seeded: not for secrets) |
+| random | `random_int` (not for secrets) |
 | env | `env` |
 | serve | `std.http.serve`, `std.tcp.listen`, `serve_events`, `subscribe`, `publish`, `ws_accept` |
-| process | `std.process` (running other programs) |
-| entropy | `std.crypto.random_bytes`, `hash_password` (the system's random source) |
-| log | log records and metrics (std.log, std.metrics) |
+| process | `std.process` |
+| entropy | `std.crypto.random_bytes`, `hash_password` |
+| log | `std.log`, `std.metrics` |
+| shared | `std.shared`: what workers share |
 
 - No `uses` clause means pure: the function cannot do any of these, so the same arguments give the same result (`std.workers` excepted).
 - A function must declare everything it does and everything its callees declare (E0501; its fix adds exactly the missing effects). An effect nothing needs is W0501; its fix removes it.
 - Scopes (string literals or constants) narrow an effect: directories or files for `file.read`/`file.write`/`file.delete` (relative to where the program starts, e.g. `"out/"`; `"./"` is that directory; or under the user's home, configuration or entry file's directory: `"home:notes/"`, `"config:app/"`, `"entry:../web/"` (`..` within its git repository), paths from `std.fs.home_path(p)`, `config_path(p)`, `entry_path(p)`), variable names for `env`, hosts for `net` (`"db"`: any port; `"db:5432"`: that port), addresses for `serve` (`"8000"`: this machine only; `"0.0.0.0:8000"`: the network), programs for `process` (`"git"`: found through `PATH`; `"tools/gen"`, `"/usr/bin/git"`: that file; required, E0512; matched exactly). Scopes cover what is under them. A caller's scopes must cover its callees' scopes (E0503); a callee's effect without scopes takes its callers'; an empty or absolute scope, or one with `..`, is E0506.
-- Canonical order (`vo fmt`): console, input, file.read, file.write, file.delete, net, clock, random, env, serve, process, entropy, log; scopes sorted; then effect parameters and sets, alphabetically.
+- Canonical order (`vo fmt`): console, input, file.read, file.write, file.delete, net, clock, random, env, serve, process, entropy, log, shared; scopes sorted; then effect parameters and sets, alphabetically.
 - An effect set names effects a program repeats: `effects Storage = file.read("data/"), file.write("data/");` (an item, `export` like others). `uses console, Storage` means the union; a set may include sets (a cycle is E0513), and an unused private set is W0505. In a type's effect argument (`Db[uses Storage]`) its scopes are dropped. Records and reports show the effects it stands for.
 - `main`'s clause is the grant of `vo run`, a test's clause the grant of that test. Paths and names are also checked at run time against every scoped declaration on the call path: one outside is R0010, one a link leads out an `err`. A literal target outside the scopes is E0503 at check time.
 - `--seed N` fixes `random_int`; `--clock-ms N` makes `now_ms` return N, N+1, ... (`sleep` moves it at once, for started workers too; theirs, their own). `vo test`: seed 1, clock 0, per test.
@@ -1158,16 +1159,16 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | Module | Contents |
 |---|---|
 | std.json | `Json` values: `parse_json`, `write_json`, `write_json_pretty`, field readers; `to_json(v)`, `from_json(j)` (`from_json_lenient` skips undeclared keys) for any `T: json` (`none` is `null` or absent) |
-| std.time | calendar times in UTC and zones (`load_zone`, `in_zone`), durations (ms), `sleep` (clock); `expiring(value, until)`: read by `.value_at(now)` |
+| std.time | times in UTC and zones (`load_zone`, `in_zone`), durations (ms), `sleep` (clock); `expiring(value, until)`: read by `.value_at(now)` |
 | std.text | `replace`, `contains`, `pad_left`, `lines`, ... |
-| std.random | `unit`, `pick`, `shuffled` (random) |
+| std.random | `unit`, `pick`, `shuffled` |
 | std.http | clients `get`, `post`, `send`, `send_stream` (net); servers `serve`, `serve_workers` (serve); `tls` (file.read) for HTTPS |
 | std.collections | neighbors and ranges of the ordered collections, set algebra, deque fronts, `_by(cmp)` orders, intervals |
 | std.fs | `info`, `modified`, `executable`, `mode`, `list_dir`, `walk`, `read_bytes`, `each_line` (file.read); `append_file`, `write_bytes`, `make_dir`, `set_executable`, `set_mode` (file.write); `delete`, `rename` (file.delete) |
 | std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms), `start_detached` (process); `inherited(names)` (env) |
 | std.bytes | text, ints, hex and base64 to and from `bytes`; `from_gzip(b, max_bytes)`; `read_stdin`, `write_stdout` |
 | std.decimal | exact amounts: `parse_decimal`, arithmetic, `round_to`, `split_evenly` |
-| std.bits | `bit_and`, `shift_left`, `parse_hex`, ... on an `int`'s 64 bits |
+| std.bits | `bit_and`, `shift_left`, `parse_hex`, ... |
 | std.math | `sqrt`, `pow`, `exp`, `log`, trigonometry; `floor`, `round` to `int` |
 | std.regex | `regex("...")` (checked), `parse_regex`, matching, `replace_matches` (`$1`), `split_on`: linear time |
 | std.sqlite | `open` (`_readonly`, `_memory`) gives a `Database[E]` (`E`: its file effects); `exec`, `query` with `sql("...")` (checked) and `?` parameters; `transaction`; `query_as`, `row_as`: rows as records; `migrate(db, migrations.named("SET"))` applies `migrations/SET/*.sql` once each |
@@ -1185,9 +1186,10 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.websocket | `ws_connect` (net), `ws_accept` (serve); `send_text`, `receive_message`, `close_socket` on a `Socket[E]`; `ws_hold`: the server holds it, messages to `serve_held`'s function; rooms: state kept per room, a tick |
 | std.workers | processes beside the program: `start_worker(f)`, `tell`, `receive`, `receive_first` (stdin too: `_line_or_first`), `stop_worker`, `with_deadline(ms, f)`, `retry`; inside: `next_message`, `emit` |
 | std.terminal | `key_mode()`: keys at once; `receive_key_or_first(ws, wait)`; `line_mode()`; `size()` (console) |
-| std.path | `base`, `dir`, `ext`, `join_path`, `clean`, `relative`, `glob_match` |
+| std.path | `base`, `dir`, `ext`, `join_path`, `relative`, `glob_match` |
 | std.matrix | `matmul`, `solve`, `least_squares`, `nearest(m, q, k)` |
 | std.csv | `parse_csv(s, sep)`, `write_csv(rows, sep)`: RFC 4180 |
+| std.shared | rate limits for all workers: `limit`, `take`; `web.rate_limit` (429) |
 | std.cli | flags as a record (`max_output`: `--max-output`): `parse_args(args(), options)`, `command`, `usage` |
 
 - A library function's effects work like a builtin's: the caller declares them, with any scope (E0501 otherwise), and the call runs with the caller's grant, so `uses net("localhost")` limits `std.http.get` to that host at run time (R0010). Library functions are not listed in `vo.effects`.

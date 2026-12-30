@@ -6,6 +6,10 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **Rate limits: `std.shared` and `web.rate_limit`.** `web.rate_limit("/api", shared.limit("api", 10, 60000), key)` is a step
+  that lets each caller make 10 requests a minute and answers the rest with 429 and `Retry-After`. All workers of
+  a server count together, in memory. `shared.take(limit, key)` is the same for anything else. Both need the new effect
+  `shared`, since one request can now see what another left. `web.peer_address(r)` is the caller's address without its port.
 - **`std.cli` reads the command line into a record.** `cli.parse_args(args(), options)` checks flags as `from_json` checks a
   body: the field `max_output: int` is `--max-output 5`, with its `@default` and limits, and every problem is in one `err`,
   which names the closest flag for a misspelled one. `cli.command` picks a command and `cli.usage` writes the usage text from the same record.

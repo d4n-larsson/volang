@@ -1300,6 +1300,7 @@ Variant *rt_serve_workers(long workers, void *setup, void *answer, Node *call)
     if (rcd_mode == 2) return sw_replay();
     listener = tls_front_listener(listener, workers); /* spec 083: TLS terminators, before any worker forks */
     rt_metrics_share(call); /* spec 055: workers forked from here on share one metrics registry */
+    rt_shared_map(); /* spec 149: and one table of limits */
     sw_n = workers;
     sw_written = 0;
     sw_stopping = 0;

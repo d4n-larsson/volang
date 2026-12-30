@@ -1,0 +1,5 @@
+import std.shared;
+
+fn main() uses console {
+    print(shared.limit("a", 0, 1000).name);
+}

@@ -1,0 +1,9 @@
+effect.vo:4:4: error[E0501]: `allowed` does not declare shared, which it needs.
+   4 | fn allowed(key: str) -> bool {
+     |    ^^^^^^^
+  fix: insert `uses shared `
+effect.vo:8:4: error[E0501]: `main` does not declare shared, which it needs.
+   8 | fn main() uses console {
+     |    ^^^^
+  fix: replace with `uses console, shared `
+2 errors, 0 warnings

@@ -349,7 +349,8 @@
 #define EF_PROCESS (1024) /* spec 017 */
 #define EF_ENTROPY (2048) /* spec 035: the system's random source */
 #define EF_LOG (4096) /* spec 055: log records and metrics */
-#define EF_ALL (8191)
+#define EF_SHARED (8192) /* spec 149: what a server's workers share (std.shared) */
+#define EF_ALL (16383)
 #define ES_MASK (0) /* u64 bits */
 #define ES_SCOPES (8) /* vec of scope pairs (ESC_*) sorted by (bit, bytes) | 0 */
 #define ES_EVARS (16) /* vec of effect-variable N_TPARAM nodes | 0 */
@@ -489,7 +490,8 @@
 #define B_ED25519_VERIFY (154) /* spec 126: __ed25519_verify(public, message, signature) -> bool */
 #define B_SELF_SIGNED (155) /* spec 128: __self_signed(name, seed) -> list[str]: [certificate PEM, key PEM] or ["", reason] (src/tls.c) */
 #define B_EMBED_DIR (156) /* spec 147: embed_dir(path, endings) -> map[str, bytes]: the files under a folder (src/embed.c) */
-#define B_LAST (156) /* the last builtin id with a btab entry */
+#define B_SHARED_TAKE (157) /* spec 149: __shared_take(id, count, window_ms) -> int, std.shared only (src/rt_shared.c) */
+#define B_LAST (157) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -906,7 +908,8 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_UDP_SEND (56) /* spec 132: a send's outcome (name: the socket) */
 #define EVK_UDP_RECV (57) /* spec 132: a received datagram (value: the sender's 6 bytes, then the datagram) */
 #define EVK_UDP_LOCAL (58) /* spec 132: local_address (name: host:port; value: the address as an int) */
-#define EVK_LAST (58)
+#define EVK_SHARED_TAKE (59) /* spec 149: a use of a limit (name: the limit; value: the milliseconds to wait, 0 when allowed) */
+#define EVK_LAST (59)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)
@@ -1982,6 +1985,12 @@ extern void rt_log_reset(void);
 extern Str *rt_log(long op, Str *a, Str *b);
 extern Str *rt_metric(long op, Str *key, long xbits, Node *call);
 extern void rt_metrics_reset(void);
+extern void rt_shared_map(void); /* spec 149 */
+extern void rt_shared_reset(void);
+extern long rt_shared_take(Str *id, long count, long window, Node *call);
+extern long rt_elapsed_ms(void);
+extern void lock_shared(long *lock);
+extern void unlock_shared(long *lock);
 extern void rt_metrics_share(Node *call);
 extern void sv_note(Str *m);
 extern int rp_skip_setups(void);

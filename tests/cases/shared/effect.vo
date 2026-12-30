@@ -1,0 +1,10 @@
+# Spec 149: std.shared needs its effect, and a limit of nothing is the program's mistake.
+import std.shared;
+
+fn allowed(key: str) -> bool {
+    return shared.take(shared.limit("a", 1, 1000), key) == ok();
+}
+
+fn main() uses console {
+    print(str(allowed("k")));
+}

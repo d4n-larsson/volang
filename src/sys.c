@@ -355,6 +355,24 @@ int sys_alive(long pid)
     return !(n > 0 && n + 1 < (long)sizeof text && text[n + 1] == 'Z');
 }
 
+/* A lock word in shared memory (specs 055, 149): it holds the owner's pid, and a waiter takes over a lock whose
+ * owner is gone, so what it guards must be usable wherever its owner stopped. Allocate nothing while holding it. */
+void lock_shared(long *lock)
+{
+    if (!sys_pid_cache) sys_pid_cache = sys_getpid();
+    for (long n = 1;; n++) {
+        long cur = 0;
+        if (__atomic_compare_exchange_n(lock, &cur, sys_pid_cache, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) return;
+        if (!(n & 4095) && !sys_alive(cur)) /* its owner died holding it */
+            __atomic_compare_exchange_n(lock, &cur, 0, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED);
+    }
+}
+
+void unlock_shared(long *lock)
+{
+    __atomic_store_n(lock, 0, __ATOMIC_RELEASE);
+}
+
 void *map_fixed(long addr, long size, long flags)
 {
     long r = vo_syscall6(SYS_mmap, addr, size, 3 /* PROT_READ | PROT_WRITE */,

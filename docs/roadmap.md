@@ -153,6 +153,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [146](../specs/146-keyword-fields/) | Keywords as field names | The error that shows `@json` is **implemented** ([results](../specs/146-keyword-fields/results.md)); keywords as names wait for a program that needs them |
 | [147](../specs/147-embed-folder/) | Embedding a folder | **Implemented** ([results](../specs/147-embed-folder/results.md)) |
 | [148](../specs/148-std-args/) | `std.cli`: the command line as a record | **Implemented** ([results](../specs/148-std-args/results.md)) |
+| [149](../specs/149-shared-store/) | `std.shared`: rate limits shared by a server's workers | Limits are **implemented** ([results](../specs/149-shared-store/results.md)); the cache is measured, its decision open |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code
@@ -969,7 +970,6 @@ question puts them; the first that a program in hand needs is next.
 | Gap | What is missing | Notes |
 |---|---|---|
 | Shared request fields | the same `@header("X-Identity")` field is copied into each request record | record embedding or a shared field set; a language change, when a second use shows up |
-| Rate limiting | refusals are events (spec 045, 052), nothing slows a caller | sign-in first |
 | Benchmark v2 run | whether vo helps agents is still unmeasured | see Benchmarks; service-shaped tasks first |
 | Publishing across hosts | held streams and conversations reach only their own instance; across instances a background function relays by hand (spec 069's Postgres notifications) | a relay in the library when doing it by hand proves error-prone |
 | Workers in tasks and request workers | `start_worker` and `with_deadline` only in the program's own process (spec 047) and a server's background function (spec 075) | a request worker's own pool when one needs it (broadcasting to WebSockets no longer needs it: spec 071) |

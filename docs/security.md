@@ -237,7 +237,13 @@ Each property is a claim the review must try to break; each break is a finding.
   move or close it. A failing message function closes only its own conversation (1011). A room's state
   (spec 073) is the program's data kept by the server between calls, at most 64 KiB per room and 1,024
   rooms unless the program sets other limits (1 MiB and 4,096 at most); a call that fails or returns more
-  leaves it as it was, and a room's name, like a topic, is the program's to hand out. Every frame and event is checked (masking, reserved bits,
+  leaves it as it was, and a room's name, like a topic, is the program's to hand out. A rate limit
+  (`std.shared`, spec 149) counts in 16 MiB that the server's workers share, 524,288 keys of all the
+  program's limits together. When it is full, a new key is refused and none is dropped, so a caller with
+  many keys cannot reset its count; it can keep new callers out until a window has passed, so a limit's key
+  should be something a caller cannot choose freely, such as its address or its account. The table holds salted
+  hashes, never the keys, and a recording has a limit's name only. It is lost at a restart and is one server's: a
+  count that must survive, such as wrong passwords, belongs in the database. Every frame and event is checked (masking, reserved bits,
   lengths, UTF-8, close codes, sizes up to the message limit, 1 MiB by default); a peer that breaks the
   protocol gets the matching close code and the program an error value. Not covered: compression
   (none is offered; it would let an attacker who controls part of a message guess a secret beside it),

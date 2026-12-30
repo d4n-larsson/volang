@@ -3722,7 +3722,7 @@ A `uses` clause names something that is not an effect.
 
 Fixable: sometimes
 
-The effects are `console`, `input`, `file.read`, `file.write`, `file.delete`, `net`, `clock`, `random`, `env`, `serve` and `process`. When the name is within two edits of one of them, the fix replaces it. A capitalized name must be an effect parameter or an effect set in scope (`effects Storage = ...;`, declared in the file or imported); the fix replaces it with the nearest one.
+The effects are `console`, `input`, `file.read`, `file.write`, `file.delete`, `net`, `clock`, `random`, `env`, `serve`, `process`, `entropy`, `log` and `shared`. When the name is within two edits of one of them, the fix replaces it. A capitalized name must be an effect parameter or an effect set in scope (`effects Storage = ...;`, declared in the file or imported); the fix replaces it with the nearest one.
 
 ### Example
 

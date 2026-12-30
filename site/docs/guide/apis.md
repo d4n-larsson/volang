@@ -207,6 +207,65 @@ effects as functions, so the application's type names them all. For example, an 
 settings from a JSON file and `APP_FIELD` environment variables, with defaults and limits from its
 annotations. `health_route(checks)` and `info_route(name, version)` add `GET /health` and `GET /info`.
 
+## Rate limits
+
+`rate_limit(prefix, limit, key)` is a step that counts requests per caller and answers one too many with
+429 and `Retry-After`, without running the operation. The count is the same for all of the server's
+workers. `key` says who the caller is: `peer_address(r)` is the address a request came from, without the
+port, and `none` leaves a request uncounted.
+
+```vo-test
+import std.http;
+import std.option;
+import std.shared;
+import std.time;
+import std.web;
+
+fn report(n: int, input: web.NoInput) -> result[http.Response] {
+    return ok(web.json_reply(200, n));
+}
+
+fn app() -> web.App[int, uses shared] {
+    let per_minute = shared.limit("reports", 2, 60000);
+    return new web.App {
+        routes: [web.on_get("/reports", report)],
+        steps: [web.rate_limit("/reports", per_minute, fn(n, r) => option.Option.some(web.peer_address(r)))],
+        errors: new list[web.ErrorStatus]
+    };
+}
+
+fn status(peer: str) -> int uses shared {
+    let r = web.request("GET", "/reports", "");
+    set r.peer = peer;
+    return web.handle_request(app(), 7, r).status;
+}
+
+test "two reports a minute for each address" uses shared, clock {
+    expect_eq([status("10.0.0.2:5000"), status("10.0.0.2:5001"), status("10.0.0.2:5002")], [200, 200, 429]);
+    expect_eq(status("10.0.0.3:5000"), 200);
+    time.advance(60000);
+    expect_eq(status("10.0.0.2:5003"), 200);
+}
+```
+
+```output
+PASS two reports a minute for each address (0ms)
+1 passed, 0 failed
+```
+
+- **Behind a proxy** every request comes from the proxy's address, so all callers would share one count.
+  Use the header your proxy sets, and only when nobody can reach the server around it.
+- **Many callers can share an address** (an office, a mobile network). For signed-in users, count by account.
+- **A window starts at a caller's first request and ends as a whole**, so up to twice the count can pass
+  around its end.
+- **The count is in memory**: a restart empties it, and two servers count apart. Wrong passwords belong in
+  the database.
+
+Outside `std.web`, or for something other than requests, `shared.take(limit, key)` counts one use and returns
+`ok()`, or `err(ms)` with the milliseconds until the next is allowed. Both need the effect `shared`. Under `vo test`
+each test starts with nothing counted, and `time.advance` moves the window.
+Details: [std.shared](../std/shared.md).
+
 ## Access control
 
 `std.security` puts one table in front of the application, saying who may call what. `secure(policy)`

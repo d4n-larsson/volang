@@ -380,7 +380,7 @@ def main():
                 ret_eff = [e.strip() for e in ret_uses.group(1).split(",")] if ret_uses else []
                 eff = sorted(set(["console"] + [e for e in r.get("effects", []) + ret_eff if not re.fullmatch(r"[A-Z]", e)]),
                              key=["console", "input", "file.read", "file.write", "file.delete", "net", "clock", "random",
-                                  "env", "serve", "process", "entropy", "log"].index)  # effect parameters (E) are not effects to declare
+                                  "env", "serve", "process", "entropy", "log", "shared"].index)  # effect parameters (E) are not effects to declare
                 # spec 021: an example in another module may make its bytes with std.bytes functions
                 extra = [f"std.bytes.{r2['name']}" for r2 in items.get("std.bytes", [])
                          if module != "std.bytes" and re.search(r"\b" + r2["name"] + r"\(", ex)]
@@ -388,6 +388,8 @@ def main():
                 if module == "std.security":
                     extra += [f"{m2}.{r2['name']}" for m2 in ("std.web", "std.option") for r2 in items.get(m2, [])
                               if r2["item"] == "fn" and re.search(r"\b" + r2["name"] + r"\(", ex)]
+                if module == "std.web" and re.search(r"\blimit\(", ex):  # spec 149
+                    extra.append("std.shared.limit")
                 # spec 029: an example may name another module's types (std.web's use std.http's Request, Response)
                 extra += [q for n, q in TYPE_PATHS.items()
                           if q not in every and q not in extra and n[0].isupper() and re.search(rf"\b{n}\b", ex)]

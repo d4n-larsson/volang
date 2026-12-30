@@ -1,0 +1,37 @@
+# std.shared: What a server's workers share in memory: limits on how often a caller may do something.
+# Part of the vo standard library (spec 149). Import the module, `import std.shared;`, and write its items as `shared.NAME`.
+# A limit is a plain value, counted in one table for the whole program: the workers of serve_workers, start_worker and
+# concurrent_map count together. The table is empty when the program starts and is on this machine only, so what must
+# survive a restart, such as wrong passwords, belongs in the database. Under `vo test` each test starts with an empty one.
+
+# So many uses in a time window, for each key.
+#     limit("sign_in", 10, 60000).count is 10
+export record Limit {
+    # What is limited: two limits of the same name, count and window are the same one.
+    name: str;
+    # The uses allowed in a window, at least 1.
+    count: int;
+    # The window's length in milliseconds, 1 to 31,536,000,000 (a year). It starts at a key's first use.
+    window_ms: int;
+}
+
+# A limit of count uses in window_ms milliseconds: limit("sign_in", 10, 60000) is 10 a minute. A count below 1, or a window outside 1 ms to a year, is R0012.
+#     limit("sign_in", 10, 60000).window_ms is 60000
+export fn limit(name: str, count: int, window_ms: int) -> Limit
+    requires count >= 1
+    requires window_ms >= 1 and window_ms <= 31536000000 {
+    return new Limit { name: name, count: count, window_ms: window_ms };
+}
+
+# Counts one use of l by key (a user, an address), or err(ms) when it has none left: the milliseconds until it has. The
+# window starts at the first use and ends as a whole, so twice count can pass around its end. The table holds
+# 524,288 keys of all limits together; a new one that finds no room is refused, and none already counted is dropped.
+#     let l = limit("doc", 1, 1000); [take(l, "ada"), take(l, "ada")] == [ok(), err(1000)] is true
+#     let l = limit("doc", 1, 1000); [take(l, "ada"), take(l, "bo")] == [ok(), ok()] is true
+export fn take(l: Limit, key: str) -> result[void, int] uses shared {
+    let wait = __shared_take(str(len(l.name)) + ":" + l.name + key, l.count, l.window_ms);
+    if wait > 0 {
+        return err(wait);
+    }
+    return ok();
+}

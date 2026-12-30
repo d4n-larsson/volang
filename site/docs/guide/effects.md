@@ -72,6 +72,7 @@ order: console, input, file.read, file.write, net, clock, random, env, serve.
 | `process` | `std.process` (running other programs) | programs |
 | `entropy` | `std.crypto.random_bytes`, `hash_password` (the system's random source, for secrets) | |
 | `log` | `std.log` records and `std.metrics` updates (outputs to the operator) | |
+| `shared` | `std.shared`: what a server's workers share in memory, so one request can see what another left | |
 
 Everything else is pure: arithmetic, strings, lists and maps, the collections, `std.json`,
 `std.text`, in-memory databases (`std.sqlite.open_memory`). Program arguments (`args()`) and `exit` need no effect.

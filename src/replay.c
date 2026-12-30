@@ -52,7 +52,8 @@ static const char *const ev_names[] = {0,         "read_line", "read_all",    "r
                                        "set_mode", /* spec 112 */
                                        "write_atomic", "real_path", /* spec 114 */
                                        "tcp_wait", /* spec 121 */
-                                       "udp_open", "udp_send", "udp_recv", "udp_local"}; /* spec 132 */
+                                       "udp_open", "udp_send", "udp_recv", "udp_local", /* spec 132 */
+                                       "shared_take"}; /* spec 149 */
 static const char *const ev_results[] = {"ok", "err", "denied"};
 static Str *run_desc(Str *program, Str *joined, Str *dir);
 static Str *rt_id;     /* spec 054: the replayed test's FILE::NAME (0 outside tests) */
@@ -118,7 +119,8 @@ static const char *const d_table[] = {0,
                                       "writes `$1` atomically", "finds the real path of `$1`", /* spec 114 */
                                       "waits on connections", /* spec 121 */
                                       "opens a UDP socket", "sends a datagram from `$1`", "receives a datagram on `$1`",
-                                      "asks for the local address toward `$1`"}; /* spec 132 */
+                                      "asks for the local address toward `$1`", /* spec 132 */
+                                      "uses the limit `$1`"}; /* spec 149 */
 static const char *const n_table[] = {0,
                                       "a line of stdin",
                                       "the rest of stdin",
@@ -174,7 +176,8 @@ static const char *const n_table[] = {0,
                                       "an atomic write of `$1`", "the real path of `$1`", /* spec 114 */
                                       "a wait on connections", /* spec 121 */
                                       "a UDP socket", "a datagram sent from `$1`", "a datagram received on `$1`",
-                                      "the local address toward `$1`"}; /* spec 132 */
+                                      "the local address toward `$1`", /* spec 132 */
+                                      "a use of the limit `$1`"}; /* spec 149 */
 /* spec 082: every kind has its words (kinds 42 to 45 had none, and a mismatch on one read past the end) */
 _Static_assert(sizeof d_table / sizeof *d_table == EVK_LAST + 1, "d_table covers every event kind");
 _Static_assert(sizeof n_table / sizeof *n_table == EVK_LAST + 1, "n_table covers every event kind");
@@ -1477,7 +1480,7 @@ void rp_check_event(Event *e)
         return;
     }
     if (rf_isint) rp_bad(); /* everything else: no integer value */
-    if (e->kind == EVK_WORKER || e->kind == EVK_TERMINAL || e->kind == EVK_TLS || e->kind == EVK_ANCHOR) { /* spec 047, 082, 083, 086: the operation, and its answer */
+    if (e->kind == EVK_WORKER || e->kind == EVK_TERMINAL || e->kind == EVK_TLS || e->kind == EVK_ANCHOR || e->kind == EVK_SHARED_TAKE) { /* spec 047, 082, 083, 086, 149: the operation, and its answer */
         if (!e->name || !e->value.p) rp_bad();
         return;
     }

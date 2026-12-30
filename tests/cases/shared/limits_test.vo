@@ -1,0 +1,116 @@
+# Spec 149, story 1: std.shared's limits under the test clock, and web.rate_limit.
+import std.http;
+import std.option;
+import std.shared;
+import std.time;
+import std.web;
+
+fn header(r: http.Response, name: str) -> str {
+    for h in r.headers {
+        if h.name == name {
+            return h.value;
+        }
+    }
+    return "";
+}
+
+fn taken(l: shared.Limit, key: str) -> int uses shared {
+    # 0 when it is allowed, else the milliseconds to wait
+    match shared.take(l, key) {
+        case ok() {
+            return 0;
+        }
+        case err(ms) {
+            return ms;
+        }
+    }
+}
+
+test "a window starts at the first use and ends as a whole" uses clock, shared {
+    let l = shared.limit("a", 2, 1000);
+    expect_eq(taken(l, "ada"), 0);
+    time.advance(400);
+    expect_eq(taken(l, "ada"), 0);
+    expect_eq(taken(l, "ada"), 600);
+    time.advance(599);
+    expect_eq(taken(l, "ada"), 1);
+    time.advance(1);
+    expect_eq(taken(l, "ada"), 0);
+    expect_eq(taken(l, "ada"), 0);
+    expect_eq(taken(l, "ada"), 1000);
+}
+
+test "other keys, and limits with another name, count or window, are counted apart" uses shared {
+    let l = shared.limit("a", 1, 1000);
+    expect_eq(taken(l, "k"), 0);
+    expect_eq(taken(l, "k"), 1000);
+    expect_eq(taken(l, "K"), 0);
+    expect_eq(taken(l, ""), 0);
+    expect_eq(taken(shared.limit("ak", 1, 1000), ""), 0);
+    expect_eq(taken(shared.limit("a", 2, 1000), "k"), 0);
+    expect_eq(taken(shared.limit("a", 1, 1001), "k"), 0);
+    # the same limit, described again
+    expect_eq(taken(shared.limit("a", 1, 1000), "k"), 1000);
+}
+
+test "a test starts with nothing counted" uses shared {
+    expect_eq(taken(shared.limit("a", 1, 1000), "k"), 0);
+}
+
+prop "so does each case of a property" (n: int) uses shared {
+    expect_eq(taken(shared.limit("a", 1, 1000), "k"), 0);
+}
+
+test "tasks count together" uses shared {
+    let l = shared.limit("jobs", 10, 60000);
+    let got = concurrent_map(
+        [1, 2, 3, 4, 5, 6, 7, 8],
+        8,
+        fn(n) => len(filter([1, 2, 3], fn(i) => taken(l, "x") == 0))
+    );
+    expect_eq(fold(got, 0, fn(a, b) => a + b), 10);
+    expect(taken(l, "x") > 0);
+}
+
+fn listed(ctx: int, input: web.NoInput) -> result[http.Response] {
+    return ok(web.json_reply(200, ctx));
+}
+
+fn app() -> web.App[int, uses shared] {
+    let l = shared.limit("api", 2, 90500);
+    return new web.App {
+        routes: [web.on_get("/api/notes", listed), web.on_get("/health", listed)],
+        steps: [web.rate_limit("/api", l, fn(ctx, r) {
+            if r.query == "free" {
+                return option.Option.none;
+            }
+            return option.Option.some(web.peer_address(r));
+        })],
+        errors: new list[web.ErrorStatus]
+    };
+}
+
+fn asked(path: str, query: str, peer: str) -> http.Response uses shared {
+    let r = web.request("GET", path, "");
+    set r.peer = peer;
+    set r.query = query;
+    return web.handle_request(app(), 7, r);
+}
+
+test "one request too many answers 429 with Retry-After" uses clock, shared {
+    expect_eq(asked("/api/notes", "", "10.0.0.2:5000").status, 200);
+    # another connection of the same caller
+    expect_eq(asked("/api/notes", "", "10.0.0.2:5001").status, 200);
+    time.advance(500);
+    let r = asked("/api/notes", "", "10.0.0.2:5002");
+    expect_eq(r.status, 429);
+    expect_eq(header(r, "Retry-After"), "90");
+    # others, paths outside the prefix and requests without a key go on
+    expect_eq(asked("/api/notes", "", "10.0.0.3:5000").status, 200);
+    expect_eq(asked("/health", "", "10.0.0.2:5003").status, 200);
+    expect_eq(asked("/api/notes", "free", "10.0.0.2:5004").status, 200);
+    time.advance(89999);
+    expect_eq(header(asked("/api/notes", "", "10.0.0.2:5005"), "Retry-After"), "1");
+    time.advance(1);
+    expect_eq(asked("/api/notes", "", "10.0.0.2:5006").status, 200);
+}
