@@ -6,6 +6,12 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **`http.fetch`: a URL that somebody else chose.** For link previews, feeds and imports. It connects to public addresses only,
+  checked where the connection is made, follows redirects under the same check, and stops at the time and size you
+  state. `get`, `post` and `send` are as they were.
+- **Fixed: a TLS server could keep a client past its time limit.** One that sent session tickets without end was read
+  without end, by `http.get`, `std.tcp` and every other TLS client, and `--timeout` didn't stop it either. Each read now
+  checks both limits.
 - **Forms with files: `web.form_parts` and `http.multipart`.** `form_parts(r)` takes a `multipart/form-data` body apart, as
   browsers, `curl -F` and webhooks send it, in a route made by `on_upload`; `part` and `part_text` read one field.
   `multipart(parts)` makes such a body for `post_bytes`. A damaged form is answered 400.

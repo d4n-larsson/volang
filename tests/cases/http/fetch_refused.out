@@ -1,0 +1,15 @@
+`127.0.0.1` does not lead to a public address
+`10.1.2.3` does not lead to a public address
+`169.254.169.254` does not lead to a public address
+`0.0.0.0` does not lead to a public address
+`255.255.255.255` does not lead to a public address
+the host is outside the program's `net` scope
+IPv6 addresses are not supported: https://[::1]/
+credentials in a URL are not sent: https://me:pw@127.0.0.1/
+only https:// is fetched: http://127.0.0.1/
+only the usual port is fetched: https://127.0.0.1:8443/
+not an http:// or https:// URL: ftp://127.0.0.1/
+invalid: max_bytes must be 1 to 16777216
+invalid: deadline_ms must be 1 to 600000
+invalid: max_redirects must be 0 to 10
+header `Host` is set by std.http

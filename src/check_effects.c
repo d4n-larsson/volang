@@ -441,7 +441,7 @@ void fx_builtin_run(Node *call)
 
 /* spec 039: __tcp(op, a, text): connecting and starting TLS (1, 2, 5; spec 128: 9, pinned) need net; listening, accepting
  * (3, 4) serve; closing (6, 8) needs none (spec 056); using a connection: the effects of its type. Spec 132:
- * a UDP socket, the local address, sending and receiving (10, 11, 13) need net; closing one (12) none. */
+ * a UDP socket, the local address, sending and receiving (10, 11, 13) need net; closing one (12) none. The rest (14 on; spec 133, 153) need net. */
 void fx_builtin_tcp(Node *call)
 {
     if (!ck_fx || !ck_fx->direct || call->b.v->n < 1) return;

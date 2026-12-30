@@ -132,7 +132,7 @@ scripts() { # one per line, with arguments
     init) printf '%s\n' init_templates.py catalog.py message_style.py ;; # spec 096
     serve_listener) printf '%s\n' "serve_listener.py --quick" doc_conformance.py ref_examples.py ;; # spec 097
     text|random|collections) echo doc_conformance.py ;;
-    http) printf '%s\n' https_interop.py "std_batch.py --group http --quick" ;; # spec 114
+    http) printf '%s\n' https_interop.py "std_batch.py --group http --quick" "fetch.py --quick" ;; # spec 114, 153
     front) printf '%s\n' apply_fixes.py catalog.py fmt_corpus.py "fuzz.py --iterations 50 --seed 1" ;;
     packages) printf '%s\n' packages_check.py catalog.py ref_examples.py package_fetch.py package_git.py package_graphs.py ;;
     docs) printf '%s\n' ref_examples.py site_examples.py doc_conformance.py catalog.py example_forms.py ;; # spec 091

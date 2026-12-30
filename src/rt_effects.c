@@ -721,6 +721,23 @@ void rt_check_net(Str *host, long port)
         if (!es_pair_covered(it.set, EF_NET, both)) rt_denied_by(f, it.set, EF_NET, grant_ports(it.set) ? both : host);
 }
 
+/* Spec 153: whether rt_check_net would pass, for a host an outsider chose (http.fetch): it gives an err, and
+ * must not stop the program. */
+int rt_net_covered(Str *host, long port)
+{
+    GC_ROOT(&host);
+    SB *sb = sb_new();
+    sb_str(sb, host);
+    sb_byte(sb, ':');
+    int_to_dec(sb, port);
+    Str *both = sb_finish(sb);
+    GC_UNROOT(1);
+    PathIt it;
+    for (Frame *f = path_first(&it, EF_NET); f; f = path_next(&it))
+        if (!es_pair_covered(it.set, EF_NET, both)) return 0;
+    return 1;
+}
+
 static int res_lexical; /* spec 112: rt_resolve follows no links (as while replaying) */
 
 /* Spec 112: rt_resolve_for without following links: the path as written, from the start directory. */

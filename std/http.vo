@@ -1109,7 +1109,16 @@ fn stream_body[E: effects](
     f: fn(Response, bytes) -> result[bool] uses E
 ) -> result[Response] uses net, E {
     try stream_send(c, request, wait);
-    let head = try stream_head(c, wait);
+    return stream_rest(c, try stream_head(c, wait), wait, f);
+}
+
+fn stream_rest[E: effects](
+    c: tcp.Conn[uses net],
+    head: Response,
+    wait: int,
+    f: fn(Response, bytes) -> result[bool] uses E
+) -> result[Response] uses net, E {
+    # The body after the head, given to f in pieces.
     if head.status == 204 or head.status == 304 {
         return ok(head);
     }
@@ -1180,6 +1189,157 @@ export fn send_stream[E: effects](
     let done = stream_body(c, request, wait, f);
     tcp.close_conn(c);
     return done;
+}
+
+# What fetch sends and accepts. Every field is written, so that a review sees the limits (spec 153).
+#     new FetchOptions { headers: new list[Header], max_bytes: 1000, deadline_ms: 3000, max_redirects: 3, allow_http: false, allow_private: false }.max_redirects is 3
+export record FetchOptions {
+    # Sent to the first host, and to another host, scheme or port that a redirect leads to, but there without Authorization,
+    # Cookie and every other header whose name std.log would redact (with token, key, secret, ... in it).
+    headers: list[Header];
+    # The most bytes of body to take, 1 to 16777216. A longer body is cut there, and `complete` is false.
+    max_bytes: int;
+    # The time for everything, 1 to 600000 ms: lookups, redirects, and the body.
+    deadline_ms: int;
+    # How many redirects to follow, 0 to 10. One more is an err.
+    max_redirects: int;
+    # Also http:// (port 80). A redirect from https to http is refused all the same.
+    allow_http: bool;
+    # Also this machine and private networks, on any port: for tests, and services inside a network. Never with a URL that
+    # comes from outside.
+    allow_private: bool;
+}
+
+# What fetch got (spec 153).
+#     new Fetched { url: "https://a.example/", status: 200, headers: new list[Header], body: from_text(""), complete: true }.status is 200
+export record Fetched {
+    # The URL that answered, after the redirects.
+    url: str;
+    # The HTTP status code: 404 is an answer, not an err.
+    status: int;
+    # The headers in the order they were sent.
+    headers: list[Header];
+    # The body, or its first max_bytes bytes.
+    body: bytes;
+    # Whether body is all of it.
+    complete: bool;
+}
+
+# Gets a URL that somebody else chose, such as a user's link or a feed (spec 153; needs net): only from a public address, so that it
+# cannot be used to reach this machine, the network behind it or a cloud's metadata service. The address is checked where the
+# connection is made, for the URL and for every redirect, whatever the name resolves to. Only https on port 443, unless the
+# options say more. A host outside the caller's net scope is an err too. get and send are for hosts the program chose.
+#     let options = new FetchOptions { headers: new list[Header], max_bytes: 1000, deadline_ms: 3000, max_redirects: 3, allow_http: false, allow_private: false }; fetch("https://127.0.0.1/", options) == err("`127.0.0.1` does not lead to a public address") is true
+export fn fetch(url: str, options: FetchOptions) -> result[Fetched] uses net {
+    if options.max_bytes < 1 or options.max_bytes > 16777216 {
+        return err("invalid: max_bytes must be 1 to 16777216");
+    }
+    if options.deadline_ms < 1 or options.deadline_ms > 600000 {
+        return err("invalid: deadline_ms must be 1 to 600000");
+    }
+    if options.max_redirects < 0 or options.max_redirects > 10 {
+        return err("invalid: max_redirects must be 0 to 10");
+    }
+    let end = try __tcp(18, 0, "") + options.deadline_ms;
+    var at = url;
+    var u = try fetch_url(at, options);
+    var headers = options.headers;
+    for _ in 0..options.max_redirects + 1 {
+        let got = try fetch_one(at, u, headers, end, options);
+        if not is_redirect(got.status) {
+            return ok(got);
+        }
+        match response_header(new Response { status: got.status, headers: got.headers, body: "" }, "Location") {
+            case some(to) {
+                set at = try resolve_url(at, trim(to));
+            }
+            case none {
+                return err("a redirect without a Location");
+            }
+        }
+        let next = try fetch_url(at, options);
+        if u.tls and not next.tls {
+            return err("a redirect from https to http is not followed");
+        }
+        if next.tls != u.tls or next.host != u.host or next.port != u.port {
+            set headers = filter(headers, fn(h) => __tcp(19, 0, h.name) == ok(0));
+        }
+        set u = next;
+    }
+    return err("more than " + str(options.max_redirects) + " redirects");
+}
+
+fn is_redirect(status: int) -> bool {
+    return status == 301 or status == 302 or status == 303 or status == 307 or status == 308;
+}
+
+fn fetch_url(url: str, options: FetchOptions) -> result[Url] {
+    let u = try client_url(url);
+    if not u.tls and not options.allow_http {
+        return err("only https:// is fetched: " + url);
+    }
+    if not options.allow_private and ((u.tls and u.port != 443) or (not u.tls and u.port != 80)) {
+        return err("only the usual port is fetched: " + url);
+    }
+    return ok(u);
+}
+
+fn fetch_one(url: str, u: Url, headers: list[Header], end: int, options: FetchOptions) -> result[Fetched] uses net {
+    # One request, without its redirect's body.
+    let request = try request_text("GET", u, headers, "");
+    var target = u.port;
+    if u.tls {
+        set target = target + 65536;
+    }
+    if not options.allow_private {
+        set target = target + 131072;
+    }
+    # (what is left goes only into time limits, which a recording does not hold: a replay goes the recorded way)
+    __http_timeout(max(end - try __tcp(18, 0, ""), 1));
+    match __tcp(16, target, u.host) {
+        case ok(id) {
+            let left = max(end - try __tcp(18, 0, ""), 1);
+            __http_timeout(left);
+            let _ = try __tcp(17, id, "");
+            let c = new tcp.Conn[uses net] { id: id, peer: u.host + ":" + str(u.port) };
+            let done = fetch_page(c, url, request, left, options.max_bytes);
+            tcp.close_conn(c);
+            return done;
+        }
+        case err(m) {
+            return err(slice(m, find(m, ": ") + 2, len(m)));
+        }
+    }
+}
+
+fn fetch_page(c: tcp.Conn[uses net], url: str, request: str, wait: int, max_bytes: int) -> result[Fetched] uses net {
+    try stream_send(c, request, wait);
+    let head = try stream_head(c, wait);
+    # the pieces, joined 1,024 at a time: a body in chunks of one byte would hold millions
+    let blocks = new list[str];
+    let pieces = new list[str];
+    let size = [0];
+    if not is_redirect(head.status) {
+        let _ = try stream_rest(c, head, wait, fn(h, piece) {
+            push(pieces, __raw_text(piece));
+            set size[0] = size[0] + len(piece);
+            if len(pieces) == 1024 {
+                push(blocks, join(pieces, ""));
+                while len(pieces) > 0 {
+                    let _ = try pop(pieces);
+                }
+            }
+            return ok(size[0] <= max_bytes);
+        });
+    }
+    let body = __bytes_of_text(join(blocks, "") + join(pieces, ""));
+    return ok(new Fetched {
+        url: url,
+        status: head.status,
+        headers: head.headers,
+        body: slice(body, 0, min(len(body), max_bytes)),
+        complete: size[0] <= max_bytes
+    });
 }
 
 # An address that serves TLS (HTTPS for the HTTP servers) with the certificate chain and private key in the two PEM files, read now under the caller's file.read grant: give it to serve, serve_workers, std.web's serve_app (and their forms) or tcp.listen in place of the address. An err says what is wrong with the files, before anything is served; the server loads changed files again within 60 s. TLS 1.3 and 1.2; RSA, ECDSA P-256 and P-384 keys; no passphrases, no client certificates.

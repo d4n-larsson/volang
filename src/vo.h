@@ -3019,7 +3019,7 @@ extern int net_wait_fd(long fd, int events, long ms);
 extern long net_timeout_next; /* net.c: ms for the next exchange (__http_timeout), 0 none */
 extern long net_cap_ms;       /* the running exchange's own deadline (clock ms), 0 none */
 extern long net_capped;       /* 1 when a wait of the running exchange stopped at net_cap_ms */
-extern long net_open(Str *host, long port, Variant **err);
+extern long net_open(Str *host, long port, int public_only, Variant **err);
 extern int net_lookup(Str *host, long port, uint8_t *addr, Variant **err); /* spec 132 */
 extern long net_udp_socket(void);                                        /* spec 132 */
 extern int parse_ipv4(char *s, long n, uint8_t *out);
@@ -3066,10 +3066,11 @@ extern int tls_client_step(void *session, Variant **err); /* spec 130 */
 extern long tls_read(void *session, char *buf, long n);
 extern long tls_write(void *session, char *buf, long n);
 extern void tls_close(void *session, int notify);
-enum { NET_OK, NET_NOT_FOUND, NET_REFUSED, NET_TIMED_OUT, NET_UNREACHABLE, NET_OTHER };
+enum { NET_OK, NET_NOT_FOUND, NET_REFUSED, NET_TIMED_OUT, NET_UNREACHABLE, NET_OTHER, NET_NOT_PUBLIC /* spec 153 */ };
 extern int net_kind; /* net.c: why the last net_open failed */
 extern long net_scope_port(Str *s);
 extern long serve_address_parse(Str *s, long *all);
+extern int rt_net_covered(Str *host, long port); /* spec 153 */
 extern void rt_check_net(Str *host, long port);
 extern Variant *rt_tcp(long op, long a, Str *text);
 extern Variant *rt_tcp_io(long op, long id, Str *data);

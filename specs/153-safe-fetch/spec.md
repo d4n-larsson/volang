@@ -2,7 +2,7 @@
 
 **Created**: 2026-12-30
 
-**Status**: Draft
+**Status**: Implemented ([results](results.md))
 
 **Input**: finding 13 of `docs/reports/feedback-std-sweep-2026-12-13.md`. `std.http` follows no redirects and checks
 nothing about where a URL leads. kvitter wrote about 90 lines for its link previews (`src/previews.vo`): which hosts may

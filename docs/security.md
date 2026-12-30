@@ -269,6 +269,14 @@ Each property is a claim the review must try to break; each break is a finding.
   randomness), and a recording holds them so a replay sends the same bytes. In recorded tests the
   handshake's `Authorization` and `Cookie` values, and headers named by `--redact`, are kept as
   `[redacted]`.
+- **URLs that others choose** (spec 153): `http.fetch` connects only to public addresses. The name is looked up once for each
+  connection, the address found is compared with IANA's special-purpose ranges and multicast, and that address is the one
+  connected to, so a changing DNS answer gains nothing. Every redirect is checked in the same way, and by the `net` scope,
+  where a host outside is an `err`, since an outsider must not be able to stop the program. Only https on port 443 unless the
+  program says more; secret-like headers do not follow a redirect to another host, scheme or port; the time and size are bounded.
+  The `err` says that the address is not public, never which it was. Not covered: a public host that itself forwards
+  requests; a service on a public address that trusts the program's own; `get`, `post` and `send`, which are for hosts the
+  program chose, so a webhook sent to a user's URL is not checked.
 - **The grant is only as good as its review**: a broad grant (`file.read("./")`, an unscoped `net`) is
   honored as written.
 

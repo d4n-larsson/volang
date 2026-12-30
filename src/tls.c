@@ -233,6 +233,15 @@ static int tls_verify_note(void *ctx, mbedtls_x509_crt *crt, int depth, uint32_t
     return 0;
 }
 
+/* 1 when the run's deadline or the call's own limit has passed, noted as tls_wait notes it. */
+static int tls_past(TlsIo *io)
+{
+    if (deadline_ms && sys_clock_ms() >= deadline_ms) io->timed_out = 1;
+    else if (net_cap_ms && sys_clock_ms() >= net_cap_ms) net_capped = 1;
+    else return 0;
+    return 1;
+}
+
 /* Waits for the socket under the run's deadline; 0 when the deadline passed. */
 static int tls_wait(TlsIo *io, int events)
 {
@@ -288,6 +297,9 @@ static int tls_recv(void *ctx, unsigned char *buf, size_t len)
         io->want_write = 0;
         return MBEDTLS_ERR_SSL_WANT_READ;
     }
+    /* Not only where it waits: the library reads on past session tickets and warnings, and a peer that sends
+     * those faster than they are read never made it wait, so no limit ended the read (spec 153). */
+    if (!io->nonblock && tls_past(io)) return MBEDTLS_ERR_SSL_TIMEOUT;
     for (;;) {
         long r = vo_syscall6(SYS_recvfrom, io->fd, (long)buf, (long)len, 0, 0, 0);
         if (r >= 0) return (int)r; /* 0: the peer closed */

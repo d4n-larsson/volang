@@ -1,0 +1,73 @@
+# Spec 153: what http.fetch refuses before a connection is made. tests/fetch.py has the rest, in a network of its own.
+import std.http;
+
+fn main()
+    uses console, net("0.0.0.0", "10.1.2.3", "127.0.0.1", "169.254.169.254", "255.255.255.255") {
+    let headers = new list[http.Header];
+    let usual = new http.FetchOptions {
+        headers: headers,
+        max_bytes: 1000,
+        deadline_ms: 3000,
+        max_redirects: 3,
+        allow_http: false,
+        allow_private: false
+    };
+    for host in [
+        "127.0.0.1",
+        "10.1.2.3",
+        "169.254.169.254",
+        "0.0.0.0",
+        "255.255.255.255",
+        "93.184.216.34"
+    ] {
+        show(http.fetch("https://" + host + "/", usual));
+    }
+    show(http.fetch("https://[::1]/", usual));
+    show(http.fetch("https://me:pw@127.0.0.1/", usual));
+    show(http.fetch("http://127.0.0.1/", usual));
+    show(http.fetch("https://127.0.0.1:8443/", usual));
+    show(http.fetch("ftp://127.0.0.1/", usual));
+    show(http.fetch("https://127.0.0.1/", new http.FetchOptions {
+        headers: headers,
+        max_bytes: 0,
+        deadline_ms: 1,
+        max_redirects: 0,
+        allow_http: false,
+        allow_private: true
+    }));
+    show(http.fetch("https://127.0.0.1/", new http.FetchOptions {
+        headers: headers,
+        max_bytes: 1,
+        deadline_ms: 0,
+        max_redirects: 0,
+        allow_http: false,
+        allow_private: true
+    }));
+    show(http.fetch("https://127.0.0.1/", new http.FetchOptions {
+        headers: headers,
+        max_bytes: 1,
+        deadline_ms: 1,
+        max_redirects: 11,
+        allow_http: false,
+        allow_private: true
+    }));
+    show(http.fetch("https://127.0.0.1/", new http.FetchOptions {
+        headers: [new http.Header { name: "Host", value: "x" }],
+        max_bytes: 1,
+        deadline_ms: 1,
+        max_redirects: 0,
+        allow_http: false,
+        allow_private: false
+    }));
+}
+
+fn show(r: result[http.Fetched]) uses console {
+    match r {
+        case ok(got) {
+            print("fetched " + got.url);
+        }
+        case err(m) {
+            print(m);
+        }
+    }
+}

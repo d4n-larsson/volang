@@ -585,7 +585,7 @@ Next: sha1, hmac_sha1 and base32 (10), then the spec for shared state.
 | 10 | sha1, hmac_sha1, base32; then TOTP | Small | done (spec 116; TOTP not yet) |
 | 11 | `@trim`, error codes on `@size`/`@pattern` | Small | open |
 | 12 | Webhook sign and check | Small | done in spec 117 |
-| 13 | Bounded fetch with redirects and a host check | Medium | open |
+| 13 | Bounded fetch with redirects and a host check | Medium | done (spec 153: `http.fetch`) |
 | 14 | CSV, graph, keyset page, rate limit, list helpers, text.fill, terminal styling | Small each | CSV and text.fill (as `fill_template`) done in spec 117; the rest open |
 | 15 | Package work: vo-postgres, vo-e2e, vo-markdown, oauth2, jobs | — | open (in the packages) |
 | 16 | Hints toward existing std functions | Small | open |

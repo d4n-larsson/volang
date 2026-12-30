@@ -394,12 +394,53 @@ long net_udp_socket(void)
     return net_socket(2 /* SOCK_DGRAM */);
 }
 
-long net_open(Str *host, long port, Variant **err)
+/* Spec 153: whether addr is one that the whole internet can reach. The rest is in IANA's registry of
+ * special-purpose IPv4 addresses (read 2026-12-30), and multicast. 192.0.0.0/24 is refused whole, with the two
+ * anycast addresses in it. When std.http connects over IPv6, that registry's ranges must come here in the same
+ * change, with the addresses that hold an IPv4 one (::ffff:0:0/96, 64:ff9b::/96, 2002::/16). */
+static int ipv4_public(const uint8_t *addr)
+{
+    static const struct {
+        uint8_t net[4];
+        int bits;
+    } refused[] = {
+        {{0, 0, 0, 0}, 8},       /* this network */
+        {{10, 0, 0, 0}, 8},      /* private */
+        {{100, 64, 0, 0}, 10},   /* shared by a carrier's customers */
+        {{127, 0, 0, 0}, 8},     /* this machine */
+        {{169, 254, 0, 0}, 16},  /* link-local: a cloud's metadata address */
+        {{172, 16, 0, 0}, 12},   /* private */
+        {{192, 0, 0, 0}, 24},    /* protocol assignments */
+        {{192, 0, 2, 0}, 24},    /* documentation */
+        {{192, 88, 99, 0}, 24},  /* 6to4 relays, deprecated */
+        {{192, 168, 0, 0}, 16},  /* private */
+        {{198, 18, 0, 0}, 15},   /* benchmarks */
+        {{198, 51, 100, 0}, 24}, /* documentation */
+        {{203, 0, 113, 0}, 24},  /* documentation */
+        {{224, 0, 0, 0}, 3},     /* multicast (224/4), reserved and broadcast (240/4) */
+    };
+    uint32_t a = (uint32_t)addr[0] << 24 | (uint32_t)addr[1] << 16 | (uint32_t)addr[2] << 8 | addr[3];
+    for (long i = 0; i < (long)(sizeof refused / sizeof refused[0]); i++) {
+        const uint8_t *n = refused[i].net;
+        uint32_t net = (uint32_t)n[0] << 24 | (uint32_t)n[1] << 16 | (uint32_t)n[2] << 8 | n[3];
+        if ((a ^ net) >> (32 - refused[i].bits) == 0) return 0;
+    }
+    return 1;
+}
+
+/* public_only (spec 153): the address found is refused unless ipv4_public; it is the one connected to. */
+long net_open(Str *host, long port, int public_only, Variant **err)
 {
     GC_ROOT(&host);
     uint8_t addr[4];
     *err = 0;
     if (!net_lookup(host, port, addr, err)) {
+        GC_UNROOT(1);
+        return -1;
+    }
+    if (public_only && !ipv4_public(addr)) { /* (which address it was stays out of the text) */
+        net_kind = NET_NOT_PUBLIC;
+        *err = make_result(1, (long)msg("`$1` does not lead to a public address", host, 0, 0));
         GC_UNROOT(1);
         return -1;
     }
@@ -661,7 +702,7 @@ Variant *net_exchange(Str *host, long port, Str *request, int tls)
         void *session = 0;
         int reused = keep && !again && kept_take(host, port, tls, get, &fd, &session), stale = 0;
         if (!reused) {
-            fd = net_open(host, port, &result);
+            fd = net_open(host, port, 0, &result);
             if (fd >= 0 && tls && !(session = tls_open(fd, host, port, 1, 0, &result, 0))) {
                 sys_close((int)fd);
                 fd = -1;

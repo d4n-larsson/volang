@@ -712,6 +712,64 @@ A server can be recorded and replayed like any program (see [Determinism](determ
 A body larger than 16 MiB, or one you want while it arrives, is read with `send_stream` (see
 [Large inputs](files-and-processes.md#large-inputs)).
 
+### Fetching a URL somebody else chose
+
+A link preview, a feed or an import reads an address that a user typed. With `get`, that user could make your
+service call its own database, a neighbor on its network, or the cloud's metadata address. `http.fetch` reads such
+a URL from public addresses only, within limits you state:
+
+```vo
+import std.bytes;
+import std.http;
+
+fn page(url: str) -> result[str] uses net {
+    let got = try http.fetch(url, new http.FetchOptions {
+        headers: [new http.Header { name: "Accept", value: "text/html" }],
+        max_bytes: 262144,
+        deadline_ms: 3000,
+        max_redirects: 3,
+        allow_http: false,
+        allow_private: false
+    });
+    if got.status != 200 {
+        return err("the page answered " + str(got.status));
+    }
+    return ok(bytes.to_text_lossy(got.body));
+}
+
+fn main() uses console, net {
+    for url in ["https://127.0.0.1/admin", "http://example.com/", "https://example.com:8443/"] {
+        match page(url) {
+            case ok(html) {
+                print(str(len(html)));
+            }
+            case err(m) {
+                print(m);
+            }
+        }
+    }
+}
+```
+
+```output
+`127.0.0.1` does not lead to a public address
+only https:// is fetched: http://example.com/
+only the usual port is fetched: https://example.com:8443/
+```
+
+- **The address is checked, not the name**, where the connection is made, and again for every redirect. A public name
+  that leads to a private address is refused, also when its answer changes between two lookups.
+- **`deadline_ms` covers everything**: lookups, redirects and the body. When it passes, the result is an `err`.
+- **A body longer than `max_bytes` is cut there**, and `complete` is false. A preview needs only the beginning; an import
+  should treat it as an error.
+- **`got.url` is the address that answered**, after the redirects. A status such as 404 is an answer, not an `err`.
+- **Your headers go to the first host.** A redirect to another host, scheme or port gets them without `Authorization`,
+  `Cookie` and others with a name that `std.log` would redact.
+- **`allow_private: true`** is for tests, and for services inside your network. Never use it with a URL that comes from
+  outside.
+- **It cannot know whom others trust.** A public service that lets your server in because of its address can be reached.
+- `fetch` only gets. A webhook you send with `post` to an address a user gave has no such check.
+
 ## std.path: paths as text
 
 `base`, `dir`, `stem` and `ext` take a path apart, `clean` removes `.` and `x/..`, `join_path` puts

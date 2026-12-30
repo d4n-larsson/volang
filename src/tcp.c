@@ -28,7 +28,8 @@
 
 enum { K_FREE, K_CONN, K_LISTEN, K_UDP /* spec 132 */ };
 enum { OP_CONNECT = 1, OP_CONNECT_TLS, OP_LISTEN, OP_ACCEPT, OP_START_TLS, OP_CLOSE, OP_PORT, OP_CLOSE_LISTENER, OP_CONNECT_PINNED,
-       OP_UDP_OPEN, OP_UDP_LOCAL, OP_UDP_CLOSE, OP_UDP_NET /* spec 132 */, OP_START_PINNED, OP_SERVE_TLS /* spec 133 */ };
+       OP_UDP_OPEN, OP_UDP_LOCAL, OP_UDP_CLOSE, OP_UDP_NET /* spec 132 */, OP_START_PINNED, OP_SERVE_TLS /* spec 133 */,
+       OP_FETCH, OP_UNTIL, OP_MONOTONIC, OP_SECRET_NAME /* spec 153 */ };
 enum { IO_READ = 1, IO_EXACT, IO_UNTIL, IO_WRITE, IO_PEER, IO_SEND_LIVE };
 
 typedef struct Entry {
@@ -41,6 +42,7 @@ typedef struct Entry {
     int is_tls;
     int taken;    /* spec 063: a connection a serving handler took: every send's outcome is recorded */
     int eof;      /* the peer closed; buffered bytes may remain */
+    long until;   /* spec 153: the time when every wait and read ends (0: none), beside each call's limit */
     int starved;  /* spec 121: a read failed with these unread bytes, and none came since: wait waits for more */
     int tls_server;  /* accepted on a TLS listener, or serve_tls (spec 133): the server side */
     int handshaking; /* spec 129: accepted on a TLS listener, its handshake not finished yet; spec 130: or dialed pinned */
@@ -365,6 +367,11 @@ static Variant *receive(Entry *e)
         GC_UNROOT(1);
         return fail("other", "out of memory for the connection's buffer");
     }
+    if (e->until && sys_clock_ms() >= e->until) { /* spec 153: also of a peer that never makes us wait */
+        r = note(EVK_TCP_RECV, name, fail("timed_out", "nothing arrived within the time limit"), 0);
+        GC_UNROOT(1);
+        return r;
+    }
     long got;
     if (e->handshaking && (r = finish_handshake(e, 1))) {
         r = note(EVK_TCP_RECV, name, r, 0);
@@ -578,8 +585,9 @@ static int hex_digit(char c)
 }
 
 /* spec 128: pin, when given, is the SHA-256 (32 bytes) the server's certificate must have, instead of the
- * trust store's verification. */
-static Variant *tcp_connect(Str *host, long port, int tls, const char *pin)
+ * trust store's verification. spec 153: fetch: a host outside the net scope is an err, not R0010; public_only:
+ * so is one whose address is not public. */
+static Variant *tcp_connect(Str *host, long port, int tls, const char *pin, int fetch, int public_only)
 {
     if (host->len < 1 || host->len > 253) return fail("invalid", "the host is empty or longer than 253 bytes");
     for (long i = 0; i < host->len; i++)
@@ -589,7 +597,11 @@ static Variant *tcp_connect(Str *host, long port, int tls, const char *pin)
     if (tcp_ms < 1 || tcp_ms > MS_MAX) return bad_limit();
     GC_ROOT(&host);
     rt_check_effect(EF_NET);
-    rt_check_net(host, port);
+    if (!fetch) rt_check_net(host, port);
+    else if (!rt_net_covered(host, port)) {
+        GC_UNROOT(1);
+        return fail("not_allowed", "the host is outside the program's `net` scope");
+    }
     limit_start();
     Str *name = host_port(host, port, tls);
     GC_ROOT(&name);
@@ -601,9 +613,9 @@ static Variant *tcp_connect(Str *host, long port, int tls, const char *pin)
         Event *ev = rp_take(EVK_TCP_OPEN, name);
         if (ev->result != EVR_OK) r = make_result(1, (long)ev->value.s);
     } else {
-        fd = net_open(host, port, &r);
+        fd = net_open(host, port, public_only, &r);
         if (fd < 0) {
-            static char *const kinds[] = {"other", "not_found", "refused", "timed_out", "unreachable", "other"};
+            static char *const kinds[] = {"other", "not_found", "refused", "timed_out", "unreachable", "other", "not_public"};
             r = fail_s(kinds[net_kind], r->pay.s);
         } else if (tls) {
             int full = 0;
@@ -1058,8 +1070,8 @@ Variant *rt_tcp(long op, long a, Str *text)
     tcp_ms = net_timeout_next ? net_timeout_next : MS_MAX; /* spec 056: 0 is the longest limit, as everywhere */
     net_timeout_next = 0;
     switch (op) {
-    case OP_CONNECT: return tcp_connect(text, a, 0, 0);
-    case OP_CONNECT_TLS: return tcp_connect(text, a, 1, 0);
+    case OP_CONNECT: return tcp_connect(text, a, 0, 0, 0, 0);
+    case OP_CONNECT_TLS: return tcp_connect(text, a, 1, 0, 0, 0);
     case OP_CONNECT_PINNED: { /* spec 128: "HOST HEX", the 64 hex digits checked by std/tcp.vo */
         char pin[32];
         if (text->len < 66 || text->data[text->len - 65] != ' ') return fail("invalid", "the fingerprint is 64 hex digits");
@@ -1068,8 +1080,18 @@ Variant *rt_tcp(long op, long a, Str *text)
             if (hi < 0 || lo < 0) return fail("invalid", "the fingerprint is 64 hex digits");
             pin[i] = (char)(hi << 4 | lo);
         }
-        return tcp_connect(str_new(text->data, text->len - 65), a, 1, pin);
+        return tcp_connect(str_new(text->data, text->len - 65), a, 1, pin, 0, 0);
     }
+    case OP_FETCH: /* spec 153: a is the port, + 65536 for TLS, + 131072 for public addresses only */
+        return tcp_connect(text, a & 65535, a >> 16 & 1, 0, 1, a >> 17 & 1);
+    case OP_UNTIL: { /* the connection's reads and writes end tcp_ms from now, all together */
+        Entry *e = entry_of(a, K_CONN);
+        if (e) e->until = sys_clock_ms() + tcp_ms;
+        return make_result(0, 0);
+    }
+    case OP_MONOTONIC: /* only for a time limit: a recording does not hold it */
+        return make_result(0, sys_clock_ms());
+    case OP_SECRET_NAME: return make_result(0, secret_like(text->data, text->len, 1));
     case OP_LISTEN: return tcp_listen(text);
     case OP_ACCEPT: return tcp_accept(a);
     case OP_START_TLS: return tcp_start_tls(a, text, 0, -1);
@@ -1144,6 +1166,7 @@ Variant *rt_tcp_io(long op, long id, Str *data)
         net_cap_ms = rcd_mode == 2 ? 0 : kept_cap;
     else
         kept_cap = net_cap_ms;
+    if (e->until && net_cap_ms > e->until) net_cap_ms = e->until; /* spec 153 */
     GC_ROOT(&data);
     Variant *r = op == IO_READ    ? read_some(e, n)
                  : op == IO_EXACT ? read_exact(e, n)

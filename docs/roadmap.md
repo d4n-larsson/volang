@@ -157,6 +157,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [150](../specs/150-seal/) | `std.crypto.seal`: encrypting data | **Implemented** ([results](../specs/150-seal/results.md)) |
 | [151](../specs/151-gzip-writing/) | `bytes.to_gzip`, compressed answers | **Implemented** ([results](../specs/151-gzip-writing/results.md)); zip files wait for a program that needs them |
 | [152](../specs/152-multipart/) | `web.form_parts`, `http.multipart` | **Implemented** ([results](../specs/152-multipart/results.md)) |
+| [153](../specs/153-safe-fetch/) | `http.fetch` for URLs that others choose | **Implemented** ([results](../specs/153-safe-fetch/results.md)) |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code
