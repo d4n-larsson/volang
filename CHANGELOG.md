@@ -4,8 +4,12 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.47.0
 
+- **What may stop a command that worked in 0.46.0:** a folder or file vo is not permitted to read. `vo check DIR`, `vo fmt DIR` and
+  `vo test DIR` left out such a folder below DIR, `vo test` printed `0 passed, 0 failed` when it could not read `tests/` or a
+  file in it, and `vo run` and `vo build` went on without migrations they could not read. Each is now T0002 (exit 66). Name
+  the folder with the program (`vo check src`) when another one beside it, such as a database's, is closed to you.
 - **Fixed: a worker that asked `http.stopping()` was ended by the stop when every process of the program got the signal**, as
   `systemd` and Ctrl-C send it. It now finishes, as it did when only the program got it.
 - **Parquet files: `std.parquet`.** The typed, compressed tables of DuckDB, Spark, pandas and warehouses.
@@ -39,10 +43,6 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - **`std.cli` reads the command line into a record.** `cli.parse_args(args(), options)` checks flags as `from_json` checks a
   body: the field `max_output: int` is `--max-output 5`, with its `@default` and limits, and every problem is in one `err`,
   which names the closest flag for a misspelled one. `cli.command` picks a command and `cli.usage` writes the usage text from the same record.
-- **What may stop a command that worked in 0.46.0:** a folder or file vo is not permitted to read. `vo check DIR`, `vo fmt DIR` and
-  `vo test DIR` left out such a folder below DIR, `vo test` printed `0 passed, 0 failed` when it could not read `tests/` or a
-  file in it, and `vo run` and `vo build` went on without migrations they could not read. Each is now T0002 (exit 66). Name
-  the folder with the program (`vo check src`) when another one beside it, such as a database's, is closed to you.
 - **`vo check` no longer runs out of memory beside many folders.** Several unknown names in a program next to a large folder
   such as `node_modules` could end in T0003 instead of their errors. The same is fixed for `vo check`, `vo fmt` and `vo test`
   of a folder, and for `embed_dir`, with 20,000 folders or so below it.
@@ -57,7 +57,6 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   server with R0006. At the default limit, many at once could do it when the program held some 250 MiB itself. The server now checks that
   a request fits beside the program's own data before it takes it, and answers 503 when it doesn't. It also makes two
   copies fewer of each request.
-
 - **Fixed:** a setting called `body` that isn't text could not come from the environment with `web.load_settings`.
 - **Fixed:** `vo doc` left `std.udp` out of its list of modules.
 
