@@ -35,13 +35,18 @@ def fetch():
     texts = {}
     for name, want in FILES.items():
         path = os.path.join(CACHE, name.replace("/", "_"))
+        part = None
         if not os.path.exists(path):
+            # Two tests that run at once may both fetch: a file gets its name only when it is whole and checked.
+            part = f"{CACHE}.{os.getpid()}.part"
             # (curl: urllib hung on unicode.org here, 2026-12-09)
-            subprocess.run(["curl", "-sS", "--max-time", "120", "-o", path, BASE + name], check=True)
-        data = open(path, "rb").read()
+            subprocess.run(["curl", "-fsS", "--max-time", "120", "-o", part, BASE + name], check=True)
+        data = open(part or path, "rb").read()
         got = hashlib.sha256(data).hexdigest()
         if want and got != want:
             sys.exit(f"unicode_width: {name} has SHA-256 {got}, expected {want}")
+        if part:
+            os.replace(part, path)
         if not want:
             print(f"unicode_width: {name} SHA-256 {got} (record it in FILES)")
         texts[name] = (data.decode("utf-8"), got)

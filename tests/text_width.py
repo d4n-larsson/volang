@@ -97,9 +97,10 @@ def widths(texts):
 
 
 def main():
-    if not os.path.isdir(DATA):  # fetched (and checked against its pinned hashes) by the tool
+    last = os.path.join(DATA, "extracted_DerivedGeneralCategory.txt")  # the last one fetched: then all are there
+    if not os.path.exists(last):  # fetched (and checked against its pinned hashes) by the tool
         subprocess.run([sys.executable, os.path.join(ROOT, "tools", "unicode_width.py"), "--check"], timeout=600)
-    if not os.path.isdir(DATA) or len(os.listdir(DATA)) < 3:
+    if not os.path.exists(last):
         print("text_width: skipped: no Unicode data in build/unicode-16.0.0 (offline? run tools/unicode_width.py)")
         return 0
     want = width_table()
