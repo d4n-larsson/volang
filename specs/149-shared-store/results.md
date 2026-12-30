@@ -1,7 +1,7 @@
 # Results
 
-2026-12-30. Rate limits (Story 1) are built. The cache (Story 2) is not: the measurement D1 asks for is below, and what
-to do with it is an open decision.
+2026-12-30. Rate limits (Story 1) are built. The cache (Story 2) is declined for now, after the measurement D1 asks
+for, below.
 
 ## Story 1: what was built
 
@@ -62,4 +62,4 @@ The sizes are guesses. kvitter's `pg_stat_statements` in production has the real
 that suits a cache is served by what exists. Take it up again when a service has an answer that is dear, needed by many
 callers, and either too dear to compute once per worker or has too many keys for each worker to keep.
 
-**Decision: open.**
+**Decision (2026-12-30): declined for now**, for the reasons above.

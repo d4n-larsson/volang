@@ -153,7 +153,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [146](../specs/146-keyword-fields/) | Keywords as field names | The error that shows `@json` is **implemented** ([results](../specs/146-keyword-fields/results.md)); keywords as names wait for a program that needs them |
 | [147](../specs/147-embed-folder/) | Embedding a folder | **Implemented** ([results](../specs/147-embed-folder/results.md)) |
 | [148](../specs/148-std-args/) | `std.cli`: the command line as a record | **Implemented** ([results](../specs/148-std-args/results.md)) |
-| [149](../specs/149-shared-store/) | `std.shared`: rate limits shared by a server's workers | Limits are **implemented** ([results](../specs/149-shared-store/results.md)); the cache is measured, its decision open |
+| [149](../specs/149-shared-store/) | `std.shared`: rate limits shared by a server's workers | Limits are **implemented** ([results](../specs/149-shared-store/results.md)); the cache is declined for now, after measuring |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code

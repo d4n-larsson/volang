@@ -2,7 +2,7 @@
 
 **Created**: 2026-12-30
 
-**Status**: Story 1 implemented ([results](results.md)); Story 2 awaits a decision on the measurement of D1
+**Status**: Story 1 implemented ([results](results.md)); Story 2 declined for now after the measurement of D1
 
 **Input**: finding 18 of `docs/reports/feedback-std-sweep-2026-12-13.md`, and "Rate limiting" among the roadmap's gaps.
 `serve_workers` answers requests in separate processes and vo has no global variables. So a program can't count

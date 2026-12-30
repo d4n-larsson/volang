@@ -591,5 +591,5 @@ Next: sha1, hmac_sha1 and base32 (10), then the spec for shared state.
 | 16 | Hints toward existing std functions | Small | open |
 | 17 | vochat, vositegen and voledger's postgres copy out of date; rename notes in CHANGELOG | Small | checked 2026-12-13: vochat migrates fully with `vo check`'s fixes (E0214, E0215, E0342); vositegen does not, because its own module `text` collides with `std.text` once E0215 rewrites its imports (a migration gap, open); voledger's copy is the program's own |
 | 18 | Pure functions: intervals, top_k_by, unique_by, partition, durations, period bounds, business days | Small | done (spec 114: `contains` is `in_interval`) |
-| 18 | Spec: state shared across workers (TTL/LRU store, get_or_compute, window counters) | Large | limits done (spec 149, `std.shared`); the store is measured, its decision open |
+| 18 | Spec: state shared across workers (TTL/LRU store, get_or_compute, window counters) | Large | limits done (spec 149, `std.shared`); the store is declined for now, after measuring |
 | 18 | `decimal.allocate` leftover rule | Small | done (decided 2026-12-13: largest remainder) |
