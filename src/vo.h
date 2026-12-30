@@ -493,7 +493,8 @@
 #define B_SHARED_TAKE (157) /* spec 149: __shared_take(id, count, window_ms) -> int, std.shared only (src/rt_shared.c) */
 #define B_SEAL (158) /* spec 150: __seal(key, plain, context) -> bytes (src/crypto.c over third_party/monocypher) */
 #define B_UNSEAL (159) /* spec 150: __unseal(key, sealed, context) -> result[bytes] */
-#define B_LAST (159) /* the last builtin id with a btab entry */
+#define B_GZIP (160) /* spec 151: __gzip(b) -> bytes (src/deflate.c) */
+#define B_LAST (160) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -3172,6 +3173,8 @@ typedef struct TarFile {
 extern int gzip_is(char *in, long n);
 extern int gzip_unpack(char *in, long n, char **out, long *out_n, long *cap, long limit, char **why);
 extern Variant *bytes_from_gzip(Str *b, long max); /* spec 085 */
+extern Str *bytes_to_gzip(Str *b, Node *call); /* spec 151 */
+extern uint32_t gzip_crc(const char *p, long n);
 extern Vec *untar(char *buf, long n, char **why);
 extern Vec *untar_select(Vec *files, Str *inner);
 extern char *path_unsafe(char *p, long n);

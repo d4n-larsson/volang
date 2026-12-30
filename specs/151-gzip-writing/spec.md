@@ -2,7 +2,7 @@
 
 **Created**: 2026-12-30
 
-**Status**: Draft
+**Status**: Stories 1 and 2 implemented ([results](results.md)); zip (Story 3) waits for a program, as D6 says
 
 **Input**: the comparison of vo's library with other languages (2026-12-30). Spec 085 added `bytes.from_gzip` and left
 writing out, as no program needed it. vo can read gzip but not make it, and has no archives for programs.

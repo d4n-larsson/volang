@@ -1,0 +1,158 @@
+# Spec 151, story 2: web.compressed, a step the program adds.
+import std.bytes;
+import std.http;
+import std.web;
+
+fn text_of(n: int) -> str {
+    var s = "";
+    while len(s) < n {
+        set s = s + "a line of a report, å; ";
+    }
+    return slice(s, 0, n);
+}
+
+fn list_of(n: int, input: web.NoInput) -> result[http.Response] {
+    let items = new list[str];
+    for i in 0..100 {
+        push(items, "an item of the list, number " + str(i));
+    }
+    return ok(web.with_response_header(web.json_reply(200, items), "ETag", "\"v1\""));
+}
+
+fn small(n: int, input: web.NoInput) -> result[http.Response] {
+    return ok(web.text_reply(200, "text/plain; charset=utf-8", "short"));
+}
+
+fn edge(n: int, input: web.NoInput) -> result[http.Response] {
+    return ok(web.text_reply(200, "text/plain", slice(text_of(2000), 0, n)));
+}
+
+fn image(n: int, input: web.NoInput) -> result[http.Response] {
+    return ok(web.bytes_reply(200, "image/png", bytes.from_text(text_of(5000))));
+}
+
+fn script(n: int, input: web.NoInput) -> result[http.Response] {
+    return ok(web.bytes_reply(200, "text/javascript", bytes.from_text(text_of(5000))));
+}
+
+fn encoded(n: int, input: web.NoInput) -> result[http.Response] {
+    return ok(web.with_response_header(
+        web.text_reply(200, "text/plain", text_of(5000)),
+        "Content-Encoding",
+        "br"
+    ));
+}
+
+fn nothing(n: int, input: web.NoInput) -> result[http.Response] {
+    return ok(web.no_content());
+}
+
+fn weak(n: int, input: web.NoInput) -> result[http.Response] {
+    return ok(web.with_response_header(
+        web.text_reply(200, "text/plain", text_of(5000)),
+        "ETag",
+        "W/\"v1\""
+    ));
+}
+
+fn app(with_step: bool) -> web.App[int] {
+    let steps = new list[web.Step[int]];
+    if with_step {
+        push(steps, web.compressed("/"));
+    }
+    return new web.App {
+        routes: [
+            web.on_get("/list", list_of),
+            web.on_get("/small", small),
+            web.on_get("/edge", edge),
+            web.on_get("/image", image),
+            web.on_get("/script", script),
+            web.on_get("/encoded", encoded),
+            web.on_get("/nothing", nothing),
+            web.on_get("/weak", weak)
+        ],
+        steps: steps,
+        errors: new list[web.ErrorStatus]
+    };
+}
+
+fn asked(method: str, path: str, accept: str, ctx: int, with_step: bool) -> http.BytesResponse {
+    let r = web.request(method, path, "");
+    if accept != "" {
+        push(r.headers, new http.Header { name: "Accept-Encoding", value: accept });
+    }
+    return web.handle_bytes(app(with_step), ctx, web.bytes_request(r, bytes.from_text("")));
+}
+
+fn header(r: http.BytesResponse, name: str) -> str {
+    for h in r.headers {
+        if lower(h.name) == lower(name) {
+            return h.value;
+        }
+    }
+    return "none";
+}
+
+fn opened(r: http.BytesResponse) -> bytes {
+    return value_or(bytes.from_gzip(r.body, 1000000), bytes.from_text("not gzip"));
+}
+
+test "a long list is compressed for a client that accepts gzip" {
+    let plain = asked("GET", "/list", "gzip", 0, false);
+    let r = asked("GET", "/list", "gzip, deflate, br", 0, true);
+    expect_eq(r.status, 200);
+    expect_eq(header(r, "Content-Encoding"), "gzip");
+    expect_eq(header(r, "Vary"), "Accept-Encoding");
+    expect_eq(header(r, "Content-Type"), "application/json");
+    expect_eq(header(r, "ETag"), "W/\"v1\"");
+    expect_eq(header(r, "Vo-Body"), "none");
+    expect(opened(r) == plain.body);
+    expect(len(r.body) * 4 < len(plain.body));
+}
+
+test "what a client accepts" {
+    for accept in ["gzip", "GZIP", "br, gzip;q=0.5", "*", "gzip ; q=1", "br;q=1.0, *;q=0.1"] {
+        expect_eq(
+            accept + " " + header(asked("GET", "/list", accept, 0, true), "Content-Encoding"),
+            accept + " gzip"
+        );
+    }
+    let plain = asked("GET", "/list", "", 0, false);
+    for accept in [
+        "",
+        "br",
+        "gzip;q=0",
+        "gzip;q=0.000",
+        "*;q=0",
+        "gzip;q=0, *",
+        "gzip;q=x",
+        "gzipped"
+    ] {
+        let r = asked("GET", "/list", accept, 0, true);
+        expect_eq(accept + " " + header(r, "Content-Encoding"), accept + " none");
+        expect_eq(header(r, "Vary"), "Accept-Encoding");
+        expect_eq(header(r, "ETag"), "\"v1\"");
+        expect(r.body == plain.body);
+    }
+}
+
+test "what is left alone" {
+    for path in ["/small", "/image", "/encoded", "/nothing", "/unknown"] {
+        expect(asked("GET", path, "gzip", 0, true) == asked("GET", path, "gzip", 0, false));
+    }
+    expect_eq(header(asked("GET", "/edge", "gzip", 1023, true), "Content-Encoding"), "none");
+    expect_eq(header(asked("GET", "/edge", "gzip", 1024, true), "Content-Encoding"), "gzip");
+}
+
+test "a script answered as bytes, and an ETag that is weak already" {
+    expect(opened(asked("GET", "/script", "gzip", 0, true)) == bytes.from_text(text_of(5000)));
+    expect_eq(header(asked("GET", "/weak", "gzip", 0, true), "ETag"), "W/\"v1\"");
+}
+
+test "HEAD has the headers of GET and no body" {
+    for path in ["/list", "/small", "/image"] {
+        let head = asked("HEAD", path, "gzip", 0, true);
+        expect(head.headers == asked("GET", path, "gzip", 0, true).headers);
+        expect_eq(len(head.body), 0);
+    }
+}

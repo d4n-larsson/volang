@@ -25,7 +25,7 @@ static int is_ok_or_err(Node *n); /* spec 056 */
 #define B_MIN 34
 #define B_MAX 35
 #define B_SERVE_CALL 59 /* spec 011 */
-#define B_COUNT 159 /* names up to here (50, 51 and 83 are internal and unnamed) */
+#define B_COUNT 160 /* names up to here (50, 51 and 83 are internal and unnamed) */
 
 static const char *const builtin_names[B_COUNT + 1] = {
     0,          "print",       "write",     "eprint",  "read_line",    "read_all",     "read_file",
@@ -82,6 +82,7 @@ static const char *const builtin_names[B_COUNT + 1] = {
     "embed_dir", /* spec 147 */
     "__shared_take", /* spec 149 */
     "__seal", "__unseal", /* spec 150 */
+    "__gzip", /* spec 151 */
 };
 
 /* Fixed signatures: argument codes, '>', result code. i int, f float, b bool, s str, v void,
@@ -121,6 +122,7 @@ static const char *const builtin_sigs[B_COUNT + 1] = {
     [152] = "y>y", [153] = "yy>y", [154] = "yyy>b", /* spec 126: __ed25519_public, _sign, _verify */
     [155] = "sy>S", /* spec 128: __self_signed */
     [157] = "sii>i", /* spec 149: __shared_take */
+    [160] = "y>y", /* spec 151: __gzip */
     [158] = "yys>y", [159] = "yys>Y", /* spec 150: __seal, __unseal */
     [140] = "i>v", /* spec 105: __advance */
     [123] = "iss>r", /* spec 070 */

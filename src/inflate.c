@@ -242,7 +242,7 @@ static int inflate(Inf *s)
     }
 }
 
-static uint32_t crc32_of(char *p, long n)
+uint32_t gzip_crc(const char *p, long n)
 {
     static uint32_t table[256];
     if (!table[1])
@@ -307,7 +307,7 @@ int gzip_unpack(char *in, long n, char **out, long *out_n, long *cap, long limit
             fail(&s, "the gzip file ends early");
             break;
         }
-        if (le32(s.in + s.at) != crc32_of(s.out + start, s.len - start)) {
+        if (le32(s.in + s.at) != gzip_crc(s.out + start, s.len - start)) {
             fail(&s, "the gzip checksum does not match: the file is damaged");
             break;
         }

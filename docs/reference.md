@@ -1166,7 +1166,7 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.collections | neighbors and ranges of the ordered collections, set algebra, deque fronts, `_by(cmp)` orders, intervals |
 | std.fs | `info`, `modified`, `executable`, `mode`, `list_dir`, `walk`, `read_bytes`, `each_line` (file.read); `append_file`, `write_bytes`, `make_dir`, `set_executable`, `set_mode` (file.write); `delete`, `rename` (file.delete) |
 | std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms), `start_detached` (process); `inherited(names)` (env) |
-| std.bytes | text, ints, hex and base64 to and from `bytes`; `from_gzip(b, max_bytes)`; `read_stdin`, `write_stdout` |
+| std.bytes | text, ints, hex and base64 to and from `bytes`; `to_gzip`, `from_gzip(b, max_bytes)`; `read_stdin`, `write_stdout` |
 | std.decimal | exact amounts: `parse_decimal`, arithmetic, `round_to`, `split_evenly` |
 | std.bits | `bit_and`, `shift_left`, `parse_hex`, ... |
 | std.math | `sqrt`, `pow`, `exp`, `log`, trigonometry; `floor`, `round` to `int` |
@@ -1175,8 +1175,8 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.crypto | `sha256`, `hmac_sha256`, `same_bytes`; `random_bytes(n)`, `hash_password`, `seal` (encrypts; entropy); `unseal`, `verify_password` |
 | std.tcp | TCP as `bytes`: `connect`, `connect_tls`, `start_tls` (net), `listen`, `accept` (serve); `write_all`, `read`, `read_until`, `close_conn` on a `Conn[E]`; `TcpError` |
 | std.udp | IPv4 datagrams (net): `open_udp`, `send_datagram`, `receive_datagram` |
-| std.option | `Option[T]` (`some`, `none`) for absence, `or_else`, `is_some`, `to_result` |
-| std.web | APIs over `serve_workers`: `web_app`, `on_get` (etc.), `on_upload`, `bytes_reply`, `embedded`, `serve_app`, `health_routes`, `load_settings` |
+| std.option | `Option[T]` (`some`, `none`), `or_else`, `is_some`, `to_result` |
+| std.web | APIs over `serve_workers`: `web_app`, `on_get` (etc.), `on_upload`, `bytes_reply`, `embedded`, `compressed`, `serve_app`, `health_routes`, `load_settings` |
 | std.image | `image_info`, `fit(b, max_w, max_h, "jpeg")`: uploads made small, metadata-free |
 | std.log | JSON log records (`log`): `log_info`, `log_warn`, `logged()` in tests; secret-like names redacted |
 | std.metrics | `counter`, `gauge`, `histogram`; `add_to`, `set_to`, `observe` (`log`); `metrics_text` |

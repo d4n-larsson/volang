@@ -1464,6 +1464,107 @@ export fn rate_limit[C, E: effects](
     };
 }
 
+# A step for answers under prefix: text and JSON of 1,024 bytes or more is sent compressed (Content-Encoding: gzip) to a client
+# that accepts it. Put it first in the list, so that the other steps see the answer as it was. Do not use it where an answer
+# holds a secret (a token, a CSRF value) beside text a stranger can choose: the compressed size then gives the secret away,
+# letter by letter (BREACH). Nor where a proxy in front compresses. An ETag the program set becomes weak (`W/"..."`), so
+# compare If-None-Match without its `W/`.
+#     let s: Step[int] = compressed("/reports"); s.prefix is "/reports"
+export fn compressed[C, E: effects](prefix: str) -> Step[C, uses E] {
+    return new Step {
+        prefix: prefix,
+        run: fn(ctx, r, next) {
+            if r.method != "HEAD" {
+                return smaller(r, next(r));
+            }
+            # the headers of a HEAD are those of its GET, whose body decides them
+            let whole = smaller(r, next(new http.Request {
+                method: "GET",
+                path: r.path,
+                query: r.query,
+                headers: r.headers,
+                body: r.body,
+                peer: r.peer
+            }));
+            return new http.Response { status: whole.status, headers: whole.headers, body: "" };
+        }
+    };
+}
+
+fn smaller(r: http.Request, resp: http.Response) -> http.Response {
+    # resp compressed when it may be, r's client accepts it and it helps
+    if not compressible(resp) {
+        return resp;
+    }
+    let varied = with_response_header(resp, "Vary", "Accept-Encoding");
+    if not accepts_gzip(value_or(header_of(r, "Accept-Encoding"), "")) {
+        return varied;
+    }
+    var body = bytes.from_text(resp.body);
+    let headers = new list[http.Header];
+    for h in varied.headers {
+        let name = lower(h.name);
+        if name == "vo-body" {
+            set body = value_or(bytes.from_base64(resp.body), body);
+        } else if name == "etag" and find(h.value, "W/") != 0 {
+            push(headers, new http.Header { name: h.name, value: "W/" + h.value });
+        } else {
+            push(headers, h);
+        }
+    }
+    let packed = bytes.to_gzip(body);
+    if len(body) < 1024 or len(packed) >= len(body) {
+        return varied;
+    }
+    push(headers, new http.Header { name: "Content-Encoding", value: "gzip" });
+    push(headers, new http.Header { name: "Vo-Body", value: "base64" });
+    return new http.Response { status: resp.status, headers: headers, body: bytes.to_base64(packed) };
+}
+
+fn compressible(resp: http.Response) -> bool {
+    # Text or JSON, long enough, and whole: not a part of a file (206), nor encoded already.
+    if len(resp.body) < 1024 or resp.status == 206 {
+        return false;
+    }
+    match header_of_response(resp, "Content-Encoding") {
+        case ok(_) {
+            return false;
+        }
+        case err(_) {
+        }
+    }
+    let kind = trim(split(lower(value_or(header_of_response(resp, "Content-Type"), "")), ";")[0]);
+    let texts = ["application/json", "application/javascript", "application/xml", "image/svg+xml"];
+    return kind != "text/event-stream" and (find(kind, "text/") == 0 or lists.has_item(texts, kind) or ends_json(kind));
+}
+
+fn ends_json(kind: str) -> bool {
+    # application/problem+json and the like
+    return len(kind) > 5 and slice(kind, len(kind) - 5, len(kind)) == "+json";
+}
+
+fn accepts_gzip(header: str) -> bool {
+    # gzip as it is named, else as `*` says; a weight of 0, or one that is no number, refuses it
+    var others = false;
+    for item in split(lower(header), ",") {
+        let parts = split(item, ";");
+        let name = trim(parts[0]);
+        var weight = 1.0;
+        for p in slice(parts, 1, len(parts)) {
+            if find(trim(p), "q=") == 0 {
+                set weight = value_or(parse_float(slice(trim(p), 2, len(trim(p)))), 0.0);
+            }
+        }
+        if name == "gzip" {
+            return weight > 0.0;
+        }
+        if name == "*" {
+            set others = weight > 0.0;
+        }
+    }
+    return others;
+}
+
 # The address of the request's peer without its port, which is another for each connection: "10.0.0.2". Behind a proxy it is
 # the proxy's, the same for every caller. "" for a request made in a test, unless it sets peer.
 #     peer_address(request("GET", "/", "")) is ""

@@ -266,6 +266,56 @@ Outside `std.web`, or for something other than requests, `shared.take(limit, key
 each test starts with nothing counted, and `time.advance` moves the window.
 Details: [std.shared](../std/shared.md).
 
+## Compressed answers
+
+**Do not compress an answer that holds a secret beside text a stranger can choose**, such as a page with a
+CSRF token that also shows a search term. The stranger can try terms, watch the size of the answer, and
+find the secret letter by letter (the BREACH attack). That is why compressing is never on by itself.
+
+`compressed(prefix)` is a step that sends the answers under a path compressed with gzip, for data where that
+cannot happen, such as reports and lists:
+
+```vo-test
+import std.bytes;
+import std.http;
+import std.web;
+
+fn report(n: int, input: web.NoInput) -> result[http.Response] {
+    let rows = new list[str];
+    for i in 0..n {
+        push(rows, "row " + str(i));
+    }
+    return ok(web.json_reply(200, rows));
+}
+
+test "a report is sent compressed" {
+    let app: web.App[int] = new web.App {
+        routes: [web.on_get("/reports", report)],
+        steps: [web.compressed("/reports")],
+        errors: new list[web.ErrorStatus]
+    };
+    let r = web.request("GET", "/reports", "");
+    let plain = web.handle_request(app, 1000, r).body;
+    push(r.headers, new http.Header { name: "Accept-Encoding", value: "gzip" });
+    let sent = web.handle_bytes(app, 1000, web.bytes_request(r, bytes.from_text("")));
+    expect(bytes.from_gzip(sent.body, 100000) == ok(bytes.from_text(plain)));
+    expect(len(sent.body) * 3 < len(plain));
+}
+```
+
+```output
+PASS a report is sent compressed (0ms)
+1 passed, 0 failed
+```
+
+- **Put it first in `steps`**, so that the others see the answer before it is compressed.
+- **It compresses** text and JSON of 1,024 bytes or more, when the client's `Accept-Encoding` allows gzip and
+  the result is smaller. Images, event streams and answers with a `Content-Encoding` go out as they are.
+- **An `ETag` you set becomes weak**, `W/"..."`, since the bytes differ. Leave out the `W/` when you compare it with
+  `If-None-Match`.
+- **A proxy in front may do this already.** Then leave the step out: it takes the worker's time, about a
+  millisecond for 100 KB.
+
 ## Access control
 
 `std.security` puts one table in front of the application, saying who may call what. `secure(policy)`

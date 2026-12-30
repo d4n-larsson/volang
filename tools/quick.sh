@@ -188,6 +188,7 @@ area_of() {
     src/check_effects.c|src/fmt.c|tests/effect_sets_*.py|src/effects.c|src/rt_effects.c|tests/anchored_scopes.py) echo effects ;; # spec 030, 086
     src/num.c|src/stdprim.c) echo float ;;
     src/bytes.c|std/bytes.vo|tests/bytes/*|tests/bytes_*.py|tests/process_helpers/allbytes|tests/gzip_check.py) echo bytes ;;
+    src/deflate.c) echo bytes web ;; # spec 151
     src/inflate.c) echo packages bytes ;; # spec 085: vo package's reader is also std.bytes' from_gzip
     std/json.vo) echo json ;;
     std/path.vo) echo path ;; # spec 114

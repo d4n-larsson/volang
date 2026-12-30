@@ -97,6 +97,14 @@ export fn from_gzip(b: bytes, max_bytes: int) -> result[bytes] {
     }
 }
 
+# b compressed as gzip data (RFC 1952), which from_gzip, the gzip tool and browsers read. The same bytes always give the
+# same result: it holds no time or name. Bytes that do not compress, such as a JPEG, become slightly larger.
+#     from_gzip(to_gzip(from_text("hello hello hello")), 100) == ok(from_text("hello hello hello")) is true
+#     len(to_gzip(from_text("hello hello hello hello hello"))) is 28
+export fn to_gzip(b: bytes) -> bytes {
+    return __gzip(b);
+}
+
 # All of standard input, as bytes (any bytes; read_all and read_line need UTF-8).
 #     len(read_stdin()) >= 0 is true
 export fn read_stdin() -> bytes uses input {

@@ -6,6 +6,10 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **Writing gzip: `bytes.to_gzip`, and compressed answers: `web.compressed`.** `to_gzip(b)` is what `from_gzip` and the gzip
+  tool read, about as small as `gzip -6` makes it. The step `web.compressed("/reports")` sends text and JSON answers under a
+  path compressed to clients that accept it. It is never on by itself: compressing a secret together with text a stranger
+  chooses gives the secret away.
 - **Encrypting data: `crypto.seal` and `crypto.unseal`.** `seal(key, data, "users/42/totp")` encrypts a secret a program must
   read again, such as an API key in its database. `unseal` gives it back only with the same key and the same context, else
   `err("cannot unseal")`. It is XChaCha20-Poly1305, from the Monocypher library already in vo.

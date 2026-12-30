@@ -1,0 +1,6 @@
+PASS a long list is compressed for a client that accepts gzip (0ms)
+PASS what a client accepts (0ms)
+PASS what is left alone (0ms)
+PASS a script answered as bytes, and an ETag that is weak already (0ms)
+PASS HEAD has the headers of GET and no body (0ms)
+5 passed, 0 failed

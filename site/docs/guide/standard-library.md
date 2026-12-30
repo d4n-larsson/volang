@@ -767,6 +767,7 @@ not UTF-8 at byte 4
   `err("invalid gzip: more than N bytes")`. Damaged or cut-short data is `err("invalid gzip: ...")`
   too. A base64 field holding gzip-compressed JSON is
   `json.parse_json(try bytes.to_text(try bytes.from_gzip(try bytes.from_base64(field), 1048576)))`.
+  `to_gzip(b)` compresses. It takes no level or name, and the same bytes always give the same result.
 - **Every bytes function has a text twin**: `read_bytes`, `write_bytes`, `append_bytes` (`std.fs`),
   `run_bytes`, `run_with_bytes` (`std.process`), `get_bytes`, `post_bytes`, `serve_bytes` (`std.http`),
   with the same effects and scopes.

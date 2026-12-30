@@ -195,6 +195,10 @@ Each property is a claim the review must try to break; each break is a finding.
   secrets are: they stay in its memory until it is reused, and a value of type `bytes` shows its first 32 bytes, which is a
   whole key, in a runtime error's trace, in `--trace` output and in a failed `expect_eq`. A recording holds the nonces, and the key
   if it came from a variable or a file. Not covered: getting, changing or storing the key.
+- **Compressed answers** (spec 151): the size of a compressed answer shows how much of it repeats. When an answer holds a
+  secret and also text an attacker chooses, and the attacker can make a browser ask for it and see the size, the secret can
+  be found byte by byte (BREACH), over TLS too. So `std.web` compresses only where the program adds the step `compressed`,
+  for the paths it names, and the documentation opens with when not to. vo cannot tell which answers hold a secret.
 - **A target that is a value is checked when it is used** (spec 050): a function with scopes may call
   a helper or a package function that is given its target; a target outside the scopes stops the
   program at that operation (R0010), not at `vo check`. Literal targets passed to the file, `env` and
