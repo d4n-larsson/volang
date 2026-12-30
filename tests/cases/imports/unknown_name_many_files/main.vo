@@ -1,0 +1,5 @@
+# The search for a file that defines an unknown name takes none of the program's 256 files.
+fn main() uses console {
+    print(nope(1));
+    print(helper(1));
+}

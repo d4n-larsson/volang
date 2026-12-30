@@ -2,7 +2,7 @@
  * from src/diag.s, spec 008). */
 #include "vo.h"
 
-FileRec file_table[FILE_SLOTS];
+FileRec file_table[FILE_SLOTS + 1]; /* (the last: a file only looked at, src/loader.c found_defines) */
 long file_count;
 Vec *te_related;     /* spec 006: vec of item declarations shown as `related` by toolchain_error */
 long cur_gen;        /* spec 006: files of older generations are invisible to file_find */

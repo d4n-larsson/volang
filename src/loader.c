@@ -15,7 +15,7 @@ static Vec *mm_names, *mm_diags; /* spec 058: modules reported missing (E0204), 
 static Vec *ld_order; /* files in dependency order (dependencies first) */
 static Vec *ex_decls; /* spec 010: declarations already reported as needing `export` ... */
 static Vec *ex_diags; /* ... and the diagnostic that carries the fix for each */
-static Vec *fi_dirs; /* find_import: a directory, the .vo files below it, a directory... */
+static Vec *fi_dirs; /* find_import: a directory, the .vo files below it (Found *), a directory... */
 static Vec *ld_stack; /* import nodes on the current DFS path */
 static Str *ld_tree;  /* spec 013 (M4): the program's tree (the entry file's directory, resolved) */
 static Vec *ld_tests; /* spec 100: the files of tests/ beside the entry file, loaded as part of the program */
@@ -33,6 +33,7 @@ static int inside_tree(Str *path)
     return real && ((ld_tree && path_under(real, ld_tree)) || pkg_contains(real));
 }
 long ld_hard;         /* a loaded file had a hard syntax error */
+static int file_defines(FileRec *f, Str *name);
 
 /* The id of the registered file with this path, or -1. */
 long file_find(Str *path)
@@ -129,7 +130,7 @@ long load_file(Str *path)
     long id = file_find(path);
     if (id >= 0) {
         if (file_get((int)id)->ast) return id;
-        /* only lexed by a missing-import scan: lex again (reported) and parse */
+        /* registered and not parsed yet */
     } else {
         id = std_lookup(path); /* spec 007: std/MODULE.vo comes from the binary, never the disk */
         if (id < 0) return -1;
@@ -640,7 +641,7 @@ static void bind_module(Node *imp, Node *nn, long target)
         }
         return;
     }
-    if (file_defines((int)imp->file, nn->a.s)) { /* an item of this file has the module's name: the item wins */
+    if (file_defines(file_get((int)imp->file), nn->a.s)) { /* an item of this file has the module's name: the item wins */
         ck_err("E0202", nn, msg("`$1` is also an item of this file: rename the item or the module's file.", nn->a.s, 0, 0));
         return;
     }
@@ -778,9 +779,8 @@ void bind_placeholder(Node *name_node)
 }
 
 /* 1 when the file (lexed) declares a top-level fn, record, variant or constant with this name. */
-int file_defines(int file, Str *name)
+static int file_defines(FileRec *f, Str *name)
 {
-    FileRec *f = file_get(file);
     long depth = 0; /* brace depth */
     for (Token *t = f->tokens; t->kind; t++) {
         if (t->kind == T_LBRACE) {
@@ -802,25 +802,6 @@ int file_defines(int file, Str *name)
 Str *str_join2_c(Str *a, char *b)
 {
     return str_join2(a, str_from_cstr(b));
-}
-
-/* The file's id when it declares a top-level item `name`, else -1. A file not loaded yet is
- * read and lexed quietly (its own errors are reported only if it is imported later). */
-long path_defines(Str *path, Str *name)
-{
-    long id = file_find(path);
-    if (id < 0) {
-        char *text;
-        long len = read_whole_file(path->data, &text);
-        if (len < 0) return -1;
-        id = file_add(path, text, len);
-    }
-    if (!file_get((int)id)->tokens) {
-        diag_mute = 1;
-        lex((int)id);
-        diag_mute = 0;
-    }
-    return file_defines((int)id, name) ? id : -1;
 }
 
 /* "a/b.vo" + name -> "a.b.name". */
@@ -866,14 +847,19 @@ int missing_module_import(Str *m, Node *at)
     return 1;
 }
 
-/* The *.vo files below dir (ending in '/' or empty) that may be imported, as paths relative to it, the nearest
- * first. */
+typedef struct {
+    Str *rel;    /* its path from the directory searched */
+    FileRec *f;  /* the program's own record of it, or one of the search's */
+} Found;
+
+/* The *.vo files below dir (ending in '/' or empty) that may be imported, the nearest first.
+ * ponytail: the first 1,000; the texts are kept, so a tree of any size would take any amount of memory. */
 static Vec *files_below(Str *dir)
 {
     static char buf[32768];
     Vec *out = vec_new(), *todo = vec_new(); /* the directories to read ("" is dir itself) */
     vec_push(todo, str_new(0, 0));
-    for (long i = 0; i < todo->n; i++) {
+    for (long i = 0; i < todo->n && out->n < 1000; i++) {
         Str *rel = vec_get(todo, i), *at = str_join2(dir, rel);
         long fd = sys_open(at->len ? at->data : ".", O_DIRECTORY); /* an empty directory part means "." */
         if (fd < 0) continue;
@@ -884,16 +870,38 @@ static Vec *files_below(Str *dir)
                 if (ent[19] == '.') continue;
                 Str *name = str_join2_c(rel, ent + 19);
                 if (ent[18] == 4) vec_push(todo, str_join2_c(name, "/")); /* DT_DIR */
-                else if (ends_with_vo(name) && inside_tree(str_join2(dir, name))) /* spec 013 (M4): never read outside */
-                    vec_push(out, name);
+                if (ent[18] == 4 || !ends_with_vo(name) || out->n == 1000) continue;
+                Str *path = str_join2(dir, name);
+                if (!inside_tree(path)) continue; /* spec 013 (M4): never read outside */
+                long id = file_find(path);
+                Found *e = alloc(sizeof(Found));
+                *e = (Found){name, id >= 0 ? file_get((int)id) : alloc(sizeof(FileRec))};
+                if (id < 0 && (e->f->len = read_whole_file(path->data, &e->f->text)) < 0) continue;
+                vec_push(out, e);
             }
         sys_close((int)fd);
     }
     return out;
 }
 
+/* Whether the file declares a top-level item `name`. Its tokens are made when its text has the name, quietly (its own
+ * errors are reported only if it is imported), in the table's spare slot: a file looked at is not one of the program's. */
+static int found_defines(FileRec *f, Str *name)
+{
+    long i = 0;
+    while (i + name->len <= f->len && !mem_eq(f->text + i, name->data, name->len)) i++;
+    if (i + name->len > f->len) return 0;
+    if (!f->tokens) {
+        file_table[FILE_SLOTS] = *f;
+        diag_mute++;
+        f->tokens = lex(FILE_SLOTS);
+        diag_mute--;
+    }
+    return file_defines(f, name);
+}
+
 /* The import text that would bring `name` into the file from a .vo file under its directory ("a.b"), or 0. The
- * directories are read once in a check, not once for each unknown name. */
+ * directories and files are read once in a check, not once for each unknown name. */
 Str *find_import(int file, Str *name)
 {
     Str *dir = file_get(file)->dir;
@@ -907,8 +915,8 @@ Str *find_import(int file, Str *name)
         vec_push(fi_dirs, files);
     }
     for (long i = 0; i < files->n; i++) {
-        long id = path_defines(str_join2(dir, vec_get(files, i)), name);
-        if (id >= 0 && id != file) return import_text_for(vec_get(files, i), name); /* (not the importing file itself) */
+        Found *e = vec_get(files, i);
+        if (e->f != file_get(file) && found_defines(e->f, name)) return import_text_for(e->rel, name);
     }
     return 0;
 }

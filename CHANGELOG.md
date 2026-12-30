@@ -13,6 +13,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - **`vo check` no longer runs out of memory beside many folders.** Several unknown names in a program next to a large folder
   such as `node_modules` could end in T0003 instead of their errors. The same is fixed for `vo check`, `vo fmt` and `vo test`
   of a folder, and for `embed_dir`, with 20,000 folders or so below it.
+- **A misspelled name is reported as one beside many `.vo` files.** With more than some 256 of them below the entry file, it
+  gave "one file too many: a program has at most 256 files", since the search for a file to import counted each as the program's.
 - **`vo check DIR` checks every folder.** One nested more than 64 levels deep made it leave out others without a word; `vo fmt`
   and `vo test` did the same.
 - **`embed_dir` refuses a path with control characters.** With a NUL in it, the path could make the checker list a folder
