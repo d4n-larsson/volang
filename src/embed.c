@@ -107,6 +107,14 @@ static Str *em_dir(FileRec *f)
     return str_new(f->path->data, n);
 }
 
+/* A NUL would end the path the system opens early (security review of spec 111, finding 1). */
+static int em_control(Str *rel)
+{
+    for (long i = 0; i < rel->len; i++)
+        if ((unsigned char)rel->data[i] < 0x20 || rel->data[i] == 0x7f) return 1;
+    return 0;
+}
+
 /* The content of the file rel names for this call (as_text: `embed`, which needs UTF-8), registered in
  * em_list; 0 after reporting E0218. */
 Str *embed_load(Node *call, Str *rel, int as_text)
@@ -118,11 +126,10 @@ Str *embed_load(Node *call, Str *rel, int as_text)
         em_err(call, msg("`$1` is not available in a package: a package's pin covers only its .vo files.", name, 0, 0));
         return 0;
     }
-    for (long i = 0; i < rel->len; i++) /* a NUL would end the path the system opens early (review, finding 1) */
-        if ((unsigned char)rel->data[i] < 0x20 || rel->data[i] == 0x7f) {
-            em_err(call, msg("`$1` takes a path without control characters.", name, 0, 0));
-            return 0;
-        }
+    if (em_control(rel)) {
+        em_err(call, msg("`$1` takes a path without control characters.", name, 0, 0));
+        return 0;
+    }
     if (!rel->len || rel->data[0] == '/') {
         em_err(call, msg("`$1` takes a path relative to this file's directory, and `$2` is not one.", name, rel, 0));
         return 0;
@@ -211,9 +218,14 @@ static int em_scan(Node *call, Str *dir, Str *prefix, Vec *endings, Vec *todo, V
         em_err(call, msg("`embed_dir` cannot read the folder `$1`.", at, 0, 0));
         return 0;
     }
-    char *buf = alloc(32768);
+    static char buf[32768];
     int ok = 1;
-    for (long got; ok && (got = sys_getdents64((int)fd, buf, 32768)) > 0;)
+    long got;
+    while (ok && (got = sys_getdents64((int)fd, buf, 32768)) != 0) {
+        if (got < 0) { /* a part of the folder is not the folder */
+            em_err(call, msg("`embed_dir` cannot read the folder `$1`.", at, 0, 0));
+            ok = 0;
+        }
         for (long off = 0; ok && off < got;) {
             char *name = buf + off + 19; /* linux_dirent64: reclen at 16, name at 19 */
             off += *(uint16_t *)(buf + off + 16);
@@ -237,6 +249,7 @@ static int em_scan(Node *call, Str *dir, Str *prefix, Vec *endings, Vec *todo, V
                 vec_push(out, rel);
             }
         }
+    }
     sys_close((int)fd);
     return ok;
 }
@@ -258,7 +271,7 @@ Vec *embed_folder(Node *call, Str *rel, Vec *endings)
     FileRec *f = file_get((int)call->file);
     Str *base = str_join2_c(rel, "/"), *dir = str_join2(em_dir(f), base);
     Vec *names = vec_new();
-    if (f->pkg || pkg_of_path(f->path) || !rel->len || rel->data[0] == '/') {
+    if (f->pkg || pkg_of_path(f->path) || em_control(rel) || !rel->len || rel->data[0] == '/') {
         embed_load(call, rel, 0); /* (its errors) */
         return 0;
     }

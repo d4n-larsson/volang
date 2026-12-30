@@ -2354,7 +2354,6 @@ extern int file_defines(int file, Str *name);
 extern Str *str_join2_c(Str *a, char *b);
 extern long path_defines(Str *path, Str *name);
 extern Str *import_text_for(Str *rel, Str *name);
-extern Str *scan_dir(Str *dir, Str *rel, Str *name, int self);
 extern Str *find_import(int file, Str *name);
 extern long import_insert_at(int file);
 

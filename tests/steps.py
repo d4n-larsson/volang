@@ -13,6 +13,7 @@ each line of `steps` runs there, in order:
                                 natively or under qemu like vo; reported like a `vo` step
   rm PATH | cp A B | write PATH TEXT (TEXT with \\n and \\xNN escapes, {bytes:N}) | chmod MODE PATH
   symlink TARGET LINK | mkdir PATH | mkfifo PATH (spec 013)
+  mkdirs N PATH                 makes the empty folders PATH/0 to PATH/N-1
   write-bytes PATH TEXT         (spec 040) like write, with \\xNN as that byte (files that are not UTF-8)
   helpers                       (spec 017) copies tests/process_helpers/* into ./bin/
   touch PATH                    (spec 017) an empty file; \\xNN in PATH is that byte (names that are not UTF-8)
@@ -25,6 +26,7 @@ each line of `steps` runs there, in order:
   no-trust-store vo ARGS...     (spec 019) runs vo where none of the machine's trust store paths exist
                                 (a user and mount namespace with tmpfs over /etc/ssl and /etc/pki); where
                                 namespaces are not permitted, prints `skipped: no user namespaces` instead
+  no-listing vo ARGS...         runs vo where reading any folder's names fails (EIO), though opening it does not
   server git NAME [OPTION...]   (spec 061) starts tests/git_server.py: the case's repos/NAME/VERSION/ folders
                                 as git repositories over HTTPS (certificate NAME); OPTIONs make one hostile
   stop-server                   stops it ({port} keeps its number: a refused connection)
@@ -58,12 +60,14 @@ that build instead (tests/cross_replay.py).
 
 --shard K/N runs every Nth case starting from the Kth (make test runs the shards side by side).
 """
+import ctypes
 import os
 import re
 import shlex
 import shutil
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -71,6 +75,22 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VO = os.path.join(ROOT, "bin", "vo")  # runs $VO_BIN (default build/vo) natively or under qemu
+
+
+def refuse_listing():
+    """In the child: getdents64 fails with EIO from now on (a seccomp filter; under qemu it is the host's call)."""
+    nr = 217 if os.uname().machine == "x86_64" else 61
+    code = b"".join(struct.pack("=HBBI", *i) for i in (
+        (0x20, 0, 0, 0),             # load the call's number
+        (0x15, 0, 1, nr),            # getdents64?
+        (0x06, 0, 0, 0x00050000 | 5),  # SECCOMP_RET_ERRNO, EIO
+        (0x06, 0, 0, 0x7fff0000)))   # SECCOMP_RET_ALLOW
+    buf = ctypes.create_string_buffer(code, len(code))
+    prog = struct.pack("@HP", 4, ctypes.addressof(buf))
+    libc = ctypes.CDLL(None)
+    # PR_SET_NO_NEW_PRIVS, then PR_SET_SECCOMP with SECCOMP_MODE_FILTER
+    if libc.prctl(38, 1, 0, 0, 0) or libc.prctl(22, 2, prog, 0, 0):
+        os._exit(99)
 
 
 def mask(b, port=None, vport=None):
@@ -317,6 +337,10 @@ def run_case(case):
             if words[0] == "mkdir":
                 os.makedirs(os.path.join(work, words[1]), exist_ok=True)
                 continue
+            if words[0] == "mkdirs":
+                for i in range(int(words[1])):
+                    os.makedirs(os.path.join(work, words[2], str(i)))
+                continue
             if words[0] == "helpers":  # spec 017: the helper programs of tests/process_helpers/ in ./bin/
                 os.makedirs(os.path.join(work, "bin"), exist_ok=True)
                 hdir = os.path.join(ROOT, "tests", "process_helpers")
@@ -362,6 +386,9 @@ def run_case(case):
             jail = words[0] == "no-trust-store"  # spec 019
             if jail:
                 words.pop(0)
+            unlisted = words[0] == "no-listing"
+            if unlisted:
+                words.pop(0)
             hide = words[0] in ("vo~", "app~")  # app~ (spec 035): app with its stdout left out
             if hide:
                 words[0] = words[0][:-1]
@@ -383,7 +410,8 @@ def run_case(case):
                     continue
                 argv = ["unshare", "-rm", "sh", "-c", "mount -t tmpfs none /etc/ssl; [ -d /etc/pki ] && "
                         "mount -t tmpfs none /etc/pki; exec \"$@\"", "sh"] + argv
-            r = subprocess.run(argv, cwd=work, input=stdin, capture_output=True, env=env, timeout=120)
+            r = subprocess.run(argv, cwd=work, input=stdin, capture_output=True, env=env, timeout=120,
+                               preexec_fn=refuse_listing if unlisted else None)
             if hide:
                 hidden.append(r.stdout)
             out += b"$ " + line.encode() + b"\n" + (b"(stdout not shown)\n" if hide else mask(r.stdout, port, vport)) \

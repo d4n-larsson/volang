@@ -1,0 +1,13 @@
+$ vo check proj/src/main.vo
+proj/src/main.vo:3:29: error[E0218]: `embed_dir` takes a path without control characters.
+   3 |     print(str(len(embed_dir("../../outside\u{0}/../proj/src/web", ["js"]))));
+     |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+proj/src/main.vo:4:29: error[E0218]: `embed_dir` takes a path without control characters.
+   4 |     print(str(len(embed_dir("../../missing\u{0}/../proj/src/web", ["js"]))));
+     |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+proj/src/main.vo:5:29: error[E0218]: `embed_dir` takes a path without control characters.
+   5 |     print(str(len(embed_dir("web\n", ["js"]))));
+     |                             ^^^^^^^
+3 errors, 0 warnings
+--- stderr
+--- exit 65

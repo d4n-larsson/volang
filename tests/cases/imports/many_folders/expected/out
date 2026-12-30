@@ -1,0 +1,29 @@
+$ vo check main.vo
+main.vo:3:11: error[E0201]: `missing_a` is not defined.
+   3 |     print(missing_a(1));
+     |           ^^^^^^^^^
+main.vo:4:11: error[E0201]: `missing_b` is not defined.
+   4 |     print(missing_b(1));
+     |           ^^^^^^^^^
+main.vo:5:11: error[E0201]: `missing_c` is not defined.
+   5 |     print(missing_c(1));
+     |           ^^^^^^^^^
+main.vo:6:11: error[E0201]: `missing_d` is not defined.
+   6 |     print(missing_d(1));
+     |           ^^^^^^^^^
+main.vo:7:11: error[E0201]: `missing_e` is not defined.
+   7 |     print(missing_e(1));
+     |           ^^^^^^^^^
+main.vo:8:11: error[E0201]: `missing_f` is not defined.
+   8 |     print(missing_f(1));
+     |           ^^^^^^^^^
+main.vo:9:11: error[E0201]: `missing_g` is not defined.
+   9 |     print(missing_g(1));
+     |           ^^^^^^^^^
+main.vo:10:11: error[E0204]: `helper` is defined in another file but not imported: add `import lib.deep.tools;` and write `lib.deep.tools.helper`.
+  10 |     print(helper(1));
+     |           ^^^^^^
+  fix: insert `import lib.deep.tools;\n`
+8 errors, 0 warnings
+--- stderr
+--- exit 65

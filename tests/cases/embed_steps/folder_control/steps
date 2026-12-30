@@ -1,0 +1,3 @@
+mkdir proj/.git
+symlink a.js outside/a_link
+vo check proj/src/main.vo

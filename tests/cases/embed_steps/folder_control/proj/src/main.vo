@@ -1,0 +1,6 @@
+# A NUL would end the path the system opens: the whole path is inside the repository, and the opened one is not.
+fn main() uses console {
+    print(str(len(embed_dir("../../outside\u{0}/../proj/src/web", ["js"]))));
+    print(str(len(embed_dir("../../missing\u{0}/../proj/src/web", ["js"]))));
+    print(str(len(embed_dir("web\n", ["js"]))));
+}

@@ -12,6 +12,7 @@ static Vec *mm_names, *mm_diags; /* spec 058: modules reported missing (E0204), 
 static Vec *ld_order; /* files in dependency order (dependencies first) */
 static Vec *ex_decls; /* spec 010: declarations already reported as needing `export` ... */
 static Vec *ex_diags; /* ... and the diagnostic that carries the fix for each */
+static Vec *fi_dirs; /* find_import: a directory, the .vo files below it, a directory... */
 static Vec *ld_stack; /* import nodes on the current DFS path */
 static Str *ld_tree;  /* spec 013 (M4): the program's tree (the entry file's directory, resolved) */
 static Vec *ld_tests; /* spec 100: the files of tests/ beside the entry file, loaded as part of the program */
@@ -733,6 +734,7 @@ void check_program(int file, int mode)
     ld_stack = vec_new();
     ex_decls = vec_new();
     mm_names = 0;
+    fi_dirs = 0;
     ex_diags = vec_new();
     ld_tree = rt_resolve(f->dir);
     embed_begin(); /* spec 111 */
@@ -857,45 +859,51 @@ int missing_module_import(Str *m, Node *at)
     return 1;
 }
 
-/* Searches the *.vo files below dir (ending in '/' or empty; rel is the same directory relative to
- * the importing file) for a top-level item `name`, skipping the file `self`. Returns the import
- * text ("a.b.name") or 0. */
-Str *scan_dir(Str *dir, Str *rel, Str *name, int self)
+/* The *.vo files below dir (ending in '/' or empty) that may be imported, as paths relative to it, the nearest
+ * first. */
+static Vec *files_below(Str *dir)
 {
-    long fd = sys_open(dir->len ? dir->data : ".", O_DIRECTORY); /* an empty directory part means "." */
-    if (fd < 0) return 0;
-    char *buf = alloc(32768);
-    Str *found = 0;
-    while (!found) {
-        long got = sys_getdents64((int)fd, buf, 32768);
-        if (got <= 0) break;
-        for (long off = 0; off < got && !found;) {
-            char *ent = buf + off; /* linux_dirent64: reclen at 16, type at 18, name at 19 */
-            off += *(uint16_t *)(ent + 16);
-            if (ent[19] == '.') continue;
-            Str *ename = str_from_cstr(ent + 19);
-            if (ent[18] == 4) { /* DT_DIR: recurse */
-                Str *sub = str_join2_c(str_join2(dir, ename), "/");
-                Str *subrel = str_join2_c(str_join2(rel, ename), "/");
-                found = scan_dir(sub, subrel, name, self);
-                continue;
+    static char buf[32768];
+    Vec *out = vec_new(), *todo = vec_new(); /* the directories to read ("" is dir itself) */
+    vec_push(todo, str_new(0, 0));
+    for (long i = 0; i < todo->n; i++) {
+        Str *rel = vec_get(todo, i), *at = str_join2(dir, rel);
+        long fd = sys_open(at->len ? at->data : ".", O_DIRECTORY); /* an empty directory part means "." */
+        if (fd < 0) continue;
+        for (long got; (got = sys_getdents64((int)fd, buf, 32768)) > 0;)
+            for (long off = 0; off < got;) {
+                char *ent = buf + off; /* linux_dirent64: reclen at 16, type at 18, name at 19 */
+                off += *(uint16_t *)(ent + 16);
+                if (ent[19] == '.') continue;
+                Str *name = str_join2_c(rel, ent + 19);
+                if (ent[18] == 4) vec_push(todo, str_join2_c(name, "/")); /* DT_DIR */
+                else if (ends_with_vo(name) && inside_tree(str_join2(dir, name))) /* spec 013 (M4): never read outside */
+                    vec_push(out, name);
             }
-            if (!ends_with_vo(ename)) continue;
-            if (!inside_tree(str_join2(dir, ename))) continue; /* spec 013 (M4): never read outside */
-            long id = path_defines(str_join2(dir, ename), name);
-            if (id < 0 || id == self) continue; /* the importing file itself */
-            found = import_text_for(str_join2(rel, ename), name);
-        }
+        sys_close((int)fd);
     }
-    sys_close((int)fd);
-    return found;
+    return out;
 }
 
-/* The import text that would bring `name` into the file from a .vo file under its directory, or 0. */
+/* The import text that would bring `name` into the file from a .vo file under its directory ("a.b"), or 0. The
+ * directories are read once in a check, not once for each unknown name. */
 Str *find_import(int file, Str *name)
 {
     Str *dir = file_get(file)->dir;
-    return scan_dir(dir, str_new(0, 0), name, file); /* rel: "" */
+    Vec *files = 0;
+    if (!fi_dirs) fi_dirs = vec_new();
+    for (long i = 0; i < fi_dirs->n && !files; i += 2)
+        if (str_eq(vec_get(fi_dirs, i), dir)) files = vec_get(fi_dirs, i + 1);
+    if (!files) {
+        files = files_below(dir);
+        vec_push(fi_dirs, dir);
+        vec_push(fi_dirs, files);
+    }
+    for (long i = 0; i < files->n; i++) {
+        long id = path_defines(str_join2(dir, vec_get(files, i)), name);
+        if (id >= 0 && id != file) return import_text_for(vec_get(files, i), name); /* (not the importing file itself) */
+    }
+    return 0;
 }
 
 /* Where a new import line goes: after the last import line, or at the start of the file; -1 for a

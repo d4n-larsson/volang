@@ -1,0 +1,4 @@
+# The checker reads 20,000 folders in memory that does not grow by a buffer for each.
+fn main() uses console {
+    print(str(len(embed_dir("web", ["js"]))));
+}

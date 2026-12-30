@@ -1,0 +1,3 @@
+mkdir .git
+mkdirs 20000 src/web/sub
+vo run src/main.vo

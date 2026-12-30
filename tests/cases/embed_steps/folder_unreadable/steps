@@ -1,0 +1,2 @@
+mkdir .git
+no-listing vo check src/main.vo

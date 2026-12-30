@@ -1,0 +1,7 @@
+$ no-listing vo check src/main.vo
+src/main.vo:3:29: error[E0218]: `embed_dir` cannot read the folder `src/web/`.
+   3 |     print(str(len(embed_dir("web", ["js"]))));
+     |                             ^^^^^
+1 error, 0 warnings
+--- stderr
+--- exit 65

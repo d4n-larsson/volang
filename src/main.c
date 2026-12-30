@@ -133,7 +133,7 @@ int ends_with_vo(Str *str)
     return n >= 3 && str->data[n - 3] == '.' && str->data[n - 2] == 'v' && str->data[n - 1] == 'o';
 }
 
-/* Adds every *.vo file below the open directory fd (recursively) to path_list. */
+/* Adds every *.vo file below the open directory fd (recursively) to path_list, and closes fd. */
 long walk_strict;   /* spec 013 (H5): a package's walk: links to directories inside walk_root are followed, */
 long walk_failed;   /* and a directory that cannot be read or a link leading outside sets walk_failed */
 Str *walk_root;     /* the package directory, resolved */
@@ -141,12 +141,14 @@ static long walk_depth;
 
 void walk_dir(Str *dirpath, int fd)
 {
-    char *buf = alloc(32768); /* dirent buffer */
-    if (++walk_depth > 64) { /* (a loop of links inside the package) */
+    static char buf[32768]; /* one for every level: a directory is read whole, and closed, before those below it */
+    if (walk_strict && walk_depth == 64) { /* (a loop of links inside the package; other walks follow none) */
         walk_failed = 1;
-        walk_depth--;
+        sys_close(fd);
         return;
     }
+    walk_depth++;
+    Vec *entries = vec_new(); /* path, type, path, type... */
     for (;;) {
         long got = sys_getdents64(fd, buf, 32768);
         if (got < 0 && walk_strict) walk_failed = 1;
@@ -160,27 +162,32 @@ void walk_dir(Str *dirpath, int fd)
             sb_str(sb, dirpath);
             sb_byte(sb, '/');
             sb_cstr(sb, name);
-            Str *full = sb_finish(sb);
-            int type = ent[18];
-            long sub = -1;
-            if (type == 4 || (walk_strict && (type == 10 || type == 0))) { /* DT_DIR, or a link (DT_LNK, unknown) */
-                sub = sys_open(full->data, O_DIRECTORY);
-                if (sub < 0 && type == 4 && walk_strict) walk_failed = 1; /* an unreadable directory */
+            vec_push(entries, sb_finish(sb));
+            vec_push(entries, (void *)(long)ent[18]);
+        }
+    }
+    sys_close(fd);
+    for (long i = 0; i < entries->n; i += 2) {
+        Str *full = vec_get(entries, i);
+        long type = (long)vec_get(entries, i + 1);
+        long sub = -1;
+        if (type == 4 || (walk_strict && (type == 10 || type == 0))) { /* DT_DIR, or a link (DT_LNK, unknown) */
+            sub = sys_open(full->data, O_DIRECTORY);
+            if (sub < 0 && type == 4 && walk_strict) walk_failed = 1; /* an unreadable directory */
+        }
+        if (sub >= 0) {
+            if (type != 4) { /* a link to a directory: followed only when it stays inside the package */
+                Str *real = rt_resolve(full);
+                if (!real || !path_under(real, walk_root)) walk_failed = 1;
             }
-            if (sub >= 0) {
-                if (type != 4) { /* a link to a directory: followed only when it stays inside the package */
-                    Str *real = rt_resolve(full);
-                    if (!real || !path_under(real, walk_root)) walk_failed = 1;
-                }
-                if (!walk_failed) walk_dir(full, (int)sub);
-                sys_close((int)sub);
-            } else if (type != 4 && ends_with_vo(full)) {
-                if (walk_strict && type != 8) { /* not DT_REG: a link to a file stays inside the package too (S8) */
-                    Str *real = rt_resolve(full);
-                    if (!real || !path_under(real, walk_root)) walk_failed = 1;
-                }
-                path_push(full);
+            if (walk_strict && walk_failed) sys_close((int)sub);
+            else walk_dir(full, (int)sub);
+        } else if (type != 4 && ends_with_vo(full)) {
+            if (walk_strict && type != 8) { /* not DT_REG: a link to a file stays inside the package too (S8) */
+                Str *real = rt_resolve(full);
+                if (!real || !path_under(real, walk_root)) walk_failed = 1;
             }
+            path_push(full);
         }
     }
     walk_depth--;
@@ -200,7 +207,6 @@ void expand_paths(void)
         while (dir->len > 1 && dir->data[dir->len - 1] == '/') dir->len--;
         long from = path_n;
         walk_dir(dir, (int)fd);
-        sys_close((int)fd);
         sort_paths(from);
     }
 }

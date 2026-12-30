@@ -4,6 +4,17 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **`vo check` no longer runs out of memory beside many folders.** Several unknown names in a program next to a large folder
+  such as `node_modules` could end in T0003 instead of their errors. The same is fixed for `vo check`, `vo fmt` and `vo test`
+  of a folder, and for `embed_dir`, with 20,000 folders or so below it.
+- **`vo check DIR` checks every folder.** One nested more than 64 levels deep made it leave out others without a word; `vo fmt`
+  and `vo test` did the same.
+- **`embed_dir` refuses a path with control characters.** With a NUL in it, the path could make the checker list a folder
+  outside the repository (names only, no contents). A folder whose names cannot be read is now E0218 rather than taken as
+  empty or complete.
+
 ## 0.46.0
 
 - **What may change a program written for 0.45.0:** `embed_dir` is a builtin now, so a program that has a function or variable

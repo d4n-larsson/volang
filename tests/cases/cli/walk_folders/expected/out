@@ -1,0 +1,20 @@
+$ vo check .
+./a.vo:2:13: error[E0201]: `nope` is not defined.
+   2 |     let x = nope;
+     |             ^^^^
+./z/z.vo:2:13: error[E0201]: `nope` is not defined.
+   2 |     let x = nope;
+     |             ^^^^
+./deep/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/last.vo:2:13: error[E0201]: `nope` is not defined.
+   2 |     let x = nope;
+     |             ^^^^
+3 errors, 0 warnings
+--- stderr
+--- exit 65
+$ vo check z many
+z/z.vo:2:13: error[E0201]: `nope` is not defined.
+   2 |     let x = nope;
+     |             ^^^^
+1 error, 0 warnings
+--- stderr
+--- exit 65

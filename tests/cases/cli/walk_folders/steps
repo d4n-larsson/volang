@@ -1,0 +1,6 @@
+write deep/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/d/last.vo fn main() {\n    let x = nope;\n}\n
+write a.vo fn main() {\n    let x = nope;\n}\n
+write z/z.vo fn main() {\n    let x = nope;\n}\n
+vo check .
+mkdirs 20000 many
+vo check z many

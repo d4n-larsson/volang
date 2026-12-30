@@ -1,0 +1,4 @@
+# A folder whose names cannot be read is an error, not a folder without files.
+fn main() uses console {
+    print(str(len(embed_dir("web", ["js"]))));
+}

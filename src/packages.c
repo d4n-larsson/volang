@@ -372,10 +372,13 @@ long pkg_hash(Str *dir, char *out, int keep)
     walk_strict = 1;
     walk_failed = 0;
     walk_root = rt_resolve(dir);
-    if (!walk_root) walk_failed = 1;
-    else walk_dir(dir, (int)fd);
+    if (walk_root) {
+        walk_dir(dir, (int)fd);
+    } else {
+        walk_failed = 1;
+        sys_close((int)fd);
+    }
     walk_strict = 0;
-    sys_close((int)fd);
     sort_paths(from);
     long r = walk_failed ? -2 : -1;
     if (keep && !pkg_files) pkg_files = vec_new();
@@ -619,7 +622,6 @@ Vec *pkg_doc_modules(void *entry)
     if (fd < 0) return out;
     long from = path_n; /* the files, appended to path_list and taken back after */
     walk_dir(e->dir, (int)fd);
-    sys_close((int)fd);
     sort_paths(from);
     for (long i = from; i < path_n; i++) {
         Str *p = ((Str **)path_list)[i]; /* DIR/a/b.vo */
