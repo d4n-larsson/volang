@@ -2,6 +2,9 @@
  * §Imports; ported from src/loader.s, spec 008). */
 #include "vo.h"
 
+#define E_NOENT 2
+#define E_NOTDIR 20
+
 #define FS_NEW 0
 #define FS_LOADING 1
 #define FS_LOADED 2
@@ -309,17 +312,21 @@ static void tests_add(long id)
 
 /* Spec 100: loads the .vo files of tests/ beside the entry file, in name order, after the entry's
  * imports. A file there imports as the entry file does (its directory is taken to be the entry's), so it
- * reaches the program's modules; one the program already imports by name stays an ordinary import. */
+ * reaches the program's modules; one the program already imports by name stays an ordinary import. A folder or file
+ * there that cannot be read stops the command (T0002): its tests would be left out without a word. */
 static void load_tests(FileRec *entry)
 {
+    if (ld_app) return; /* spec 034: a built executable reads no source from the disk */
     Str *dir = str_join2_c(entry->dir, "tests/");
     long fd = sys_open(dir->data, O_DIRECTORY);
-    if (fd < 0) return;
+    if (fd == -E_NOENT || fd == -E_NOTDIR) return;
+    if (fd < 0) cannot_read(dir);
     Vec *names = vec_new();
     char *buf = alloc(32768);
     for (;;) {
         long got = sys_getdents64((int)fd, buf, 32768);
-        if (got <= 0) break;
+        if (got < 0) cannot_read(dir);
+        if (!got) break;
         for (long off = 0; off < got;) {
             char *ent = buf + off; /* linux_dirent64: reclen at 16, type at 18, name at 19 */
             off += *(uint16_t *)(ent + 16);
@@ -343,7 +350,7 @@ static void load_tests(FileRec *entry)
         long seen = file_find(path);
         if (seen >= 0 && file_get((int)seen)->state != FS_NEW) continue; /* already imported (spec 106: by a test file) */
         long id = load_file(path);
-        if (id < 0) continue;
+        if (id < 0) cannot_read(path);
         FileRec *t = file_get((int)id);
         t->dir = entry->dir;
         tests_add(id);

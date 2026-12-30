@@ -1,0 +1,4 @@
+# A folder that cannot be read stops the command: its files were left out without a word.
+fn main() uses console {
+    print("a");
+}

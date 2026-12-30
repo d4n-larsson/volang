@@ -1,0 +1,25 @@
+$ vo check .
+0 errors, 0 warnings
+--- stderr
+--- exit 0
+$ vo check .
+error[T0002]: Cannot read `./a/b`.
+--- stderr
+--- exit 66
+$ vo check --json a
+{"v":1,"kind":"toolchain_error","code":"T0002","name":"cannot_read_input","message":"Cannot read `a/b`.","path":"a/b"}
+{"v":1,"kind":"summary","command":"check","errors":1,"warnings":0,"truncated":0,"files":0}
+--- stderr
+--- exit 66
+$ vo fmt --check .
+error[T0002]: Cannot read `./a/b`.
+--- stderr
+--- exit 66
+$ vo test .
+error[T0002]: Cannot read `./a/b`.
+--- stderr
+--- exit 66
+$ no-listing vo check a
+error[T0002]: Cannot read `a`.
+--- stderr
+--- exit 66

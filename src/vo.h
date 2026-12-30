@@ -2406,6 +2406,7 @@ extern void usage_error_arg(char *tmpl, char *arg);
 extern void path_push(Str *str);
 extern void sort_paths(long from);
 extern int ends_with_vo(Str *str);
+extern NORETURN void cannot_read(Str *path);
 extern void walk_dir(Str *dirpath, int fd);
 extern long walk_strict, walk_failed;
 extern Str *walk_root;

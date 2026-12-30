@@ -6,6 +6,10 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **What may stop a command that worked in 0.46.0:** a folder or file vo is not permitted to read. `vo check DIR`, `vo fmt DIR` and
+  `vo test DIR` left out such a folder below DIR, `vo test` printed `0 passed, 0 failed` when it could not read `tests/` or a
+  file in it, and `vo run` and `vo build` went on without migrations they could not read. Each is now T0002 (exit 66). Name
+  the folder with the program (`vo check src`) when another one beside it, such as a database's, is closed to you.
 - **`vo check` no longer runs out of memory beside many folders.** Several unknown names in a program next to a large folder
   such as `node_modules` could end in T0003 instead of their errors. The same is fixed for `vo check`, `vo fmt` and `vo test`
   of a folder, and for `embed_dir`, with 20,000 folders or so below it.

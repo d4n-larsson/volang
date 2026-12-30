@@ -376,6 +376,7 @@ gate-step: all asm
 	@echo "== gate: test" && $(MAKE) -s test
 	@echo "== gate: ubtrap" && $(MAKE) -s ubtrap
 	@echo "== gate: diff-asm" && python3 tests/diff_asm.py --count 2000 --seed 1
+	@echo "== gate: security scripts (spec 013)" && $(MAKE) -s security-check
 	@echo "== gate: tasks determinism" && python3 tests/tasks_determinism.py --runs 20
 	@echo "== gate: files and processes determinism" && tests/run.sh --repeat 20 tests/cases/fs tests/cases/process && \
 	  python3 tests/steps.py --repeat 20 tests/cases/fs_steps tests/cases/process_steps

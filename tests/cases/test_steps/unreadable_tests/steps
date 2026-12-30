@@ -1,0 +1,17 @@
+vo test main.vo
+chmod 000 tests/one.vo
+vo test main.vo
+vo check --json main.vo
+vo run main.vo
+chmod 644 tests/one.vo
+chmod 000 tests
+vo test main.vo
+chmod 755 tests
+no-listing vo test main.vo
+vo build main.vo -o prog
+chmod 000 tests
+app prog --vo-effects
+chmod 755 tests
+rm tests
+write tests not a folder
+vo test main.vo

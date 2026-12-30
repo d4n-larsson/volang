@@ -1,0 +1,4 @@
+# Tests that cannot be read are an error, not "0 passed".
+fn main() uses console {
+    print("hi");
+}

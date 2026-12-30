@@ -6164,7 +6164,7 @@ An input file or directory could not be read.
 
 Fixable: no
 
-vo could not open or read a file or directory it was given (exit status 66), usually because the path is misspelled or not readable. Check the path relative to the current directory.
+vo could not open or read a file or directory it was given (exit status 66), usually because the path is misspelled or not readable. Check the path relative to the current directory. It is the same for a folder below the one given, and for a program's `tests/` and `migrations/`: vo stops rather than leave out what is in them.
 
 ### Example
 

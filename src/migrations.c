@@ -9,6 +9,9 @@
  * name, text and SHA-256 (hex), in number order. */
 #include "vo.h"
 
+#define E_NOENT 2
+#define E_NOTDIR 20
+
 #define MG_FILE_MAX (1L << 20)
 #define MG_FILES_MAX 4096
 #define MG_TOTAL_MAX (64L << 20)
@@ -85,15 +88,17 @@ static int str_before(Str *a, Str *b)
     return a->len < b->len;
 }
 
-/* A directory's entries (names, dot files left out), sorted by bytes; 0 when it cannot be opened. kinds
- * gets 1 per directory. */
+/* A directory's entries (names, dot files left out), sorted by bytes; 0 when there is none, and T0002 when it cannot
+ * be read. kinds gets 1 per directory. */
 static Vec *dir_entries(Str *dir, Vec **kinds)
 {
     long fd = sys_open(dir->data, O_DIRECTORY | O_CLOEXEC);
-    if (fd < 0) return 0;
+    if (fd == -E_NOENT || fd == -E_NOTDIR) return 0;
+    if (fd < 0) cannot_read(dir);
     Vec *names = vec_new(), *k = vec_new();
     char *buf = alloc(32768);
-    for (long got; (got = sys_getdents64((int)fd, buf, 32768)) > 0;)
+    for (long got; (got = sys_getdents64((int)fd, buf, 32768)) != 0;) {
+        if (got < 0) cannot_read(dir);
         for (long off = 0; off < got;) {
             char *ent = buf + off; /* linux_dirent64: reclen at 16, type at 18, name at 19 */
             off += *(uint16_t *)(ent + 16);
@@ -110,6 +115,7 @@ static Vec *dir_entries(Str *dir, Vec **kinds)
             names->data[at].p = name;
             k->data[at].p = (void *)(long)(ent[18] == 4);
         }
+    }
     sys_close((int)fd);
     *kinds = k;
     return names;

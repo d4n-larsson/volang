@@ -2,6 +2,8 @@
  * src/main.s, spec 008). */
 #include "vo.h"
 
+#define E_NOENT 2
+
 enum {
     CMD_CHECK = 1,
     CMD_RUN,
@@ -135,7 +137,8 @@ int ends_with_vo(Str *str)
 
 /* Adds every *.vo file below the open directory fd (recursively) to path_list, and closes fd. */
 long walk_strict;   /* spec 013 (H5): a package's walk: links to directories inside walk_root are followed, */
-long walk_failed;   /* and a directory that cannot be read or a link leading outside sets walk_failed */
+long walk_failed;   /* and a directory that cannot be read or a link leading outside sets walk_failed (other
+                       walks stop at such a directory: T0002) */
 Str *walk_root;     /* the package directory, resolved */
 static long walk_depth;
 
@@ -151,7 +154,8 @@ void walk_dir(Str *dirpath, int fd)
     Vec *entries = vec_new(); /* path, type, path, type... */
     for (;;) {
         long got = sys_getdents64(fd, buf, 32768);
-        if (got < 0 && walk_strict) walk_failed = 1;
+        if (got < 0 && !walk_strict) cannot_read(dirpath);
+        if (got < 0) walk_failed = 1;
         if (got <= 0) break;
         for (long off = 0; off < got;) {
             char *ent = buf + off; /* struct linux_dirent64: ino 8, off 8, reclen 2, type 1, name */
@@ -173,7 +177,10 @@ void walk_dir(Str *dirpath, int fd)
         long sub = -1;
         if (type == 4 || (walk_strict && (type == 10 || type == 0))) { /* DT_DIR, or a link (DT_LNK, unknown) */
             sub = sys_open(full->data, O_DIRECTORY);
-            if (sub < 0 && type == 4 && walk_strict) walk_failed = 1; /* an unreadable directory */
+            if (sub < 0 && type == 4) { /* an unreadable directory */
+                if (walk_strict) walk_failed = 1;
+                else if (sub != -E_NOENT) cannot_read(full); /* (one removed since is no loss) */
+            }
         }
         if (sub >= 0) {
             if (type != 4) { /* a link to a directory: followed only when it stays inside the package */
@@ -211,6 +218,17 @@ void expand_paths(void)
     }
 }
 
+/* T0002 and exit 66: a file or directory vo needs is there and cannot be read. Going on without it would report on
+ * less than was asked for. */
+NORETURN void cannot_read(Str *path)
+{
+    toolchain_error((int)opt_json, (int)report_fd, "T0002", msg("Cannot read `$1`.", path, 0, 0), path);
+    diag_errors++;
+    if (opt_json) summary_emit(1, (int)report_fd, cmd_name(), file_count, 0); /* as every command stopping
+                                                                                 before it starts (also run) */
+    vo_exit(EXIT_NOINPUT);
+}
+
 /* Reads a source file and registers it; returns the file id, or exits 66 with T0002. */
 long load_source(Str *path)
 {
@@ -219,13 +237,7 @@ long load_source(Str *path)
     char *text;
     long len = read_whole_file(path->data, &text);
     if (len >= 0) return file_add(path, text, len);
-    Str *m = msg("Cannot read `$1`.", path, 0, 0);
-    toolchain_error((int)opt_json, (int)report_fd, "T0002", m, path);
-    diag_errors++;
-    if (opt_json) summary_emit(1, (int)report_fd, cmd_name(), file_count, 0); /* as every command stopping
-                                                                                 before it starts (also run) */
-    vo_exit(EXIT_NOINPUT);
-    return 0;
+    cannot_read(path);
 }
 
 char *cmd_name(void)

@@ -1,0 +1,8 @@
+vo check .
+chmod 000 a/b
+vo check .
+vo check --json a
+vo fmt --check .
+vo test .
+chmod 755 a/b
+no-listing vo check a

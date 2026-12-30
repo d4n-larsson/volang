@@ -1,0 +1,9 @@
+vo run main.vo
+chmod 000 migrations/store
+vo run main.vo
+vo build main.vo -o prog
+chmod 755 migrations/store
+chmod 000 migrations
+vo run main.vo
+chmod 755 migrations
+no-listing vo run main.vo

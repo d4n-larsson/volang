@@ -1,0 +1,38 @@
+$ vo test main.vo
+PASS one (0ms)
+1 passed, 0 failed
+--- stderr
+--- exit 0
+$ vo test main.vo
+error[T0002]: Cannot read `tests/one.vo`.
+--- stderr
+--- exit 66
+$ vo check --json main.vo
+{"v":1,"kind":"toolchain_error","code":"T0002","name":"cannot_read_input","message":"Cannot read `tests/one.vo`.","path":"tests/one.vo"}
+{"v":1,"kind":"summary","command":"check","errors":1,"warnings":0,"truncated":0,"files":1}
+--- stderr
+--- exit 66
+$ vo run main.vo
+hi
+--- stderr
+--- exit 0
+$ vo test main.vo
+error[T0002]: Cannot read `tests/`.
+--- stderr
+--- exit 66
+$ no-listing vo test main.vo
+error[T0002]: Cannot read `tests/`.
+--- stderr
+--- exit 66
+$ vo build main.vo -o prog
+built prog: 1 file, 0 bytes
+--- stderr
+--- exit 0
+$ app prog --vo-effects
+main uses console
+--- stderr
+--- exit 0
+$ vo test main.vo
+0 passed, 0 failed
+--- stderr
+--- exit 0

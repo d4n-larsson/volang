@@ -1,0 +1,6 @@
+import std.migrations;
+
+# A migration that cannot be read is an error, not a shorter schema.
+fn main() uses console {
+    print(str(len(migrations.named("store").files)));
+}

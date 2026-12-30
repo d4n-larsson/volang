@@ -1,0 +1,20 @@
+$ vo run main.vo
+1
+--- stderr
+--- exit 0
+$ vo run main.vo
+--- stderr
+error[T0002]: Cannot read `migrations/store/`.
+--- exit 66
+$ vo build main.vo -o prog
+error[T0002]: Cannot read `migrations/store/`.
+--- stderr
+--- exit 66
+$ vo run main.vo
+--- stderr
+error[T0002]: Cannot read `migrations/`.
+--- exit 66
+$ no-listing vo run main.vo
+--- stderr
+error[T0002]: Cannot read `migrations/`.
+--- exit 66
