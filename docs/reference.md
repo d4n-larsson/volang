@@ -986,7 +986,7 @@ fn main() -> result[void] uses console, input {
 
 ```vo-test
 fn mean(xs: list[int]) -> int {
-    todo("FR-001", "the average");
+    todo("mean", "the average");
 }
 
 test "mean of three" {
@@ -995,12 +995,12 @@ test "mean of three" {
 ```
 
 ```output
-main.vo:2:5: warning[W0601]: Hole for `FR-001`: `"the average"` needs a value of type `int`.
-   2 |     todo("FR-001", "the average");
-     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+main.vo:2:5: warning[W0601]: Hole for `mean`: `"the average"` needs a value of type `int`.
+   2 |     todo("mean", "the average");
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
     in scope: xs: list[int]
 ERROR mean of three (0ms)
-  main.vo:2:5: runtime error[R0011]: Hole reached (FR-001): the average.
+  main.vo:2:5: runtime error[R0011]: Hole reached (mean): the average.
     at mean (main.vo:2:5)
         xs: list[int] = [1, 2, 3]
     at test "mean of three" (main.vo:6:15)
@@ -1113,7 +1113,7 @@ PASS sorting twice changes nothing (100 cases, 0ms)
 1 passed, 1 failed
 ```
 
-`@spec("FR-003", "US1/AC2")` right above a `test` or `prop` names the requirements it proves, above a `fn` those its code belongs to (ID: letters, digits, `-`, `_`, parts separated by `/`). `vo test` adds the IDs to a failing test's line and a summary per ID. With a `vo.spec` beside or above the entry file (lines `ID sentence`; `#` comments; malformed E0123, repeated E0124) every ID must be defined (E0125), and a line `    pure` or `    uses ...` under a requirement bounds the effects of its `fn`s (E0514). `vo spec status ENTRY [ID]` runs the tests naming each requirement: `open` (a `todo(id, what)` names it), `failing`, `unproven` (no test) or `proven`; `US1/AC1` holds back `US1`; exit 0: all proven. With `--results FILE` it reads the results `vo test --results FILE` wrote instead (T0017: changed program).
+`@spec("notes/list", "notes/save")` right above a `test` or `prop` names the requirements it proves, above a `fn` those its code belongs to (ID: letters, digits, `-`, `_`, parts separated by `/`). `vo test` adds the IDs to a failing test's line and a summary per ID. With a `vo.spec` beside or above the entry file (lines `ID sentence`; `#` comments; malformed E0123, repeated E0124) every ID must be defined (E0125), and a line `    pure` or `    uses ...` under a requirement bounds the effects of its `fn`s (E0514). `vo spec status ENTRY [ID]` runs the tests naming each requirement: `open` (a `todo(id, what)` names it), `failing`, `unproven` (no test) or `proven`; `notes/save` holds back `notes`; exit 0: all proven. With `--results FILE` it reads the results `vo test --results FILE` wrote instead (T0017: changed program).
 
 ### Coverage and mutation testing
 

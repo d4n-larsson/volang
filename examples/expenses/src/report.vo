@@ -133,14 +133,14 @@ fn expense(category: str, cents: int) -> Expense {
     };
 }
 
-@spec("FR-001")
+@spec("amounts")
 test "amounts print with two decimals" {
     expect_eq(decimal.decimal_text(amount_of(0)), "0.00");
     expect_eq(decimal.decimal_text(amount_of(5)), "0.05");
     expect_eq(decimal.decimal_text(amount_of(129050)), "1290.50");
 }
 
-@spec("FR-002")
+@spec("totals/order")
 test "totals keep the first-seen order" {
     let xs = [expense("b", 1), expense("a", 2), expense("b", 3)];
     let t = totals(xs, fn(e) => e.category);
@@ -150,7 +150,7 @@ test "totals keep the first-seen order" {
     ]);
 }
 
-@spec("FR-004")
+@spec("dates")
 test "a bad date is an error, not a crash" {
     match json.parse_json(`[{"date": "2026-02-30", "category": "x", "cents": 1, "note": ""}]`) {
         case ok(doc) {
@@ -168,7 +168,7 @@ test "a bad date is an error, not a crash" {
 }
 
 # Whatever the amounts, grouping never loses or invents money.
-@spec("FR-003")
+@spec("totals/sum")
 prop "totals add up to the sum of the expenses" (amounts: list[int]) {
     let xs = new list[Expense];
     var expected = 0;
@@ -180,7 +180,7 @@ prop "totals add up to the sum of the expenses" (amounts: list[int]) {
     expect_eq(sum(totals(xs, fn(e) => e.category)), amount_of(expected));
 }
 
-@spec("FR-005")
+@spec("empty")
 test "an empty report" {
     expect_eq(slice(render(new list[Expense]), 0, 11), "0 expenses\n");
 }

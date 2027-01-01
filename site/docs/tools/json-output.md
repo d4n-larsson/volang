@@ -137,7 +137,7 @@ only field that varies between runs; `spec` its `@spec` IDs, sorted. A property 
 actual?}`, plus `code` for an error or timeout and `trace` for an error.
 
 ```json
-{"v":1,"kind":"test","name":"doubles negatives","status":"fail","file":"main.vo","start":{"line":11,"col":1},"uses":"","ms":0,"spec":["FR-001"],"failure":{"file":"main.vo","start":{"line":12,"col":5},"end":{"line":12,"col":30},"message":"`expect_eq` failed: the values differ.","expected":"-3","actual":"-2"}}
+{"v":1,"kind":"test","name":"doubles negatives","status":"fail","file":"main.vo","start":{"line":11,"col":1},"uses":"","ms":0,"spec":["double"],"failure":{"file":"main.vo","start":{"line":12,"col":5},"end":{"line":12,"col":30},"message":"`expect_eq` failed: the values differ.","expected":"-3","actual":"-2"}}
 {"v":1,"kind":"test","name":"half of an even number doubles back","status":"pass","file":"p.vo","start":{"line":5,"col":1},"uses":"","ms":1,"prop":true,"cases":100,"discarded":102}
 ```
 
@@ -147,7 +147,7 @@ One per `@spec` ID after the tests and before the summary, with how many tests n
 passed.
 
 ```json
-{"v":1,"kind":"spec_result","id":"FR-001","tests":2,"passed":1}
+{"v":1,"kind":"spec_result","id":"double","tests":2,"passed":1}
 ```
 
 ### memory
@@ -209,7 +209,7 @@ From `vo query type-at`. `name` and `declaration` (a span) only when the positio
 From `vo query specs`, one per ID, with the tests and properties that name it as `{name, kind, file, start}`. A program with a `vo.spec` adds the requirement's `sentence`; `functions` (`{name, file, start}`) and `holes` (`{file, start, description}`) are present when something of that kind names the ID. The `requirement` record of [vo spec status](spec.md) is described on its page.
 
 ```json
-{"v":1,"kind":"spec","id":"FR-001","tests":[{"name":"total adds tax","kind":"test","file":"main.vo","start":{"line":11,"col":1}}]}
+{"v":1,"kind":"spec","id":"total/tax","tests":[{"name":"total adds tax","kind":"test","file":"main.vo","start":{"line":11,"col":1}}]}
 ```
 
 ### impact

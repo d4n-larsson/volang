@@ -88,13 +88,13 @@ pads the table. `vo doc std.text` lists what else is there.
 
 | ID | Requirement |
 |---|---|
-| FR-001 | Amounts are shown in units with two decimals (`0.05`, `1290.50`). |
-| FR-002 | Totals list each category once, in the order it first appears. |
-| FR-003 | Totals add up to the sum of the expenses: grouping never loses or invents money. |
-| FR-004 | An expense with an impossible date is an error with the reason, not a crash. |
-| FR-005 | With no expenses, the report says so. |
+| `amounts` | Amounts are shown in units with two decimals (`0.05`, `1290.50`). |
+| `totals/order` | Totals list each category once, in the order it first appears. |
+| `totals/sum` | Totals add up to the sum of the expenses: grouping never loses or invents money. |
+| `dates` | An expense with an impossible date is an error with the reason, not a crash. |
+| `empty` | With no expenses, the report says so. |
 
-Each test names the requirements it proves with `@spec("FR-...")` on the line above it; `vo query specs src/main.vo` lists them, and `vo test` ends with a line per requirement.
+Each test names the requirements it proves with `@spec("ID")` on the line above it; `vo query specs src/main.vo` lists them, and `vo test` ends with a line per requirement.
 
 ## Files
 

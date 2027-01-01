@@ -91,7 +91,7 @@ With `--json`:
 ```json
 {"v":1,"kind":"ref","target":"tax","role":"call","file":"pricing.vo","start":{"line":14,"col":38},"end":{"line":14,"col":41},"text":"tax","in":"total"}
 {"v":1,"kind":"type_at","file":"main.vo","start":{"line":5,"col":9},"end":{"line":5,"col":14},"text":"items","type":"list[pricing.Item]","name":"items","declaration":{"file":"main.vo","start":{"line":5,"col":9},"end":{"line":5,"col":14}}}
-{"v":1,"kind":"spec","id":"FR-001","tests":[{"name":"total adds tax","kind":"test","file":"main.vo","start":{"line":10,"col":1}}]}
+{"v":1,"kind":"spec","id":"total/tax","tests":[{"name":"total adds tax","kind":"test","file":"main.vo","start":{"line":10,"col":1}}]}
 {"v":1,"kind":"summary","command":"query","errors":0,"warnings":0,"truncated":0,"files":2,"results":1}
 ```
 
@@ -140,7 +140,7 @@ fn main() uses console {
     print("total " + str(pricing.total(items)));
 }
 
-@spec("FR-001")
+@spec("total/tax")
 test "total adds tax" {
     expect_eq(pricing.total([new pricing.Item { name: "pen", price: 4 }]), 5);
 }
@@ -164,7 +164,7 @@ main.vo:5:9 items: list[pricing.Item] (declared at main.vo:5:9)
 $ vo query type-at main.vo main.vo:6:20
 main.vo:6:11 "total " + str(pricing.total(items)): str
 $ vo query specs main.vo
-FR-001  main.vo:10:1 test "total adds tax"
+total/tax  main.vo:10:1 test "total adds tax"
 1 requirement ID
 $ vo query --json callers main.vo tax
 {"v":1,"kind":"ref","target":"tax","role":"call","file":"pricing.vo","start":{"line":14,"col":38},"end":{"line":14,"col":41},"text":"tax","in":"total"}

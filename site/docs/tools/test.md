@@ -80,8 +80,8 @@ test:
   (the input shrunk to a small one that fails the same way) and `shrunk in N steps`.
 - `ERROR name (Nms)` for a runtime error, with the error and the call stack with values.
 - `TIMEOUT name (Nms)` when the test ran past `--timeout` ([R0009](../errors/R0009.md)).
-- A test with `@spec` IDs shows them after a failing line: `[FR-001]`. Before the summary, each ID gets
-  a line: `spec FR-001: 2 tests, 1 not passing` (or `all passing`).
+- A test with `@spec` IDs shows them after a failing line: `[clamp]`. Before the summary, each ID gets
+  a line: `spec clamp: 2 tests, 1 not passing` (or `all passing`).
 - The last line counts the results: `2 passed, 1 failed`, plus `N errored` and `N timed out` when there are any.
 
 With `--json`, each test is a `test` record (`id`, `name`, `status`, `file`, `start`, `uses`, `ms`, `spec`,
@@ -91,8 +91,8 @@ the property's `prop`, `cases`, `discarded`, `shrinks`, `counterexample`, `outpu
 `timed_out`:
 
 ```json
-{"v":1,"kind":"test","id":"main.vo::clamps high values","name":"clamps high values","status":"fail","file":"main.vo","start":{"line":17,"col":1},"uses":"","ms":0,"spec":["FR-001"],"cause":"check_failed","failure":{"file":"main.vo","start":{"line":18,"col":5},"end":{"line":18,"col":36},"message":"`expect_eq` failed: the values differ.","expected":"10","actual":"0"}}
-{"v":1,"kind":"spec_result","id":"FR-001","tests":1,"passed":0}
+{"v":1,"kind":"test","id":"main.vo::clamps high values","name":"clamps high values","status":"fail","file":"main.vo","start":{"line":17,"col":1},"uses":"","ms":0,"spec":["clamp"],"cause":"check_failed","failure":{"file":"main.vo","start":{"line":18,"col":5},"end":{"line":18,"col":36},"message":"`expect_eq` failed: the values differ.","expected":"10","actual":"0"}}
+{"v":1,"kind":"spec_result","id":"clamp","tests":1,"passed":0}
 {"v":1,"kind":"summary","command":"test","errors":0,"warnings":0,"truncated":0,"files":1,"passed":0,"failed":1,"errored":0,"timed_out":0,"selected":1}
 ```
 
@@ -115,7 +115,7 @@ tests still run.
 
 ## Example
 
-`clamp` has a bug in its second branch. The two tests prove requirement `FR-001`; the property checks
+`clamp` has a bug in its second branch. The two tests prove requirement `clamp`; the property checks
 100 generated inputs:
 
 ```vo-test
@@ -129,12 +129,12 @@ fn clamp(x: int, lo: int, hi: int) -> int {
     return x;
 }
 
-@spec("FR-001")
+@spec("clamp")
 test "clamps low values" {
     expect_eq(clamp(-5, 0, 10), 0);
 }
 
-@spec("FR-001")
+@spec("clamp")
 test "clamps high values" {
     expect_eq(clamp(50, 0, 10), 10);
 }
@@ -147,12 +147,12 @@ prop "stays in range" (x: int) {
 
 ```output
 PASS clamps low values (0ms)
-FAIL clamps high values (0ms) [FR-001]
+FAIL clamps high values (0ms) [clamp]
   main.vo:18:5: `expect_eq` failed: the values differ.
     expected: 10
     actual:   0
 PASS stays in range (100 cases, 0ms)
-spec FR-001: 2 tests, 1 not passing
+spec clamp: 2 tests, 1 not passing
 2 passed, 1 failed
 ```
 
@@ -170,12 +170,12 @@ fn clamp(x: int, lo: int, hi: int) -> int {
     return x;
 }
 
-@spec("FR-001")
+@spec("clamp")
 test "clamps low values" {
     expect_eq(clamp(-5, 0, 10), 0);
 }
 
-@spec("FR-001")
+@spec("clamp")
 test "clamps high values" {
     expect_eq(clamp(50, 0, 10), 10);
 }
@@ -191,18 +191,18 @@ $ vo test main.vo
 PASS clamps low values (0ms)
 PASS clamps high values (0ms)
 PASS stays in range (100 cases, 0ms)
-spec FR-001: 2 tests, all passing
+spec clamp: 2 tests, all passing
 3 passed, 0 failed
 $ vo test --filter high main.vo
 PASS clamps high values (0ms)
-spec FR-001: 1 test, all passing
+spec clamp: 1 test, all passing
 1 passed, 0 failed
 $ vo test --seed 42 --filter range main.vo
 PASS stays in range (100 cases, 0ms)
 1 passed, 0 failed
 $ vo query specs main.vo
-FR-001  main.vo:12:1 test "clamps low values"
-FR-001  main.vo:17:1 test "clamps high values"
+clamp  main.vo:12:1 test "clamps low values"
+clamp  main.vo:17:1 test "clamps high values"
 1 requirement ID
 ```
 

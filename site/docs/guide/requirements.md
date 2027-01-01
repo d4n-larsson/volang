@@ -16,7 +16,7 @@ In vo the list is a file the checker reads, and the state of the work is compute
 - **unproven** while no test names it,
 - **proven** otherwise.
 
-A requirement with others under it (`US1` with `US1/AC1`) is never ahead of them; the report names the one that holds it back.
+A requirement with others under it (`notes` with `notes/save`) is never ahead of them; the report names the one that holds it back.
 
 There is nothing to tick off. Filling the hole, writing the test and making it pass are the only ways
 to move a requirement, and `vo spec status` says where each one stands.
@@ -28,16 +28,27 @@ an ID, one space and a sentence. A line starting with `#` is a comment.
 
 ```text
 # What the notes program must do.
-FR-001 A note is saved and gets a new id.
-FR-002 Notes are listed newest first.
+notes A visitor keeps notes.
+notes/save A note is saved and gets a new id.
+notes/list Notes are listed newest first.
     pure
-US1 A visitor keeps notes.
-US1/AC1 Saving a note and listing notes shows it first.
 ```
 
-An ID is letters, digits, `-` and `_`, in parts separated by `/`. The toolchain gives the letters no
-meaning, so `FR`, `US` and `SC` are your own conventions. A `/` makes a requirement the child of the ID before it, so
-`US1/AC1` is a criterion of the story `US1`. The indented line under `FR-002` is its budget (below).
+An ID is letters, digits, `-` and `_`, in parts separated by `/`. A `/` makes a requirement the child of the
+ID before it, so `notes/save` is a part of `notes`. The indented line under `notes/list` is its budget (below).
+
+Name a requirement after its area and what it is about. `@spec("notes/save")` above a function, or
+`held back by notes/save` in a report, then says what it means without a look in the file, and a mistyped
+name is seldom the ID of another requirement. The toolchain gives the letters no meaning, so IDs that come
+from somewhere else, such as `FR-012` or `US1/AC2` in a customer's list, work as they are.
+
+If the work comes from an issue, put its number in a comment above the requirement. One requirement can then
+name every issue that changed it, and a search for the number finds it:
+
+```text
+# PROJ-123, PROJ-207
+notes/save A note is saved and gets a new id.
+```
 
 A line the toolchain cannot read is [E0123](../errors/E0123.md), with a fix when only the spacing is
 wrong, and an ID defined twice is [E0124](../errors/E0124.md). Nothing rewrites the file. It is written
@@ -49,33 +60,33 @@ Three things in a program name a requirement:
 
 | Written as | Means |
 |---|---|
-| `@spec("FR-001")` above a `fn` | this function is part of the requirement's code |
-| `@spec("FR-001")` above a `test` or `prop` | this test proves it |
-| `todo("FR-001", "what is missing")` | part of it is not written yet |
+| `@spec("notes/save")` above a `fn` | this function is part of the requirement's code |
+| `@spec("notes/save")` above a `test` or `prop` | this test proves it |
+| `todo("notes/save", "what is missing")` | part of it is not written yet |
 
 One `@spec` can list several IDs. With a `vo.spec`, every ID must be defined in it:
 
 ```vo
 # file: main.vo
-@spec("FR-001")
+@spec("notes/save")
 fn save(ids: list[int], text: str) -> result[int] {
     push(ids, len(ids) + 1);
     return ok(len(ids));
 }
 
-@spec("FR-002")
+@spec("notes/list")
 fn newest_first(ids: list[int]) -> list[int] {
     let sorted = slice(ids, 0, len(ids));
     sort_by(sorted, fn(id) => 0 - id);
     return sorted;
 }
 
-@spec("FR-002", "US1/AC1")
+@spec("notes/list")
 test "newest first" {
     expect_eq(newest_first([1, 3, 2]), [3, 2, 1]);
 }
 
-@spec("FR_001")
+@spec("notes/saev")
 test "saves" {
     expect_eq(save([1, 2], "milk"), ok(3));
 }
@@ -83,19 +94,18 @@ test "saves" {
 
 ```vo
 # file: vo.spec
-FR-001 A note is saved and gets a new id.
-FR-002 Notes are listed newest first.
+notes A visitor keeps notes.
+notes/save A note is saved and gets a new id.
+notes/list Notes are listed newest first.
     pure
-US1 A visitor keeps notes.
-US1/AC1 Saving a note and listing notes shows it first.
 ```
 
 ```console
 $ vo check main.vo
-main.vo:20:7: error[E0125]: `vo.spec` defines no `FR_001`.
-  20 | @spec("FR_001")
-     |       ^^^^^^^^
-  fix: replace with `FR-001`
+main.vo:20:7: error[E0125]: `vo.spec` defines no `notes/saev`.
+  20 | @spec("notes/saev")
+     |       ^^^^^^^^^^^^
+  fix: replace with `notes/save`
 1 error, 0 warnings
 ```
 
@@ -110,19 +120,19 @@ Here `save` is not written yet, and nothing tests it:
 
 ```vo
 # file: main.vo
-@spec("FR-001")
+@spec("notes/save")
 fn save(ids: list[int], text: str) -> result[int] {
-    return todo("FR-001", "append the note, return its id");
+    return todo("notes/save", "append the note, return its id");
 }
 
-@spec("FR-002")
+@spec("notes/list")
 fn newest_first(ids: list[int]) -> list[int] {
     let sorted = slice(ids, 0, len(ids));
     sort_by(sorted, fn(id) => 0 - id);
     return sorted;
 }
 
-@spec("FR-002", "US1/AC1")
+@spec("notes/list")
 test "newest first" {
     expect_eq(newest_first([1, 3, 2]), [3, 2, 1]);
 }
@@ -130,53 +140,52 @@ test "newest first" {
 
 ```vo
 # file: vo.spec
-FR-001 A note is saved and gets a new id.
-FR-002 Notes are listed newest first.
+notes A visitor keeps notes.
+notes/save A note is saved and gets a new id.
+notes/list Notes are listed newest first.
     pure
-US1 A visitor keeps notes.
-US1/AC1 Saving a note and listing notes shows it first.
 ```
 
 ```console
 $ vo spec status main.vo
-open     FR-001 A note is saved and gets a new id.
+open     notes A visitor keeps notes.
+    held back by notes/save
+open     notes/save A note is saved and gets a new id.
     hole main.vo:4:12 in save: append the note, return its id (result[int])
-proven   FR-002 Notes are listed newest first.
-proven   US1 A visitor keeps notes.
-proven   US1/AC1 Saving a note and listing notes shows it first.
-4 requirements: 1 open, 0 failing, 0 unproven, 3 proven; 0 holes name no requirement
+proven   notes/list Notes are listed newest first.
+3 requirements: 2 open, 0 failing, 0 unproven, 1 proven; 0 holes name no requirement
 ```
 
 `vo spec status` checks the program, runs the tests and properties that name a requirement, and prints
 one line per requirement in the order of `vo.spec`. Under an open requirement come its holes, with the
 type each needs; under a failing one, the tests that did not pass, by the identifier
-`vo test --test` takes. `US1` has no test of its own, so it takes the least advanced state of its
-criteria. The command exits 0 only when every requirement shown is proven, which makes it a check for
+`vo test --test` takes. `notes` has no test of its own, so it takes the least advanced state of its
+parts, and the line under it names the part. The command exits 0 only when every requirement shown is proven, which makes it a check for
 CI.
 
 Fill the hole and add a test, and the same command says so:
 
 ```vo
 # file: main.vo
-@spec("FR-001")
+@spec("notes/save")
 fn save(ids: list[int], text: str) -> result[int] {
     push(ids, len(ids) + 1);
     return ok(len(ids));
 }
 
-@spec("FR-002")
+@spec("notes/list")
 fn newest_first(ids: list[int]) -> list[int] {
     let sorted = slice(ids, 0, len(ids));
     sort_by(sorted, fn(id) => 0 - id);
     return sorted;
 }
 
-@spec("FR-002", "US1/AC1")
+@spec("notes/list")
 test "newest first" {
     expect_eq(newest_first([1, 3, 2]), [3, 2, 1]);
 }
 
-@spec("FR-001")
+@spec("notes/save")
 test "saves" {
     expect_eq(save([1, 2], "milk"), ok(3));
 }
@@ -184,35 +193,30 @@ test "saves" {
 
 ```vo
 # file: vo.spec
-FR-001 A note is saved and gets a new id.
-FR-002 Notes are listed newest first.
+notes A visitor keeps notes.
+notes/save A note is saved and gets a new id.
+notes/list Notes are listed newest first.
     pure
-US1 A visitor keeps notes.
-US1/AC1 Saving a note and listing notes shows it first.
 ```
 
 ```console
 $ vo spec status main.vo
-proven   FR-001 A note is saved and gets a new id.
-proven   FR-002 Notes are listed newest first.
-proven   US1 A visitor keeps notes.
-proven   US1/AC1 Saving a note and listing notes shows it first.
-4 requirements: 0 open, 0 failing, 0 unproven, 4 proven; 0 holes name no requirement
-$ vo spec status main.vo US1
-proven   US1 A visitor keeps notes.
-proven   US1/AC1 Saving a note and listing notes shows it first.
-2 requirements: 0 open, 0 failing, 0 unproven, 2 proven; 0 holes name no requirement
+proven   notes A visitor keeps notes.
+proven   notes/save A note is saved and gets a new id.
+proven   notes/list Notes are listed newest first.
+3 requirements: 0 open, 0 failing, 0 unproven, 3 proven; 0 holes name no requirement
+$ vo spec status main.vo notes/list
+proven   notes/list Notes are listed newest first.
+1 requirement: 0 open, 0 failing, 0 unproven, 1 proven; 0 holes name no requirement
 $ vo query specs main.vo
-FR-001  vo.spec:2:1 requirement "A note is saved and gets a new id."
-FR-001  main.vo:3:1 fn save
-FR-001  main.vo:21:1 test "saves"
-FR-002  vo.spec:3:1 requirement "Notes are listed newest first."
-FR-002  main.vo:9:1 fn newest_first
-FR-002  main.vo:16:1 test "newest first"
-US1  vo.spec:5:1 requirement "A visitor keeps notes."
-US1/AC1  vo.spec:6:1 requirement "Saving a note and listing notes shows it first."
-US1/AC1  main.vo:16:1 test "newest first"
-4 requirement IDs
+notes  vo.spec:2:1 requirement "A visitor keeps notes."
+notes/save  vo.spec:3:1 requirement "A note is saved and gets a new id."
+notes/save  main.vo:3:1 fn save
+notes/save  main.vo:21:1 test "saves"
+notes/list  vo.spec:4:1 requirement "Notes are listed newest first."
+notes/list  main.vo:9:1 fn newest_first
+notes/list  main.vo:16:1 test "newest first"
+3 requirement IDs
 ```
 
 An ID after the entry file shows that requirement and the ones under it. [vo query specs](../tools/query.md)
@@ -226,7 +230,7 @@ annotated with that requirement must stay inside it:
 
 ```vo
 # file: main.vo
-@spec("FR-002")
+@spec("notes/list")
 fn newest_first(ids: list[int]) -> list[int] uses console {
     let sorted = slice(ids, 0, len(ids));
     sort_by(sorted, fn(id) => 0 - id);
@@ -241,16 +245,15 @@ fn main() uses console {
 
 ```vo
 # file: vo.spec
-FR-001 A note is saved and gets a new id.
-FR-002 Notes are listed newest first.
+notes A visitor keeps notes.
+notes/save A note is saved and gets a new id.
+notes/list Notes are listed newest first.
     pure
-US1 A visitor keeps notes.
-US1/AC1 Saving a note and listing notes shows it first.
 ```
 
 ```console
 $ vo check main.vo
-main.vo:3:4: error[E0514]: `newest_first` is outside the budget of FR-002 (`pure`): it also uses console.
+main.vo:3:4: error[E0514]: `newest_first` is outside the budget of notes/list (`pure`): it also uses console.
    3 | fn newest_first(ids: list[int]) -> list[int] uses console {
      |    ^^^^^^^^^^^^
 1 error, 0 warnings

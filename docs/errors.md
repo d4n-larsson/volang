@@ -306,7 +306,7 @@ fn double(x: int) -> int {
     return x * 2;
 }
 
-@spce("FR-001")
+@spce("double")
 test "doubles" {
     expect_eq(double(2), 4);
 }
@@ -319,7 +319,7 @@ fn double(x: int) -> int {
     return x * 2;
 }
 
-@spec("FR-001")
+@spec("double")
 test "doubles" {
     expect_eq(double(2), 4);
 }
@@ -336,7 +336,7 @@ Fixable: no
 ### Example
 
 ```vo
-@spec("FR-001")
+@spec("double")
 record Pair {
     a: int;
     b: int;
@@ -359,12 +359,12 @@ record Pair {
     b: int;
 }
 
-@spec("FR-001")
+@spec("double")
 fn double(x: int) -> int {
     return x * 2;
 }
 
-@spec("FR-001")
+@spec("double")
 test "doubles" {
     expect_eq(double(new Pair { a: 2, b: 0 }.a), 4);
 }
@@ -376,7 +376,7 @@ A requirement ID in `@spec` or `todo` is not one, or `@spec` has none.
 
 Fixable: no
 
-An ID is letters, digits, `-` and `_`, optionally followed by `/`-separated parts of the same: `FR-003`, `SC-002`, `US1/AC2`. `@spec()` needs at least one. The first of two `todo` arguments, `todo("FR-003", "what is missing")`, is such an ID too, written as a string literal.
+An ID is letters, digits, `-` and `_`, optionally followed by `/`-separated parts of the same: `double`, `notes/save`, `FR-003`. `@spec()` needs at least one. The first of two `todo` arguments, `todo("notes/save", "what is missing")`, is such an ID too, written as a string literal.
 
 ### Example
 
@@ -385,7 +385,7 @@ fn double(x: int) -> int {
     return x * 2;
 }
 
-@spec("FR 1")
+@spec("double it")
 test "doubles" {
     expect_eq(double(2), 4);
 }
@@ -398,7 +398,7 @@ fn double(x: int) -> int {
     return x * 2;
 }
 
-@spec("FR-001")
+@spec("double")
 test "doubles" {
     expect_eq(double(2), 4);
 }
@@ -419,8 +419,8 @@ fn double(x: int) -> int {
     return x * 2;
 }
 
-@spec("FR-001")
-@spec("US1/AC2")
+@spec("double")
+@spec("double/even")
 test "doubles" {
     expect_eq(double(2), 4);
 }
@@ -433,7 +433,7 @@ fn double(x: int) -> int {
     return x * 2;
 }
 
-@spec("FR-001", "US1/AC2")
+@spec("double", "double/even")
 test "doubles" {
     expect_eq(double(2), 4);
 }
@@ -539,7 +539,7 @@ fn double(x: int) -> int {
     return x * 2;
 }
 
-@spec("FR-001")
+@spec("double")
 test "doubles" {
     expect_eq(double(2), 4);
 }
@@ -547,7 +547,7 @@ test "doubles" {
 
 ```text
 # file: vo.spec
-FR-001  Doubling a number multiplies it by two.
+double  Doubling a number multiplies it by two.
 ```
 
 ### Fixed
@@ -557,7 +557,7 @@ fn double(x: int) -> int {
     return x * 2;
 }
 
-@spec("FR-001")
+@spec("double")
 test "doubles" {
     expect_eq(double(2), 4);
 }
@@ -565,7 +565,7 @@ test "doubles" {
 
 ```text
 # file: vo.spec
-FR-001 Doubling a number multiplies it by two.
+double Doubling a number multiplies it by two.
 ```
 
 ## E0124 repeated_requirement
@@ -583,7 +583,7 @@ fn double(x: int) -> int {
     return x * 2;
 }
 
-@spec("FR-001")
+@spec("double")
 test "doubles" {
     expect_eq(double(2), 4);
 }
@@ -591,8 +591,8 @@ test "doubles" {
 
 ```text
 # file: vo.spec
-FR-001 Doubling a number multiplies it by two.
-FR-001 Doubling zero gives zero.
+double Doubling a number multiplies it by two.
+double Doubling zero gives zero.
 ```
 
 ### Fixed
@@ -602,7 +602,7 @@ fn double(x: int) -> int {
     return x * 2;
 }
 
-@spec("FR-001")
+@spec("double")
 test "doubles" {
     expect_eq(double(2), 4);
 }
@@ -610,8 +610,8 @@ test "doubles" {
 
 ```text
 # file: vo.spec
-FR-001 Doubling a number multiplies it by two.
-FR-002 Doubling zero gives zero.
+double Doubling a number multiplies it by two.
+double/zero Doubling zero gives zero.
 ```
 
 ## E0125 unknown_requirement
@@ -620,7 +620,7 @@ An ID in `@spec` or `todo` is not defined in the program's `vo.spec`.
 
 Fixable: sometimes
 
-When a program has a `vo.spec` (beside its entry file or in a directory above), every ID that its own files name in `@spec` or as the first of two `todo` arguments must be defined there. Files of packages and of the standard library are not matched. The fix is the defined ID within two edits when there is exactly one and it has the same digits (`FR_001` for `FR-001`); an ID with other digits is another requirement, so there the message says to add the requirement to `vo.spec` or correct the ID. Without a `vo.spec`, IDs are checked by shape only (E0118).
+When a program has a `vo.spec` (beside its entry file or in a directory above), every ID that its own files name in `@spec` or as the first of two `todo` arguments must be defined there. Files of packages and of the standard library are not matched. The fix is the defined ID within two edits when there is exactly one and it has the same digits (`duoble` for `double`, `FR_001` for `FR-001`); an ID with other digits is another requirement, so there the message says to add the requirement to `vo.spec` or correct the ID. Without a `vo.spec`, IDs are checked by shape only (E0118).
 
 ### Example
 
@@ -629,7 +629,7 @@ fn double(x: int) -> int {
     return x * 2;
 }
 
-@spec("FR_001")
+@spec("duoble")
 test "doubles" {
     expect_eq(double(2), 4);
 }
@@ -637,7 +637,7 @@ test "doubles" {
 
 ```text
 # file: vo.spec
-FR-001 Doubling a number multiplies it by two.
+double Doubling a number multiplies it by two.
 ```
 
 ### Fixed
@@ -647,7 +647,7 @@ fn double(x: int) -> int {
     return x * 2;
 }
 
-@spec("FR-001")
+@spec("double")
 test "doubles" {
     expect_eq(double(2), 4);
 }
@@ -655,7 +655,7 @@ test "doubles" {
 
 ```text
 # file: vo.spec
-FR-001 Doubling a number multiplies it by two.
+double Doubling a number multiplies it by two.
 ```
 
 ## E0126 migration_name
@@ -3898,7 +3898,7 @@ In `vo.spec`, the line after a requirement may bound what its code reaches: `pur
 ### Example
 
 ```vo
-@spec("FR-001")
+@spec("double")
 fn double(x: int) -> int uses console {
     print("doubling");
     return x * 2;
@@ -3911,14 +3911,14 @@ fn main() uses console {
 
 ```text
 # file: vo.spec
-FR-001 Doubling a number multiplies it by two.
+double Doubling a number multiplies it by two.
     pure
 ```
 
 ### Fixed
 
 ```vo
-@spec("FR-001")
+@spec("double")
 fn double(x: int) -> int {
     return x * 2;
 }
@@ -3930,7 +3930,7 @@ fn main() uses console {
 
 ```text
 # file: vo.spec
-FR-001 Doubling a number multiplies it by two.
+double Doubling a number multiplies it by two.
     pure
 ```
 
@@ -4233,7 +4233,7 @@ fn double(x: int) -> int {
     return x * 2;
 }
 
-@spec("FR-001", "FR-001")
+@spec("double", "double")
 test "doubles" {
     expect_eq(double(2), 4);
 }
@@ -4246,7 +4246,7 @@ fn double(x: int) -> int {
     return x * 2;
 }
 
-@spec("FR-001")
+@spec("double")
 test "doubles" {
     expect_eq(double(2), 4);
 }
@@ -4701,7 +4701,7 @@ A `todo(...)` hole marks code that is not written yet.
 
 Fixable: no
 
-`todo("description")` stands for a value of the type its context expects, so the rest of the program can be checked before the gap is filled. The report gives that type (`expected`) and the names in scope with their types (`scope`). A statement `todo("...");` ends its path, like `return`, and needs a value of the function's return type. While a function has a hole, W0201 and W0501 are not reported for it. Running into a hole is R0011. `todo("FR-001", "description")` also names the requirement the hole belongs to: the message reads "Hole for `FR-001`", the record has `"spec":"FR-001"`, and `vo spec status` shows that requirement as open. Replace the hole with an expression of the expected type.
+`todo("description")` stands for a value of the type its context expects, so the rest of the program can be checked before the gap is filled. The report gives that type (`expected`) and the names in scope with their types (`scope`). A statement `todo("...");` ends its path, like `return`, and needs a value of the function's return type. While a function has a hole, W0201 and W0501 are not reported for it. Running into a hole is R0011. `todo("area", "description")` also names the requirement the hole belongs to: the message reads "Hole for `area`", the record has `"spec":"area"`, and `vo spec status` shows that requirement as open. Replace the hole with an expression of the expected type.
 
 ### Example
 
@@ -5882,7 +5882,7 @@ The program ran into a `todo(...)` hole.
 
 Fixable: no
 
-A hole checks as any type, but it has no value: running into one stops the program with its description, and with its requirement ID when it has one (`Hole reached (FR-001): ...`, `"spec":"FR-001"` in the record). Write the missing code (W0601 lists every hole and what it needs).
+A hole checks as any type, but it has no value: running into one stops the program with its description, and with its requirement ID when it has one (`Hole reached (parse): ...`, `"spec":"parse"` in the record). Write the missing code (W0601 lists every hole and what it needs).
 
 ### Example
 
@@ -6442,7 +6442,7 @@ vo spec status main.vo
 ### Fixed
 
 ```sh
-printf 'FR-001 A note is saved and gets a new id.\n' > vo.spec && vo spec status main.vo
+printf 'notes/save A note is saved and gets a new id.\n' > vo.spec && vo spec status main.vo
 ```
 
 ## T0016 init_would_overwrite

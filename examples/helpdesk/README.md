@@ -64,9 +64,9 @@ paged.
 
 | ID | Requirement |
 |---|---|
-| FR-001 | Tickets are handled most urgent first (severity 1 first), then the earliest, then by title. |
-| FR-002 | A ticket goes to the person whose shift started last at or before the ticket's minute. |
-| FR-003 | The history keeps the last three tickets handled. |
-| FR-004 | A malformed line is an error that quotes the line, not a crash. |
+| `triage` | Tickets are handled most urgent first (severity 1 first), then the earliest, then by title. |
+| `on-call` | A ticket goes to the person whose shift started last at or before the ticket's minute. |
+| `history` | The history keeps the last three tickets handled. |
+| `malformed` | A malformed line is an error that quotes the line, not a crash. |
 
 The tests carry these IDs (`@spec`); `vo test` ends with a summary per requirement.

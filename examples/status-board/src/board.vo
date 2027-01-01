@@ -111,19 +111,19 @@ fn parsed(text_value: str) -> json.Json {
     }
 }
 
-@spec("FR-001")
+@spec("services")
 test "services are read from /status.json" {
     let doc = parsed(`{"services": [{"name": "api", "up": true, "latency_ms": 42}]}`);
     expect_eq(services_from(doc), ok([new Service { name: "api", up: true, latency_ms: 42 }]));
 }
 
-@spec("FR-002")
+@spec("missing-field")
 test "a missing field is an error naming it" {
     let doc = parsed(`{"services": [{"name": "api", "up": true}]}`);
     expect_eq(services_from(doc), err("no field `latency_ms`"));
 }
 
-@spec("FR-003", "FR-004", "FR-005")
+@spec("exit-status", "incidents", "services/order")
 test "down services come first and the slowest up one is named" {
     let s = [
         new Service { name: "web", up: true, latency_ms: 90 },
@@ -141,7 +141,7 @@ test "down services come first and the slowest up one is named" {
     expect_eq(down_count(s), 1);
 }
 
-@spec("FR-006")
+@spec("incidents/none")
 test "all up, no incidents" {
     expect_eq(
         render([new Service { name: "api", up: true, latency_ms: 5 }], new list[Incident]),

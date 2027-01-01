@@ -84,7 +84,7 @@ fn notes_created() -> metrics.Metric {
 }
 
 # serve_app's setup: data/notes.db, with its table the first time.
-@spec("FR-006")
+@spec("storage")
 export fn open_notes() -> result[Notes[uses Storage]] uses Storage {
     let db = try sqlite.open(data_dir + "notes.db");
     try notes.prepare(db);
@@ -106,7 +106,7 @@ fn note_problem(e: notes.NoteError) -> web.Problem {
     }
 }
 
-@spec("FR-001")
+@spec("notes/list")
 fn list_notes[D: effects](
     app: Notes[uses D],
     input: web.NoInput
@@ -114,7 +114,7 @@ fn list_notes[D: effects](
     return ok(web.json_reply(200, try map_err(notes.all_notes(app.db), notes.db_error)));
 }
 
-@spec("FR-002", "FR-003")
+@spec("notes/add", "notes/refused")
 fn create[D: effects](app: Notes[uses D], input: NewNote) -> result[http.Response, notes.NoteError]
     uses log, D {
     let text = trim(input.body.text);
@@ -127,19 +127,19 @@ fn create[D: effects](app: Notes[uses D], input: NewNote) -> result[http.Respons
     return ok(web.created("/notes/" + str(note.id), note));
 }
 
-@spec("FR-004")
+@spec("notes/one")
 fn show[D: effects](app: Notes[uses D], input: NoteId) -> result[http.Response, notes.NoteError]
     uses D {
     return ok(web.json_reply(200, try notes.find_note(app.db, input.id)));
 }
 
-@spec("FR-004")
+@spec("notes/one")
 fn done[D: effects](app: Notes[uses D], input: NoteId) -> result[http.Response, notes.NoteError]
     uses D {
     return ok(web.json_reply(200, try notes.mark_done(app.db, input.id)));
 }
 
-@spec("FR-004")
+@spec("notes/one")
 fn erase[D: effects](app: Notes[uses D], input: NoteId) -> result[http.Response, notes.NoteError]
     uses D {
     try notes.remove_note(app.db, input.id);
@@ -166,7 +166,7 @@ fn call(n: Notes, method: str, path: str, body: str) -> http.Response uses clock
     return web.handle_request(notes_app(), n, web.request(method, path, body));
 }
 
-@spec("FR-001")
+@spec("notes/list")
 test "GET /notes lists the notes as JSON" uses clock, random, log {
     let n = memory();
     let _ = call(n, "POST", "/notes", `{"text": "water the plants"}`);
@@ -175,7 +175,7 @@ test "GET /notes lists the notes as JSON" uses clock, random, log {
     expect_eq(r.body, `[{"id":1,"text":"water the plants","done":false}]`);
 }
 
-@spec("FR-002")
+@spec("notes/add")
 test "POST /notes adds a note with the next id" uses clock, random, log {
     let n = memory();
     let _ = call(n, "POST", "/notes", `{"text": "a"}`);
@@ -185,7 +185,7 @@ test "POST /notes adds a note with the next id" uses clock, random, log {
     expect_eq(r.headers[1].value, "/notes/2");
 }
 
-@spec("FR-003")
+@spec("notes/refused")
 test "a missing, empty or too long text is refused with the reason" uses clock, random, log {
     let n = memory();
     expect_eq(call(n, "POST", "/notes", "{}").status, 400);
@@ -201,7 +201,7 @@ test "a missing, empty or too long text is refused with the reason" uses clock, 
     }
 }
 
-@spec("FR-004")
+@spec("notes/one")
 test "one note: read, mark done, delete" uses clock, random, log {
     let n = memory();
     let _ = call(n, "POST", "/notes", `{"text": "call home"}`);
@@ -218,7 +218,7 @@ test "one note: read, mark done, delete" uses clock, random, log {
     expect_eq(call(n, "GET", "/notes", "").body, "[]");
 }
 
-@spec("FR-005")
+@spec("paths")
 test "unknown notes and paths are 404, other methods 405" uses clock, random, log {
     let n = memory();
     expect_eq(call(n, "GET", "/notes/9", "").status, 404);
@@ -227,7 +227,7 @@ test "unknown notes and paths are 404, other methods 405" uses clock, random, lo
     expect_eq(call(n, "PUT", "/notes", "").status, 405);
 }
 
-@spec("FR-006")
+@spec("storage")
 test "the notes are kept in the database between requests" uses clock, random, log {
     let n = memory();
     let _ = call(n, "POST", "/notes", `{"text": "one"}`);
@@ -238,7 +238,7 @@ test "the notes are kept in the database between requests" uses clock, random, l
     ]));
 }
 
-@spec("FR-007")
+@spec("log")
 test "a created note is logged with its request's id, beside the request's own record"
     uses clock, random, log {
     let n = memory();
@@ -254,7 +254,7 @@ test "a created note is logged with its request's id, beside the request's own r
     ]);
 }
 
-@spec("FR-010")
+@spec("metrics")
 test "/metrics counts created notes and requests by route" uses clock, random, log {
     let n = memory();
     let _ = call(n, "POST", "/notes", `{"text": "a"}`);
@@ -264,7 +264,7 @@ test "/metrics counts created notes and requests by route" uses clock, random, l
     expect(find(text, `http_requests_total{method="GET",route="/notes/{id}",status="2xx"} 1`) >= 0);
 }
 
-@spec("FR-015")
+@spec("health")
 test "live and ready answer apart from /health" uses clock, random, log {
     let n = memory();
     expect_eq(call(n, "GET", "/health/live", "").body, `{"status":"up"}`);
@@ -272,7 +272,7 @@ test "live and ready answer apart from /health" uses clock, random, log {
     expect_eq(call(n, "GET", "/health", "").status, 200);
 }
 
-@spec("FR-002")
+@spec("notes/add")
 prop "added notes get distinct ids" (texts: list[str]) {
     let n = memory();
     let ids = new map[int, bool];

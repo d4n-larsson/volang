@@ -101,7 +101,7 @@ fn call(items: Items, method: str, path: str, body: str) -> http.Response {
     return web.handle_request(items_app(), items, web.request(method, path, body));
 }
 
-@spec("FR-001")
+@spec("items")
 test "POST /items adds an item with the next id, and GET /items lists them" {
     let items = memory();
     expect_eq(call(items, "POST", "/items", `{"text": "first"}`).status, 201);
@@ -112,7 +112,7 @@ test "POST /items adds an item with the next id, and GET /items lists them" {
     );
 }
 
-@spec("FR-002")
+@spec("items/one")
 test "one item: read it, delete it" {
     let items = memory();
     let _ = call(items, "POST", "/items", `{"text": "first"}`);
@@ -121,7 +121,7 @@ test "one item: read it, delete it" {
     expect_eq(call(items, "GET", "/items/1", "").status, 404);
 }
 
-@spec("FR-003")
+@spec("items/refused")
 test "a missing text is 400, an empty one 422, an unknown item or path 404" {
     let items = memory();
     expect_eq(call(items, "POST", "/items", "{}").status, 400);
@@ -130,7 +130,7 @@ test "a missing text is 400, an empty one 422, an unknown item or path 404" {
     expect_eq(call(items, "GET", "/nothing", "").status, 404);
 }
 
-@spec("FR-004")
+@spec("health")
 test "GET /health answers 200" {
     expect_eq(call(memory(), "GET", "/health", "").status, 200);
 }

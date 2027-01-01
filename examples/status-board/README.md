@@ -118,14 +118,14 @@ The service's own requirements, proved by its tests in `service/src/main.vo`:
 
 | ID | Requirement |
 |---|---|
-| FR-001 | The board reads each service's name, state and latency from `/status.json`. |
-| FR-002 | A document with a missing field is an error naming the field. |
-| FR-003 | Down services are listed first, and the slowest service that is up is named. |
-| FR-004 | Only open incidents are listed. |
-| FR-005 | The exit status is 2 when a service is down. |
-| FR-006 | With every service up and no open incidents, the board has no incident section. |
+| `services` | The board reads each service's name, state and latency from `/status.json`. |
+| `missing-field` | A document with a missing field is an error naming the field. |
+| `services/order` | Down services are listed first, and the slowest service that is up is named. |
+| `incidents` | Only open incidents are listed. |
+| `exit-status` | The exit status is 2 when a service is down. |
+| `incidents/none` | With every service up and no open incidents, the board has no incident section. |
 
-Each test names the requirements it proves with `@spec("FR-...")` on the line above it; `vo query specs src/main.vo` lists them, and `vo test` ends with a line per requirement.
+Each test names the requirements it proves with `@spec("ID")` on the line above it; `vo query specs src/main.vo` lists them, and `vo test` ends with a line per requirement.
 
 ## Files
 

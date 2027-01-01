@@ -160,7 +160,7 @@ fn ticket(severity: int, minute: int, title: str) -> Ticket {
     return new Ticket { severity: severity, minute: minute, title: title };
 }
 
-@spec("FR-001")
+@spec("triage")
 test "the most urgent ticket first, then the earliest" {
     let order = triage([
         ticket(2, 1, "b"),
@@ -176,7 +176,7 @@ test "the most urgent ticket first, then the earliest" {
     ]);
 }
 
-@spec("FR-002")
+@spec("on-call")
 test "on call: the shift that started last at or before the minute" {
     let shifts = new ordered_map[int, str];
     set shifts[8] = "ann";
@@ -187,7 +187,7 @@ test "on call: the shift that started last at or before the minute" {
     expect_eq(on_call(shifts, 7), err("nobody is on call at minute 7"));
 }
 
-@spec("FR-003")
+@spec("history")
 test "the history keeps the last three" {
     let history = new deque[str];
     for title in ["a", "b", "c", "d", "e"] {
@@ -197,7 +197,7 @@ test "the history keeps the last three" {
     expect_eq(len(history), 3);
 }
 
-@spec("FR-004")
+@spec("malformed")
 test "a malformed line is an error that shows the line" {
     expect_eq(parse_tickets("5 x printer"), err("bad severity `x` in line `5 x printer`"));
     expect_eq(parse_shifts("0 alice extra"), err(
@@ -206,7 +206,7 @@ test "a malformed line is an error that shows the line" {
 }
 
 # The priority queue and `sort` agree: both use the record's order, field by field.
-@spec("FR-001")
+@spec("triage")
 prop "triage is the sorted order" (tickets: list[Ticket]) {
     let order = triage(tickets);
     # a copy to sort: lists are references, and `tickets` must stay as generated

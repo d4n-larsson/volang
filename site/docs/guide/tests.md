@@ -448,7 +448,7 @@ offline. The [rates](../examples/rates.md) example records its call to a public 
 ## Tracing tests to requirements
 
 `@spec("ID", ...)` on the line right above a test names the requirements that test proves. An ID is
-letters, digits, `-` and `_`, with parts separated by `/`, such as `"FR-003"` or `"US1/AC2"`. The annotation
+letters, digits, `-` and `_`, with parts separated by `/`, such as `"triage"` or `"triage/ties"`. The annotation
 changes nothing about how the test runs. It changes the report:
 
 - a failing test's line ends with its IDs, so a failure says which requirement is broken;
@@ -477,21 +477,21 @@ fn label(t: Ticket) -> str {
     return "[S" + str(t.severity) + "] " + t.title;
 }
 
-@spec("FR-001")
+@spec("triage")
 test "the most severe ticket comes first" {
     let a = new Ticket { title: "printer jam", severity: 3 };
     let b = new Ticket { title: "site down", severity: 1 };
     expect_eq(most_urgent([a, b]), b);
 }
 
-@spec("FR-001", "FR-002")
+@spec("triage", "triage/ties")
 test "ties keep the first ticket" {
     let a = new Ticket { title: "disk full", severity: 2 };
     let b = new Ticket { title: "cert expiring", severity: 2 };
     expect_eq(most_urgent([a, b]).title, "disk full");
 }
 
-@spec("FR-003")
+@spec("labels")
 test "labels show the severity" {
     expect_eq(label(new Ticket { title: "site down", severity: 1 }), "S1 site down");
 }
@@ -501,19 +501,19 @@ test "labels show the severity" {
 $ vo test main.vo
 PASS the most severe ticket comes first (0ms)
 PASS ties keep the first ticket (0ms)
-FAIL labels show the severity (0ms) [FR-003]
+FAIL labels show the severity (0ms) [labels]
   main.vo:38:5: `expect_eq` failed: the values differ.
     expected: "S1 site down"
     actual:   "[S1] site down"
-spec FR-001: 2 tests, all passing
-spec FR-002: 1 test, all passing
-spec FR-003: 1 test, 1 not passing
+spec labels: 1 test, 1 not passing
+spec triage: 2 tests, all passing
+spec triage/ties: 1 test, all passing
 2 passed, 1 failed
 $ vo query specs main.vo
-FR-001  main.vo:23:1 test "the most severe ticket comes first"
-FR-001  main.vo:30:1 test "ties keep the first ticket"
-FR-002  main.vo:30:1 test "ties keep the first ticket"
-FR-003  main.vo:37:1 test "labels show the severity"
+labels  main.vo:37:1 test "labels show the severity"
+triage  main.vo:23:1 test "the most severe ticket comes first"
+triage  main.vo:30:1 test "ties keep the first ticket"
+triage/ties  main.vo:30:1 test "ties keep the first ticket"
 3 requirement IDs
 ```
 

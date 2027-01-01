@@ -103,7 +103,7 @@ fn main() uses console {
     print("total " + str(pricing.total(items)));
 }
 
-@spec("FR-001")
+@spec("total/tax")
 test "total adds tax" {
     expect_eq(pricing.total([new pricing.Item { name: "pen", price: 4 }]), 5);
 }

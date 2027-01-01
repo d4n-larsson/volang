@@ -33,9 +33,9 @@ A requirement's state is the first of these that holds:
 | `unproven` | no test or property names it |
 | `proven` | every test and property that names it passed |
 
-A requirement with children (`US1` with `US1/AC1`) that no hole or test names directly takes the least
+A requirement with children (`notes` with `notes/save`) that no hole or test names directly takes the least
 advanced state of its children, in the order above; one that is named directly takes the least advanced
-of its own state and theirs. So `US1` can be `unproven` although its own test passes: a line under it, `held back by US1/AC2`,
+of its own state and theirs. So `notes` can be `unproven` although its own test passes: a line under it, `held back by notes/save`,
 names the requirement that the state comes from.
 
 ## Options
@@ -79,19 +79,19 @@ includes a function outside its requirement's budget ([E0514](../errors/E0514.md
 
 ```vo
 # file: main.vo
-@spec("FR-001")
+@spec("notes/save")
 fn save(ids: list[int], text: str) -> result[int] {
-    return todo("FR-001", "append the note, return its id");
+    return todo("notes/save", "append the note, return its id");
 }
 
-@spec("FR-002")
+@spec("notes/list")
 fn newest_first(ids: list[int]) -> list[int] {
     let sorted = slice(ids, 0, len(ids));
     sort_by(sorted, fn(id) => 0 - id);
     return sorted;
 }
 
-@spec("FR-002", "US1/AC1")
+@spec("notes/list")
 test "newest first" {
     expect_eq(newest_first([1, 3, 2]), [3, 2, 1]);
 }
@@ -99,27 +99,25 @@ test "newest first" {
 
 ```vo
 # file: vo.spec
-FR-001 A note is saved and gets a new id.
-FR-002 Notes are listed newest first.
+notes A visitor keeps notes.
+notes/save A note is saved and gets a new id.
+notes/list Notes are listed newest first.
     pure
-US1 A visitor keeps notes.
-US1/AC1 Saving a note and listing notes shows it first.
 ```
 
 ```console
 $ vo spec status main.vo
-open     FR-001 A note is saved and gets a new id.
+open     notes A visitor keeps notes.
+    held back by notes/save
+open     notes/save A note is saved and gets a new id.
     hole main.vo:4:12 in save: append the note, return its id (result[int])
-proven   FR-002 Notes are listed newest first.
-proven   US1 A visitor keeps notes.
-proven   US1/AC1 Saving a note and listing notes shows it first.
-4 requirements: 1 open, 0 failing, 0 unproven, 3 proven; 0 holes name no requirement
+proven   notes/list Notes are listed newest first.
+3 requirements: 2 open, 0 failing, 0 unproven, 1 proven; 0 holes name no requirement
 ```
 
 ```json
-{"v":1,"kind":"requirement","id":"FR-001","sentence":"A note is saved and gets a new id.","state":"open","file":"vo.spec","start":{"line":2,"col":1},"holes":[{"file":"main.vo","start":{"line":4,"col":12},"function":"save","description":"append the note, return its id","expected":"result[int]"}],"tests":[],"functions":[{"name":"save","file":"main.vo","start":{"line":3,"col":1}}],"effects":"pure"}
-{"v":1,"kind":"requirement","id":"FR-002","sentence":"Notes are listed newest first.","state":"proven","file":"vo.spec","start":{"line":3,"col":1},"holes":[],"tests":[{"id":"main.vo::newest first","kind":"test","status":"pass"}],"functions":[{"name":"newest_first","file":"main.vo","start":{"line":8,"col":1}}],"budget":"pure","effects":"pure"}
-{"v":1,"kind":"requirement","id":"US1","sentence":"A visitor keeps notes.","state":"proven","file":"vo.spec","start":{"line":5,"col":1},"holes":[],"tests":[],"functions":[]}
-{"v":1,"kind":"requirement","id":"US1/AC1","sentence":"Saving a note and listing notes shows it first.","state":"proven","file":"vo.spec","start":{"line":6,"col":1},"parent":"US1","holes":[],"tests":[{"id":"main.vo::newest first","kind":"test","status":"pass"}],"functions":[]}
-{"v":1,"kind":"summary","command":"spec","errors":0,"warnings":1,"truncated":0,"files":1,"requirements":4,"open":1,"failing":0,"unproven":0,"proven":3,"unnamed_holes":0}
+{"v":1,"kind":"requirement","id":"notes","sentence":"A visitor keeps notes.","state":"open","file":"vo.spec","start":{"line":2,"col":1},"held_back_by":["notes/save"],"holes":[],"tests":[],"functions":[]}
+{"v":1,"kind":"requirement","id":"notes/save","sentence":"A note is saved and gets a new id.","state":"open","file":"vo.spec","start":{"line":3,"col":1},"parent":"notes","holes":[{"file":"main.vo","start":{"line":4,"col":12},"function":"save","description":"append the note, return its id","expected":"result[int]"}],"tests":[],"functions":[{"name":"save","file":"main.vo","start":{"line":3,"col":1}}],"effects":"pure"}
+{"v":1,"kind":"requirement","id":"notes/list","sentence":"Notes are listed newest first.","state":"proven","file":"vo.spec","start":{"line":4,"col":1},"parent":"notes","holes":[],"tests":[{"id":"main.vo::newest first","kind":"test","status":"pass"}],"functions":[{"name":"newest_first","file":"main.vo","start":{"line":8,"col":1}}],"budget":"pure","effects":"pure"}
+{"v":1,"kind":"summary","command":"spec","errors":0,"warnings":1,"truncated":0,"files":1,"requirements":3,"open":2,"failing":0,"unproven":0,"proven":1,"unnamed_holes":0}
 ```

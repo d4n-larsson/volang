@@ -20,7 +20,7 @@ cd examples/notes-api
 ## What it must do
 
 `src/vo.spec` lists the requirements; the functions and tests in `src/api.vo` name them with `@spec`.
-FR-006 has a budget, `uses api.Storage`: the function that opens the database may read and write under
+`storage` has a budget, `uses api.Storage`: the function that opens the database may read and write under
 `data/` and nothing else, and `vo check` refuses a change that lets it reach further.
 
 ```sh
@@ -143,19 +143,19 @@ at a time, without opening a port or touching `data/`.
 
 | ID | Requirement |
 |---|---|
-| FR-001 | `GET /notes` lists every note as JSON. |
-| FR-002 | `POST /notes` adds a note with the next free id, answered with 201 and its `Location`. |
-| FR-003 | A missing, empty or too long text is refused (400 or 422) with the reason. |
-| FR-004 | A note can be read, marked done and deleted. |
-| FR-005 | Unknown notes and paths are 404; other methods on a resource are 405. |
-| FR-006 | The notes are kept in `data/notes.db` between requests, and requests answered at once lose no change. |
-| FR-007 | Each request is logged with its id, and a created note is logged with the same id. |
-| FR-010 | `/metrics` counts requests by route pattern and the notes created. |
-| FR-015 | `/health/live` and `/health/ready` answer apart from `/health`. |
+| `notes/list` | `GET /notes` lists every note as JSON. |
+| `notes/add` | `POST /notes` adds a note with the next free id, answered with 201 and its `Location`. |
+| `notes/refused` | A missing, empty or too long text is refused (400 or 422) with the reason. |
+| `notes/one` | A note can be read, marked done and deleted. |
+| `paths` | Unknown notes and paths are 404; other methods on a resource are 405. |
+| `storage` | The notes are kept in `data/notes.db` between requests, and requests answered at once lose no change. |
+| `log` | Each request is logged with its id, and a created note is logged with the same id. |
+| `metrics` | `/metrics` counts requests by route pattern and the notes created. |
+| `health` | `/health/live` and `/health/ready` answer apart from `/health`. |
 
-Each test names the requirements it proves with `@spec("FR-...")` on the line above it; `vo query specs src/main.vo` lists them, and `vo test` ends with a line per requirement.
+Each test names the requirements it proves with `@spec("ID")` on the line above it; `vo query specs src/main.vo` lists them, and `vo test` ends with a line per requirement.
 
-`vo query specs src/main.vo` lists FR-001 to FR-007, FR-010 and FR-015; comparing the query's IDs with this table is how a
+`vo query specs src/main.vo` lists the same nine; comparing the query's IDs with this table is how a
 reviewer, or a tool, finds requirements without a test.
 
 ## Files
