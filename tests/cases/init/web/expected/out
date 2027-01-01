@@ -14,10 +14,10 @@ PASS POST /items adds an item with the next id, and GET /items lists them (0ms)
 PASS one item: read it, delete it (0ms)
 PASS a missing text is 400, an empty one 422, an unknown item or path 404 (0ms)
 PASS GET /health answers 200 (0ms)
+spec health: 1 test, all passing
 spec items: 1 test, all passing
 spec items/one: 1 test, all passing
 spec items/refused: 1 test, all passing
-spec health: 1 test, all passing
 4 passed, 0 failed
 --- stderr
 --- exit 0
