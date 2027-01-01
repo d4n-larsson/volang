@@ -1,4 +1,4 @@
-# Spec 167: --in needs --mutate.
+# Spec 168: --in needs --mutate.
 fn score(a: int, b: int) -> int {
     return a * 2 + b * 3 - 1;
 }

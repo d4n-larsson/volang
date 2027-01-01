@@ -171,7 +171,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [164](../specs/164-broker-needs/) | What a log on disk and many slow connections need: `truncate_file`, `sync`, `write_some`, `wait_any`, `elapsed_ms`, `read_stdin_line`, limits on an `Option`, survivors at once | **Implemented** ([results](../specs/164-broker-needs/results.md)) |
 | [165](../specs/165-expect-ok/) | `expect_ok(r)`: the value of a result in a test, or the test fails and shows the `err` | **Implemented** ([results](../specs/165-expect-ok/results.md)) |
 | [166](../specs/166-follow-on-errors/) | One mistake in a generic call is one error: no E0501 in the callers after E0343 | **Implemented** ([results](../specs/166-follow-on-errors/results.md)) |
-| [167](../specs/167-mutate-one-file/) | `vo test --mutate --in FILE`: mutation testing of one file | **Implemented** ([results](../specs/167-mutate-one-file/results.md)) |
+| [168](../specs/168-mutate-one-file/) | `vo test --mutate --in FILE`: mutation testing of one file | **Implemented** ([results](../specs/168-mutate-one-file/results.md)) |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code

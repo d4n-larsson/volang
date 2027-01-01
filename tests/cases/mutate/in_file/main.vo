@@ -1,4 +1,4 @@
-# Spec 167: --in changes one file only. The change that survives in main.vo is not tried.
+# Spec 168: --in changes one file only. The change that survives in main.vo is not tried.
 import part;
 
 fn is_adult(age: int) -> bool {

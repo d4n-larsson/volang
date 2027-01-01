@@ -62,7 +62,7 @@ long opt_list;             /* --list */
 long opt_coverage;         /* --coverage */
 long opt_mutate;           /* --mutate */
 long opt_max_mutants;      /* --max-mutants N; 0: not given (default 500) */
-Str *opt_in;               /* --in FILE (spec 167), or 0 */
+Str *opt_in;               /* --in FILE (spec 168), or 0 */
 Vec *opt_tests;            /* --test ID (Str *), repeatable; 0: none */
 Vec *opt_specs;            /* --spec ID (Str *), repeatable; 0: none */
 Vec *opt_ca_files;         /* spec 019: --ca-file FILE (char *), repeatable; 0: none */
@@ -360,7 +360,7 @@ int vo_main(long argc, char **argv, char **env)
             if (i >= argc || option_number(argv[i++], &v) || v < 1 || v > 100000)
                 usage_error(str_from_cstr("`--max-mutants` needs a whole number from 1 to 100000."));
             opt_max_mutants = v;
-        } else if (cstr_eq(a, "--in")) { /* spec 167 */
+        } else if (cstr_eq(a, "--in")) { /* spec 168 */
             if (i >= argc || !*argv[i]) usage_error(str_from_cstr("`--in` needs a file of the program."));
             opt_in = str_from_cstr(argv[i++]);
         } else if (cstr_eq(a, "--remove")) { /* spec 007: vo package */
@@ -718,7 +718,7 @@ int cmd_test(void)
     }
     long m = files->n;
     long *ids = alloc(m * 8); /* test file ids */
-    int in_found = 0; /* spec 167: --in names one of them, as vo writes its path (as --test does) */
+    int in_found = 0; /* spec 168: --in names one of them, as vo writes its path (as --test does) */
     for (long i = 0; i < m; i++) {
         ids[i] = (long)vec_get(files, i);
         if (opt_in) in_found |= str_eq(file_get((int)ids[i])->path, opt_in);

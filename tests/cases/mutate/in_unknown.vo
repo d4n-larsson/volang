@@ -1,4 +1,4 @@
-# Spec 167: --in names a file of the program.
+# Spec 168: --in names a file of the program.
 fn score(a: int, b: int) -> int {
     return a * 2 + b * 3 - 1;
 }

@@ -277,7 +277,7 @@ long mutate_run(void)
     long tried = 0;
     for (long k = 0; k < mut_n; k++) {
         Mutant *m = &muts[k];
-        if (opt_in && !str_eq(file_get((int)m->node->file)->path, opt_in)) continue; /* spec 167 */
+        if (opt_in && !str_eq(file_get((int)m->node->file)->path, opt_in)) continue; /* spec 168 */
         if (sel_diff_fns) { /* --diff: only functions the diff changes or adds */
             long in = 0;
             for (long i = 0; i < sel_diff_fns->n && !in; i++) in = vec_get(sel_diff_fns, i) == m->fn;
