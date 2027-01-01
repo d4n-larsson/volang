@@ -11,6 +11,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   and a line under it now says so: `held back by tick/speed`. In JSON it is `held_back_by`, with all of them.
 - **`_` as a parameter of an anonymous function:** `map_err(r, fn(_) => "no number")`. It was E0110.
 - **`expect(false)` no longer warns (W0603).** It marks the branch a test must not reach, such as `case err(_)`.
+- **Requirements have names instead of numbers in what vo shows:** `vo init web` writes `items/refused` in its `vo.spec` where it
+  wrote `FR-003`, and the reference and `vo explain` do the same. The rules for an ID are unchanged, so `FR-003` works as before.
 
 ## 0.47.0
 
