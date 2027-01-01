@@ -93,6 +93,7 @@ const unsigned short builtin_effects[B_LAST + 1] = {
     [B_SLEEP] = EF_CLOCK, /* spec 022 */
     [B_ADVANCE] = EF_CLOCK, /* spec 105 */
     [B_FLUSH] = EF_CONSOLE, /* spec 163 */
+    [B_ELAPSED] = EF_CLOCK, [B_STDIN_LINE] = EF_INPUT, /* spec 164 */
     [B_SERVE_WORKERS] = EF_SERVE, /* spec 028 */
     [B_ENTROPY] = EF_ENTROPY, /* spec 035 */
     [B_SEAL] = EF_ENTROPY, /* spec 150 */
@@ -379,8 +380,8 @@ void fx_builtin(long id)
  * set_mode), or 0. */
 long fs_op_effects(long op)
 {
-    static const unsigned short bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FWRITE | EF_FDELETE, EF_FWRITE, EF_FWRITE, EF_FREAD, EF_FWRITE | EF_FDELETE};
-    return op >= 1 && op <= 10 ? bits[op] : 0; /* spec 114: 9 real_path; spec 123: 10 replace_file */
+    static const unsigned short bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FWRITE | EF_FDELETE, EF_FWRITE, EF_FWRITE, EF_FREAD, EF_FWRITE | EF_FDELETE, EF_FWRITE, EF_FWRITE};
+    return op >= 1 && op <= 12 ? bits[op] : 0; /* spec 114: 9 real_path; spec 123: 10 replace_file; spec 164: 11 truncate, 12 sync */
 }
 
 /* Spec 017: __fs(OP, ...) in std/fs.vo needs the effect of its literal operation, in some scope. */

@@ -241,6 +241,17 @@ long rt_elapsed_ms(void)
     return clock_fixed ? clock_next + __atomic_load_n(clock_slept, __ATOMIC_RELAXED) : sys_clock_ms();
 }
 
+/* Spec 164: std.time's elapsed_ms (units 1) and elapsed_us (1000): a clock nobody sets, from an unspecified
+ * start. A fixed clock is read as now_ms reads it. */
+long rt_elapsed(long units)
+{
+    if (!clock_fixed) return units == 1 ? sys_clock_ms() : sys_clock_ns() / 1000;
+    long v;
+    if (__builtin_mul_overflow(rt_now_ms(), units, &v))
+        rt_raise("R0001", str_from_cstr("Integer overflow: the test's clock was moved past the largest int."), (Node *)cur_node);
+    return v;
+}
+
 long rt_now_ms(void)
 {
     if (clock_fixed) {

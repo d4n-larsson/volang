@@ -30,7 +30,7 @@ enum { K_FREE, K_CONN, K_LISTEN, K_UDP /* spec 132 */ };
 enum { OP_CONNECT = 1, OP_CONNECT_TLS, OP_LISTEN, OP_ACCEPT, OP_START_TLS, OP_CLOSE, OP_PORT, OP_CLOSE_LISTENER, OP_CONNECT_PINNED,
        OP_UDP_OPEN, OP_UDP_LOCAL, OP_UDP_CLOSE, OP_UDP_NET /* spec 132 */, OP_START_PINNED, OP_SERVE_TLS /* spec 133 */,
        OP_FETCH, OP_UNTIL, OP_MONOTONIC, OP_SECRET_NAME /* spec 153 */ };
-enum { IO_READ = 1, IO_EXACT, IO_UNTIL, IO_WRITE, IO_PEER, IO_SEND_LIVE };
+enum { IO_READ = 1, IO_EXACT, IO_UNTIL, IO_WRITE, IO_PEER, IO_SEND_LIVE, IO_SOME /* spec 164 */ };
 
 typedef struct Entry {
     int kind;
@@ -472,6 +472,17 @@ static Variant *read_until(Entry *e, Str *d, long max)
 
 /* ---- sending ---- */
 
+/* The err of a tls_write that answered w, or 0. */
+static Variant *tls_sent(Entry *e, long w)
+{
+    if (w == TLS_DEADLINE) rt_timeout((Node *)cur_node);
+    if (w == TLS_CAPPED) return fail("timed_out", "the peer did not take the bytes within the time limit");
+    if (w == TLS_TAMPERED) return fail("tls", "the connection was tampered with");
+    if (w != TLS_FAILED) return 0;
+    e->eof = 1;
+    return fail("closed", "the peer closed the connection");
+}
+
 static Variant *send_all(Entry *e, Str *data)
 {
     Str *name = label_of(e);
@@ -508,13 +519,7 @@ static Variant *send_all(Entry *e, Str *data)
         r = hold(e, data);
     } else if (e->tls) {
         long w = tls_write(e->tls, data->data, data->len);
-        if (w == TLS_DEADLINE) rt_timeout((Node *)cur_node);
-        if (w == TLS_CAPPED) r = fail("timed_out", "the peer did not take the bytes within the time limit");
-        if (w == TLS_TAMPERED) r = fail("tls", "the connection was tampered with");
-        if (w == TLS_FAILED) {
-            e->eof = 1;
-            r = fail("closed", "the peer closed the connection");
-        }
+        r = tls_sent(e, w);
     } else {
         for (long sent = 0; sent < data->len && !r;) {
             long w = vo_syscall6(SYS_sendto, e->fd, (long)data->data + sent, data->len - sent, MSG_NOSIGNAL, 0, 0);
@@ -537,6 +542,83 @@ static Variant *send_all(Entry *e, Str *data)
     else if (e->taken) note(EVK_TCP_SEND, name, 0, 0); /* spec 063: that it went (not the bytes: a recording stays small) */
     GC_UNROOT(2);
     return r ? r : make_result(0, (long)str_new("", 0));
+}
+
+#define TLS_RECORD 16384L
+
+/* Spec 164: sends what the connection takes now, or waits within the limit until it takes something: ok with
+ * the count as digits, "0" when the limit passed first. Over TLS a record at most, begun only when the socket has
+ * room; one that still gets stuck halfway ends the connection, as nothing else may be sent then. */
+static Variant *send_some(Entry *e, Str *data)
+{
+    Str *name = label_of(e), *count = 0;
+    Variant *r = 0;
+    long n = 0;
+    GC_ROOT(&name);
+    GC_ROOT(&data);
+    GC_ROOT(&count);
+    if (rcd_mode == 2) {
+        Event *ev = rp_take(EVK_TCP_SOME, name);
+        Str *v = ev->value.s;
+        if (ev->result != EVR_OK) {
+            GC_UNROOT(3);
+            return make_result(1, (long)v);
+        }
+        long end = 0;
+        while (end < v->len && v->data[end] != '\n') end++;
+        n = rp_number(v->data, end, data->len);
+        count = str_new(v->data, end);
+        if (end < v->len) { /* a test's recording: compared with what is sent now */
+            Str *now = rt_redact_sent(&e->out_red, str_new(data->data, n));
+            v = ev->value.s;
+            if (now->len != v->len - end - 1 || !mem_eq(now->data, v->data + end + 1, now->len)) rp_mismatch_sent(name, 0);
+        }
+        GC_UNROOT(3);
+        return make_result(0, (long)count);
+    }
+    out_flush(); /* as send_all */
+    if (net_wake_check()) {
+        r = fail("other", "the server is stopping");
+    } else if (e->eof) {
+        r = fail("closed", "the peer closed the connection");
+    } else if (e->handshaking && (r = finish_handshake(e, e->held_len + data->len > HELD))) {
+        /* (the err is the send's) */
+    } else if (e->handshaking) {
+        r = hold(e, data);
+        n = data->len;
+    }
+    while (data->len && !n && !r) {
+        long w = e->tls ? -E_AGAIN
+                        : vo_syscall6(SYS_sendto, e->fd, (long)data->data, data->len, MSG_NOSIGNAL, 0, 0);
+        if (w > 0) {
+            n = w;
+        } else if (w == -E_PIPE || w == -E_CONNRESET) {
+            e->eof = 1;
+            r = fail("closed", "the peer closed the connection");
+        } else if (w != -E_AGAIN) {
+            r = fail("other", "the connection failed while writing");
+        } else if (!net_wait(e->fd, POLLOUT, -1)) {
+            if (!net_capped) continue;
+            if (net_stop_seen()) r = fail("other", "the server is stopping");
+            break;
+        } else if (e->tls) {
+            n = data->len < TLS_RECORD ? data->len : TLS_RECORD;
+            r = tls_sent(e, tls_write(e->tls, data->data, n));
+            if (r) e->eof = 1;
+        }
+    }
+    if (r) {
+        note(EVK_TCP_SOME, name, r, 0);
+    } else {
+        count = int_to_str(n);
+        Str *kept = count;
+        GC_ROOT(&kept);
+        if (rcd_mode && rt_testing()) kept = msg("$1\n$2", count, rt_redact_sent(&e->out_red, str_new(data->data, n)), 0);
+        note(EVK_TCP_SOME, name, 0, kept);
+        GC_UNROOT(1);
+    }
+    GC_UNROOT(3);
+    return r ? r : make_result(0, (long)count);
 }
 
 /* Spec 063 (research R5): a send to a client that sends nothing (an event stream's): any byte or the end
@@ -1175,6 +1257,7 @@ Variant *rt_tcp_io(long op, long id, Str *data)
                  : op == IO_UNTIL ? read_until(e, data, n)
                  : op == IO_WRITE ? send_all(e, data)
                  : op == IO_SEND_LIVE ? send_live(e, data)
+                 : op == IO_SOME ? send_some(e, data)
                                   : fail("invalid", "an unknown operation");
     if (op <= IO_UNTIL) e->starved = r && r->tag && e->pos < e->len; /* (a partial frame stays unready) */
     net_cap_ms = 0;
@@ -1202,33 +1285,36 @@ static void ready_text(SB *sb, const char *ready, long from, long n)
         }
 }
 
-/* __tcp_wait(conn ids, listener ids) -> list[int]: the indexes of the connections a read would not wait
- * on, then -1, then those of the listeners an accept would not wait on. Waits for the first within the
+/* __tcp_wait(conn ids, listener ids, writer ids) -> list[int]: the indexes of the connections a read would not
+ * wait on, then -1, then those of the listeners an accept would not wait on, then -1, then (spec 164) those of
+ * the connections in writers that take bytes now, or are closed. Waits for the first within the
  * call's limit (std/tcp.vo checked it and the count): one ppoll, with the wake (the stop ends it with
  * nothing ready). Each connection's effect is checked, as a read does; listeners need none to be looked
- * at. Recorded as the text "0,2,;1," and replayed from it. */
-List *rt_tcp_wait(List *conns, List *listeners)
+ * at. Recorded as the text "0,2,;1," (with writers "0,2,;1,;0,") and replayed from it. */
+List *rt_tcp_wait(List *conns, List *listeners, List *writers)
 {
     long ms = net_timeout_next ? net_timeout_next : MS_MAX;
     net_timeout_next = 0;
-    long n = conns->len, m = listeners->len;
-    if (n + m > TCP_MAX) n = m = 0; /* (std/tcp.vo refused more) */
+    long n = conns->len, m = listeners->len, w = writers->len;
+    if (n + m + w > TCP_MAX) n = m = w = 0; /* (std/tcp.vo refused more) */
+    long all = n + m + w;
     char ready[TCP_MAX] = {0};
-    for (long i = 0; i < n; i++) {
-        Entry *e = entry_of(conns->data[i].i, K_CONN);
+    for (long i = 0; i < n + w; i++) {
+        Entry *e = entry_of(i < n ? conns->data[i].i : writers->data[i - n].i, K_CONN);
         if (e) rt_check_effect(e->effect);
     }
     GC_ROOT(&conns);
     GC_ROOT(&listeners);
+    GC_ROOT(&writers);
     Str *text = str_from_cstr("");
     GC_ROOT(&text);
     if (rcd_mode == 2) {
         Event *ev = rp_take(EVK_TCP_WAIT, text);
         text = ev->value.s;
-        long from = 0, part = 0;
+        long from = 0, part = 0, parts = 0;
         for (long i = 0; i < text->len; i++) {
             char c = text->data[i];
-            if (c == ';') part = n, from = i + 1;
+            if (c == ';') part = parts++ ? n + m : n, from = i + 1;
             if (c != ',') continue;
             long at = part + rp_number(text->data + from, i - from, TCP_MAX);
             if (at >= TCP_MAX) rp_bad();
@@ -1241,13 +1327,20 @@ List *rt_tcp_wait(List *conns, List *listeners)
             if (ready_now(entry_of(conns->data[i].i, K_CONN))) ready[i] = any = 1;
         for (long i = 0; i < m; i++)
             if (!entry_of(listeners->data[i].i, K_LISTEN)) ready[n + i] = any = 1;
+        for (long i = 0; i < w; i++) {
+            Entry *e = entry_of(writers->data[i].i, K_CONN);
+            if (!e || e->eof) ready[n + m + i] = any = 1;
+        }
         if (!any) {
             NetPoll p[TCP_MAX + 1];
             long at[TCP_MAX], k = 0;
-            for (long i = 0; i < n + m; i++) {
-                Entry *e = i < n ? entry_of(conns->data[i].i, K_CONN) : entry_of(listeners->data[i - n].i, K_LISTEN);
+            for (long i = 0; i < all; i++) {
+                int write = i >= n + m;
+                Entry *e = i < n   ? entry_of(conns->data[i].i, K_CONN)
+                           : write ? entry_of(writers->data[i - n - m].i, K_CONN)
+                                   : entry_of(listeners->data[i - n].i, K_LISTEN);
                 if (!e || e->fd < 0) continue;
-                p[k] = (NetPoll){(int)e->fd, POLLIN, 0};
+                p[k] = (NetPoll){(int)e->fd, write ? POLLOUT : POLLIN, 0};
                 at[k++] = i;
             }
             out_flush(); /* what the program printed is seen before it waits (as accept) */
@@ -1260,17 +1353,21 @@ List *rt_tcp_wait(List *conns, List *listeners)
             ready_text(sb, ready, 0, n);
             sb_byte(sb, ';');
             ready_text(sb, ready, n, m);
+            if (w) {
+                sb_byte(sb, ';');
+                ready_text(sb, ready, n + m, w);
+            }
             text = sb_finish(sb);
             rcd_event(EVK_TCP_WAIT, str_from_cstr(""), EVR_OK, text, 0);
         }
     }
     List *out = list_new(4);
     GC_ROOT(&out);
-    for (long i = 0; i < n + m; i++) {
+    for (long i = 0; i <= all; i++) {
         if (i == n) list_push(out, -1);
-        if (ready[i]) list_push(out, i < n ? i : i - n);
+        if (i == n + m) list_push(out, -1);
+        if (i < all && ready[i]) list_push(out, i < n ? i : i < n + m ? i - n : i - n - m);
     }
-    if (n == n + m) list_push(out, -1);
-    GC_UNROOT(4);
+    GC_UNROOT(5);
     return out;
 }

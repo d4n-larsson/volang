@@ -67,7 +67,7 @@ patterns differ, a literal segment wins over a variable (`/items/latest` before 
 The input record's fields say where each value comes from: a field named like a path variable takes it, a
 field named `body` takes the JSON body, a field with `@header("Name")` takes that header, and every other
 field the query parameter of its name. Annotations above a field limit it (`@size`, `@range`, `@pattern`)
-or make it optional (`@default`). Input that does not fit never reaches the operation. The client gets
+or make it optional (`@default`). The limits of an `Option` field hold when it has a value. Input that does not fit never reaches the operation. The client gets
 400 (or 422 when only limits failed), naming every field. The body is converted with `from_json`, so it can
 be any record, list or variant:
 

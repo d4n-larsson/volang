@@ -585,7 +585,8 @@ No test checks the age of 18. Add `expect(is_adult(18))` and `expect(not is_adul
 changes are caught. A change that makes a test fail, stop with an error or run far longer counts as
 caught. Some changes cannot be told apart from the original by any test, so a survivor does not count
 as a failure and the exit status stays 0; each one is a question to look at. `--max-mutants N` (default 500) caps the changes and
-`--diff FILE` limits them to the functions a change touches.
+`--diff FILE` limits them to the functions a change touches. Each survivor is printed when it is found, so
+you can stop a long run and keep what it has said.
 
 Two warnings point at tests that cannot fail: [W0602](../errors/W0602.md) for a test without
 `expect` or `expect_eq`, and [W0603](../errors/W0603.md) for a check that compares literals with

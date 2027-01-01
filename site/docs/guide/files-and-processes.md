@@ -380,7 +380,41 @@ fn main() -> result[void] uses console, file.write("downloads/"), net("example.c
   stop. Redirects are returned, not followed.
 - A recording holds every piece that was delivered, so it is as large as what was read.
 - Writing already works piece by piece, with `append_file` and `append_bytes`, and so does reading
-  standard input, with `read_line`.
+  standard input, with `read_line`, or with `std.bytes.read_stdin_line(limit)` for lines of any bytes.
+
+## A log that survives a power cut
+
+A program that appends to a file and is stopped halfway leaves half an entry at the end. `fs.truncate_file(path, size)` cuts it
+off: it keeps the first `size` bytes, whatever the size of the file. It never makes a file longer; a size past the end is an `err`.
+
+What a program has written survives the program's end, but at first it is only in the system's memory. `fs.sync(path)` waits until it is
+on the disk. That takes milliseconds, so call it once after many writes. The name of a new file is in its directory: sync that too.
+
+```vo
+import std.bytes;
+import std.fs;
+
+# Appends an entry, and takes it back when it could not be written whole.
+fn append_entry(log: str, size: int, entry: bytes) -> result[int] uses file.write {
+    match fs.append_bytes(log, entry) {
+        case ok() {
+            try fs.sync(log);
+            return ok(size + len(entry));
+        }
+        case err(e) {
+            try fs.truncate_file(log, size);
+            return err(e);
+        }
+    }
+}
+
+fn main() -> result[void] uses console, file.write("data/") {
+    try fs.make_dir("data");
+    try write_file("data/log", "");
+    print(str(try append_entry("data/log", 0, bytes.from_text("first\n"))));
+    return ok();
+}
+```
 
 ## Replay and tests
 

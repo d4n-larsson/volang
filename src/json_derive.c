@@ -61,7 +61,7 @@ static int is_std_type(Type *t, int kind, char *name, char *file)
 }
 
 /* Spec 076: whether t is std.option's Option: JSON's nullable value (none is null, some(v) is v's form). */
-static int is_option(Type *t)
+int is_option(Type *t)
 {
     return is_std_type(t, TY_VARIANT, "Option", "option.vo");
 }
@@ -519,6 +519,11 @@ static Str *num_text(double d, Type *ft)
 /* The limits of field on its decoded value v; problems as limit problems. */
 static void check_limits(Node *field, Type *ft, long v)
 {
+    if (is_option(ft)) { /* spec 164: the limits are the value's, when there is one */
+        if ((uint32_t)((Variant *)v)->tag) return;
+        v = ((Variant *)v)->pay.i;
+        ft = rt_concrete(pg_member(ft, 0));
+    }
     Node *a = annot(field, "size");
     if (a) {
         long n = ft->kind == TY_STR ? utf8_chars((Str *)v) : ft->kind == TY_LIST ? ((List *)v)->len : ((Map *)v)->count;

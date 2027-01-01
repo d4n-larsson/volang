@@ -218,6 +218,31 @@ Variant *rt_read_line(Node *node)
     return make_result(0, (long)sb_finish(sb));
 }
 
+/* Spec 164: the next line of stdin as bytes, without its \n alone (a \r is the line's). One of more than max
+ * bytes is read to its end and dropped, so the next call gets the next line; it is never held in memory. */
+Variant *rt_stdin_line(long max, Node *node)
+{
+    SB *sb = sb_new();
+    GC_ROOT(&sb);
+    int any = 0, ended = 0;
+    long n = 0;
+    while (!ended && (in_pos < in_len || stdin_fill(node))) {
+        if (in_pos >= in_len) continue;
+        long from = in_pos;
+        while (in_pos < in_len && in_buf[in_pos] != '\n') in_pos++;
+        long part = in_pos - from;
+        any = 1;
+        ended = in_pos < in_len;
+        in_pos += ended;
+        n += part;
+        if (n <= max) sb_bytes(sb, in_buf + from, part);
+    }
+    GC_UNROOT(1);
+    if (!any || (in_stopped && !ended)) return make_err("eof"); /* (half a line is none, as read_line) */
+    if (n > max) return make_result(1, (long)msg("the line is longer than $1 bytes", int_to_str(max), 0, 0));
+    return make_result(0, (long)sb_finish(sb));
+}
+
 Str *rt_read_all(Node *node)
 {
     SB *sb = sb_new();

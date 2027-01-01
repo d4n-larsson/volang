@@ -154,6 +154,23 @@ export fn append_bytes(path: str, b: bytes) -> result[void] uses file.write {
     return ok();
 }
 
+# Cuts a file to its first size bytes (needs file.write): a log whose last entry was only half written. It never makes a
+# file longer: a size past the end is an err.
+#     truncate_file("/", 0) == err("is a directory") is true
+export fn truncate_file(path: str, size: int) -> result[void] uses file.write {
+    let _ = try __fs(11, path, str(size));
+    return ok();
+}
+
+# Waits until everything written to a file is on its disk (needs file.write), so it survives a power cut, not only
+# the program's end. A new or renamed file's name is in its directory: sync that too. write_atomic has synced the file.
+# It costs milliseconds: once for many writes, not after each.
+#     sync("/no/such/file") == err("not found") is true
+export fn sync(path: str) -> result[void] uses file.write {
+    let _ = try __fs(12, path, "");
+    return ok();
+}
+
 # Creates a directory and its missing parents (needs file.write); a directory already there is ok.
 #     make_dir("/") == ok() is true
 export fn make_dir(path: str) -> result[void] uses file.write {

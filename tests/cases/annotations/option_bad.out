@@ -1,0 +1,20 @@
+option_bad.vo:5:5: error[E0329]: `@range` limits an `int` or `float`; this field is `option.Option[str]`.
+   5 |     @range(0, 63)
+     |     ^^^^^^^^^^^^^
+option_bad.vo:7:5: error[E0329]: `@size` limits a `str`, list or map; this field is `option.Option[int]`.
+   7 |     @size(1, 2)
+     |     ^^^^^^^^^^^
+option_bad.vo:9:5: error[E0329]: `@pattern` limits a `str`; this field is `option.Option[int]`.
+   9 |     @pattern("a")
+     |     ^^^^^^^^^^^^^
+option_bad.vo:11:12: error[E0329]: This field is a `float`: write its range with decimals.
+  11 |     @range(1, 2)
+     |            ^
+  fix: insert `.0`
+option_bad.vo:13:5: error[E0329]: The lower bound is above the upper one.
+  13 |     @range(5, 1)
+     |     ^^^^^^^^^^^^
+option_bad.vo:15:14: error[E0329]: The default of this field is one of `Option`'s cases, written `Option.case`.
+  15 |     @default(1)
+     |              ^
+6 errors, 0 warnings

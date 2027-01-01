@@ -25,7 +25,7 @@ static int is_ok_or_err(Node *n); /* spec 056 */
 #define B_MIN 34
 #define B_MAX 35
 #define B_SERVE_CALL 59 /* spec 011 */
-#define B_COUNT (167) /* names up to here (50, 51 and 83 are internal and unnamed) */
+#define B_COUNT (169) /* names up to here (50, 51 and 83 are internal and unnamed) */
 
 static const char *const builtin_names[B_COUNT + 1] = {
     0,          "print",       "write",     "eprint",  "read_line",    "read_all",     "read_file",
@@ -86,6 +86,7 @@ static const char *const builtin_names[B_COUNT + 1] = {
     "__find_from", /* spec 152 */
     "__bytes_le", "__bytes_unle", "__float_bits", "__bits_float", "__record_values", /* spec 155 */
     "__flush", /* spec 163 */
+    "__elapsed", "__stdin_line", /* spec 164 */
 };
 
 /* Fixed signatures: argument codes, '>', result code. i int, f float, b bool, s str, v void,
@@ -121,7 +122,7 @@ static const char *const builtin_sigs[B_COUNT + 1] = {
     [146] = "y>y", [147] = "yy>y", /* spec 116: __sha1, __hmac_sha1 */
     [148] = "y>s", /* spec 117: __bytes_lossy */
     [149] = "ii>y", [150] = "yii>i", /* spec 118: __bytes_be, __bytes_unbe */
-    [151] = "II>I", /* spec 121: __tcp_wait */
+    [151] = "III>I", /* spec 121: __tcp_wait */
     [152] = "y>y", [153] = "yy>y", [154] = "yyy>b", /* spec 126: __ed25519_public, _sign, _verify */
     [155] = "sy>S", /* spec 128: __self_signed */
     [157] = "sii>i", /* spec 149: __shared_take */
@@ -131,6 +132,7 @@ static const char *const builtin_sigs[B_COUNT + 1] = {
     [158] = "yys>y", [159] = "yys>Y", /* spec 150: __seal, __unseal */
     [140] = "i>v", /* spec 105: __advance */
     [167] = ">u", /* spec 163: __flush */
+    [168] = "i>i", [169] = "i>Y", /* spec 164: __elapsed, __stdin_line */
     [123] = "iss>r", /* spec 070 */
     [127] = "i>b", /* spec 072 */
     [130] = "s>S", [131] = "iss>u", /* spec 074 */

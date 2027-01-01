@@ -226,6 +226,10 @@ instantly and exactly; `vo replay` does not wait either.
 A wait with a time limit (`std.tcp`, `std.udp`, an HTTP request, a `std.workers` message) really waits, also in a test. When
 its limit passes, a fixed clock moves on by the limit, as at a `sleep`. So a loop that waits until a deadline ends in a test too.
 
+`now_ms()` is the wall clock: somebody, or the network time, can set it back. To measure how long something takes, or to decide when a wait
+is over, take the difference between two readings of `elapsed_ms()`, which only goes forward, or of `elapsed_us()` for microseconds.
+In a test both follow the test's clock.
+
 `stop_requested()` says whether the program is asked to stop, by Ctrl-C (SIGINT) or SIGTERM. Asking turns on a clean stop: the first
 signal no longer ends the program. It ends the wait in progress instead, and the program finishes and returns:
 
@@ -1134,6 +1138,17 @@ fn main() uses console, net(redis) {
               }
           }
       }
+  }
+  ```
+- **A reader that is slow.** `write_all` waits until the connection has taken everything, and a server with one loop then waits for
+  its slowest client. `write_some(c, data, timeout_ms)` sends what fits now and returns how many bytes that was, `0` when nothing fit
+  within the limit. Keep the rest, and wait with `wait_any(reading, writing, listeners, timeout_ms)`, which also wakes when a connection in
+  `writing` takes bytes again. Put a connection there only while something is left to send to it, since most take bytes at once.
+
+  ```vo
+  fn send_waiting(c: tcp.Conn[uses serve], waiting: bytes) -> result[bytes, tcp.TcpError] uses serve {
+      let sent = try tcp.write_some(c, waiting, 1);
+      return ok(slice(waiting, sent, len(waiting)));
   }
   ```
 - **Peers with their own certificates.** Between instances of one program, such as the peers of a

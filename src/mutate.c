@@ -22,7 +22,6 @@ static long mut_n, mut_cap;
 static Node **mt_test; /* the baseline's tests in run order, their item index and time */
 static long *mt_index, *mt_ms;
 static long mt_n, mt_cap;
-static long *surv; /* indexes into muts of the changes that survived */
 static long surv_n, m_caught, m_not_tried, m_total;
 
 /* The other operator of the R10 table, or 0. */
@@ -200,8 +199,69 @@ static int mut_try(Mutant *m, long *tests, long nt, long limit_ms)
     return timed_out || status != 0; /* exit 0 is the only "nothing noticed" */
 }
 
+/* The tests that reach the function of muts[k] as identifiers, into sb (JSON) or their count. */
+static long mut_tests(SB *sb, Mutant *m)
+{
+    long n = 0;
+    for (long t = 0; t < mt_n; t++) {
+        if (!cov_reach[t * cov_nfn + m->fn_index]) continue;
+        if (sb) {
+            if (n) sb_byte(sb, ',');
+            json_test_id_into(sb, mt_test[t]);
+        }
+        n++;
+    }
+    return n;
+}
+
+/* Prints a surviving change at once: a run takes minutes, and may be stopped (spec 164). */
+static void survived(Mutant *m)
+{
+    SB *sb = sb_new();
+    GC_ROOT(&sb);
+    Str *text, *mutated;
+    mut_texts(m, &text, &mutated);
+    GC_ROOT(&text);
+    GC_ROOT(&mutated);
+    Node *n = m->node;
+    Str *fname = m->fn->a.n->a.s;
+    if (opt_json) {
+        sb_cstr(sb, "{\"v\":1,\"kind\":\"mutant\",\"file\":");
+        json_str_into(sb, file_get((int)n->file)->path);
+        sb_cstr(sb, ",\"start\":");
+        json_pos(sb, (int)n->file, n->start);
+        sb_cstr(sb, ",\"end\":");
+        json_pos(sb, (int)n->file, n->end);
+        sb_cstr(sb, ",\"function\":");
+        json_str_into(sb, fname);
+        sb_cstr(sb, ",\"text\":");
+        json_str_into(sb, text);
+        sb_cstr(sb, ",\"mutated\":");
+        json_str_into(sb, mutated);
+        sb_cstr(sb, ",\"tests\":[");
+        mut_tests(sb, m);
+        sb_cstr(sb, "]}\n");
+    } else {
+        sb_cstr(sb, "SURVIVED ");
+        human_loc(sb, (int)n->file, n->start);
+        sb_cstr(sb, " in ");
+        sb_str(sb, fname);
+        sb_cstr(sb, ": `");
+        sb_str(sb, text);
+        sb_cstr(sb, "` -> `");
+        sb_str(sb, mutated);
+        long nt = mut_tests(0, m);
+        sb_cstr(sb, "` (");
+        int_to_dec(sb, nt);
+        sb_cstr(sb, nt == 1 ? " test ran)\n" : " tests ran)\n");
+    }
+    out_bytes(1, sb->ptr, sb->len);
+    out_flush();
+    GC_UNROOT(3);
+}
+
 /* After a passing baseline: tries the changes in order (file, position), the first --max-mutants of
- * those whose function a selected test reached. Returns the number of survivors. */
+ * those whose function a selected test reached. Prints each survivor; returns how many. */
 long mutate_run(void)
 {
     for (long w = 1; w < mut_n; w *= 2) { /* a stable merge sort of the changes by position */
@@ -213,7 +273,6 @@ long mutate_run(void)
         }
         muts = tmp;
     }
-    surv = perm_alloc((mut_n ? mut_n : 1) * 8);
     long *tests = perm_alloc((mt_n ? mt_n : 1) * 8);
     long tried = 0;
     for (long k = 0; k < mut_n; k++) {
@@ -239,70 +298,16 @@ long mutate_run(void)
         if (mut_try(m, tests, nt, 10 * ms + 1000)) {
             m_caught++;
         } else {
-            surv[surv_n++] = k;
+            surv_n++;
+            survived(m);
         }
     }
     return surv_n;
 }
 
-/* The tests that reach the function of muts[k] as identifiers, into sb (JSON) or their count. */
-static long mut_tests(SB *sb, Mutant *m)
-{
-    long n = 0;
-    for (long t = 0; t < mt_n; t++) {
-        if (!cov_reach[t * cov_nfn + m->fn_index]) continue;
-        if (sb) {
-            if (n) sb_byte(sb, ',');
-            json_test_id_into(sb, mt_test[t]);
-        }
-        n++;
-    }
-    return n;
-}
-
-/* The surviving changes and the summary (contracts/cli.md). */
+/* The summary (contracts/cli.md). */
 void mut_report(SB *sb)
 {
-    for (long i = 0; i < surv_n; i++) {
-        Mutant *m = &muts[surv[i]];
-        Str *text, *mutated;
-        mut_texts(m, &text, &mutated);
-        GC_ROOT(&text);
-        GC_ROOT(&mutated);
-        Node *n = m->node;
-        Str *fname = m->fn->a.n->a.s;
-        if (opt_json) {
-            sb_cstr(sb, "{\"v\":1,\"kind\":\"mutant\",\"file\":");
-            json_str_into(sb, file_get((int)n->file)->path);
-            sb_cstr(sb, ",\"start\":");
-            json_pos(sb, (int)n->file, n->start);
-            sb_cstr(sb, ",\"end\":");
-            json_pos(sb, (int)n->file, n->end);
-            sb_cstr(sb, ",\"function\":");
-            json_str_into(sb, fname);
-            sb_cstr(sb, ",\"text\":");
-            json_str_into(sb, text);
-            sb_cstr(sb, ",\"mutated\":");
-            json_str_into(sb, mutated);
-            sb_cstr(sb, ",\"tests\":[");
-            mut_tests(sb, m);
-            sb_cstr(sb, "]}\n");
-        } else {
-            sb_cstr(sb, "SURVIVED ");
-            human_loc(sb, (int)n->file, n->start);
-            sb_cstr(sb, " in ");
-            sb_str(sb, fname);
-            sb_cstr(sb, ": `");
-            sb_str(sb, text);
-            sb_cstr(sb, "` -> `");
-            sb_str(sb, mutated);
-            long nt = mut_tests(0, m);
-            sb_cstr(sb, "` (");
-            int_to_dec(sb, nt);
-            sb_cstr(sb, nt == 1 ? " test ran)\n" : " tests ran)\n");
-        }
-        GC_UNROOT(2);
-    }
     if (opt_json) {
         sb_cstr(sb, "{\"v\":1,\"kind\":\"mutation_summary\",\"mutants\":");
         int_to_dec(sb, m_total);

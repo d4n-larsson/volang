@@ -189,7 +189,7 @@ fn main() uses console {
 
 ### Records
 
-A record is a named set of fields, each ending with `;`. Create one with `new Name { field: value, ... }`, every field once (E0305 if one is missing), in any order; without fields, `new Name {}`. Annotations on the lines above a field limit what `from_json` and std.web accept: `@size(min, max)` (characters of a `str`, items of a list or map), `@range(min, max)` (`int`, `float`), `@pattern("re")` (the whole `str`), `@default(v)` (the field may be absent: a literal or constant, an enum-like case or `[]`), `@header("Name")` (std.web input), `@json("key")` (its JSON key) (E0329). Read `p.x`; write `set p.x = v;`. Records are shared, not copied (see References); `clone(r)` copies one.
+A record is a named set of fields, each ending with `;`. Create one with `new Name { field: value, ... }`, every field once (E0305 if one is missing), in any order; without fields, `new Name {}`. Annotations on the lines above a field limit what `from_json` and std.web accept: `@size(min, max)` (characters of a `str`, items of a list or map), `@range(min, max)` (`int`, `float`), `@pattern("re")` (the whole `str`), also on an `Option`; `@default(v)` (the field may be absent: a literal or constant, an enum-like case or `[]`), `@header("Name")` (std.web input), `@json("key")` (its JSON key) (E0329). Read `p.x`; write `set p.x = v;`. Records are shared, not copied (see References); `clone(r)` copies one.
 
 ```vo
 record Point {
@@ -1118,7 +1118,7 @@ PASS sorting twice changes nothing (100 cases, 0ms)
 
 ### Coverage and mutation testing
 
-`vo test --coverage` lists what the selected tests never ran in the program's own files: functions, branches (also an `if` whose condition was never false), `match` cases, loop bodies, then totals. `vo test --mutate` runs the tests (they must pass, T0012), then changes the functions they reach one step at a time (`<` to `<=`, `true` to `false`, ...) and reruns the tests that reach it. A change no test notices (`SURVIVED`) is probably a missing check. `--max-mutants N` (default 500) caps the changes, `--diff` limits them to changed functions; neither changes the exit status. `--mutate` goes with `--replay DIR`, not `--record` (T0001): record first.
+`vo test --coverage` lists the functions, branches (also an `if` whose condition was never false), `match` cases and loop bodies of the program's own files that no selected test ran. `vo test --mutate` runs the tests (they must pass, T0012), then makes one small change at a time where they reach (`<` to `<=`, ...) and reruns the tests that reach it. A change no test notices (`SURVIVED`) probably lacks a check. `--max-mutants N` (default 500) caps them, `--diff` takes changed functions only. `--mutate` goes with `--replay DIR`, not `--record` (T0001).
 
 ## Programs in several files
 
@@ -1160,21 +1160,21 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | Module | Contents |
 |---|---|
 | std.json | `Json` values: `parse_json`, `write_json`, `write_json_pretty`, field readers; `to_json(v)`, `from_json(j)` (`from_json_lenient` skips undeclared keys) for any `T: json` (`none` is `null` or absent) |
-| std.time | times in UTC and zones (`load_zone`, `in_zone`), durations (ms), `sleep`, `stop_requested()` (clock); `expiring(value, until)`: read by `.value_at(now)` |
+| std.time | times in UTC and zones (`load_zone`, `in_zone`), durations (ms), `sleep`, `stop_requested()`, `elapsed_ms()` (never set back) (clock); `expiring(value, until)`: read by `.value_at(now)` |
 | std.text | `replace`, `contains`, `pad_left`, `lines`, ... |
 | std.random | `unit`, `pick`, `shuffled` |
 | std.http | clients `get`, `post`, `send`, `send_stream`, `fetch` (net); servers `serve`, `serve_workers` (serve); `tls` (file.read) |
 | std.collections | neighbors and ranges of the ordered collections, set algebra, deque fronts, `_by(cmp)` orders, intervals |
-| std.fs | `info`, `modified`, `executable`, `mode`, `list_dir`, `walk`, `read_bytes`, `each_line` (file.read); `append_file`, `write_bytes`, `make_dir`, `set_executable`, `set_mode` (file.write); `delete`, `rename` (file.delete) |
+| std.fs | `info`, `modified`, `executable`, `mode`, `list_dir`, `walk`, `read_bytes`, `each_line` (file.read); `append_file`, `write_bytes`, `make_dir`, `truncate_file`, `sync` (to disk), `set_executable`, `set_mode` (file.write); `delete`, `rename` (file.delete) |
 | std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms), `start_detached` (process); `inherited(names)` (env) |
-| std.bytes | text, ints, hex and base64 to and from `bytes`; `to_gzip`, `from_gzip(b, max_bytes)`; `read_stdin`, `write_stdout`, `flush_stdout` |
+| std.bytes | text, ints, hex and base64 to and from `bytes`; `to_gzip`, `from_gzip(b, max_bytes)`; `read_stdin`, `read_stdin_line`, `write_stdout`, `flush_stdout` |
 | std.decimal | exact amounts: `parse_decimal`, arithmetic, `round_to`, `split_evenly` |
 | std.bits | `bit_and`, `shift_left`, `parse_hex`, ... |
 | std.math | `sqrt`, `pow`, `exp`, `log`, trigonometry; `floor`, `round` to `int` |
 | std.regex | `regex("...")` (checked), `parse_regex`, matching, `replace_matches` (`$1`), `split_on`: linear time |
 | std.sqlite | `open` (`_readonly`, `_memory`) gives a `Database[E]` (`E`: its file effects); `exec`, `query` with `sql("...")` (checked) and `?` parameters; `transaction`; `query_as`, `row_as`: rows as records; `migrate(db, migrations.named("SET"))` applies `migrations/SET/*.sql` once each |
 | std.crypto | `sha256`, `hmac_sha256`, `same_bytes`; `random_bytes(n)`, `hash_password`, `seal` (encrypts; entropy); `unseal`, `verify_password` |
-| std.tcp | TCP as `bytes`: `connect`, `connect_tls`, `start_tls` (net), `listen`, `accept` (serve); `write_all`, `read`, `read_until`, `close_conn` on a `Conn[E]`; `TcpError` |
+| std.tcp | TCP as `bytes`: `connect`, `connect_tls`, `start_tls` (net), `listen`, `accept` (serve); `write_all`, `write_some`, `read`, `read_until`, `close_conn` on a `Conn[E]`; `wait`, `wait_any`; `TcpError` |
 | std.udp | IPv4 datagrams (net): `open_udp`, `send_datagram`, `receive_datagram` |
 | std.option | `Option[T]` (`some`, `none`), `or_else`, `is_some`, `to_result` |
 | std.web | APIs over `serve_workers`: `web_app`, `on_get` (etc.), `on_upload`, `form_parts`, `bytes_reply`, `embedded`, `compressed`, `serve_app`, `health_routes`, `load_settings` |

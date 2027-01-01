@@ -1,0 +1,20 @@
+# Spec 164: the limits must fit what the Option holds.
+import std.option;
+
+record Flags {
+    @range(0, 63)
+    a: option.Option[str];
+    @size(1, 2)
+    b: option.Option[int];
+    @pattern("a")
+    c: option.Option[int];
+    @range(1, 2)
+    d: option.Option[float];
+    @range(5, 1)
+    e: option.Option[int];
+    @default(1)
+    f: option.Option[int];
+}
+
+fn main() {
+}

@@ -351,6 +351,20 @@ export fn advance(ms: int) uses clock {
     __advance(ms);
 }
 
+# The milliseconds on a clock that only goes forward: for how long something takes and when a wait ends. now_ms is the
+# wall clock, which an administrator or the network time can set back. Only the difference between two readings means
+# something, in the same program and its workers. In a test it is the test's clock, as now_ms.
+#     let a = elapsed_ms(); elapsed_ms() >= a is true
+export fn elapsed_ms() -> int uses clock {
+    return __elapsed(1);
+}
+
+# The same clock in microseconds, for what takes less than a few milliseconds.
+#     let a = elapsed_us(); elapsed_us() >= a is true
+export fn elapsed_us() -> int uses clock {
+    return __elapsed(1000);
+}
+
 # Whether the program is asked to stop: false until the first SIGTERM or SIGINT (Ctrl-C), then true. Asking turns on a clean stop: the first signal no longer ends the program but ends the wait it is in (sleep, a network call, a std.workers wait) as at its time limit, and read_line answers err("eof"). The program then ends itself, with its own exit status: check stop_requested() before each wait, as in `while not stop_requested() { ... sleep(1000); }`. A second signal, or --drain seconds (default 30), ends it as the signal would. The same answer as http.stopping(), which needs serve; under vo test false unless http.scripted_stopping(true) was called.
 #     stop_requested() is false
 export fn stop_requested() -> bool uses clock {

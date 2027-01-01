@@ -348,6 +348,17 @@ export fn write_all[E: effects](c: Conn[uses E], data: bytes, timeout_ms: int) -
     return ok();
 }
 
+# Sends as much of data as the connection takes now and returns how many bytes that was, so one slow reader does not stop a
+# server with many: keep the rest and send it when wait_any says the connection takes more. When it takes none, it waits for
+# up to timeout_ms (0 means 600000), then returns ok(0). Sent does not mean read. Over TLS it is at most 16384 bytes a call.
+#     write_some(new Conn { id: 0, peer: "" }, from_text("PING\n"), 1000) == err(TcpError.closed) is true
+export fn write_some[E: effects](c: Conn[uses E], data: bytes, timeout_ms: int) -> result[int, TcpError]
+    uses E {
+    __http_timeout(timeout_ms);
+    let count = try map_err(__tcp_io(7, c.id, data), fail);
+    return ok(value_or(parse_int(value_or(__text_of_bytes(count), "")), 0));
+}
+
 # Ends the connection; every later use returns err(closed). Harmless to repeat; needs no effect.
 #     let c = new Conn { id: 0, peer: "" }; close_conn(c); 1 is 1
 export fn close_conn[E: effects](c: Conn[uses E]) {
@@ -427,24 +438,46 @@ export fn wait[E: effects](
     listeners: list[Listener],
     timeout_ms: int
 ) -> result[Ready, TcpError] uses E {
+    let found = try wait_any(conns, new list[Conn[uses E]], listeners, timeout_ms);
+    return ok(new Ready { conns: found.reading, listeners: found.listeners });
+}
+
+# What wait_any found ready: indexes into the lists it was given, in order.
+#     len(new AnyReady { reading: [1], writing: [], listeners: [] }.reading) is 1
+export record AnyReady {
+    # The connections a read would not wait on, as in Ready.
+    reading: list[int];
+    # The connections that take bytes now (write_some), or are closed.
+    writing: list[int];
+    # The listeners with a connection waiting for accept.
+    listeners: list[int];
+}
+
+# As wait, and also until a connection in writing takes bytes. Put a connection in writing only while there is
+# something left to send to it: most take bytes at once, and the wait would never wait. A connection can be in both lists.
+#     let gone = new Conn { id: 0, peer: "" }; wait_any([gone], [gone], new list[Listener], 1000) == ok(new AnyReady { reading: [0], writing: [0], listeners: [] }) is true
+export fn wait_any[E: effects](
+    reading: list[Conn[uses E]],
+    writing: list[Conn[uses E]],
+    listeners: list[Listener],
+    timeout_ms: int
+) -> result[AnyReady, TcpError] uses E {
     if timeout_ms < 0 or timeout_ms > 600000 {
         return err(TcpError.invalid("the time limit must be 0 to 600000 ms"));
     }
-    if len(conns) + len(listeners) > 256 {
+    if len(reading) + len(writing) + len(listeners) > 256 {
         return err(TcpError.invalid("wait takes 256 connections and listeners at most"));
     }
     __http_timeout(timeout_ms);
-    let found = __tcp_wait(map(conns, fn(c) => c.id), map(listeners, fn(l) => l.id));
-    let ready = new Ready { conns: new list[int], listeners: new list[int] };
-    var into_listeners = false;
+    let found = __tcp_wait(map(reading, fn(c) => c.id), map(listeners, fn(l) => l.id), map(writing, fn(c) => c.id));
+    let parts = [new list[int], new list[int], new list[int]];
+    var part = 0;
     for i in found {
         if i < 0 {
-            set into_listeners = true;
-        } else if into_listeners {
-            push(ready.listeners, i);
+            set part = part + 1;
         } else {
-            push(ready.conns, i);
+            push(parts[part], i);
         }
     }
-    return ok(ready);
+    return ok(new AnyReady { reading: parts[0], writing: parts[2], listeners: parts[1] });
 }

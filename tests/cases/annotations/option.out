@@ -1,0 +1,7 @@
+{"partition":null,"rate":null,"name":null,"tags":null}
+{"partition":null,"rate":null,"name":null,"tags":null}
+{"partition":63,"rate":1.5,"name":"abcd","tags":[1]}
+partition: at most 63; rate: at least 0.5; name: at least 2 characters, got 1; name: does not match [a-z]+; tags: at most 1 item, got 2
+--partition: at most 63
+true
+false

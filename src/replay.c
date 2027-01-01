@@ -54,7 +54,8 @@ static const char *const ev_names[] = {0,         "read_line", "read_all",    "r
                                        "tcp_wait", /* spec 121 */
                                        "udp_open", "udp_send", "udp_recv", "udp_local", /* spec 132 */
                                        "shared_take", /* spec 149 */
-                                       "flush"}; /* spec 163 */
+                                       "flush", /* spec 163 */
+                                       "truncate", "sync", "elapsed", "tcp_some"}; /* spec 164 */
 static const char *const ev_results[] = {"ok", "err", "denied"};
 static Str *run_desc(Str *program, Str *joined, Str *dir);
 static Str *rt_id;     /* spec 054: the replayed test's FILE::NAME (0 outside tests) */
@@ -122,7 +123,9 @@ static const char *const d_table[] = {0,
                                       "opens a UDP socket", "sends a datagram from `$1`", "receives a datagram on `$1`",
                                       "asks for the local address toward `$1`", /* spec 132 */
                                       "uses the limit `$1`", /* spec 149 */
-                                      "writes out $1"}; /* spec 163 */
+                                      "writes out $1", /* spec 163 */
+                                      "cuts the file `$1`", "syncs `$1`", "reads the $1 that only goes forward",
+                                      "sends a part to `$1`"}; /* spec 164 */
 static const char *const n_table[] = {0,
                                       "a line of stdin",
                                       "the rest of stdin",
@@ -180,7 +183,9 @@ static const char *const n_table[] = {0,
                                       "a UDP socket", "a datagram sent from `$1`", "a datagram received on `$1`",
                                       "the local address toward `$1`", /* spec 132 */
                                       "a use of the limit `$1`", /* spec 149 */
-                                      "a write of $1"}; /* spec 163 */
+                                      "a write of $1", /* spec 163 */
+                                      "a cut of the file `$1`", "a sync of `$1`", "a reading of the $1 that only goes forward",
+                                      "a part sent to `$1`"}; /* spec 164 */
 /* spec 082: every kind has its words (kinds 42 to 45 had none, and a mismatch on one read past the end) */
 _Static_assert(sizeof d_table / sizeof *d_table == EVK_LAST + 1, "d_table covers every event kind");
 _Static_assert(sizeof n_table / sizeof *n_table == EVK_LAST + 1, "n_table covers every event kind");
@@ -268,7 +273,7 @@ void rcd_event(long kind, Str *name, long result, Str *value, long int_value)
            : kind == EVK_SERVE_LISTEN   ? "\",\"address\":"
            : kind == EVK_WORKER         ? "\",\"name\":" /* spec 047 */
            : kind == EVK_DETACH         ? "\",\"program\":" /* spec 087: as a run */
-           : kind == EVK_SET_EXECUTABLE || kind == EVK_SET_MODE || kind == EVK_WRITE_ATOMIC || kind == EVK_REAL_PATH ? "\",\"path\":" /* spec 110, 112, 114 */
+           : kind == EVK_SET_EXECUTABLE || kind == EVK_SET_MODE || kind == EVK_WRITE_ATOMIC || kind == EVK_REAL_PATH || kind == EVK_TRUNCATE || kind == EVK_SYNC ? "\",\"path\":" /* spec 110, 112, 114 */
            : kind >= EVK_SERVE_TAKE     ? "\",\"name\":" /* spec 063, spec 070 */
            : kind == EVK_RUN            ? "\",\"program\":"
            : kind >= EVK_PROC_LINE      ? "\",\"program\":"
@@ -442,6 +447,15 @@ void *io_read_line(Node *node)
     if (rcd_mode == 2) return rp_result(rp_take(EVK_READ_LINE, 0));
     Variant *r = rt_read_line(node);
     rcd_result(EVK_READ_LINE, 0, r);
+    return r;
+}
+
+/* Spec 164: std.bytes's read_stdin_line, recorded as a read_line (its value may be any bytes). */
+void *io_stdin_line(long max, Node *node)
+{
+    if (rcd_mode == 2) return rp_result(rp_take(EVK_READ_LINE, 0));
+    Variant *r = rt_stdin_line(max, node);
+    if (rcd_mode) rcd_result(EVK_READ_LINE, 0, r);
     return r;
 }
 
@@ -943,6 +957,24 @@ long io_now_ms(void)
     if (rcd_mode == 2) return clock_stamp = rp_take(EVK_NOW_MS, 0)->value.i; /* spec 055: the stamp of later log records */
     long v = rt_now_ms();
     rcd_event(EVK_NOW_MS, 0, -1, 0, v);
+    return v;
+}
+
+/* Spec 164: std.time's elapsed_ms and elapsed_us. */
+long io_elapsed(long units)
+{
+    if (!rcd_mode) return rt_elapsed(units);
+    Str *name = str_from_cstr("clock");
+    GC_ROOT(&name);
+    long v;
+    if (rcd_mode == 2) {
+        Str *t = rp_take(EVK_ELAPSED, name)->value.s;
+        if (dec_to_int(t->data, t->len, &v)) rp_bad();
+    } else {
+        v = rt_elapsed(units);
+        rcd_event(EVK_ELAPSED, name, EVR_OK, int_to_str(v), 0);
+    }
+    GC_UNROOT(1);
     return v;
 }
 
@@ -1509,11 +1541,11 @@ void rp_check_event(Event *e)
     if (e->kind >= EVK_INFO) { /* spec 017: path or program, a result, `to` and `args`, and the value */
         if (!e->name || e->result < 0) rp_bad();
         if (e->result == EVR_DENIED) { /* only what records it: files and a run (fs.c, process.c) */
-            if (e->kind > EVK_RUN && e->kind != EVK_FILE_BLOCK && e->kind != EVK_DETACH && (e->kind < EVK_SET_EXECUTABLE || e->kind > EVK_REAL_PATH)) rp_bad();
+            if (e->kind > EVK_RUN && e->kind != EVK_FILE_BLOCK && e->kind != EVK_DETACH && (e->kind < EVK_SET_EXECUTABLE || e->kind > EVK_REAL_PATH) && e->kind != EVK_TRUNCATE && e->kind != EVK_SYNC) rp_bad();
             return;
         }
         if ((e->kind == EVK_RENAME || e->kind == EVK_RUN || e->kind == EVK_DETACH) && !e->request) rp_bad();
-        if (e->result == EVR_OK && ((e->kind >= EVK_APPEND_FILE && e->kind <= EVK_RENAME) || e->kind == EVK_DETACH || (e->kind >= EVK_SET_EXECUTABLE && e->kind <= EVK_WRITE_ATOMIC) || e->kind == EVK_UDP_SEND || e->kind == EVK_FLUSH)) return; /* ok() */
+        if (e->result == EVR_OK && ((e->kind >= EVK_APPEND_FILE && e->kind <= EVK_RENAME) || e->kind == EVK_DETACH || (e->kind >= EVK_SET_EXECUTABLE && e->kind <= EVK_WRITE_ATOMIC) || e->kind == EVK_UDP_SEND || e->kind == EVK_FLUSH || e->kind == EVK_TRUNCATE || e->kind == EVK_SYNC)) return; /* ok() */
         if (!e->value.p) rp_bad();
         return;
     }

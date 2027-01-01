@@ -484,7 +484,7 @@
 #define B_BYTES_LOSSY (148) /* spec 117: __bytes_lossy(b) -> str: invalid UTF-8 as U+FFFD (src/bytes.c) */
 #define B_BYTES_BE (149) /* spec 118: __bytes_be(n, width) -> bytes: big-endian, R0007 unless it fits (src/bytes.c) */
 #define B_BYTES_UNBE (150) /* spec 118: __bytes_unbe(b, at, width) -> int */
-#define B_TCP_WAIT (151) /* spec 121: __tcp_wait(conn ids, listener ids) -> list[int]: the ready indexes, -1 between */
+#define B_TCP_WAIT (151) /* spec 121: __tcp_wait(conn ids, listener ids, ids to write to) -> list[int]: the ready indexes, -1 between */
 #define B_ED25519_PUBLIC (152) /* spec 126: __ed25519_public(seed) -> bytes (src/crypto.c over third_party/monocypher) */
 #define B_ED25519_SIGN (153) /* spec 126: __ed25519_sign(seed, message) -> bytes */
 #define B_ED25519_VERIFY (154) /* spec 126: __ed25519_verify(public, message, signature) -> bool */
@@ -501,7 +501,9 @@
 #define B_BITS_FLOAT (165) /* spec 155: __bits_float(n, width) -> float */
 #define B_RECORD_VALUES (166) /* spec 155: __record_values(r) -> list[Cell] of std.parquet (src/json_derive.c) */
 #define B_FLUSH (167) /* spec 163: __flush() -> result[void]: std.bytes's flush_stdout */
-#define B_LAST (167) /* the last builtin id with a btab entry */
+#define B_ELAPSED (168) /* spec 164: __elapsed(units in a ms) -> int: std.time's elapsed_ms and elapsed_us */
+#define B_STDIN_LINE (169) /* spec 164: __stdin_line(max) -> result[bytes]: std.bytes's read_stdin_line */
+#define B_LAST (169) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -920,7 +922,11 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_UDP_LOCAL (58) /* spec 132: local_address (name: host:port; value: the address as an int) */
 #define EVK_SHARED_TAKE (59) /* spec 149: a use of a limit (name: the limit; value: the milliseconds to wait, 0 when allowed) */
 #define EVK_FLUSH (60) /* spec 163: flush_stdout's outcome (name: "standard output") */
-#define EVK_LAST (60)
+#define EVK_TRUNCATE (61) /* spec 164: std.fs.truncate_file (path, result) */
+#define EVK_SYNC (62) /* spec 164: std.fs.sync (path, result) */
+#define EVK_ELAPSED (63) /* spec 164: a reading of elapsed_ms or elapsed_us (name: "clock"; value: the number) */
+#define EVK_TCP_SOME (64) /* spec 164: std.tcp.write_some (value: the count; in a test's recording then a line end and the bytes) */
+#define EVK_LAST (64)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)
@@ -2992,6 +2998,11 @@ extern long out_lost(long status); /* T0009 for it, and the exit status (vm.c) *
 extern Str *errno_text(long e);    /* fs.c */
 extern Variant *rt_flush(void);
 extern void *io_flush(void);
+extern long rt_elapsed(long units); /* spec 164 */
+extern int is_option(Type *t); /* json_derive.c */
+extern long io_elapsed(long units);
+extern Variant *rt_stdin_line(long max, Node *node);
+extern void *io_stdin_line(long max, Node *node);
 extern void write_all(int fd, char *p, long n);
 extern void out_flush(void);
 extern void out_bytes(int fd, char *p, long n);
@@ -3254,7 +3265,7 @@ extern int net_stop_seen(void);
 extern long net_wake_fd;
 typedef struct NetPoll { int fd; short events, revents; } NetPoll; /* a pollfd */
 extern long net_wait_many(NetPoll *p, long n, long cap_ms);
-extern List *rt_tcp_wait(List *conns, List *listeners);
+extern List *rt_tcp_wait(List *conns, List *listeners, List *writers);
 /* spec 120 (serve.c): the stop of a program that serves without an HTTP server */
 extern int stop_ask(void);         /* stopping() outside a server: arms the stop, says whether it began */
 extern int stop_poll(void);        /* begins the stop if a signal came; whether it has begun */

@@ -23,6 +23,14 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - **A full non-blocking pipe as standard output loses nothing.** Some programs that start others give them such a pipe; most
   of a long output was dropped.
 
+- **`fs.truncate_file(path, size)` cuts a file short** and `fs.sync(path)` waits until it is on the disk.
+- **`tcp.write_some` sends what a connection takes now** and says how much, and `tcp.wait_any` also waits until a connection takes bytes. One
+  loop can serve many clients without waiting for the slowest.
+- **`time.elapsed_ms()` and `time.elapsed_us()`**: a clock that only goes forward, for measuring and for deadlines.
+- **`bytes.read_stdin_line(limit)` reads a line of any bytes**, also one that is not UTF-8, and keeps a `\r`.
+- **`@range`, `@size` and `@pattern` work on an `Option` field**, such as an optional flag of `std.cli`. They were E0329.
+- **`vo test --mutate` prints each survivor when it is found**, not at the end.
+
 ## 0.49.0
 
 - **`@cases(20)` above a `prop` sets how many inputs it gets, `@timeout(30)` above a `test` or `prop` its time limit.** For slow

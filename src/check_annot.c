@@ -182,21 +182,22 @@ static void check_field_annots(Node *field, Type *ft)
         }
         if (ty_bad(ft)) continue;
         double lo, hi;
+        Type *lt = is_option(ft) ? case_payload(ft, 0) : ft; /* spec 164: an Option's limits are its value's */
         switch (known) {
         case 0: /* size */
-            if (ft->kind != TY_STR && ft->kind != TY_LIST && ft->kind != TY_MAP)
+            if (lt->kind != TY_STR && lt->kind != TY_LIST && lt->kind != TY_MAP)
                 bad(a, "`@size` limits a `str`, list or map; this field is `$1`.", ty_name(ft));
             else
-                bounds(a, ft, 1, &lo, &hi);
+                bounds(a, lt, 1, &lo, &hi);
             break;
         case 1: /* range */
-            if (ft->kind != TY_INT && ft->kind != TY_FLOAT)
+            if (lt->kind != TY_INT && lt->kind != TY_FLOAT)
                 bad(a, "`@range` limits an `int` or `float`; this field is `$1`.", ty_name(ft));
             else
-                bounds(a, ft, 0, &lo, &hi);
+                bounds(a, lt, 0, &lo, &hi);
             break;
         case 2: /* pattern */
-            if (ft->kind != TY_STR) {
+            if (lt->kind != TY_STR) {
                 bad(a, "`@pattern` limits a `str`; this field is `$1`.", ty_name(ft));
             } else if (a->b.v->n != 1 || ((Node *)vec_get(a->b.v, 0))->kind != N_STR) {
                 bad(a, "`@pattern` takes one string literal or constant.", 0);

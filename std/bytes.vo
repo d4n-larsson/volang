@@ -134,6 +134,14 @@ export fn to_gzip(b: bytes) -> bytes {
     return __gzip(b);
 }
 
+# The next line of standard input as bytes, for input that is not UTF-8 or too large for memory. Its "\n" is left out and a
+# "\r" before that is kept (read_line drops both). err("eof") at the end. A line of more than limit bytes is an err too, and
+# skipped: the next call reads the line after it.
+#     len(value_or(read_stdin_line(100), from_text(""))) <= 100 is true
+export fn read_stdin_line(limit: int) -> result[bytes] uses input {
+    return __stdin_line(limit);
+}
+
 # All of standard input, as bytes (any bytes; read_all and read_line need UTF-8).
 #     len(read_stdin()) >= 0 is true
 export fn read_stdin() -> bytes uses input {

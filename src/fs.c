@@ -10,6 +10,7 @@
  *   2 list_dir   entries joined by "/": "<kind>[l] <name>", sorted by name bytes, non-UTF-8 names left out
  *   3 append_file (a, text), 4 make_dir, 5 delete, 6 rename (a to b): ""
  *   7 set_executable (a, "1" or "0"; spec 110): "", 8 set_mode (a, three octal digits; spec 112): ""
+ *   11 truncate (a, the size in digits), 12 sync (spec 164): ""
  *   Spec 112: info's detail ends with the permission bits, three octal digits; a path a link leads out
  *   of the scope is err("link outside the scope") (rt_check_path). */
 #include "vo.h"
@@ -164,8 +165,8 @@ static long fs_mode_of(Str *t)
 #define E_NOTEMPTY 39
 #define E_INVAL 22
 
-/* Appends text to a file that passed the check, creating it. */
-static Variant *fs_append(Str *path, Str *text)
+/* Opens a path that passed the file.write check: the file, or a negative errno. */
+static long fs_open(Str *path, long flags)
 {
     Str *name = 0;
     GC_ROOT(&name);
@@ -173,11 +174,45 @@ static Variant *fs_append(Str *path, Str *text)
     long parent = rt_open_parent(EF_FWRITE, path, &name, 0);
     long fd = parent;
     if (parent >= 0) {
-        fd = vo_syscall4(SYS_openat, parent, (long)name->data, O_WRAPPEND | O_CLOEXEC | (scoped ? O_NOFOLLOW : 0), 0644);
+        fd = vo_syscall4(SYS_openat, parent, (long)name->data, flags | O_CLOEXEC | (scoped ? O_NOFOLLOW : 0), 0644);
         sys_close((int)parent);
     }
     GC_UNROOT(1);
     if (fd == -E_LOOP && scoped) rt_denied(EF_FWRITE, path); /* a link where the check saw none */
+    return fd;
+}
+
+/* Spec 164: cuts a regular file to its first size bytes; never makes one longer, which a wrong size would. */
+static Variant *fs_truncate(Str *path, Str *digits)
+{
+    long size;
+    if (dec_to_int(digits->data, digits->len, &size) || size < 0) return make_err("the size is negative");
+    long fd = fs_open(path, 1 /* O_WRONLY */ | O_NONBLOCK);
+    if (fd < 0) return fs_err(fd);
+    long stx[32], r = vo_syscall5(SYS_statx, fd, (long)"", 0x1000 /* AT_EMPTY_PATH */, STATX_TYPE | STATX_SIZE, (long)stx);
+    Variant *bad = 0;
+    if (r >= 0 && (*(uint16_t *)((char *)stx + STATX_MODE_OFF) & S_IFMT) != S_IFREG) bad = make_err("not a regular file");
+    else if (r >= 0 && *(long *)((char *)stx + STATX_SIZE_OFF) < size) bad = make_err("the file is shorter than that");
+    else if (r >= 0) r = vo_syscall2(SYS_ftruncate, fd, size);
+    sys_close((int)fd);
+    return bad ? bad : r < 0 ? fs_err(r) : make_result(0, 0);
+}
+
+/* Spec 164: waits until what was written to a file is on its disk; of a directory, its names. */
+static Variant *fs_sync(Str *path)
+{
+    long fd = fs_open(path, O_RDONLY | O_NONBLOCK);
+    if (fd == -13 /* EACCES */) fd = fs_open(path, 1 /* O_WRONLY */ | O_NONBLOCK);
+    if (fd < 0) return fs_err(fd);
+    long r = vo_syscall1(SYS_fsync, fd);
+    sys_close((int)fd);
+    return r < 0 ? fs_err(r) : make_result(0, 0);
+}
+
+/* Appends text to a file that passed the check, creating it. */
+static Variant *fs_append(Str *path, Str *text)
+{
+    long fd = fs_open(path, O_WRAPPEND);
     if (fd < 0) return fs_err(fd);
     long w = 0;
     for (long done = 0; done < text->len && w >= 0; done += w) w = sys_write((int)fd, text->data + done, text->len - done);
@@ -531,10 +566,10 @@ static Variant *io_fs_atomic(Str *path, Str *data, int private_mode)
 
 Variant *io_fs(long op, Str *a, Str *b)
 {
-    static const long kinds[] = {0, EVK_INFO, EVK_LIST_DIR, EVK_APPEND_FILE, EVK_MAKE_DIR, EVK_DELETE, EVK_RENAME, EVK_SET_EXECUTABLE, EVK_SET_MODE, EVK_REAL_PATH, EVK_RENAME};
-    static const long bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FDELETE, EF_FWRITE, EF_FWRITE, EF_FREAD, EF_FDELETE};
+    static const long kinds[] = {0, EVK_INFO, EVK_LIST_DIR, EVK_APPEND_FILE, EVK_MAKE_DIR, EVK_DELETE, EVK_RENAME, EVK_SET_EXECUTABLE, EVK_SET_MODE, EVK_REAL_PATH, EVK_RENAME, EVK_TRUNCATE, EVK_SYNC};
+    static const long bits[] = {0, EF_FREAD, EF_FREAD, EF_FWRITE, EF_FWRITE, EF_FDELETE, EF_FDELETE, EF_FWRITE, EF_FWRITE, EF_FREAD, EF_FDELETE, EF_FWRITE, EF_FWRITE};
     int two = op == 6 || op == 10; /* rename and replace (spec 123, recorded as a rename) take two paths */
-    if (op < 1 || op > 10) return make_result(1, (long)str_from_cstr("not supported"));
+    if (op < 1 || op > 12) return make_result(1, (long)str_from_cstr("not supported"));
     GC_ROOT(&a);
     GC_ROOT(&b);
     fs_check_text(a);
@@ -561,6 +596,8 @@ Variant *io_fs(long op, Str *a, Str *b)
         case 7: r = fs_chmod(a, b->len == 1 && b->data[0] == '1' ? -1 : -2, 0); break;
         case 8: r = fs_mode_of(b) < 0 ? make_result(1, (long)msg("invalid mode: $1", b, 0, 0)) : fs_chmod(a, fs_mode_of(b), 1); break;
         case 9: r = fs_real_path(a); break;
+        case 11: r = fs_truncate(a, b); break;
+        case 12: r = fs_sync(a); break;
         default: r = fs_rename(a, b, op == 10); break;
         }
         io_record(kind, a, two ? b : 0, 0, r);

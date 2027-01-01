@@ -1,0 +1,57 @@
+# Spec 164: @size, @range and @pattern on an Option limit its value, when there is one.
+import std.cli;
+import std.json;
+import std.option;
+
+record Flags {
+    @range(0, 63)
+    partition: option.Option[int];
+    @range(0.5, 1.5)
+    rate: option.Option[float];
+    @size(2, 4)
+    @pattern("[a-z]+")
+    name: option.Option[str];
+    @size(0, 1)
+    tags: option.Option[list[int]];
+}
+
+record Place {
+    @range(0, 63)
+    partition: option.Option[int];
+}
+
+fn read(text: str) -> result[Flags] {
+    return json.from_json(try json.parse_json(text));
+}
+
+fn show(r: result[Flags]) uses console {
+    match r {
+        case ok(f) {
+            print(value_or(json.write_json(json.to_json(f)), ""));
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+}
+
+fn main() uses console {
+    show(read("{}"));
+    show(read("{\"partition\": null}"));
+    show(read("{\"partition\": 63, \"rate\": 1.5, \"name\": \"abcd\", \"tags\": [1]}"));
+    show(read("{\"partition\": 64, \"rate\": 0.1, \"name\": \"A\", \"tags\": [1, 2]}"));
+    let options = new cli.Options[Place] {
+        flags: [cli.flag("partition", "p", "the partition")],
+        words: ""
+    };
+    for words in [["--partition", "64"], ["-p", "7"], new list[str]] {
+        match cli.parse_args(words, options) {
+            case ok(p) {
+                print(str(p.partition == option.Option.some(7)));
+            }
+            case err(e) {
+                print(e);
+            }
+        }
+    }
+}
