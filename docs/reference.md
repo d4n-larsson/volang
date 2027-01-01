@@ -297,7 +297,7 @@ test "loads fixtures" uses file.read("fixtures/") { ... }
 | file.read, file.write | `read_file`, `write_file`; `std.fs` |
 | file.delete | `std.fs.delete` and `rename` |
 | net | `std.http`, `std.tcp.connect`, `std.udp`, `std.sse.read_events`, `std.websocket.ws_connect` |
-| clock | `now_ms`, `std.time.sleep`, `local_zone` |
+| clock | `now_ms`, `std.time.sleep`, `stop_requested`, `local_zone` |
 | random | `random_int` (not for secrets) |
 | env | `env` |
 | serve | `std.http.serve`, `std.tcp.listen`, `serve_events`, `subscribe`, `publish`, `ws_accept` |
@@ -312,7 +312,7 @@ test "loads fixtures" uses file.read("fixtures/") { ... }
 - Canonical order (`vo fmt`): console, input, file.read, file.write, file.delete, net, clock, random, env, serve, process, entropy, log, shared; scopes sorted; then effect parameters and sets, alphabetically.
 - An effect set names effects a program repeats: `effects Storage = file.read("data/"), file.write("data/");` (an item, `export` like others). `uses console, Storage` means the union; a set may include sets (a cycle is E0513), and an unused private set is W0505. In a type's effect argument (`Db[uses Storage]`) its scopes are dropped. Records and reports show the effects it stands for.
 - `main`'s clause is the grant of `vo run`, a test's clause the grant of that test. Paths and names are also checked at run time against every scoped declaration on the call path: one outside is R0010, one a link leads out an `err`. A literal target outside the scopes is E0503 at check time.
-- `--seed N` fixes `random_int`; `--clock-ms N` makes `now_ms` return N, N+1, ... (`sleep` moves it at once, for started workers too; theirs, their own). `vo test`: seed 1, clock 0, per test.
+- `--seed N` fixes `random_int`; `--clock-ms N` makes `now_ms` return N, N+1, ... (`sleep` moves it at once, a passed time limit too, for started workers as well; theirs, their own). `vo test`: seed 1, clock 0, per test.
 
 ```vo
 fn area(w: int, h: int) -> int {
@@ -917,7 +917,7 @@ fn main() uses console {
 
 Indexing is not a builtin but follows the same rules: `xs[i]` (R0003 out of range), `m[k]` (R0004 missing key), `set xs[i] = v;`, `set m[k] = v;`.
 
-Create the collections like maps: `new ordered_map[str, int]`, `new deque[int]`. `len`, `has`, `remove`, `get_or`, `keys`, `push`, `pop`, indexing and `for` work on them: `push` adds to a set or queue (a deque: at the back), `pop` takes a queue's smallest item or a deque's back element. `std.collections` has the rest (`first_key`, `after`, `union`, `push_front`, ...) and `ordered_map_by(cmp)` etc. for another order. A `for` over a set, deque or queue visits a copy taken first (all of it, even with `break`); over an `ordered_map`, as over a `map`. Changing a record while it is a key or set element (here or in a `map`) loses it: remove it, change it, add it again.
+Create the collections like maps: `new ordered_map[str, int]`, `new deque[int]`. `len`, `has`, `remove`, `get_or`, `keys`, `push`, `pop`, indexing and `for` work where they fit: `keys` lists a set too, `push` adds to a set or queue (a deque's back), `pop` takes a queue's smallest item or a deque's last. `std.collections` has the rest (`first_key`, `after`, `union`, `push_front`, ...) and `ordered_map_by(cmp)` etc. for another order. A `for` over a set, deque or queue visits a copy taken first; over an `ordered_map`, as over a `map`. Changing a record while it is a key or set element (also in a `map`) loses it: remove, change, add again.
 
 ```vo
 fn main() uses console {
@@ -1160,7 +1160,7 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | Module | Contents |
 |---|---|
 | std.json | `Json` values: `parse_json`, `write_json`, `write_json_pretty`, field readers; `to_json(v)`, `from_json(j)` (`from_json_lenient` skips undeclared keys) for any `T: json` (`none` is `null` or absent) |
-| std.time | times in UTC and zones (`load_zone`, `in_zone`), durations (ms), `sleep` (clock); `expiring(value, until)`: read by `.value_at(now)` |
+| std.time | times in UTC and zones (`load_zone`, `in_zone`), durations (ms), `sleep`, `stop_requested()` (clock); `expiring(value, until)`: read by `.value_at(now)` |
 | std.text | `replace`, `contains`, `pad_left`, `lines`, ... |
 | std.random | `unit`, `pick`, `shuffled` |
 | std.http | clients `get`, `post`, `send`, `send_stream`, `fetch` (net); servers `serve`, `serve_workers` (serve); `tls` (file.read) |

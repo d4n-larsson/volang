@@ -24,6 +24,7 @@
 long net_timeout_next;
 long net_cap_ms;
 long net_capped;
+long net_cap_len; /* that limit's length, for a fixed clock (spec 162) */
 int net_kind; /* spec 039: why the last net_open failed (NET_*), for std.tcp's typed errors */
 
 /* Waits for events on fd: 1 when ready, 0 after cap_ms (cap_ms < 0: no cap of its own). The run's
@@ -129,7 +130,10 @@ long net_wait_many(NetPoll *p, long n, long cap_ms)
         }
         if (r > 0) return r;
         if (deadline_ms && sys_clock_ms() >= deadline_ms) net_timeout();
-        if (r == 0 || sys_clock_ms() >= end) return 0;
+        if (r == 0 || sys_clock_ms() >= end) {
+            clock_waited(cap_ms);
+            return 0;
+        }
     }
 }
 
@@ -137,6 +141,13 @@ long net_wait_many(NetPoll *p, long n, long cap_ms)
 int net_wait_fd(long fd, int events, long ms)
 {
     return net_wake_fd >= 0 && !net_woken ? (int)net_wait_both(fd, events, ms) : sys_wait_fd(fd, events, ms) != 0;
+}
+
+/* The running call's own limit has passed. */
+void net_cap_passed(void)
+{
+    if (!net_capped) clock_waited(net_cap_len);
+    net_capped = 1;
 }
 
 int net_wait(long fd, int events, long cap_ms)
@@ -150,7 +161,7 @@ int net_wait(long fd, int events, long cap_ms)
     if (net_cap_ms) {
         long left = net_cap_ms - sys_clock_ms();
         if (left <= 0) {
-            net_capped = 1;
+            net_cap_passed();
             return 0;
         }
         if (wait < 0 || left < wait) wait = left;
@@ -162,7 +173,7 @@ int net_wait(long fd, int events, long cap_ms)
     }
     if (r) return 1;
     if (deadline_ms && sys_clock_ms() >= deadline_ms) net_timeout();
-    if (net_cap_ms && sys_clock_ms() >= net_cap_ms) net_capped = 1;
+    if (net_cap_ms && sys_clock_ms() >= net_cap_ms) net_cap_passed();
     return 0;
 }
 

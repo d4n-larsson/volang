@@ -869,6 +869,7 @@ static Variant *io_exchange(Str *host, long port, Str *request, int tls)
         r = rp_result(e);
     } else {
         net_cap_ms = own_ms > 0 ? sys_clock_ms() + own_ms : 0;
+        net_cap_len = own_ms;
         r = tls ? tls_exchange(host, port, request) : rt_http_exchange(host, port, request);
         net_cap_ms = 0;
         if (rcd_mode) {

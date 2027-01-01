@@ -1,0 +1,36 @@
+# Spec 162: a budget holds for what a call passes in, also through functions that pass it on. Tests may pass anything.
+import std.http;
+import std.time;
+
+@spec("client")
+fn client[F: effects](stopping: fn() -> bool uses F) -> bool uses clock, F {
+    return stopping() or now_ms() > 1000;
+}
+
+fn through[G: effects](times: int, f: fn() -> bool uses G) -> bool uses clock, G {
+    if times > 0 {
+        return client(fn() => not f());
+    }
+    return f();
+}
+
+fn twice[H: effects](f: fn() -> bool uses H) -> bool uses clock, H {
+    return through(1, f) and through(2, f);
+}
+
+fn free[H: effects](f: fn() -> bool uses H) -> bool uses H {
+    return f();
+}
+
+fn main() uses console, file.read("x/"), clock, serve("8080") {
+    print(str(client(time.stop_requested)));
+    print(str(twice(fn() => now_ms() > 5)));
+    print(str(free(http.stopping)));
+    print(str(client(http.stopping)));
+    print(str(twice(http.stopping)));
+    print(str(through(1, fn() => read_file("x/a") == ok(""))));
+}
+
+test "a test may pass anything" uses clock, serve {
+    expect(not twice(http.stopping));
+}

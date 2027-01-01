@@ -237,7 +237,7 @@ static int tls_verify_note(void *ctx, mbedtls_x509_crt *crt, int depth, uint32_t
 static int tls_past(TlsIo *io)
 {
     if (deadline_ms && sys_clock_ms() >= deadline_ms) io->timed_out = 1;
-    else if (net_cap_ms && sys_clock_ms() >= net_cap_ms) net_capped = 1;
+    else if (net_cap_ms && sys_clock_ms() >= net_cap_ms) net_cap_passed();
     else return 0;
     return 1;
 }
@@ -256,7 +256,7 @@ static int tls_wait(TlsIo *io, int events)
     if (net_cap_ms) { /* the request's own timeout: an err, not R0009 */
         long left = net_cap_ms - sys_clock_ms();
         if (left <= 0) {
-            net_capped = 1;
+            net_cap_passed();
             return 0;
         }
         if (wait < 0 || left < wait) wait = left;
@@ -268,7 +268,7 @@ static int tls_wait(TlsIo *io, int events)
     }
     if (r) return 1;
     if (net_cap_ms && sys_clock_ms() >= net_cap_ms) {
-        net_capped = 1;
+        net_cap_passed();
         return 0;
     }
     io->timed_out = deadline_ms != 0;

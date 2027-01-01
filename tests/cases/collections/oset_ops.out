@@ -1,4 +1,5 @@
 {apple fig kiwi pear} len 4
+keys apple,fig,kiwi,pear
 first apple, last pear
 at or above g: kiwi, at or below g: fig, above z: err(none)
 between b and p: fig kiwi

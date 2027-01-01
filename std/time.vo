@@ -351,6 +351,12 @@ export fn advance(ms: int) uses clock {
     __advance(ms);
 }
 
+# Whether the program is asked to stop: false until the first SIGTERM or SIGINT (Ctrl-C), then true. Asking turns on a clean stop: the first signal no longer ends the program but ends the wait it is in (sleep, a network call, a std.workers wait) as at its time limit, and read_line answers err("eof"). The program then ends itself, with its own exit status: check stop_requested() before each wait, as in `while not stop_requested() { ... sleep(1000); }`. A second signal, or --drain seconds (default 30), ends it as the signal would. The same answer as http.stopping(), which needs serve; under vo test false unless http.scripted_stopping(true) was called.
+#     stop_requested() is false
+export fn stop_requested() -> bool uses clock {
+    return __serve_stopping(3);
+}
+
 # ---- time zones (spec 048) ----
 # Inside a zone everything is in seconds, as in the tz database; the exported functions take and give
 # milliseconds.

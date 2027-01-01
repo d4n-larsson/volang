@@ -772,6 +772,7 @@ Type *check_generic_call(Node *call, Node *decl, Type *expected)
         fx_mark_param(call, bound, 0);
         if (ck_fx && ck_fx->direct) ck_fx->direct->any |= declared->mask;
     } else if (declared) {
+        if (es_evar_count(declared)) fx_passed(call, decl, targs); /* spec 162 */
         fx_value_call(es_subst(declared, decl, targs));
         EffSet *params = es_new(0); /* spec 062: what its effect parameters alone are bound to at this call */
         params->evars = declared->evars;

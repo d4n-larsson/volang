@@ -223,6 +223,29 @@ real clock it really waits, without using the processor, and never past `--timeo
 `vo test` and with `--clock-ms`, it returns at once and moves the clock on, so code that sleeps is tested
 instantly and exactly; `vo replay` does not wait either.
 
+A wait with a time limit (`std.tcp`, `std.udp`, an HTTP request, a `std.workers` message) really waits, also in a test. When
+its limit passes, a fixed clock moves on by the limit, as at a `sleep`. So a loop that waits until a deadline ends in a test too.
+
+`stop_requested()` says whether the program is asked to stop, by Ctrl-C (SIGINT) or SIGTERM. Asking turns on a clean stop: the first
+signal no longer ends the program. It ends the wait in progress instead, and the program finishes and returns:
+
+```vo
+import std.time;
+
+fn main() uses console, clock {
+    var ticks = 0;
+    while not time.stop_requested() and ticks < 3 {
+        set ticks = ticks + 1;
+        time.sleep(10);
+    }
+    print("ticks: " + str(ticks));
+}
+```
+
+`read_line` then answers `err("eof")`; a program that reads all of its input at once (`std.bytes.read_stdin`) ends at the signal. A
+second signal ends the program, and so do 30 seconds (`--drain`). A server asks `http.stopping()`, which gives the same answer
+([Stopping](operating.md#stopping)); a test sets it with `http.scripted_stopping(true)`.
+
 ```vo
 import std.time;
 

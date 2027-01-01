@@ -22,6 +22,7 @@ fn main() uses console {
     let a = of(["pear", "apple", "fig", "apple", "kiwi"]);
     let b = of(["fig", "plum", "apple"]);
     print(text(a) + " len " + str(len(a)));
+    print("keys " + join(keys(a), ","));
     print("first " + get_or_none(option.to_result(collections.first(a), "empty")) + ", last " + get_or_none(option.to_result(collections.last(a), "empty")));
     print("at or above g: " + get_or_none(option.to_result(collections.at_or_above(a, "g"), "none")) + ", at or below g: " + get_or_none(option.to_result(collections.at_or_below(a, "g"), "none")) + ", above z: " + get_or_none(option.to_result(collections.at_or_above(a, "z"), "none")));
     print("between b and p: " + join(collections.between(a, "b", "p"), " "));

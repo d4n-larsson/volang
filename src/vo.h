@@ -460,7 +460,7 @@
 #define B_SERVE_BACKGROUND (124) /* __serve_background(f): the next __serve_workers runs f beside its workers */
 #define B_SERVE_HELD (125) /* spec 071: __serve_held(f): the next __serve_workers hands held conversations' messages to f */
 #define B_SERVE_TEARDOWN (126) /* spec 072: __serve_teardown(f): this process runs f when it ends in order */
-#define B_SERVE_STOPPING (127) /* spec 072: __serve_stopping(op) -> bool, serve: 0 asks whether the server stops; 1, 2 set a test's answer */
+#define B_SERVE_STOPPING (127) /* spec 072: __serve_stopping(op) -> bool, serve: 0 asks whether the server stops; 1, 2 set a test's answer; 3 is 0 under clock (spec 162) */
 #define B_SERVE_ROOMS (128) /* spec 073: __serve_rooms(f, bytes, rooms): the next __serve_workers hands room calls to f */
 #define B_ROOM_STATE (129) /* spec 073: __room_state(op, x): a room state's transfer form (1 encode, 2 decode) */
 #define B_MIGRATION_SET (130) /* spec 074: __migration_set(name) -> list[str]: name, text, sha256 per file (src/migrations.c) */
@@ -1635,6 +1635,8 @@ extern void fx_builtin(long id);
 extern void fx_call(Node *call, Node *decl);
 extern void fx_program_begin(void);
 extern Vec *fx_edges(void);
+extern void fx_passed(Node *call, Node *decl, Vec *targs);
+extern Vec *fx_passes(void);
 extern void fx_file_begin(void);
 extern void fx_file_end(Vec *items);
 extern Str *fx_item_name(Node *item);
@@ -1677,6 +1679,7 @@ extern long str_lit_decode(char *src, long s, long e, char *out, long *offs); /*
 extern void check_regex_call(Node *call); /* src/check_regex.c (spec 025) */
 extern void fx_builtin_sql_open(Node *call); /* spec 026 */
 extern void fx_builtin_tcp(Node *call); /* spec 039 */
+extern void fx_builtin_stopping(Node *call); /* spec 162 */
 extern void check_sqlite_call(Node *call); /* src/check_sqlite.c (spec 026) */
 extern FmtPiece *fmt_new_piece(Str *text, long arg, long spec);
 extern Str *fmt_piece(long value, long kind, long spec); /* src/num.c */
@@ -1998,6 +2001,7 @@ extern void rt_shared_map(void); /* spec 149 */
 extern void rt_shared_reset(void);
 extern long rt_shared_take(Str *id, long count, long window, Node *call);
 extern long rt_elapsed_ms(void);
+extern void clock_waited(long ms); /* spec 162: a wait's limit passed: a fixed clock moves on by it */
 extern void lock_shared(long *lock);
 extern void unlock_shared(long *lock);
 extern void rt_metrics_share(Node *call);
@@ -3030,9 +3034,11 @@ extern long cap_child; /* spec 104 */
 extern void cap_bytes(char *p, long n);
 extern void tls_init(void); /* spec 019 */
 extern int net_wait(long fd, int events, long cap_ms);
+extern void net_cap_passed(void); /* the running call's own limit has passed */
 extern int net_wait_fd(long fd, int events, long ms);
 extern long net_timeout_next; /* net.c: ms for the next exchange (__http_timeout), 0 none */
 extern long net_cap_ms;       /* the running exchange's own deadline (clock ms), 0 none */
+extern long net_cap_len;      /* its length in ms (spec 162) */
 extern long net_capped;       /* 1 when a wait of the running exchange stopped at net_cap_ms */
 extern long net_open(Str *host, long port, int public_only, Variant **err);
 extern int net_lookup(Str *host, long port, uint8_t *addr, Variant **err); /* spec 132 */
@@ -3246,6 +3252,7 @@ extern List *rt_tcp_wait(List *conns, List *listeners);
 extern int stop_ask(void);         /* stopping() outside a server: arms the stop, says whether it began */
 extern int stop_poll(void);        /* begins the stop if a signal came; whether it has begun */
 extern int stop_wake_fd(void);     /* the signal descriptor a wait also watches, or -1 */
+extern void stop_now(void);       /* ends the program with the signal that began the stop */
 extern void stop_end(void);        /* past the drain's end: ends the program with its signal */
 extern void stop_child_reset(void); /* a new std.workers worker: the stop is not armed in it */
 extern int net_wake_check(void);

@@ -372,6 +372,7 @@ static Variant *w_take(WSlot *s, long wait_ms, Type *out, Node *call)
             return w_err(WE_FAILED, text);
         }
         if (!w_wait(&s, 1, until, call, 0)) {
+            clock_waited(wait_ms);
             w_rec_frame(WM_TIMEOUT, 0, 0);
             return w_err(WE_TIMEOUT, 0);
         }
@@ -459,6 +460,7 @@ static Variant *w_first(List *handles, Variant *wait, Node *call)
             break;
         }
         if (!w_wait(live, n, until, call, 0)) {
+            clock_waited(ms);
             if (rcd_mode == 1) {
                 w_rec = sb_new();
                 put_word(w_rec, -1);
@@ -524,6 +526,7 @@ static long w_wait_input(List *handles, Variant *wait, Node *call, int keys)
         long partial = keys && input ? stdin_key_deadline() : -1; /* spec 082: Escape alone, after ESC_MS */
         long upto = partial >= 0 && (until < 0 || partial < until) ? partial : until;
         if (!w_wait(live, n, upto, call, input ? 1 + keys : 0) && upto == until) {
+            clock_waited(ms);
             answer = 0;
             break;
         }
@@ -849,6 +852,7 @@ static Variant *w_next(Variant *wait, Node *call)
         }
         if ((p[1].revents && stop_poll()) || !p[0].revents) return w_err(WE_TIMEOUT, 0);
     } else if (!sys_wait_fd(self_in, POLLIN, ms)) {
+        clock_waited(ms);
         return w_err(WE_TIMEOUT, 0); /* (--timeout is the program's) */
     }
     long len = 0;

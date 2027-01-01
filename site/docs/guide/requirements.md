@@ -263,7 +263,11 @@ A requirement such as "payments reach the payment provider and nothing else" bec
 `uses net("api.stripe.com")`, and a change that lets `charge` write a file is
 [E0514](../errors/E0514.md) in `vo check`, `vo build` and `vo spec status`, with a note at the call
 that brought the effect in. Widening the budget is a change to `vo.spec` that a reviewer sees. Tests
-are not held to a budget, and a function's effect parameters are left out of the comparison.
+are not held to a budget.
+
+A function that takes another function runs what it is given, so the budget holds for that too. When `charge` has an effect
+parameter (`notify: fn(str) uses E`), a call that passes it a function that writes a file is E0514 at that call, also when it
+goes through a function in between. A test may pass anything.
 
 ## Changes
 

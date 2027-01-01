@@ -11,6 +11,7 @@
 Fx *ck_fx;             /* FX of the function or test being checked, or 0 */
 static Vec *ck_edges;  /* call edges of the current file */
 static Vec *all_edges; /* call edges of the whole program */
+static Vec *all_passes; /* spec 162: its calls that bind effect parameters */
 static Vec *ck_lits;   /* spec 013 (L1): {fx, literal node, bit} for literal targets of the current file */
 static EffSet *fx_written(Node *uses, Vec *names, long *sets);
 
@@ -100,7 +101,7 @@ const unsigned short builtin_effects[B_LAST + 1] = {
     [B_SERVE_TAKE] = EF_SERVE, /* spec 063 */
     [B_SERVE_HOLD] = EF_SERVE, [B_SERVE_BACKGROUND] = EF_SERVE, /* spec 070 */
     [B_SERVE_HELD] = EF_SERVE, /* spec 071 */
-    [B_SERVE_TEARDOWN] = EF_SERVE, [B_SERVE_STOPPING] = EF_SERVE, /* spec 072 */
+    [B_SERVE_TEARDOWN] = EF_SERVE, /* spec 072 (__serve_stopping: by operation) */
     [B_SERVE_ROOMS] = EF_SERVE, /* spec 073 (__room_state: pure) */
     [B_FS_BLOCK] = EF_FREAD, [B_FS_LINES] = EF_FREAD, [B_PROC_START] = EF_PROCESS, /* spec 040 */
     [B_TLS_LOAD] = EF_FREAD, /* spec 083: reads the pair (scoped at run time, as a read) */
@@ -451,6 +452,14 @@ void fx_builtin_tcp(Node *call)
                               : op->a.i <= 4 ? EF_SERVE : 0;
 }
 
+/* Spec 072: __serve_stopping needs serve; spec 162: 3, std.time's question, clock. */
+void fx_builtin_stopping(Node *call)
+{
+    if (!ck_fx || !ck_fx->direct || call->b.v->n < 1) return;
+    Node *op = vec_get(call->b.v, 0);
+    ck_fx->direct->any |= op->kind == N_INT && op->a.i == 3 ? EF_CLOCK : EF_SERVE;
+}
+
 /* Spec 013 (L1): a string literal as the target (path, name, address) of an effect: checked against
  * the caller's scopes when the file's effects are reported. */
 static void fx_literal_at(Node *call, long index, long bit)
@@ -630,12 +639,30 @@ void fx_call(Node *call, Node *decl)
 void fx_program_begin(void)
 {
     all_edges = vec_new();
+    all_passes = vec_new();
 }
 
 /* The program's call edges: {caller FX, callee decl, call node}. */
 Vec *fx_edges(void)
 {
     return all_edges;
+}
+
+/* Spec 162: a call outside the tests of a function of the program with type parameters, and what they are
+ * bound to: {call, callee decl, arguments}, for the budgets (src/spec.c). */
+void fx_passed(Node *call, Node *decl, Vec *targs)
+{
+    if (!all_passes || ck_in_test) return;
+    W *w = alloc(3 * sizeof(W));
+    w[0].n = call;
+    w[1].n = decl;
+    w[2].v = targs;
+    vec_push(all_passes, w);
+}
+
+Vec *fx_passes(void)
+{
+    return all_passes;
 }
 
 void fx_file_begin(void)

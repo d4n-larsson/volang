@@ -1007,6 +1007,53 @@ def group_stop():
                 case(f"stop/{sig.name}-to-{name}", out == "tidied up in 5\n", out[-300:])
 
 
+INPUT_STOP = """
+import std.bytes;
+import std.time;
+
+fn main() uses console, input, clock {
+    print("asked " + str(time.stop_requested()));
+    if args()[0] == "all" {
+        print("all " + str(len(bytes.read_stdin())));
+        return;
+    }
+    while true {
+        match read_line() {
+            case ok(line) {
+                print("line " + line);
+            }
+            case err(e) {
+                print(e + " " + str(time.stop_requested()));
+                return;
+            }
+        }
+    }
+}
+"""
+
+
+def input_stop():
+    """Spec 162: the stop a program asked for (std.time's stop_requested()) ends read_line, and half a line is none; a
+    program reading all of its input is ended by the signal, as part of it would pass for all."""
+    with tempfile.TemporaryDirectory(dir=os.path.join(ROOT, "build")) as d:
+        with open(os.path.join(d, "main.vo"), "w") as f:
+            f.write(INPUT_STOP)
+        for mode, stop, want, status in (("lines", True, "asked false\nline one\neof true\n", 0),
+                                         ("lines", False, "asked false\nline one\nline half\neof false\n", 0),
+                                         ("all", True, "asked false\n", -signal.SIGINT),
+                                         ("all", False, "asked false\nall 8\n", 0)):
+            p = subprocess.Popen([VO, "run", "--timeout", "0", "main.vo", "--", mode], cwd=d, stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            p.stdin.write("one\nhalf")
+            p.stdin.flush()
+            if stop:
+                time.sleep(0.5 * SLOW)
+                p.send_signal(signal.SIGINT)
+                p.wait(timeout=60) # (before its input is closed)
+            out = p.communicate(timeout=60)[0]
+            case(f"stop/input-{mode}-{'signal' if stop else 'end'}", (out, p.returncode) == (want, status), f"{p.returncode} {out[-300:]}")
+
+
 # ---- input (spec 081) ----
 
 INPUT_SHOW = """
@@ -1322,7 +1369,7 @@ def group_input():
 
 
 GROUPS = {"exchange": group_exchange, "leaks": group_leaks, "deadline": group_deadline, "speed": group_speed,
-          "replay": group_replay, "stop": group_stop, "input": group_input}
+          "replay": group_replay, "stop": group_stop, "stop-input": input_stop, "input": group_input}
 
 
 def main():

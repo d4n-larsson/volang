@@ -909,7 +909,7 @@ static int sw_stop_noticed(void)
 }
 
 /* Spec 072: __serve_stopping(op): 0 whether the server this code runs in is stopping; 1 and 2 set what a
- * test is answered (research R6, R8). */
+ * test is answered (research R6, R8); 3 is 0, asked by std.time (spec 162). */
 int rt_serve_stopping(long op)
 {
     if (op == 1 || op == 2) {

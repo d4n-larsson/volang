@@ -4,6 +4,18 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **A budget in `vo.spec` also holds for what is passed in.** A function annotated with a requirement could be given a function with
+  an effect outside the requirement's budget, through an effect parameter, and nothing was said. That call is now E0514. This can
+  report an error in a program that checked before: widen the budget, or pass something else. Tests may still pass anything.
+- **`time.stop_requested()` says that Ctrl-C or SIGTERM came**, for a program that serves nothing. It needs `clock`; `http.stopping()`, the
+  same answer, needs `serve`. In a program that has asked either, the signal now also ends a `read_line` that waits.
+- **A wait whose time limit passes moves the clock of a test**, as `sleep` does: `std.tcp`, `std.udp`, HTTP requests and
+  `std.workers`. A loop with a deadline could run almost for ever in `vo test`. A test that counts on the old clock may need another
+  number. The same with `--clock-ms`.
+- **`keys(s)` lists an `ordered_set`.** The reference said so, and it was E0301.
+
 ## 0.49.0
 
 - **`@cases(20)` above a `prop` sets how many inputs it gets, `@timeout(30)` above a `test` or `prop` its time limit.** For slow

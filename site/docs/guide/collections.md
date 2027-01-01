@@ -40,7 +40,8 @@ The builtins you know from lists and maps work on the collections where they mak
 |---|---|---|---|---|
 | `len(c)` | entries | elements | items | elements |
 | `has(c, k)`, `remove(c, k)` | key | element | | |
-| `m[k]`, `set m[k] = v;`, `get_or`, `keys` | yes | | | |
+| `keys(c)` | keys | elements, as a list | | |
+| `m[k]`, `set m[k] = v;`, `get_or` | yes | | | |
 | `push(c, x)` | | add | add | add at the back |
 | `pop(c)` (a `result`, `err("empty")`) | | | remove the smallest | remove the back |
 | `d[i]`, `set d[i] = v;` | | | | by position from the front |

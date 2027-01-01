@@ -495,9 +495,83 @@ void req_budgets(int file)
     }
 }
 
+/* Spec 162: a budget holds for what is passed in as well. A limit says that the effect parameter `index` of
+ * `fn` must stay inside r's budget, because `from`, annotated with r, is given its effects. */
+typedef struct Limit {
+    Node *fn;
+    long index;
+    SpecReq *r;
+    Node *from;
+} Limit;
+
+static void limit_add(Vec *limits, Node *fn, long index, SpecReq *r, Node *from)
+{
+    for (long i = 0; i < limits->n; i++) {
+        Limit *l = vec_get(limits, i);
+        if (l->fn == fn && l->index == index && l->r == r) return;
+    }
+    Limit *l = alloc(sizeof(Limit));
+    *l = (Limit){fn, index, r, from};
+    vec_push(limits, l);
+}
+
+/* E0514 at each call outside the tests that gives a budgeted function, straight or through others, an effect
+ * the budget does not cover. ponytail: a generic function used as a value (`let f = client;`) is not followed. */
+static void review_passed(void)
+{
+    Vec *passes = fx_passes(), *limits = vec_new();
+    if (!passes || !passes->n) return;
+    for (long i = 0; i < reqs->n; i++) {
+        SpecReq *r = vec_get(reqs, i);
+        for (long k = 0; r->budget && k < r->fns->n; k++) {
+            Node *fn = vec_get(r->fns, k);
+            Vec *tps = ty_tparams_of(fn);
+            for (long t = 0; tps && t < tps->n; t++)
+                if (((Node *)vec_get(tps, t))->b.i == TPC_EFFECTS) limit_add(limits, fn, t, r, fn);
+        }
+    }
+    for (long n = -1; n != limits->n;) { /* until nothing is added: a caller's own parameter passed on */
+        n = limits->n;
+        for (long i = 0; i < passes->n; i++) {
+            W *p = vec_get(passes, i);
+            for (long k = 0; k < limits->n; k++) {
+                Limit *l = vec_get(limits, k);
+                if (l->fn != p[1].n) continue;
+                Type *t = vec_get(p[2].v, l->index);
+                if (!t || t->kind != TY_EFFSET) continue;
+                for (long e = 0; e < es_evar_count(t->decl.es); e++) {
+                    Type *ev = vec_get(t->decl.es->evars, e);
+                    limit_add(limits, ev->decl.n, ev->a.i, l->r, l->from);
+                }
+            }
+        }
+    }
+    for (long i = 0; i < passes->n; i++) {
+        W *p = vec_get(passes, i);
+        for (long k = 0; k < limits->n; k++) {
+            Limit *l = vec_get(limits, k);
+            if (l->fn != p[1].n) continue;
+            Type *t = vec_get(p[2].v, l->index);
+            if (!t || t->kind != TY_EFFSET) continue;
+            EffSet *given = es_union(es_new(0), t->decl.es);
+            given->evars = 0;
+            EffSet *outside = es_missing(l->r->budget, given);
+            if (es_is_empty(outside)) continue;
+            SB *m = sb_new();
+            sb_str(m, msg("This call gives `$1` $2, outside the budget of $3 (`", l->fn->a.n->a.s, fx_render(outside), l->r->id));
+            sb_str(m, l->r->budget_text);
+            sb_cstr(m, "`).");
+            Diag *d = diag_add("E0514", SEV_ERROR, (int)p[0].n->file, p[0].n->start, p[0].n->end, sb_finish(m));
+            Node *name = l->from->a.n;
+            diag_add_related(d, (int)l->from->file, name->start, name->end,
+                             msg("`$1` is annotated with $2, and runs what it is given.", name->a.s, l->r->id, 0));
+        }
+    }
+}
+
 /* After a clean check (`vo check`, `vo build`, `vo spec status`): E0514 for each function annotated
  * with a budgeted requirement whose effects, its effect parameters left out, the budget does not
- * cover. Also gives each requirement the effects its functions use, for the status report. */
+ * cover, and for each call that passes such an effect in. Also gives each requirement the effects its functions use, for the status report. */
 void req_review(Vec *files)
 {
     if (!reqs) return;
@@ -529,6 +603,7 @@ void req_review(Vec *files)
             rec_via(d, 0, rec_entry_of(item), r->budget);
         }
     }
+    review_passed();
     for (long i = 0; i < reqs->n; i++) {
         SpecReq *r = vec_get(reqs, i);
         r->effects_text = r->effects ? uses_text(r->effects) : 0;

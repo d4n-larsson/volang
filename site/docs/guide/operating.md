@@ -133,6 +133,9 @@ workers get the signal (those that asked `stopping()` too see it; the others end
 with its own exit status. A second signal, or `--drain` seconds, ends it as the signal would (exit status
 143 for SIGTERM). A program that never asks ends at the first signal, as any program does.
 
+A program that serves nothing asks `time.stop_requested()`, which needs `clock` instead of `serve`
+([Time](standard-library.md#stdtime)).
+
 A server that keeps several connections open waits on all of them at once with `tcp.wait(conns,
 [l], 60000)`, and at the stop the wait ends with nothing ready, so the loop ends at once.
 

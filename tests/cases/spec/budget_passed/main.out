@@ -1,0 +1,13 @@
+main.vo:29:15: error[E0514]: This call gives `client` serve, outside the budget of client (`uses console, clock`).
+  29 |     print(str(client(http.stopping)));
+     |               ^^^^^^^^^^^^^^^^^^^^^
+  note: main.vo:6:4: `client` is annotated with client, and runs what it is given.
+main.vo:30:15: error[E0514]: This call gives `twice` serve, outside the budget of client (`uses console, clock`).
+  30 |     print(str(twice(http.stopping)));
+     |               ^^^^^^^^^^^^^^^^^^^^
+  note: main.vo:6:4: `client` is annotated with client, and runs what it is given.
+main.vo:31:15: error[E0514]: This call gives `through` file.read, outside the budget of client (`uses console, clock`).
+  31 |     print(str(through(1, fn() => read_file("x/a") == ok(""))));
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  note: main.vo:6:4: `client` is annotated with client, and runs what it is given.
+3 errors, 0 warnings

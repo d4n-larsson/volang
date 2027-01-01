@@ -49,6 +49,8 @@ void rt_print(int fd, Str *s, int newline)
     if (newline) out_cstr(fd, "\n");
 }
 
+static int in_stopped; /* the stop ended the input, perhaps in the middle of a line */
+
 /* Refills the stdin buffer; 0 at end of input. Waits no longer than the deadline (R0009). */
 int stdin_fill(Node *node)
 {
@@ -64,7 +66,18 @@ int stdin_fill(Node *node)
             return 0;
         }
     }
-    if (!sys_wait_stdin(wait)) {
+    long stop = stop_wake_fd(); /* spec 162: the stop the program asked for ends its input */
+    if (stop >= 0) {
+        NetPoll p[2] = {{0, 1 /* POLLIN */, 0}, {(int)stop, 1, 0}};
+        long ts[2] = {wait / 1000, wait % 1000 * 1000000};
+        while (vo_syscall5(SYS_ppoll, (long)p, 2, wait < 0 ? 0 : (long)ts, 0, 8) == -4) { /* EINTR */
+        }
+        if (p[1].revents && stop_poll()) {
+            in_eof = in_stopped = 1;
+            return 0;
+        }
+    }
+    if (!sys_wait_stdin(stop >= 0 ? 0 : wait)) {
         rt_timeout(node);
         return 0;
     }
@@ -179,7 +192,7 @@ Variant *rt_read_line(Node *node)
     for (;;) {
         if (in_pos >= in_len) {
             if (stdin_fill(node)) continue;
-            if (!any) {
+            if (!any || in_stopped) { /* (half a line is none) */
                 GC_UNROOT(1);
                 return make_err("eof");
             }
@@ -206,6 +219,7 @@ Str *rt_read_all(Node *node)
             sb_bytes(sb, in_buf + from, in_len - from);
         }
     } while (stdin_fill(node));
+    if (in_stopped) stop_now(); /* part of the input would pass for all of it */
     GC_UNROOT(1);
     return sb_finish(sb);
 }

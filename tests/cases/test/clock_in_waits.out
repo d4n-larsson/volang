@@ -1,0 +1,4 @@
+{"v":1,"kind":"test","id":"clock_in_waits.vo::the network","name":"the network","status":"pass","file":"clock_in_waits.vo","start":{"line":15,"col":1},"uses":"net, clock, serve","ms":0}
+{"v":1,"kind":"test","id":"clock_in_waits.vo::workers","name":"workers","status":"pass","file":"clock_in_waits.vo","start":{"line":63,"col":1},"uses":"clock","ms":0}
+{"v":1,"kind":"test","id":"clock_in_waits.vo::a loop with a deadline ends","name":"a loop with a deadline ends","status":"pass","file":"clock_in_waits.vo","start":{"line":76,"col":1},"uses":"clock, serve","ms":0}
+{"v":1,"kind":"summary","command":"test","errors":0,"warnings":0,"truncated":0,"files":1,"passed":3,"failed":0,"errored":0,"timed_out":0,"selected":3}

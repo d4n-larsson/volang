@@ -1,0 +1,91 @@
+# Spec 162: a wait whose time limit passes moves the test's clock on by it, as sleep does; one that ends before does not.
+import std.bytes;
+import std.http;
+import std.tcp;
+import std.udp;
+import std.workers;
+
+# What f took on the test's clock, without the reading itself.
+fn took[T, E: effects](f: fn() -> T uses E) -> int uses clock, E {
+    let begun = now_ms();
+    let _ = f();
+    return now_ms() - begun - 1;
+}
+
+test "the network" uses net, clock, serve {
+    match tcp.listen("0") {
+        case ok(l) {
+            let none = new list[tcp.Conn[uses serve]];
+            expect_eq(took(fn() => tcp.wait(none, [l], 30)), 30);
+            expect_eq(took(fn() => tcp.accept(l, 20)), 20);
+            expect_eq(
+                took(fn() => http.send("GET", "http://127.0.0.1:" + str(l.port), [], "", 40)),
+                40
+            );
+            expect_eq(took(fn() => tcp.accept(l, 1000)), 0);
+            match tcp.connect("127.0.0.1", l.port, 1000) {
+                case ok(c) {
+                    expect_eq(took(fn() => tcp.wait(none, [l], 30)), 0);
+                    expect_eq(took(fn() => tcp.accept(l, 1000)), 0);
+                    expect_eq(took(fn() => tcp.write_all(c, bytes.from_text("x"), 1000)), 0);
+                    expect_eq(took(fn() => tcp.read(c, 10, 15)), 15);
+                    expect_eq(took(fn() => tcp.read_exact(c, 10, 16)), 16);
+                    expect_eq(took(fn() => tcp.read_until(c, bytes.from_text("\n"), 17)), 17);
+                    expect_eq(took(fn() => tcp.start_tls(c, "localhost", 18)), 18);
+                }
+                case err(e) {
+                    expect_eq(tcp.tcp_error_text(e), "");
+                }
+            }
+        }
+        case err(e) {
+            expect_eq(tcp.tcp_error_text(e), "");
+        }
+    }
+    match udp.open_udp() {
+        case ok(s) {
+            expect_eq(took(fn() => udp.receive_datagram(s, 25)), 25);
+        }
+        case err(e) {
+            expect_eq(udp.udp_error_text(e), "");
+        }
+    }
+}
+
+# Waits for a message that never comes, and says how long it took on its own clock.
+fn waiter(link: workers.Link[int, int]) uses clock {
+    let ms = took(fn() => workers.next_message(link, workers.Wait.at_most(50)));
+    if workers.emit(link, ms) == ok() {
+        let _ = took(fn() => workers.next_message(link, workers.Wait.forever));
+    }
+}
+
+test "workers" uses clock {
+    match workers.start_worker(waiter) {
+        case ok(w) {
+            expect(workers.receive(w, workers.Wait.forever) == ok(50));
+            expect_eq(took(fn() => workers.receive(w, workers.Wait.at_most(35))), 35);
+            expect_eq(took(fn() => workers.receive_first([w], workers.Wait.at_most(36))), 36);
+        }
+        case err(e) {
+            expect_eq(workers.worker_error_text(e), "");
+        }
+    }
+}
+
+test "a loop with a deadline ends" uses clock, serve {
+    match tcp.listen("0") {
+        case ok(l) {
+            let end = now_ms() + 200;
+            var turns = 0;
+            while now_ms() < end {
+                expect(took(fn() => tcp.accept(l, 20)) == 20);
+                set turns = turns + 1;
+            }
+            expect_eq(turns, 9);
+        }
+        case err(e) {
+            expect_eq(tcp.tcp_error_text(e), "");
+        }
+    }
+}

@@ -139,13 +139,18 @@ int stop_ask(void)
     return stop_poll();
 }
 
-/* From rt_timeout: past the drain's end the program ends with its first signal (status 128 + it). */
-void stop_end(void)
+/* Ends the program with the stop's first signal (status 128 + it). */
+void stop_now(void)
 {
-    if (!st_began || sys_clock_ms() < st_drain_end) return;
     out_flush();
     vo_syscall2(SYS_kill, sys_getpid(), st_signo); /* (unblocked: it ends the process here) */
     vo_syscall1(SYS_exit_group, 128 + st_signo);
+}
+
+/* From rt_timeout: past the drain's end the program ends with its first signal (status 128 + it). */
+void stop_end(void)
+{
+    if (st_began && sys_clock_ms() >= st_drain_end) stop_now();
 }
 
 /* In a std.workers worker just started: the program's stop is not its own (it asks for its own). */

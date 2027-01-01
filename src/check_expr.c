@@ -372,6 +372,7 @@ Type *check_builtin(Node *call, long id, Type *expected)
     if (id == B_WORKER) fx_builtin_worker(call); /* spec 081, 082: the input and the terminal */
     if (id == B_SQL_OPEN) fx_builtin_sql_open(call); /* spec 026: by mode */
     if (id == B_TCP) fx_builtin_tcp(call); /* spec 039: by operation */
+    if (id == B_SERVE_STOPPING) fx_builtin_stopping(call);
     if (id == B_RUN || id == B_RUN_BYTES || id == B_PROC_START) fx_builtin_run(call); /* spec 057: by directory */
     fx_builtin_literal(call, id); /* spec 013 (L1) */
     if (id == B_MAP_ERR) return check_map_err(call, map_err_hint(call, expected)); /* spec 032; spec 078 */
@@ -569,9 +570,9 @@ Type *check_builtin(Node *call, long id, Type *expected)
         check_arg(call, 2, m ? m->b.t : 0);
         return m ? m->b.t : t_error;
     }
-    case B_KEYS: { /* keys(map[K, V]) -> list[K] */
+    case B_KEYS: { /* keys(map[K, V]) -> list[K]; spec 162: an ordered_set's elements */
         if (!check_argc(call, 1)) return t_error;
-        Type *m = kind_arg(call, 1 << TY_MAP | 1 << TY_OMAP, "a map");
+        Type *m = kind_arg(call, 1 << TY_MAP | 1 << TY_OMAP | 1 << TY_OSET, "a map or an ordered_set");
         return m ? ty_list(m->a.t) : t_error;
     }
     case B_VALUE_OR: { /* value_or(result[T, E], T) -> T (spec 101) */

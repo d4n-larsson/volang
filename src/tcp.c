@@ -240,6 +240,7 @@ static int limit_start(void)
     if (tcp_ms < 1 || tcp_ms > MS_MAX) return 0;
     net_capped = 0;
     net_cap_ms = rcd_mode == 2 ? 0 : sys_clock_ms() + tcp_ms;
+    net_cap_len = tcp_ms;
     return 1;
 }
 

@@ -170,6 +170,26 @@ long rt_random_int(long lo, long hi)
     return (long)((unsigned long)lo + x);
 }
 
+/* Moves a fixed clock on by ms; 0 when that is past the largest int. Spec 099: the owner's sleep moves every
+ * process's clock, a worker's its own. */
+static int clock_move(long ms)
+{
+    long slept = __atomic_load_n(clock_slept, __ATOMIC_RELAXED);
+    if (clock_next > 9223372036854775807L - ms - slept) return 0;
+    if (sys_getpid() == clock_owner)
+        __atomic_store_n(clock_slept, slept + ms, __ATOMIC_RELAXED);
+    else
+        clock_next += ms;
+    return 1;
+}
+
+/* Spec 162: a wait with a time limit ran out after ms (the network's, a worker's): a fixed clock moves on by it,
+ * as at a sleep, so a loop with a deadline ends in a test too. */
+void clock_waited(long ms)
+{
+    if (clock_fixed && rcd_mode != 2 && ms > 0) clock_move(ms);
+}
+
 /* spec 022: std.time.sleep. A negative duration is R0007; replay does not wait (the readings come from
  * the recording); a fixed clock (--clock-ms, every vo test) does not wait but moves the clock on; the
  * real clock waits with ppoll until a monotonic target, never past the --timeout deadline (R0009 at
@@ -179,13 +199,8 @@ void rt_sleep(long ms, Node *node)
     if (ms < 0) rt_raise("R0007", msg("`sleep` needs a duration of at least 0 ms, found $1.", int_to_str(ms), 0, 0),
                          std_user_call(node));
     if (rcd_mode == 2) return;
-    if (clock_fixed) { /* spec 099: the owner's sleep moves every process's clock, a worker's its own */
-        long slept = __atomic_load_n(clock_slept, __ATOMIC_RELAXED);
-        if (clock_next > 9223372036854775807L - ms - slept) rt_overflow(std_user_call(node));
-        if (sys_getpid() == clock_owner)
-            __atomic_store_n(clock_slept, slept + ms, __ATOMIC_RELAXED);
-        else
-            clock_next += ms;
+    if (clock_fixed) {
+        if (!clock_move(ms)) rt_overflow(std_user_call(node));
         return;
     }
     out_flush(); /* spec 047: what was printed is seen before the wait, not after it */
