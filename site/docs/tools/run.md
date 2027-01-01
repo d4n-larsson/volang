@@ -6,7 +6,7 @@
 
 ```text
 vo run [--json] [--timeout SEC] [--seed N] [--clock-ms N] [--max-memory MiB] [--mem-stats]
-       [--trace FILE] [--trace-limit N] [--record FILE] [--ca-file FILE] [--workers N]
+       [--profile] [--trace FILE] [--trace-limit N] [--record FILE] [--ca-file FILE] [--workers N]
        [--port N] FILE [-- ARG...]
 ```
 
@@ -21,12 +21,13 @@ address outside it stops the program with [R0010](../errors/R0010.md) (see [Effe
 
 | Option | Meaning |
 |---|---|
-| `--json` | Write `vo`'s own reports (diagnostics, the runtime error, the memory report) as JSON lines. The program's output is never wrapped. |
+| `--json` | Write `vo`'s own reports (diagnostics, the runtime error, the memory report, the profile) as JSON lines. The program's output is never wrapped. |
 | `--timeout SEC` | Stop the program after `SEC` whole seconds with [R0009](../errors/R0009.md), exit status 124. Default 10; `0` disables the limit. |
 | `--seed N` | Fix `random_int` (and `std.random`): the same seed gives the same numbers. Without it, each run uses a new seed. |
 | `--clock-ms N` | Make `now_ms` return `N`, `N+1`, `N+2`, ... instead of the wall clock. |
 | `--max-memory MiB` | The limit on live data, 1 to 65536 MiB (default 512). Holding more is [R0006](../errors/R0006.md). |
 | `--mem-stats` | After the run, report the peak live size, the total allocated and the number of collections (on stderr; a `memory` record with `--json`). |
+| `--profile` | After the run, report where its CPU time went, by function (on stderr; a `profile` record with `--json`). See [Finding what is slow](#finding-what-is-slow). |
 | `--trace FILE` | Write a trace of every vo function call and return to `FILE` as JSON lines. |
 | `--trace-limit N` | With `--trace`: write at most `N` records (1 to 100000000, default 100000) and only count the rest. |
 | `--ca-file FILE` | Trust the certificate authorities in `FILE` (PEM) for HTTPS, in addition to the machine's trust store, for this run; repeatable. Read before the program starts: unreadable is [T0002](../errors/T0002.md), no certificate is [T0013](../errors/T0013.md). Nothing turns certificate verification off. |
@@ -109,6 +110,56 @@ reference's [Traces and replay](../reference/traces-and-replay.md).
 of file writes, HTTP requests and responses, the clock, the seed and the bytes `random_bytes` returned,
 as JSON lines. The recording holds the contents of the files and variables the program read, so treat it
 with the same care as them. See [vo replay](replay.md).
+
+## Finding what is slow
+
+`--profile` says which functions the time goes to. This program looks for numbers with no divisor in a list:
+
+```vo
+fn candidates(n: int) -> list[int] {
+    var xs: list[int] = [];
+    for i in 2..n {
+        push(xs, i);
+    }
+    return xs;
+}
+
+fn main() uses console {
+    let xs = candidates(50000);
+    var found = 0;
+    for n in xs {
+        if not any(xs, fn(d) => d < n and n % d == 0) {
+            set found = found + 1;
+        }
+    }
+    print(str(found));
+}
+```
+
+```text
+$ vo run --profile main.vo
+5133
+profile: 0.91 s of CPU time, 915 samples
+   self   total  function
+   51.7%   51.7%  anonymous function (main.vo:13:24)
+   48.2%  100.0%  main (main.vo:9:1)
+  and 1 more
+```
+
+Most of the time is in the one `any`: its loop counts as `main`'s, and the function it calls has a line of its own.
+
+- **self** is the time in the function's own code and in the builtins it calls (`any`, `sort`, `join`), with the
+  collections its allocations cause. **total** adds the functions it calls. A recursive function counts once.
+- An anonymous function is named by its place.
+- It is CPU time: waiting for a request, a child process or `sleep` is not in it. Neither are
+  `concurrent_map`'s tasks and workers, which are processes of their own.
+- The program is looked at about 1,000 times per second of CPU time, so the figures differ a little from run to run, and
+  a run under 50 samples is `too short to tell`: give it more to do.
+- Functions under 1% are left out, and at most 30 are shown. With `--json` all are there.
+- vo remembers the results of some functions that only depend on their arguments, so one called again with the
+  same ones can take less time than its code suggests.
+
+The program's output and exit status are the same as without it, and it runs about as fast.
 
 ## Exit statuses
 

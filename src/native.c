@@ -1197,6 +1197,16 @@ static void enter_again(void)
     nx_patch(nx_jmp(), F->entry);
 }
 
+static long native_from, native_to; /* the functions' code, without the way in and out */
+
+/* The running frame when the signal whose ucontext this is came in native code, else 0: there cur_frame is
+ * only right at a call of a helper, and the frame is in a register. */
+long native_frame(void *context)
+{
+    long pc = *(long *)((char *)context + UC_PC);
+    return pc >= native_from && pc < native_to ? *(long *)((char *)context + UC_SLOTS) - FR_SLOTS : 0;
+}
+
 /* Makes native code for every function, and puts `enter`, the handler that goes there, where the
  * interpreter can. Without effect when the system refuses to make memory executable. */
 void native_start(CompiledFn *fns, void *enter)
@@ -1232,6 +1242,7 @@ void native_start(CompiledFn *fns, void *enter)
     str_one(0); /* (makes str_ones) */
     nx_p = code;
     way_out = nx_entry(FR_SLOTS);
+    unsigned char *first = nx_p;
     limit = code + size - count * 32 - 0x4000; /* (more than any one instruction takes) */
     for (F = fns; F; F = F->next) {
         F->orig = c_code_alloc(F->n * 8);
@@ -1260,11 +1271,19 @@ void native_start(CompiledFn *fns, void *enter)
         return;
     }
     native_go = (NativeEntry)(void *)code;
+    native_from = (long)first;
+    native_to = (long)nx_p;
     for (CompiledFn *f = fns; f; f = f->next)
         for (long i = 0; i < f->n; i++)
             if (f->nat[i]) f->code[i].handler = enter;
 }
 #else
+long native_frame(void *context)
+{
+    (void)context;
+    return 0;
+}
+
 void native_start(CompiledFn *fns, void *enter)
 {
     (void)fns;

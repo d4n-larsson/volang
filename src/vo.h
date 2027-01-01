@@ -2918,6 +2918,7 @@ extern long sys_readlink(char *path, char *buf, long size);
 extern long sys_getcwd(char *buf, long size);
 extern long sys_clock_ns(void);
 extern long sys_clock_ms(void);
+extern long sys_cpu_ns(void);
 extern void rt_sleep(long ms, Node *node); /* spec 022: rt_effects.c */
 extern void rt_advance(long ms, Node *node); /* spec 105: rt_effects.c */
 extern long sys_clock_real_ms(void);
@@ -3358,7 +3359,6 @@ extern void pure_call_store(Frame *f, long r);
 extern void pure_calls_link(CompiledFn *fns);
 extern int builtin_repeats(long id);
 #ifdef VO_PROFILE
-extern CompiledFn *c_all_fns(void);
 extern long prof_steps;
 #endif
 extern void * vm_ops_trace[];
@@ -3385,6 +3385,12 @@ extern long nx_sp; /* the stack pointer of the innermost entry, which the way ou
 typedef NativeOut (*NativeEntry)(void *at, W *slots);
 extern NativeEntry native_go;
 extern void native_start(CompiledFn *fns, void *enter);
+extern long native_frame(void *context);
+extern CompiledFn *c_all_fns(void);
+/* src/profile.c (spec 159) */
+extern long opt_profile;
+extern void profile_start(void);
+extern void run_report(void);
 extern void *vm_push(void *cf_, void *decl_, void *call_, long *vals, void *closure_);
 extern long vm_run(void *start);
 extern void vm_init(void);

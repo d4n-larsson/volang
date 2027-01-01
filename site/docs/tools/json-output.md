@@ -44,6 +44,7 @@ the fields and kinds it does not know. Fields marked "optional" below are left o
 | `test` | `test` | `name`, `status`, `file`, `start`, `uses`, `ms`, optional `spec`, property fields, `failure` |
 | `spec_result` | `test` | `id`, `tests`, `passed` |
 | `memory` | `run`, `test`, `replay` with `--mem-stats` | `command`, optional `test`, `peak_live`, `allocated`, `collections`, `limit` |
+| `profile` | `run` with `--profile` (stderr) | `command`, `cpu_ms`, `samples`, `functions` |
 | `fmt` | `fmt` | `file`, `changed` |
 | `capabilities` | `effects` | `entry`, `file`, `uses` |
 | `effect_change` | `effects --update` | `change`, `file`, `function`, `effects`, `before`, `after`, `via`, optional `old_function` |
@@ -158,6 +159,15 @@ one per test, right after its `test` record, with `test` naming it.
 ```json
 {"v":1,"kind":"memory","command":"run","peak_live":432,"allocated":432,"collections":0,"limit":536870912}
 {"v":1,"kind":"memory","command":"test","test":"loops","peak_live":1072,"allocated":1072,"collections":0,"limit":536870912}
+```
+
+### profile
+
+With `vo run --profile`: where the CPU time went. Each function that was seen has its `self` and `total` in samples, most
+`self` first; a share is that number divided by `samples`.
+
+```json
+{"v":1,"kind":"profile","command":"run","cpu_ms":816,"samples":816,"functions":[{"name":"anonymous function","file":"main.vo","start":{"line":13,"col":24},"self":440,"total":440},{"name":"main","file":"main.vo","start":{"line":9,"col":1},"self":375,"total":816},{"name":"candidates","file":"main.vo","start":{"line":1,"col":1},"self":1,"total":1}]}
 ```
 
 ### fmt

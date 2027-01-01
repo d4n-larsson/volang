@@ -21,12 +21,16 @@
  * (nx_slot_regs) hold slots of the running function. */
 #if defined(__x86_64__)
 enum { T0 = 0 /* rax */, T1 = 1 /* rcx */, T2 = 2 /* rdx */, SLOTS = 3 /* rbx */, STEPS = 15 /* r15 */ };
+#define UC_SLOTS 128 /* rbx and rip in the kernel's ucontext (src/profile.c) */
+#define UC_PC 168
 enum { NX_EQ = 4, NX_NE = 5, NX_LT = 12, NX_GE = 13, NX_LE = 14, NX_GT = 15, NX_AE = 3 /* unsigned >= */ };
 #define NX_REGS 9
 #define NX_REACH (1L << 30) /* the bytes a conditional jump can cross; it stays within a function */
 #define NX_SPAN (1L << 30)  /* and any other jump */
 #elif defined(__aarch64__)
 enum { T0 = 0, T1 = 1, T2 = 2, SLOTS = 19, STEPS = 20 };
+#define UC_SLOTS 336 /* x19 and pc in the kernel's ucontext (src/profile.c) */
+#define UC_PC 440
 enum { NX_EQ = 0, NX_NE = 1, NX_LT = 11, NX_GE = 10, NX_LE = 13, NX_GT = 12, NX_AE = 2 /* unsigned >= */ };
 #define NX_REGS 13
 #define NX_REACH (1L << 20)

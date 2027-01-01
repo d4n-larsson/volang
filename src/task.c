@@ -448,7 +448,7 @@ static void task_fail(Group *g, Reader *r)
     long status = get_word(r);
     if (kind == TM_EXIT) {
         group_stop(g, -1);
-        gc_report(2, "run", 0); /* --mem-stats: the run ends here, as after `map` */
+        run_report(); /* --mem-stats: the run ends here, as after `map` */
         vo_exit((int)status);
     }
     if (status == 1) {

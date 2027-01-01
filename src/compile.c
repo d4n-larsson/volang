@@ -147,12 +147,12 @@ void compile_program(void)
     native_start(c_fns, vm_enter); /* spec 144 */
 }
 
-#ifdef VO_PROFILE
 CompiledFn *c_all_fns(void)
 {
     return c_fns;
 }
 
+#ifdef VO_PROFILE
 /* Spec 125 (D6, build-profile only): the bytes of the code region in use. */
 long c_code_bytes(void)
 {

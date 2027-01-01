@@ -224,6 +224,7 @@ static const Tool tools[] = {
       {"stdin", 's', K_STDIN, 0, 0, "The program's standard input (default: empty)."},
       RUN_OPTIONS,
       {"workers", 'n', K_OPTION, 0, "--workers", "Server workers, 1 to 64."},
+      {"profile", 'b', K_FLAG, 0, "--profile", "Also report where the CPU time went, by function."},
       {"port", 'n', K_OPTION, 0, "--port", "Serve HTTP on this port instead of the declared one."}}},
     {"test", 'x', "Run the tests, properties and specs of vo files; each result is one record.",
      {{"paths", 'l', K_OPERAND, 1, 0, "Files or directories."},

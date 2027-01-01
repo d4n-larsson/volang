@@ -33,7 +33,7 @@ long opt_workers; /* spec 028: vo run --workers N (0: as declared) */
 long opt_port;    /* spec 145: vo run --port N (0: as declared) */
 long opt_log_level = 1; /* spec 055: --log-level: 0 debug, 1 info, 2 warn, 3 error */
 long opt_drain = 30;     /* spec 055: --drain SECONDS */
-static long opt_ops_given; /* --log-level or --drain written (only with run) */
+static long opt_ops_given; /* --log-level, --drain or --profile written (only with run) */
 static char *opt_run_given; /* --timeout, --seed, --clock-ms, --max-memory or --mem-stats written (the last) */
 long opt_remove; /* spec 007: vo package --remove */
 long opt_unpack_pack; /* spec 061: vo package --unpack-pack (tests) */
@@ -388,6 +388,9 @@ int vo_main(long argc, char **argv, char **env)
                 usage_error(str_from_cstr("`--drain` needs a whole number of seconds from 0 to 3600."));
             opt_drain = v;
             opt_ops_given = (long)a;
+        } else if (cstr_eq(a, "--profile")) { /* spec 159 */
+            opt_profile = 1;
+            opt_ops_given = (long)a;
         } else if (cstr_eq(a, "--mem-stats")) {
             opt_mem_stats = 1;
             opt_run_given = a;
@@ -400,7 +403,7 @@ int vo_main(long argc, char **argv, char **env)
             long used = opt_spec006(a, i < argc ? argv[i] : 0);
             if (used < 0)
                 usage_error_arg("Unknown option `$1`. Options: --json, --timeout SEC, --filter TEXT, --check, --update, "
-                                "--seed N, --clock-ms N, --max-memory MiB, --mem-stats, --trace FILE, --trace-limit N, "
+                                "--seed N, --clock-ms N, --max-memory MiB, --mem-stats, --profile, --trace FILE, --trace-limit N, "
                                 "--record FILE|DIR, --replay DIR, --redact NAME, --diff FILE, --dry-run, --list, --test ID, --spec ID, --coverage, "
                                 "--mutate, --max-mutants N, --ca-file FILE, --workers N, --port N, --log-level LEVEL, --drain SEC.",
                                 a);
@@ -672,8 +675,9 @@ int cmd_run(void)
     outputs_start(0);    /* spec 006: --trace / --record */
     compile_program();   /* bytecode for every function (spec 004) */
     rt_effects_start(0);
+    profile_start();
     int status = run_main(main_fn);
-    gc_report(2, "run", 0);
+    run_report();
     return status;
 }
 

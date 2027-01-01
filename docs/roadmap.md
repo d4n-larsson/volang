@@ -163,6 +163,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [156](../specs/156-small-hints/) | `held back by` in `vo spec status`, `fn(_) => 0`, `expect(false)` without a warning | **Implemented** ([results](../specs/156-small-hints/results.md)) |
 | [157](../specs/157-any-all-loop/) | `any` and `all` as fast as `filter` | **Implemented** ([results](../specs/157-any-all-loop/results.md)) |
 | 158 | `vo init skill` writes the `vo-spec` agent skill, in a new or an existing project | Planned, once the draft skill has been tried on real builds |
+| [159](../specs/159-profiler/) | `vo run --profile`: CPU time by function | **Implemented** ([results](../specs/159-profiler/results.md)) |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code

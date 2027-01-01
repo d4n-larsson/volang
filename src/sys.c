@@ -152,6 +152,14 @@ static void clock_get(long clock, long ts[2])
     vo_syscall2(SYS_clock_gettime, clock, (long)ts);
 }
 
+/* CPU time used by this process. */
+long sys_cpu_ns(void)
+{
+    long ts[2];
+    clock_get(2, ts); /* CLOCK_PROCESS_CPUTIME_ID */
+    return ts[0] * 1000000000 + ts[1];
+}
+
 long sys_clock_ns(void)
 {
     long ts[2];
@@ -183,7 +191,9 @@ long sys_wait_fd(long fd, long events, long ms)
         short events, revents;
     } pfd = {(int)fd, (short)events, 0};
     long ts[2] = {ms / 1000, ms % 1000 * 1000000};
-    long r = vo_syscall5(SYS_ppoll, (long)&pfd, 1, ms < 0 ? 0 : (long)ts, 0, 8);
+    long r;
+    do r = vo_syscall5(SYS_ppoll, (long)&pfd, 1, ms < 0 ? 0 : (long)ts, 0, 8);
+    while (r == -4); /* EINTR (--profile): the kernel has left the remaining time in ts */
     return r != 0;
 }
 

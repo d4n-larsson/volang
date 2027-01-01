@@ -244,7 +244,7 @@ void rt_exit(long code, Node *node)
         rt_raise("R0017", msg("`exit($1)` would end `vo test` and every test after this one: a test ends by "
                               "returning, and fails through `expect`.", int_to_str(code), 0, 0), node);
     if (code >= 0 && code <= 63) {
-        gc_report(2, "run", 0); /* --mem-stats: the run ends here */
+        run_report(); /* --mem-stats: the run ends here */
         vo_exit((int)code);
         return;
     }

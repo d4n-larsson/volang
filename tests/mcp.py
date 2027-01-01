@@ -93,7 +93,7 @@ DIFF = "".join(difflib.unified_diff(EDITED_TOTAL.splitlines(True), FILES["main.v
 
 TOOLS = {  # contracts/mcp.md: tool -> (arguments, required, hint)
     "check": ("paths", "paths", "r"),
-    "run": ("file args stdin timeout seed clock_ms max_memory mem_stats ca_files workers port", "file", "x"),
+    "run": ("file args stdin timeout seed clock_ms max_memory mem_stats ca_files workers profile port", "file", "x"),
     "test": ("paths filter tests specs diff mode max_mutants timeout seed clock_ms max_memory mem_stats ca_files",
              "paths", "x"),
     "spec": ("entry id timeout seed clock_ms max_memory mem_stats ca_files", "entry", "x"),

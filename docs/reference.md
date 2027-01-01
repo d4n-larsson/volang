@@ -1326,7 +1326,7 @@ fn main() uses console {
 
 ```sh
 vo check     [--json] PATH...
-vo run       [--json] [--timeout SEC] [--seed N] [--clock-ms N] [--max-memory MiB] [--mem-stats] [--ca-file FILE] [--workers N] [--port N] [--log-level LEVEL] [--drain SEC] FILE [-- ARG...]
+vo run       [--json] [--timeout SEC] [--seed N] [--clock-ms N] [--max-memory MiB] [--mem-stats] [--profile] [--ca-file FILE] [--workers N] [--port N] [--log-level LEVEL] [--drain SEC] FILE [-- ARG...]
 vo build     [--json] [-o OUTPUT] [--base TOOLCHAIN] FILE
 vo spec      [--json] [--results FILE] status ENTRY [ID]
 vo test      [--json] [--timeout SEC] [--seed N] [--clock-ms N] [--max-memory MiB] [--mem-stats] [--filter TEXT] [--test ID] [--spec ID] [--diff FILE] [--ca-file FILE] [--record DIR [--redact NAME] | --replay DIR] [--results FILE] [--list | --coverage | --mutate [--max-mutants N]] PATH...
@@ -1352,12 +1352,13 @@ vo lsp
 - `run` checks first and runs only without errors. Arguments after `--` reach the program through `args()`.
 - `build` checks like `check` (with the effects record) and writes one executable holding the program: `./app ARG...` runs as `vo run FILE -- ARG...`, without sources. Its `vo run` options are `--vo-NAME` (`--vo-seed 3`); it has no default timeout; `--vo-effects` prints what `main` declares; `--vo-replay FILE` replays. `--base` takes another architecture's `vo`.
 - `--timeout SEC`: whole seconds, default 10 (none if `main` uses serve); `0` disables it. For `test`, each test.
-- Memory: unreachable values are reclaimed. The limit applies to live data (512 MiB by default; `--max-memory MiB`, 1 to 65536); holding more is R0006. `--mem-stats` reports the peak live size, the total allocated and the collections (on stderr; a `memory` record with `--json`).
-- `fmt` rewrites files in canonical form; `fmt --check` only lists the non-canonical files.
+- Memory: unreachable values are reclaimed. The limit applies to live data (512 MiB by default; `--max-memory MiB`, 1 to 65536); holding more is R0006. `--mem-stats` reports peak live size, total allocated and collections (on stderr; a `memory` record with `--json`).
+- `run --profile` reports on stderr where the CPU time went, by function.
+- `fmt` rewrites files in canonical form; `--check` only lists the others.
 - `mcp` serves the commands as Model Context Protocol tools (the same JSON; this document as `vo://reference`) and `lsp` the Language Server Protocol, on stdin/stdout.
 - `reference` prints this document. `version` prints `vo <semver> schema 1` and `tzdata <release>`.
 - `--json` works with every command but `mcp` and `lsp` and switches reports to JSON lines (see Machine-readable output).
-- `run` writes its own reports (diagnostics, runtime errors) to stderr, so the program's stdout stays clean. Every other command reports on stdout.
+- `run` reports (diagnostics, runtime errors) on stderr, every other command on stdout.
 
 Exit statuses:
 

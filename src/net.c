@@ -95,7 +95,9 @@ static long net_wait_both(long fd, int events, long ms)
         short events, revents;
     } p[2] = {{(int)fd, (short)events, 0}, {(int)net_wake_fd, 1 /* POLLIN */, 0}};
     long ts[2] = {ms / 1000, ms % 1000 * 1000000};
-    long r = vo_syscall5(SYS_ppoll, (long)p, 2, ms < 0 ? 0 : (long)ts, 0, 8);
+    long r;
+    do r = vo_syscall5(SYS_ppoll, (long)p, 2, ms < 0 ? 0 : (long)ts, 0, 8);
+    while (r == -4); /* EINTR, as in sys_wait_fd */
     if (r > 0 && p[1].revents) {
         net_wake_seen();
         return -1; /* as at the wait's limit: timed_out */
