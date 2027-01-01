@@ -999,9 +999,14 @@ draft and not bundled with vo.
 - **First, try it** on one new program and on one change to an existing program, and correct it. A released
   copy in someone's project cannot be fixed from here.
 - **Then a template of its own**, `vo init skill`, which writes `.claude/skills/vo-spec/SKILL.md`. It works
-  in an existing project, because only its own file must be absent, and the skill matches the vo that wrote
+  in an existing project, because only its own files must be absent, and the skill matches the vo that wrote
   it. `vo init` and `vo init web` do not write it.
-- The file moves from `skills/` to `templates/skill/`, so there is one copy. `tests/init_templates.py` must
+- **Perhaps a second skill, `vo`**, written by the same command: a few lines that tell an agent to read
+  `vo reference` before it writes vo, and to use `vo check --json`, `vo explain`, `vo test` and `vo fmt`. It
+  repeats nothing from the reference. It is separate because `vo-spec` is not for bug fixes or refactoring.
+  Try a small bug fix in an existing project with and without it, and leave it out if agents find
+  `vo reference` by themselves.
+- The `vo-spec` file moves from `skills/` to `templates/skill/`, so there is one copy. `tests/init_templates.py` must
   accept a template without `src/main.vo`.
 - Out of scope: other agents' skill directories, and updating a copy that is already there.
 
