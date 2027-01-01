@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.48.0
 
 - **`vo init skill` writes instructions for an AI agent** into a new or an existing project (`.claude/skills/vo-spec/SKILL.md`, for
   Claude Code): requirements in `vo.spec` first, a test for each, and `vo spec status` for what is done.
