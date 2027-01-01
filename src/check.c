@@ -946,6 +946,7 @@ static void check_expr_stmt(Node *st)
             diag_add_fix(d, (int)e->file, e->start, e->start, str_from_cstr("try "));
         return;
     }
+    if (e->kind == N_CALL && e->d.i == B_EXPECT_OK) return; /* spec 165: the check is what it is called for */
     Diag *d = ck_err1("E0405", e, "The `$1` returned by this call is ignored. Use it or write `let _ = ...`.",
                       ty_name(t)); /* an ignored value (fix: let _ = ) */
     diag_add_fix(d, (int)e->file, e->start, e->start, str_from_cstr("let _ = "));
@@ -1640,7 +1641,7 @@ void check_test(Node *test)
     }
     if (test->b.n) check_block(test->b.n);
     if (!ck_test_checks && !ck_test_holes) { /* spec 018: W0602 at the `test` / `prop` keyword */
-        Str *m = msg("`test \"$1\"` checks nothing: it has no `expect` or `expect_eq`, so it can only fail by a "
+        Str *m = msg("`test \"$1\"` checks nothing: it has no `expect`, `expect_eq` or `expect_ok`, so it can only fail by a "
                      "runtime error.", test->a.s, 0, 0);
         diag_add("W0602", SEV_WARNING, (int)test->file, test->start, test->start + 4, m);
     }

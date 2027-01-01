@@ -401,3 +401,24 @@ void rt_expect_eq(long actual, long expected, Node *node)
     tf_at((long)node);
     rt_recover(1);
 }
+
+/* Spec 165: expect_ok(r): r's value, or the test fails and shows the err, as `expect` shows an operand. */
+long rt_expect_ok(Variant *r, Node *node)
+{
+    if (!(uint32_t)r->tag) return r->pay.i;
+    GC_ROOT(&r);
+    Node *arg = node->b.v->data[0].n;
+    SB *sb = sb_new();
+    GC_ROOT(&sb);
+    render_capped(sb, (long)r, arg->type);
+    tf_op_val[0] = (long)sb_finish(sb);
+    tf_op_text[0] = (long)src_text(arg);
+    GC_UNROOT(2);
+    tf_nops = 1;
+    tf_msg = (long)str_from_cstr("`expect_ok` failed: the result is an err.");
+    tf_at((long)node);
+    tf_expected = 0;
+    tf_actual = 0;
+    rt_recover(1);
+    return 0;
+}

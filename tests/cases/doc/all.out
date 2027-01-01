@@ -106,13 +106,15 @@ ok (v: T) -> result[T]
 err (message: str) -> result[T]
     failure with a message
 todo (what: str) -> T
-    a hole of any type: the program checks; reaching it is R0011; `todo(id, what)` names its requirement
+    a hole of any type; reaching it is R0011; `todo(id, what)`: its requirement
 assume (cond: bool)
     only in `prop`: discards an input that does not apply
 expect (cond: bool)
-    only inside `test` (E0410)
+    only in tests (E0410)
 expect_eq (actual: T, expected: T)
-    only inside `test` (E0410); reports both values
+    in tests; reports both values
+expect_ok (r: result[T, E]) -> T
+    in tests; the `ok` value, or the test fails
 modules:
   std.json JSON values: parse, write, and read fields and elements.
   std.time Calendar time in UTC and in time zones, ISO 8601 text, durations in milliseconds and values that expire.

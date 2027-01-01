@@ -1,0 +1,14 @@
+# Spec 165: a helper of tests/ gives a value with expect_ok; a failure names the check and the test's call.
+import tests.helpers;
+
+test "a number" {
+    expect_eq(helpers.number("12"), 12);
+}
+
+test "only the helper checks" {
+    let _ = helpers.number("1");
+}
+
+test "no number" {
+    expect_eq(helpers.number("x"), 12);
+}

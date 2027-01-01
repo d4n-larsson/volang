@@ -51,10 +51,11 @@
 {"v":1,"kind":"doc","module":"builtins","name":"embed_dir","item":"builtin","signature":"(path: str, endings: list[str]) -> map[str, bytes]","description":"a folder's files by path; endings like `\"html\"`"}
 {"v":1,"kind":"doc","module":"builtins","name":"ok","item":"builtin","signature":"(v: T) -> result[T]","description":"success; `ok()` for `result[void]`; its type comes from its place"}
 {"v":1,"kind":"doc","module":"builtins","name":"err","item":"builtin","signature":"(message: str) -> result[T]","description":"failure with a message"}
-{"v":1,"kind":"doc","module":"builtins","name":"todo","item":"builtin","signature":"(what: str) -> T","description":"a hole of any type: the program checks; reaching it is R0011; `todo(id, what)` names its requirement"}
+{"v":1,"kind":"doc","module":"builtins","name":"todo","item":"builtin","signature":"(what: str) -> T","description":"a hole of any type; reaching it is R0011; `todo(id, what)`: its requirement"}
 {"v":1,"kind":"doc","module":"builtins","name":"assume","item":"builtin","signature":"(cond: bool)","description":"only in `prop`: discards an input that does not apply"}
-{"v":1,"kind":"doc","module":"builtins","name":"expect","item":"builtin","signature":"(cond: bool)","description":"only inside `test` (E0410)"}
-{"v":1,"kind":"doc","module":"builtins","name":"expect_eq","item":"builtin","signature":"(actual: T, expected: T)","description":"only inside `test` (E0410); reports both values"}
+{"v":1,"kind":"doc","module":"builtins","name":"expect","item":"builtin","signature":"(cond: bool)","description":"only in tests (E0410)"}
+{"v":1,"kind":"doc","module":"builtins","name":"expect_eq","item":"builtin","signature":"(actual: T, expected: T)","description":"in tests; reports both values"}
+{"v":1,"kind":"doc","module":"builtins","name":"expect_ok","item":"builtin","signature":"(r: result[T, E]) -> T","description":"in tests; the `ok` value, or the test fails"}
 {"v":1,"kind":"doc","module":"std.json","name":"std.json","item":"module","signature":"std.json","description":"JSON values: parse, write, and read fields and elements."}
 {"v":1,"kind":"doc","module":"std.time","name":"std.time","item":"module","signature":"std.time","description":"Calendar time in UTC and in time zones, ISO 8601 text, durations in milliseconds and values that expire."}
 {"v":1,"kind":"doc","module":"std.text","name":"std.text","item":"module","signature":"std.text","description":"Text helpers: search, replace, repeat, pad, lines and words."}
@@ -90,4 +91,4 @@
 {"v":1,"kind":"doc","module":"std.cli","name":"std.cli","item":"module","signature":"std.cli","description":"A program's command line as a record: flags with types, defaults and limits, commands, and the usage text."}
 {"v":1,"kind":"doc","module":"std.shared","name":"std.shared","item":"module","signature":"std.shared","description":"What a server's workers share in memory: limits on how often a caller may do something."}
 {"v":1,"kind":"doc","module":"std.parquet","name":"std.parquet","item":"module","signature":"std.parquet","description":"Reading and writing Parquet files, the typed, compressed tables of DuckDB, Spark, pandas and warehouses."}
-{"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":62}
+{"v":1,"kind":"summary","command":"doc","errors":0,"warnings":0,"truncated":0,"files":0,"items":63}

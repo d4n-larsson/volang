@@ -1,0 +1,18 @@
+expect_ok_bad.vo:3:12: error[E0410]: `expect_ok` can only be used inside a `test` block or a function of `tests/`.
+   3 |     return expect_ok(parse_int(s)) / 2;
+     |            ^^^^^^^^^^^^^^^^^^^^^^^
+expect_ok_bad.vo:7:15: error[E0301]: Expected a `result`, found `int`.
+   7 |     expect_ok(3);
+     |               ^
+expect_ok_bad.vo:8:5: error[E0302]: `expect_ok` takes 1 argument(s), found 0.
+   8 |     expect_ok();
+     |     ^^^^^^^^^^^
+expect_ok_bad.vo:9:9: warning[W0201]: `s` is never used.
+   9 |     let s: str = expect_ok(parse_int("3"));
+     |         ^
+expect_ok_bad.vo:9:18: error[E0301]: Expected `str`, found `int`.
+   9 |     let s: str = expect_ok(parse_int("3"));
+     |                  ^^^^^^^^^^^^^^^^^^^^^^^^^
+  expected `str`, found `int`
+  fix: replace with `str(expect_ok(parse_int("3")))`
+4 errors, 1 warning

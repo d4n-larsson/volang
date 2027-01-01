@@ -1,0 +1,14 @@
+PASS gives the value (0ms)
+PASS the type comes from its use (0ms)
+PASS alone it is a check (0ms)
+FAIL a text error (0ms)
+  expect_ok.vo:48:13: `expect_ok` failed: the result is an err.
+    parse_int(s): err("invalid int: x1")
+FAIL a typed error (0ms)
+  expect_ok.vo:53:5: `expect_ok` failed: the result is an err.
+    size("abcd"): err(Bad.long(4))
+FAIL no value (0ms)
+  expect_ok.vo:57:5: `expect_ok` failed: the result is an err.
+    check_all(""): err("nothing to check")
+PASS every small number (100 cases, 0ms)
+4 passed, 3 failed

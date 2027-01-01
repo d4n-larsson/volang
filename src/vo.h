@@ -503,7 +503,8 @@
 #define B_FLUSH (167) /* spec 163: __flush() -> result[void]: std.bytes's flush_stdout */
 #define B_ELAPSED (168) /* spec 164: __elapsed(units in a ms) -> int: std.time's elapsed_ms and elapsed_us */
 #define B_STDIN_LINE (169) /* spec 164: __stdin_line(max) -> result[bytes]: std.bytes's read_stdin_line */
-#define B_LAST (169) /* the last builtin id with a btab entry */
+#define B_EXPECT_OK (170) /* spec 165: expect_ok(r: result[T, E]) -> T: the value, or the test fails */
+#define B_LAST (170) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -2837,6 +2838,7 @@ extern long tf_diff_len_e;
 extern long tf_op_text[2];
 extern long tf_op_val[2];
 extern void rt_expect_eq(long actual, long expected, Node *node);
+extern long rt_expect_ok(Variant *r, Node *node); /* spec 165 */
 
 /* src/sha256.c */
 typedef struct Sha256 { /* spec 035: one hash in progress */

@@ -16,10 +16,11 @@ The rules are in the [Tests](../reference/tests.md) section of the reference.
 
 ## Writing a test
 
-A test is `test "name" { ... }`: a name in a string, then statements. Two builtins check behavior:
+A test is `test "name" { ... }`: a name in a string, then statements. Three builtins check behavior:
 
 - `expect(cond)` fails the test when `cond` is `false`.
 - `expect_eq(actual, expected)` fails it when the two values differ, and reports both.
+- `expect_ok(r)` gives the value of a result that should be `ok`. When it is an `err`, the test fails and shows it.
 
 ```vo-test
 # The price of an order line in cents, after a discount in whole percent.
@@ -50,14 +51,38 @@ last line counts them. A file with tests needs no `main`, and the example above 
 The rules:
 
 - Test names must be unique in a file ([E0202](../errors/E0202.md)).
-- `expect` and `expect_eq` work only inside a test (or a [property](properties.md)); anywhere else they
+- `expect`, `expect_eq` and `expect_ok` work only inside a test (or a [property](properties.md)); anywhere else they
   are [E0410](../errors/E0410.md).
 - `expect_eq` takes two values of the same type, of any type: numbers, strings, lists, maps, records,
   variants and results all compare by content, as `==` does.
 - A test stops at its first failing check. The checks after it do not run.
 - Tests cannot use `try`, because a test does not return a `result`
-  ([E0406](../errors/E0406.md)). Compare whole results instead, `expect_eq(parse_int("3"), ok(3))`, or
-  `match` on them.
+  ([E0406](../errors/E0406.md)). Take the value with `expect_ok`, or compare whole results, also an `err`:
+  `expect_eq(parse_int("x"), err("invalid int: x"))`.
+
+A test that needs the value of a step before it can check the next one takes it with `expect_ok`:
+
+```vo-test
+import std.json;
+
+record Order {
+    id: int;
+    lines: list[str];
+}
+
+test "an order is read" {
+    let j = expect_ok(json.parse_json("{\"id\": 7, \"lines\": [\"tea\"]}"));
+    let order: Order = expect_ok(json.from_json(j));
+    expect_eq(order.lines, ["tea"]);
+}
+```
+
+```output
+PASS an order is read (0ms)
+1 passed, 0 failed
+```
+
+With `result[void]` it is a check alone: `expect_ok(save(order));`. Any other value may be left unused too.
 
 ## Reading a failure
 
@@ -589,7 +614,7 @@ as a failure and the exit status stays 0; each one is a question to look at. `--
 you can stop a long run and keep what it has said.
 
 Two warnings point at tests that cannot fail: [W0602](../errors/W0602.md) for a test without
-`expect` or `expect_eq`, and [W0603](../errors/W0603.md) for a check that compares literals with
+`expect`, `expect_eq` or `expect_ok`, and [W0603](../errors/W0603.md) for a check that compares literals with
 literals. `expect(false)` is fine: it fails the test in a branch that must not be reached, such as `case err(_)`.
 
 ## Where tests go

@@ -1,0 +1,4 @@
+# The number in s.
+export fn number(s: str) -> int {
+    return expect_ok(parse_int(s));
+}

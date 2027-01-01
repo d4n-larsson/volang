@@ -25,8 +25,9 @@ TVARS = {"T": "*", "U": "*", "A": "*", "E1": "*", "E2": "*", "K": {"int", "str"}
 # spec 023: builtins whose type comes from their place (ok, err, todo) or that only work in a `prop`
 # (assume): documented for vo doc and hover, but a call on its own cannot be probed; spec 024: format is
 # variadic with a literal template (its checks are golden cases in tests/cases/format); spec 032: map_err
-# takes a result, whose sample (`ok(1)`) has no type of its own (tests/cases/typed_errors/map_err*)
-CONTEXT_TYPED = {"ok", "err", "todo", "assume", "format", "map_err"}
+# takes a result, whose sample (`ok(1)`) has no type of its own (tests/cases/typed_errors/map_err*);
+# spec 165: expect_ok likewise (tests/cases/test/expect_ok*)
+CONTEXT_TYPED = {"ok", "err", "todo", "assume", "format", "map_err", "expect_ok"}
 BUILTIN_EFFECTS = {"print": "console", "write": "console", "eprint": "console",
                    "read_line": "input", "read_all": "input", "read_file": "file.read",
                    "write_file": "file.write", "now_ms": "clock", "random_int": "random",

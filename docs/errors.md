@@ -3059,7 +3059,7 @@ fn main() uses console {
 
 Fixable: no
 
-`try` returns early with the `err`, so it can only be used in a function whose return type is a `result`. Change the function to return `result[...]` (for `main`, `result[void]` with `return ok();` at the end), or handle the error with `match`.
+`try` returns early with the `err`, so it can only be used in a function whose return type is a `result`. Change the function to return `result[...]` (for `main`, `result[void]` with `return ok();` at the end), or handle the error with `match`. In a test, `expect_ok(parse_int("12"))` gives the value and fails the test on an `err`.
 
 ### Example
 
@@ -3174,11 +3174,11 @@ fn main() uses console {
 
 ## E0410 expect_outside_test
 
-`expect` and `expect_eq` can only be used inside a `test` block or a function of `tests/`.
+`expect`, `expect_eq` and `expect_ok` can only be used inside a `test` block or a function of `tests/`.
 
 Fixable: no
 
-`expect` and `expect_eq` report test failures, so they are only allowed inside a `test "name" { ... }` or `prop "name" (...) { ... }` block, and in the functions of the program's `tests/` folder, which only tests reach: a helper there checks its own steps, and a failure names both the check and the test's call. Move the check into a test, which `vo test` runs. In normal code, check the condition with `if` and report an error.
+`expect`, `expect_eq` and `expect_ok` report test failures, so they are only allowed inside a `test "name" { ... }` or `prop "name" (...) { ... }` block, and in the functions of the program's `tests/` folder, which only tests reach: a helper there checks its own steps, and a failure names both the check and the test's call. Move the check into a test, which `vo test` runs. In normal code, check the condition with `if` and report an error.
 
 ### Example
 
@@ -4763,11 +4763,11 @@ fn main() uses console {
 
 ## W0602 test_checks_nothing
 
-A test or property has no `expect` or `expect_eq`, so it can only fail by a runtime error.
+A test or property has no `expect`, `expect_eq` or `expect_ok`, so it can only fail by a runtime error.
 
 Fixable: no
 
-A test proves something only through its checks. One that calls code and prints the result passes whatever the result is, so a wrong change goes unnoticed. Add an `expect` or `expect_eq` that states what must hold. A test that calls a function with `ensures` is not reported (the contract checks each result), and a test with a hole (`todo`) is reported as W0601 instead.
+A test proves something only through its checks. One that calls code and prints the result passes whatever the result is, so a wrong change goes unnoticed. Add an `expect`, `expect_eq` or `expect_ok` that states what must hold. A test that calls a function with `ensures` is not reported (the contract checks each result), and a test with a hole (`todo`) is reported as W0601 instead.
 
 ### Example
 

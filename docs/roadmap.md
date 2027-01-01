@@ -169,6 +169,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [162](../specs/162-honest-limits/) | Budgets hold for what is passed in, `time.stop_requested()`, waits move a test's clock, `keys` of an `ordered_set` | **Implemented** ([results](../specs/162-honest-limits/results.md)) |
 | [163](../specs/163-output-arrives/) | What is printed arrives before a wait or a send, and a failed write is told: `bytes.flush_stdout()`, status 74 | **Implemented** ([results](../specs/163-output-arrives/results.md)) |
 | [164](../specs/164-broker-needs/) | What a log on disk and many slow connections need: `truncate_file`, `sync`, `write_some`, `wait_any`, `elapsed_ms`, `read_stdin_line`, limits on an `Option`, survivors at once | **Implemented** ([results](../specs/164-broker-needs/results.md)) |
+| [165](../specs/165-expect-ok/) | `expect_ok(r)`: the value of a result in a test, or the test fails and shows the `err` | **Implemented** ([results](../specs/165-expect-ok/results.md)) |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code

@@ -1,0 +1,5 @@
+# Spec 165: E0406 in a test names expect_ok.
+test "a number" {
+    let n = try parse_int("3");
+    expect_eq(n, 3);
+}

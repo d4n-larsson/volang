@@ -1,0 +1,62 @@
+# Spec 165: expect_ok gives a result's value, and fails the test when it is an err.
+import std.json;
+
+record Point {
+    x: int;
+}
+
+variant Bad {
+    empty;
+    long(int);
+}
+
+fn size(s: str) -> result[int, Bad] {
+    if s == "" {
+        return err(Bad.empty);
+    }
+    if len(s) > 3 {
+        return err(Bad.long(len(s)));
+    }
+    return ok(len(s));
+}
+
+fn check_all(s: str) -> result[void] {
+    if s == "" {
+        return err("nothing to check");
+    }
+    return ok();
+}
+
+test "gives the value" {
+    expect_eq(expect_ok(parse_int("3")) + 1, 4);
+    let n = expect_ok(size("ab"));
+    expect_eq(n, 2);
+}
+
+test "the type comes from its use" {
+    let p: Point = expect_ok(json.from_json(expect_ok(json.parse_json("{\"x\": 7}"))));
+    expect_eq(p.x, 7);
+}
+
+test "alone it is a check" {
+    expect_ok(check_all("a"));
+    expect_ok(size("abc"));
+}
+
+test "a text error" {
+    let s = "x1";
+    let n = expect_ok(parse_int(s));
+    expect_eq(n, 1);
+}
+
+test "a typed error" {
+    expect_ok(size("abcd"));
+}
+
+test "no value" {
+    expect_ok(check_all(""));
+}
+
+prop "every small number" (n: int) {
+    expect_eq(expect_ok(parse_int(str(n))), n);
+}

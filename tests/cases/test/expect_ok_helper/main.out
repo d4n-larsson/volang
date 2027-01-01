@@ -1,0 +1,7 @@
+PASS a number (0ms)
+PASS only the helper checks (0ms)
+FAIL no number (0ms)
+  tests/helpers.vo:3:12: `expect_ok` failed: the result is an err.
+    parse_int(s): err("invalid int: x")
+    called from the test at tests/a.vo:13:15
+2 passed, 1 failed

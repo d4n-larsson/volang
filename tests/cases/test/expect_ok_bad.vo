@@ -1,0 +1,13 @@
+# Spec 165: expect_ok outside a test, and on what is no result.
+fn half(s: str) -> int {
+    return expect_ok(parse_int(s)) / 2;
+}
+
+test "no result" {
+    expect_ok(3);
+    expect_ok();
+    let s: str = expect_ok(parse_int("3"));
+}
+
+fn main() {
+}

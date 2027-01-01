@@ -910,10 +910,11 @@ fn main() uses console {
 | embed_dir | `(path: str, endings: list[str]) -> map[str, bytes]` | a folder's files by path; endings like `"html"` |
 | ok | `(v: T) -> result[T]` | success; `ok()` for `result[void]`; its type comes from its place |
 | err | `(message: str) -> result[T]` | failure with a message |
-| todo | `(what: str) -> T` | a hole of any type: the program checks; reaching it is R0011; `todo(id, what)` names its requirement |
+| todo | `(what: str) -> T` | a hole of any type; reaching it is R0011; `todo(id, what)`: its requirement |
 | assume | `(cond: bool)` | only in `prop`: discards an input that does not apply |
-| expect | `(cond: bool)` | only inside `test` (E0410) |
-| expect_eq | `(actual: T, expected: T)` | only inside `test` (E0410); reports both values |
+| expect | `(cond: bool)` | only in tests (E0410) |
+| expect_eq | `(actual: T, expected: T)` | in tests; reports both values |
+| expect_ok | `(r: result[T, E]) -> T` | in tests; the `ok` value, or the test fails |
 
 Indexing is not a builtin but follows the same rules: `xs[i]` (R0003 out of range), `m[k]` (R0004 missing key), `set xs[i] = v;`, `set m[k] = v;`.
 
@@ -1009,7 +1010,7 @@ ERROR mean of three (0ms)
 
 ## Tests
 
-A `test "name" uses ... { ... }` item (`uses` is optional, see Effects) holds statements that check behavior with `expect(cond)` and `expect_eq(actual, expected)` (only in tests and functions of `tests/`). A test fails at its first failing check. Test names are unique in a file. Tests cannot use `try`: `match` instead, or compare whole results with `expect_eq(parse_int("3"), ok(3))`.
+A `test "name" uses ... { ... }` item (`uses` is optional, see Effects) checks behavior with `expect`, `expect_eq` and `expect_ok` (also in functions of `tests/`). A test fails at its first failing check. Test names are unique in a file. Tests use `expect_ok(r)` for `try`.
 
 `vo test file.vo` runs every test and property of the program: the file, the files it imports, and those of `tests/` beside it, which import as it does and each other as `tests.x` (not the program's own code: E0217); a file with tests needs no `main`; `vo run` ignores tests. `--filter TEXT` runs only tests whose name contains `TEXT`. A test hitting a runtime error is `error`; the others still run. Exit status 1 if any test did not pass.
 

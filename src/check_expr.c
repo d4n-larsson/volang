@@ -25,7 +25,7 @@ static int is_ok_or_err(Node *n); /* spec 056 */
 #define B_MIN 34
 #define B_MAX 35
 #define B_SERVE_CALL 59 /* spec 011 */
-#define B_COUNT (169) /* names up to here (50, 51 and 83 are internal and unnamed) */
+#define B_COUNT (170) /* names up to here (50, 51 and 83 are internal and unnamed) */
 
 static const char *const builtin_names[B_COUNT + 1] = {
     0,          "print",       "write",     "eprint",  "read_line",    "read_all",     "read_file",
@@ -87,6 +87,7 @@ static const char *const builtin_names[B_COUNT + 1] = {
     "__bytes_le", "__bytes_unle", "__float_bits", "__bits_float", "__record_values", /* spec 155 */
     "__flush", /* spec 163 */
     "__elapsed", "__stdin_line", /* spec 164 */
+    "expect_ok", /* spec 165 */
 };
 
 /* Fixed signatures: argument codes, '>', result code. i int, f float, b bool, s str, v void,
@@ -381,9 +382,10 @@ Type *check_builtin(Node *call, long id, Type *expected)
     fx_builtin_literal(call, id); /* spec 013 (L1) */
     if (id == B_MAP_ERR) return check_map_err(call, map_err_hint(call, expected)); /* spec 032; spec 078 */
     if ((id >= B_SORT_BY && id <= B_ALL) || id == B_CMAP) return check_hof(call, id, expected); /* sort_by, map, filter, fold, any, all, concurrent_map */
-    if (id >= B_EXPECT && id <= B_EXPECT_EQ && !ck_in_test)          /* expect / expect_eq only in tests */
+    int checks = id == B_EXPECT || id == B_EXPECT_EQ || id == B_EXPECT_OK;
+    if (checks && !ck_in_test) /* expect, expect_eq and expect_ok only in tests */
         ck_err1("E0410", call, "`$1` can only be used inside a `test` block or a function of `tests/`.", call->a.n->a.s);
-    if (id >= B_EXPECT && id <= B_EXPECT_EQ && ck_in_test) { /* spec 018: W0602 counts checks; W0603 */
+    if (checks && ck_in_test) { /* spec 018: W0602 counts checks; W0603 */
         ck_test_checks++;
         Vec *args = call->b.v;
         Node *c = args->n ? vec_get(args, 0) : 0;
@@ -594,6 +596,18 @@ Type *check_builtin(Node *call, long id, Type *expected)
             return t_error;
         }
         if (!dt) check_arg(call, 1, rt->a.t);
+        return rt->a.t;
+    }
+    case B_EXPECT_OK: { /* expect_ok(result[T, E]) -> T (spec 165), T void too */
+        if (!check_argc(call, 1)) return t_error;
+        Node *r = vec_get(call->b.v, 0);
+        int from_use = expected && !ty_bad(expected) && (needs_expected(r) || is_ok_or_err(r)); /* let p: P = expect_ok(from_json(j)) */
+        Type *rt = check_arg(call, 0, from_use ? ty_result(expected) : 0);
+        if (ty_bad(rt)) return t_error;
+        if (rt->kind != TY_RESULT) {
+            ck_err1("E0301", r, "Expected a `result`, found `$1`.", ty_name(rt));
+            return t_error;
+        }
         return rt->a.t;
     }
     case B_EMBED: /* spec 111: embed(path) -> str becomes the file's text, a literal; embed_bytes keeps its bytes */
@@ -1275,7 +1289,8 @@ Type *check_try(Node *node, Type *expected)
                                        `try` makes it a result, of the error it passes on (bug sweep 2,
                                        finding 72: E0406) */
     if (!open && !ty_is(ck_ret, TY_RESULT))
-        ck_err("E0406", node, str_from_cstr("`try` can only be used in a function that returns a `result`."));
+        ck_err("E0406", node, str_from_cstr(ck_in_test ? "`try` can only be used in a function that returns a `result`: in a test, `expect_ok(...)` gives the value or fails the test."
+                                                       : "`try` can only be used in a function that returns a `result`."));
     /* spec 029: `let s: Settings = try load_settings(...)`: the call's result type comes from where it is used */
     Type *want = expected && !ty_bad(expected) && (needs_expected(node->a.n) || lambda_arg(node->a.n) || map_err_arg(node->a.n))
                      ? ty_result(expected)
