@@ -92,6 +92,7 @@ const unsigned short builtin_effects[B_LAST + 1] = {
     [B_STDIN_BYTES] = EF_INPUT, [B_STDOUT_BYTES] = EF_CONSOLE, [B_RUN_BYTES] = EF_PROCESS, /* spec 021 */
     [B_SLEEP] = EF_CLOCK, /* spec 022 */
     [B_ADVANCE] = EF_CLOCK, /* spec 105 */
+    [B_FLUSH] = EF_CONSOLE, /* spec 163 */
     [B_SERVE_WORKERS] = EF_SERVE, /* spec 028 */
     [B_ENTROPY] = EF_ENTROPY, /* spec 035 */
     [B_SEAL] = EF_ENTROPY, /* spec 150 */

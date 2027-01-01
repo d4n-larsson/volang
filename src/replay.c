@@ -53,7 +53,8 @@ static const char *const ev_names[] = {0,         "read_line", "read_all",    "r
                                        "write_atomic", "real_path", /* spec 114 */
                                        "tcp_wait", /* spec 121 */
                                        "udp_open", "udp_send", "udp_recv", "udp_local", /* spec 132 */
-                                       "shared_take"}; /* spec 149 */
+                                       "shared_take", /* spec 149 */
+                                       "flush"}; /* spec 163 */
 static const char *const ev_results[] = {"ok", "err", "denied"};
 static Str *run_desc(Str *program, Str *joined, Str *dir);
 static Str *rt_id;     /* spec 054: the replayed test's FILE::NAME (0 outside tests) */
@@ -120,7 +121,8 @@ static const char *const d_table[] = {0,
                                       "waits on connections", /* spec 121 */
                                       "opens a UDP socket", "sends a datagram from `$1`", "receives a datagram on `$1`",
                                       "asks for the local address toward `$1`", /* spec 132 */
-                                      "uses the limit `$1`"}; /* spec 149 */
+                                      "uses the limit `$1`", /* spec 149 */
+                                      "writes out $1"}; /* spec 163 */
 static const char *const n_table[] = {0,
                                       "a line of stdin",
                                       "the rest of stdin",
@@ -177,7 +179,8 @@ static const char *const n_table[] = {0,
                                       "a wait on connections", /* spec 121 */
                                       "a UDP socket", "a datagram sent from `$1`", "a datagram received on `$1`",
                                       "the local address toward `$1`", /* spec 132 */
-                                      "a use of the limit `$1`"}; /* spec 149 */
+                                      "a use of the limit `$1`", /* spec 149 */
+                                      "a write of $1"}; /* spec 163 */
 /* spec 082: every kind has its words (kinds 42 to 45 had none, and a mismatch on one read past the end) */
 _Static_assert(sizeof d_table / sizeof *d_table == EVK_LAST + 1, "d_table covers every event kind");
 _Static_assert(sizeof n_table / sizeof *n_table == EVK_LAST + 1, "n_table covers every event kind");
@@ -449,6 +452,23 @@ void *io_read_all(Node *node)
     Str *s = rt_read_all(node);
     rcd_event(EVK_READ_ALL, 0, -1, s, 0);
     return s;
+}
+
+/* Spec 163: std.bytes's flush_stdout. Whether standard output could be written comes from outside. */
+void *io_flush(void)
+{
+    if (!rcd_mode) return rt_flush();
+    Str *name = str_from_cstr("standard output");
+    GC_ROOT(&name);
+    Variant *r;
+    if (rcd_mode == 2) {
+        r = rp_result(rp_take(EVK_FLUSH, name));
+    } else {
+        r = rt_flush();
+        rcd_result(EVK_FLUSH, name, r);
+    }
+    GC_UNROOT(1);
+    return r;
 }
 
 /* The path check (R0010) and the read; replayed `denied` repeats the check's error. */
@@ -870,6 +890,7 @@ static Variant *io_exchange(Str *host, long port, Str *request, int tls)
     } else {
         net_cap_ms = own_ms > 0 ? sys_clock_ms() + own_ms : 0;
         net_cap_len = own_ms;
+        out_flush(); /* spec 163: as before a send of std.tcp */
         r = tls ? tls_exchange(host, port, request) : rt_http_exchange(host, port, request);
         net_cap_ms = 0;
         if (rcd_mode) {
@@ -1492,7 +1513,7 @@ void rp_check_event(Event *e)
             return;
         }
         if ((e->kind == EVK_RENAME || e->kind == EVK_RUN || e->kind == EVK_DETACH) && !e->request) rp_bad();
-        if (e->result == EVR_OK && ((e->kind >= EVK_APPEND_FILE && e->kind <= EVK_RENAME) || e->kind == EVK_DETACH || (e->kind >= EVK_SET_EXECUTABLE && e->kind <= EVK_WRITE_ATOMIC) || e->kind == EVK_UDP_SEND)) return; /* ok() */
+        if (e->result == EVR_OK && ((e->kind >= EVK_APPEND_FILE && e->kind <= EVK_RENAME) || e->kind == EVK_DETACH || (e->kind >= EVK_SET_EXECUTABLE && e->kind <= EVK_WRITE_ATOMIC) || e->kind == EVK_UDP_SEND || e->kind == EVK_FLUSH)) return; /* ok() */
         if (!e->value.p) rp_bad();
         return;
     }

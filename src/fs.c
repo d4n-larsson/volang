@@ -40,15 +40,20 @@ static const struct {
 } fs_texts[] = {
     {2, "not found"},       {17, "already exists"},          {39, "not empty"},          {20, "not a directory"},
     {21, "is a directory"}, {13, "permission denied"},       {1, "permission denied"},   {28, "no space left"},
-    {18, "on another file system"}, {30, "read-only file system"},
+    {18, "on another file system"}, {30, "read-only file system"}, {32, "nobody reads it"}, {9, "it is closed"},
 };
+
+Str *errno_text(long e)
+{
+    for (unsigned long i = 0; i < sizeof fs_texts / sizeof fs_texts[0]; i++)
+        if (fs_texts[i].code == e) return str_from_cstr((char *)fs_texts[i].text);
+    return msg("error $1", int_to_str(e), 0, 0);
+}
 
 /* err(text) for a negative errno r. */
 static Variant *fs_err(long r)
 {
-    for (unsigned long i = 0; i < sizeof fs_texts / sizeof fs_texts[0]; i++)
-        if (fs_texts[i].code == -r) return make_result(1, (long)str_from_cstr((char *)fs_texts[i].text));
-    return make_result(1, (long)msg("error $1", int_to_str(-r), 0, 0));
+    return make_result(1, (long)errno_text(-r));
 }
 
 /* The file type of name in dir (0 and *err on failure); follow: through a final link. detail (spec

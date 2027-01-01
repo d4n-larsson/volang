@@ -1167,7 +1167,7 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.collections | neighbors and ranges of the ordered collections, set algebra, deque fronts, `_by(cmp)` orders, intervals |
 | std.fs | `info`, `modified`, `executable`, `mode`, `list_dir`, `walk`, `read_bytes`, `each_line` (file.read); `append_file`, `write_bytes`, `make_dir`, `set_executable`, `set_mode` (file.write); `delete`, `rename` (file.delete) |
 | std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms), `start_detached` (process); `inherited(names)` (env) |
-| std.bytes | text, ints, hex and base64 to and from `bytes`; `to_gzip`, `from_gzip(b, max_bytes)`; `read_stdin`, `write_stdout` |
+| std.bytes | text, ints, hex and base64 to and from `bytes`; `to_gzip`, `from_gzip(b, max_bytes)`; `read_stdin`, `write_stdout`, `flush_stdout` |
 | std.decimal | exact amounts: `parse_decimal`, arithmetic, `round_to`, `split_evenly` |
 | std.bits | `bit_and`, `shift_left`, `parse_hex`, ... |
 | std.math | `sqrt`, `pow`, `exp`, `log`, trigonometry; `floor`, `round` to `int` |
@@ -1372,7 +1372,7 @@ Exit statuses:
 | 65 | check errors; an edit that would add one (T0006) |
 | 66 | input file or directory cannot be read (T0002); a damaged built executable (T0014) |
 | 70 | runtime error |
-| 74 | a trace or recording cannot be written (T0009) |
+| 74 | output cannot be written (T0009) |
 | 124 | timeout (R0009) |
 | 125 | internal error in vo (T0003) |
 

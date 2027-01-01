@@ -25,7 +25,7 @@ static int is_ok_or_err(Node *n); /* spec 056 */
 #define B_MIN 34
 #define B_MAX 35
 #define B_SERVE_CALL 59 /* spec 011 */
-#define B_COUNT 166 /* names up to here (50, 51 and 83 are internal and unnamed) */
+#define B_COUNT (167) /* names up to here (50, 51 and 83 are internal and unnamed) */
 
 static const char *const builtin_names[B_COUNT + 1] = {
     0,          "print",       "write",     "eprint",  "read_line",    "read_all",     "read_file",
@@ -85,6 +85,7 @@ static const char *const builtin_names[B_COUNT + 1] = {
     "__gzip", /* spec 151 */
     "__find_from", /* spec 152 */
     "__bytes_le", "__bytes_unle", "__float_bits", "__bits_float", "__record_values", /* spec 155 */
+    "__flush", /* spec 163 */
 };
 
 /* Fixed signatures: argument codes, '>', result code. i int, f float, b bool, s str, v void,
@@ -129,6 +130,7 @@ static const char *const builtin_sigs[B_COUNT + 1] = {
     [162] = "ii>y", [163] = "yii>i", [164] = "fi>i", [165] = "ii>f", /* spec 155: __bytes_le, __bytes_unle, __float_bits, __bits_float */
     [158] = "yys>y", [159] = "yys>Y", /* spec 150: __seal, __unseal */
     [140] = "i>v", /* spec 105: __advance */
+    [167] = ">u", /* spec 163: __flush */
     [123] = "iss>r", /* spec 070 */
     [127] = "i>b", /* spec 072 */
     [130] = "s>S", [131] = "iss>u", /* spec 074 */

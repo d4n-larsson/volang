@@ -146,6 +146,12 @@ export fn write_stdout(b: bytes) uses console {
     __stdout_bytes(b);
 }
 
+# Writes out what was printed so far, and says whether all of it since the last call could be written: err("cannot write to standard output: no space left") when the disk is full, for example. What print and write_stdout give is collected, and written before the program waits (sleep, read_line, the network, a worker), sends something over the network, starts another program, or ends. Call this before the program records elsewhere (a file, a database) that the output is done. Without a call, a failed write makes the exit status 74 (T0009). In a std.workers worker it is ok once the program has the output.
+#     flush_stdout() == ok() is true
+export fn flush_stdout() -> result[void] uses console {
+    return __flush();
+}
+
 # Base64url (RFC 4648 section 5: - and _ for + and /), without padding, as JWTs and many API ids use it (spec 088).
 #     to_base64url(from_text("hi?")) is "aGk_"
 export fn to_base64url(b: bytes) -> str {

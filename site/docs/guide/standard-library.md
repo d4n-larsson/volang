@@ -865,6 +865,26 @@ not UTF-8 at byte 4
   each bad sequence; `from_latin1` reads Latin-1 (an older bank export); `without_bom` drops a leading
   byte order mark.
 
+### What was printed
+
+What `print`, `write` and `write_stdout` give is collected and written in larger pieces. It is out before the program waits
+(`sleep`, `read_line`, the network, a worker), before it sends anything over the network or starts another program, and when it ends.
+
+A write can fail, for example on a full disk. The program then ends with status 74 and [T0009](../errors/T0009.md) instead
+of 0. A program that notes elsewhere that its output is done, such as in a file or a database, asks first:
+
+```vo
+import std.bytes;
+
+fn main() -> result[void] uses console, file.write("state/") {
+    print("row 1");
+    try bytes.flush_stdout();
+    return write_file("state/done", "1");
+}
+```
+
+`flush_stdout` writes what was printed so far. It gives an `err` when something printed since the last call could not be written.
+
 ## std.crypto: hashes and secrets
 
 `sha256` and `hmac_sha256` hash `bytes` to 32 bytes, `same_bytes` compares two values without showing

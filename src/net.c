@@ -140,6 +140,7 @@ long net_wait_many(NetPoll *p, long n, long cap_ms)
 /* Waits at most ms (< 0: no limit) for fd or the wake: 1 fd is ready, 0 the limit, -1 the wake. */
 int net_wait_fd(long fd, int events, long ms)
 {
+    if (ms) out_flush(); /* spec 163: what was printed is seen before the wait, and not lost in it */
     return net_wake_fd >= 0 && !net_woken ? (int)net_wait_both(fd, events, ms) : sys_wait_fd(fd, events, ms) != 0;
 }
 

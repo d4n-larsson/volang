@@ -497,6 +497,7 @@ static Variant *send_all(Entry *e, Str *data)
         GC_UNROOT(2);
         return r;
     }
+    out_flush(); /* spec 163: what was printed before is out before the peer can act on this */
     if (net_wake_check()) { /* spec 063: the server is stopping (only while a handler holds a conversation) */
         r = fail("other", "the server is stopping");
     } else if (e->eof) {
@@ -799,7 +800,6 @@ static Variant *tcp_accept(long id)
         for (;;) {
             fd = vo_syscall4(SYS_accept4, l->fd, (long)&sa, (long)&len, SOCK_FLAGS);
             if (fd != -E_AGAIN) break;
-            out_flush(); /* spec 083: what the program printed (that it listens) is seen before it waits */
             if (!net_wait(l->fd, POLLIN, -1) && net_capped) break;
         }
         if (fd < 0) {
@@ -944,6 +944,7 @@ static Variant *udp_send(Entry *e, Str *data)
             r = udp_lookup_fail(err);
         } else {
             SockAddr sa = {2, {(uint8_t)(port >> 8), (uint8_t)port}, {addr[0], addr[1], addr[2], addr[3]}, {0}};
+            out_flush(); /* spec 163: as send_all */
             for (;;) {
                 long w = vo_syscall6(SYS_sendto, e->fd, (long)data->data + nl + 1, n, MSG_NOSIGNAL, (long)&sa, sizeof sa);
                 if (w >= 0) break;

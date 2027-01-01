@@ -259,6 +259,7 @@ static Variant *rt_run(List *argv, Str *input, List *env, int raw, long dir_fd)
     unsigned long chld = 1UL << (SIGCHLD - 1);
     int sig = (int)vo_syscall4(SYS_signalfd4, -1, (long)&chld, 8, O_NONBLOCK | O_CLOEXEC);
     long parent = sys_getpid();
+    out_flush(); /* spec 163: what was printed is seen before the program runs (here and below) */
     long pid = sys_fork();
     if (pid == 0) child(pin[0], pout[1], perr[1], pex[1], path->data, av, ev, parent, (int)dir_fd);
     close_fd(&pin[0]), close_fd(&pout[1]), close_fd(&perr[1]), close_fd(&pex[1]);
@@ -462,6 +463,7 @@ static Variant *rt_run_detached(List *argv, List *env)
         GC_UNROOT(5);
         return make_result(1, (long)str_from_cstr("cannot run: no pipes"));
     }
+    out_flush();
     long first = sys_fork();
     if (first == 0) {
         vo_syscall0(SYS_setsid);
@@ -690,6 +692,7 @@ static void proc_pump(Proc *p, int out, long tick)
         if (wait < 0 || left < wait) wait = left;
     }
     long ts[2] = {wait / 1000, (wait % 1000) * 1000000};
+    out_flush();
     vo_syscall5(SYS_ppoll, (long)fds, nf, wait < 0 ? 0 : (long)ts, 0, 8);
     if (out) proc_read(&p->out, &p->line, LINE_MAX + 65536, 0);
     proc_read(&p->err, &p->errb, MAX_OUTPUT, &p->over);
@@ -768,6 +771,7 @@ Variant *io_proc_start(List *all, Str *input, List *env)
         r = make_err("cannot run: no pipes");
     } else { /* (as rt_run starts its child) */
         long parent = sys_getpid();
+        out_flush();
         pid = sys_fork();
         if (pid == 0) child(pin[0], pout[1], perr[1], pex[1], path->data, av, ev, parent, (int)fd);
         close_fd(&pin[0]), close_fd(&pout[1]), close_fd(&perr[1]), close_fd(&pex[1]);

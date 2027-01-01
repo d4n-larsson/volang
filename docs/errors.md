@@ -6340,11 +6340,11 @@ vo replay r.jsonl
 
 ## T0009 cannot_write_output
 
-A trace, a recording, a built executable or a file of `vo init` could not be written.
+Standard output, a trace, a recording, a built executable or a file of `vo init` could not be written.
 
 Fixable: no
 
-`--trace FILE` and `--record FILE` write their file next to the program's own output. When the file cannot be created (a missing directory, no permission) or a write fails (a full disk), the run still happens, the error is reported once at the end, and the exit status is 74 unless the run already failed. Choose a path that can be written. `vo build` reports it the same way when its output cannot be written, and leaves nothing behind. So does `vo init`: it removes the files and directories it made before the failure.
+`--trace FILE` and `--record FILE` write their file next to the program's own output. When the file cannot be created (a missing directory, no permission) or a write fails (a full disk), the run still happens, the error is reported once at the end, and the exit status is 74 unless the run already failed. Choose a path that can be written. `vo build` reports it the same way when its output cannot be written, and leaves nothing behind. So does `vo init`: it removes the files and directories it made before the failure. When something that was printed could not be written to standard output (a full disk, a closed pipe), the message comes when the program ends, and the status is 74 unless it ended with another one than 0. A program that must know earlier calls `std.bytes.flush_stdout()`, whose err tells it instead.
 
 ### Example
 

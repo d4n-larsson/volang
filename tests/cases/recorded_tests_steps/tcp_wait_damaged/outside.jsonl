@@ -1,3 +1,3 @@
-{"v":1,"kind":"recording","program":"main.vo","fingerprint":"48fb0234d5f94226","seed":114166864318672,"clock_ms":null,"args":[]}
+{"v":1,"kind":"recording","program":"main.vo","fingerprint":"d94684a64f9b4198","seed":114166864318672,"clock_ms":null,"args":[]}
 {"v":1,"kind":"tcp_wait","name":"","result":"ok","value":"-99999999,;"}
 {"v":1,"kind":"end","status":0}

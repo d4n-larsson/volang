@@ -172,7 +172,7 @@ The program's output and exit status are the same as without it, and it runs abo
 | 65 | The program has check errors; nothing ran. |
 | 66 | The file cannot be read ([T0002](../errors/T0002.md)). |
 | 70 | A runtime error (any R code except R0009). |
-| 74 | The trace or recording cannot be written ([T0009](../errors/T0009.md)). |
+| 74 | Standard output, the trace or the recording cannot be written ([T0009](../errors/T0009.md)). |
 | 124 | Timeout ([R0009](../errors/R0009.md)). |
 
 ## Example

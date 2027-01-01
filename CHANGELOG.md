@@ -16,6 +16,13 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   number. The same with `--clock-ms`.
 - **`keys(s)` lists an `ordered_set`.** The reference said so, and it was E0301.
 
+- **What a program prints is out before it waits for the network or another program, and before it sends anything.** It stayed in
+  memory during `tcp.read`, an HTTP request or `process.run`, so nothing was seen until later, and a kill lost it.
+- **Output that cannot be written is no longer lost in silence.** On a full disk or a closed pipe the program ends with T0009 and
+  status 74 where it ended with 0. `bytes.flush_stdout()` writes what was printed and returns the failure to the program.
+- **A full non-blocking pipe as standard output loses nothing.** Some programs that start others give them such a pipe; most
+  of a long output was dropped.
+
 ## 0.49.0
 
 - **`@cases(20)` above a `prop` sets how many inputs it gets, `@timeout(30)` above a `test` or `prop` its time limit.** For slow

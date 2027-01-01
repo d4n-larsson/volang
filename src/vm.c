@@ -1426,6 +1426,16 @@ void out_unwritable(char *path)
     toolchain_error((int)opt_json, 2, "T0009", m, 0);
 }
 
+/* Spec 163: T0009 for standard output that could not be written, and the exit status. */
+long out_lost(long status)
+{
+    Str *m = msg("Cannot write standard output: $1.", errno_text(out_failed), 0, 0);
+    out_failed = 0;
+    toolchain_error(0, 2, "T0009", m, 0); /* (as text: no reader of records is there) */
+    out_flush();
+    return status ? status : EXIT_OUTPUT;
+}
+
 /* Called by vo_exit before the output is flushed: completes the trace and the recording, and
  * returns the exit status (74 when one of them could not be written, T0009). Must not allocate on
  * the way of a normal end (it runs on the out-of-memory path too). */

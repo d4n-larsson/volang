@@ -37,6 +37,7 @@ void vo_exit(int code)
     code = (int)exit_hooks(code); /* spec 006: completes the trace and the recording; may change the status */
     if (lsp_finish) code = lsp_finish(code); /* spec 038: turns the captured output into the answer */
     out_flush();
+    if (out_failed) code = (int)out_lost(code); /* spec 163: output that did not arrive is no success */
     vo_syscall1(SYS_exit_group, code);
     for (;;) {}
 }
@@ -203,12 +204,17 @@ long sys_wait_stdin(long ms)
     return sys_wait_fd(0, 1, ms);
 }
 
-/* 1 when a write failed, 0 when everything was written. */
+/* 0 when everything was written, else the error's number. */
 long write_checked(int fd, char *p, long n)
 {
     while (n > 0) {
         long r = sys_write(fd, p, n);
-        if (r <= 0) return 1;
+        if (r == -4) continue; /* EINTR (--profile) */
+        if (r == -11) { /* EAGAIN: a full pipe that whoever started vo made non-blocking */
+            sys_wait_fd(fd, 4 /* POLLOUT */, -1);
+            continue;
+        }
+        if (r <= 0) return r ? -r : 5; /* EIO */
         p += r;
         n -= r;
     }
@@ -226,11 +232,17 @@ SB *out_capture;                              /* output for descriptors 1 and 2 
 long (*read_overlay)(char *path, char **out); /* a file's text from the editor: its length, or < 0 */
 int (*lsp_finish)(int code);                  /* called when the command ends; gives the exit status */
 
+long out_failed; /* spec 163: the error of a write to standard output that failed, until somebody is told */
+
 /* Spec 047: a worker's output goes to the program in order with its messages (src/workers.c). */
 static void out_put(int fd, char *p, long n)
 {
-    if (worker_self) worker_out(fd, p, n);
-    else write_all(fd, p, n);
+    if (worker_self) {
+        worker_out(fd, p, n);
+        return;
+    }
+    long failed = write_checked(fd, p, n);
+    if (failed && fd == 1) out_failed = failed;
 }
 
 void out_flush(void)
@@ -238,7 +250,7 @@ void out_flush(void)
     for (int i = 0; i < 2; i++) {
         long n = out_len[i];
         out_len[i] = 0;
-        out_put(i + 1, out_buf[i], n);
+        if (n) out_put(i + 1, out_buf[i], n);
     }
 }
 

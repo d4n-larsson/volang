@@ -51,6 +51,16 @@ void rt_print(int fd, Str *s, int newline)
 
 static int in_stopped; /* the stop ended the input, perhaps in the middle of a line */
 
+/* Spec 163, std.bytes's flush_stdout: writes what was printed; the err of a write to standard output that failed
+ * since the last call (or the start). In a worker ok: it is then with the program, whose flush tells. */
+Variant *rt_flush(void)
+{
+    out_flush();
+    long failed = out_failed;
+    out_failed = 0;
+    return failed ? make_result(1, (long)msg("cannot write to standard output: $1", errno_text(failed), 0, 0)) : make_result(0, 0);
+}
+
 /* Refills the stdin buffer; 0 at end of input. Waits no longer than the deadline (R0009). */
 int stdin_fill(Node *node)
 {

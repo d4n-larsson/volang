@@ -500,7 +500,8 @@
 #define B_FLOAT_BITS (164) /* spec 155: __float_bits(x, width) -> int: IEEE 754 bits, width 4 or 8 (src/bytes.c) */
 #define B_BITS_FLOAT (165) /* spec 155: __bits_float(n, width) -> float */
 #define B_RECORD_VALUES (166) /* spec 155: __record_values(r) -> list[Cell] of std.parquet (src/json_derive.c) */
-#define B_LAST (166) /* the last builtin id with a btab entry */
+#define B_FLUSH (167) /* spec 163: __flush() -> result[void]: std.bytes's flush_stdout */
+#define B_LAST (167) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -918,7 +919,8 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_UDP_RECV (57) /* spec 132: a received datagram (value: the sender's 6 bytes, then the datagram) */
 #define EVK_UDP_LOCAL (58) /* spec 132: local_address (name: host:port; value: the address as an int) */
 #define EVK_SHARED_TAKE (59) /* spec 149: a use of a limit (name: the limit; value: the milliseconds to wait, 0 when allowed) */
-#define EVK_LAST (59)
+#define EVK_FLUSH (60) /* spec 163: flush_stdout's outcome (name: "standard output") */
+#define EVK_LAST (60)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)
@@ -2985,6 +2987,11 @@ extern void rcd_take(char *p, long n);
 extern long rp_position(void);
 extern void rp_set_position(long next);
 extern long write_checked(int fd, char *p, long n);
+extern long out_failed;            /* spec 163: the error of a failed write to standard output */
+extern long out_lost(long status); /* T0009 for it, and the exit status (vm.c) */
+extern Str *errno_text(long e);    /* fs.c */
+extern Variant *rt_flush(void);
+extern void *io_flush(void);
 extern void write_all(int fd, char *p, long n);
 extern void out_flush(void);
 extern void out_bytes(int fd, char *p, long n);
