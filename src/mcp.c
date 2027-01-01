@@ -204,7 +204,7 @@ typedef struct Tool {
     char *name;
     char hint; /* r: reads, w: changes files, x: runs the user's program */
     char *desc;
-    Arg args[14];
+    Arg args[15];
 } Tool;
 
 #define RUN_OPTIONS                                                                                                    \
@@ -235,6 +235,7 @@ static const Tool tools[] = {
       {"mode", 's', K_MODE, 0, "list|coverage|mutate",
        "list: name the tests without running; coverage: report lines not run; mutate: mutation testing."},
       {"max_mutants", 'n', K_OPTION, 0, "--max-mutants", "With mode mutate: how many mutants at most."},
+      {"in", 's', K_OPTION, 0, "--in", "With mode mutate: change only this file."},
       RUN_OPTIONS}},
     {"spec", 'x', "The state of each requirement in the program's vo.spec: open (a hole names it), failing, unproven "
                   "(no test names it) or proven. Runs the tests that name them.",

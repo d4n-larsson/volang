@@ -1,0 +1,14 @@
+# Spec 167: --in changes one file only. The change that survives in main.vo is not tried.
+import part;
+
+fn is_adult(age: int) -> bool {
+    return age >= 18;
+}
+
+test "main" {
+    expect(is_adult(30));
+}
+
+test "part" {
+    expect(part.is_child(5));
+}

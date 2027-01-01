@@ -62,6 +62,7 @@ long opt_list;             /* --list */
 long opt_coverage;         /* --coverage */
 long opt_mutate;           /* --mutate */
 long opt_max_mutants;      /* --max-mutants N; 0: not given (default 500) */
+Str *opt_in;               /* --in FILE (spec 167), or 0 */
 Vec *opt_tests;            /* --test ID (Str *), repeatable; 0: none */
 Vec *opt_specs;            /* --spec ID (Str *), repeatable; 0: none */
 Vec *opt_ca_files;         /* spec 019: --ca-file FILE (char *), repeatable; 0: none */
@@ -359,6 +360,9 @@ int vo_main(long argc, char **argv, char **env)
             if (i >= argc || option_number(argv[i++], &v) || v < 1 || v > 100000)
                 usage_error(str_from_cstr("`--max-mutants` needs a whole number from 1 to 100000."));
             opt_max_mutants = v;
+        } else if (cstr_eq(a, "--in")) { /* spec 167 */
+            if (i >= argc || !*argv[i]) usage_error(str_from_cstr("`--in` needs a file of the program."));
+            opt_in = str_from_cstr(argv[i++]);
         } else if (cstr_eq(a, "--remove")) { /* spec 007: vo package */
             opt_remove = 1;
         } else if (cstr_eq(a, "--unpack-pack")) { /* spec 061: a test entry of vo package */
@@ -410,7 +414,7 @@ int vo_main(long argc, char **argv, char **env)
                 usage_error_arg("Unknown option `$1`. Options: --json, --timeout SEC, --filter TEXT, --check, --update, "
                                 "--seed N, --clock-ms N, --max-memory MiB, --mem-stats, --profile, --trace FILE, --trace-limit N, "
                                 "--record FILE|DIR, --replay DIR, --redact NAME, --diff FILE, --dry-run, --list, --test ID, --spec ID, --coverage, "
-                                "--mutate, --max-mutants N, --ca-file FILE, --workers N, --port N, --log-level LEVEL, --drain SEC.",
+                                "--mutate, --max-mutants N, --in FILE, --ca-file FILE, --workers N, --port N, --log-level LEVEL, --drain SEC.",
                                 a);
             i += (int)used;
         }
@@ -514,12 +518,14 @@ void opt_spec006_check(void)
         if (opt_tests) only_with("--test", "test");
         if (opt_specs) only_with("--spec", "test");
         if (opt_max_mutants) only_with("--max-mutants", "test");
+        if (opt_in) only_with("--in", "test");
     }
     if (opt_ca_files && cmd != CMD_RUN && cmd != CMD_TEST && cmd != CMD_PACKAGE) only_with("--ca-file", "run`, `test` or `package"); /* spec 019, 041 */
     if ((opt_restore || opt_pkg_dir || opt_repair) && cmd != CMD_PACKAGE) only_with(opt_restore ? "--restore" : opt_repair ? "--repair" : "--dir", "package");
     if (opt_list + opt_coverage + opt_mutate > 1)
         usage_error(str_from_cstr("`--list`, `--coverage` and `--mutate` cannot be combined: use one at a time."));
     if (opt_max_mutants && !opt_mutate) usage_error(str_from_cstr("`--max-mutants` needs `--mutate`."));
+    if (opt_in && !opt_mutate) usage_error(str_from_cstr("`--in` needs `--mutate`."));
     if (!opt_max_mutants) opt_max_mutants = 500;
     if (opt_dry_run && cmd != CMD_EDIT && cmd != CMD_PACKAGE) only_with("--dry-run", "edit` or `package"); /* spec 061 */
     if (opt_record && cmd != CMD_RUN && cmd != CMD_TEST) only_with("--record", "run` or `test");
@@ -712,7 +718,11 @@ int cmd_test(void)
     }
     long m = files->n;
     long *ids = alloc(m * 8); /* test file ids */
-    for (long i = 0; i < m; i++) ids[i] = (long)vec_get(files, i);
+    int in_found = 0; /* spec 167: --in names one of them, as vo writes its path (as --test does) */
+    for (long i = 0; i < m; i++) {
+        ids[i] = (long)vec_get(files, i);
+        if (opt_in) in_found |= str_eq(file_get((int)ids[i])->path, opt_in);
+    }
     q_collect = 0;
     if (diag_errors) return finish_check(n);
     if (opt_status) { /* spec 064: budgets, then which requirements are shown; warnings are not printed */
@@ -720,6 +730,8 @@ int cmd_test(void)
         if (diag_errors) return finish_check(n);
         req_status_begin(status_id);
     }
+    if (opt_in && !in_found)
+        usage_error(msg("`--in $1`: the program has no such file of its own. Write the path as `vo test --list` does.", opt_in, 0, 0));
     test_select_start(ids, m); /* spec 018: --diff, and T0011 before anything runs */
     if (!opt_status) diag_emit_all((int)opt_json, 1); /* warnings first, then the tests */
     ca_files_load();                 /* spec 019: --ca-file, before any test runs */

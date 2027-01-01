@@ -609,8 +609,8 @@ survivors are candidates: a change can behave exactly like the original
 No test checks the age of 18. Add `expect(is_adult(18))` and `expect(not is_adult(17))`, and both
 changes are caught. A change that makes a test fail, stop with an error or run far longer counts as
 caught. Some changes cannot be told apart from the original by any test, so a survivor does not count
-as a failure and the exit status stays 0; each one is a question to look at. `--max-mutants N` (default 500) caps the changes and
-`--diff FILE` limits them to the functions a change touches. Each survivor is printed when it is found, so
+as a failure and the exit status stays 0; each one is a question to look at. `--max-mutants N` (default 500) caps the changes,
+`--in FILE` keeps them to one file, and `--diff FILE` to the functions a change touches. Each survivor is printed when it is found, so
 you can stop a long run and keep what it has said.
 
 Two warnings point at tests that cannot fail: [W0602](../errors/W0602.md) for a test without

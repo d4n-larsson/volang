@@ -2417,6 +2417,7 @@ extern long opt_list; /* spec 018: vo test --list, --coverage, --mutate, --max-m
 extern long opt_coverage;
 extern long opt_mutate;
 extern long opt_max_mutants;
+extern Str *opt_in; /* spec 167 */
 extern Vec *opt_tests;
 extern Vec *opt_specs;
 extern long opt_dry_run;

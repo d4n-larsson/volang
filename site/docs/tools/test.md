@@ -7,7 +7,7 @@
 ```text
 vo test [--json] [--filter TEXT] [--test ID] [--spec ID] [--diff FILE] [--timeout SEC] [--seed N]
         [--clock-ms N] [--max-memory MiB] [--mem-stats] [--trace FILE] [--trace-limit N]
-        [--ca-file FILE] [--list | --coverage | --mutate [--max-mutants N]] PATH...
+        [--ca-file FILE] [--list | --coverage | --mutate [--max-mutants N] [--in FILE]] PATH...
 ```
 
 `PATH` is a `.vo` file or a directory (every `*.vo` file under it, recursively, in sorted order). For a
@@ -54,6 +54,7 @@ file order.
 | `--coverage` | After the tests, list the functions, branches, `match` cases and loop bodies of the program's own files that no selected test ran. |
 | `--mutate` | After the tests (which must pass, [T0012](../errors/T0012.md)), change the code one small step at a time and list the changes no test notices. |
 | `--max-mutants N` | With `--mutate`: try at most `N` changes (1 to 100000, default 500). |
+| `--in FILE` | With `--mutate`: change only the code in `FILE`, one of the program's own files, written as `--list` writes it. The tests are still the whole program's; `--filter`, `--test` and `--spec` choose fewer. |
 | `--timeout SEC` | The time limit of **each** test, in whole seconds (default 10, `0`: none), also of those with a [`@timeout`](../guide/properties.md#the-number-of-cases-and-the-time-limit). A property's limit covers all its cases. |
 | `--seed N` | The seed of `random_int` in every test, and of the inputs a `prop` generates. Default 1. |
 | `--clock-ms N` | `now_ms` returns `N`, `N+1`, ... in every test, one more on each reading. Default 0. |

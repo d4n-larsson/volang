@@ -1119,7 +1119,7 @@ PASS sorting twice changes nothing (100 cases, 0ms)
 
 ### Coverage and mutation testing
 
-`vo test --coverage` lists the functions, branches (also an `if` whose condition was never false), `match` cases and loop bodies of the program's own files that no selected test ran. `vo test --mutate` runs the tests (they must pass, T0012), then makes one small change at a time where they reach (`<` to `<=`, ...) and reruns the tests that reach it. A change no test notices (`SURVIVED`) probably lacks a check. `--max-mutants N` (default 500) caps them, `--diff` takes changed functions only. `--mutate` goes with `--replay DIR`, not `--record` (T0001).
+`vo test --coverage` lists the functions, branches (also an `if` that was never false), `match` cases and loop bodies of the program's files that no selected test ran. `vo test --mutate` runs the tests (they must pass, T0012), then makes one small change at a time where they reach (`<` to `<=`) and reruns those tests. A change none notices (`SURVIVED`) probably lacks a check. `--max-mutants N` (default 500) caps them, `--in FILE` picks a file, `--diff` changed functions. `--mutate` goes with `--replay DIR`, not `--record` (T0001).
 
 ## Programs in several files
 
@@ -1331,7 +1331,7 @@ vo check     [--json] PATH...
 vo run       [--json] [--timeout SEC] [--seed N] [--clock-ms N] [--max-memory MiB] [--mem-stats] [--profile] [--ca-file FILE] [--workers N] [--port N] [--log-level LEVEL] [--drain SEC] FILE [-- ARG...]
 vo build     [--json] [-o OUTPUT] [--base TOOLCHAIN] FILE
 vo spec      [--json] [--results FILE] status ENTRY [ID]
-vo test      [--json] [--timeout SEC] [--seed N] [--clock-ms N] [--max-memory MiB] [--mem-stats] [--filter TEXT] [--test ID] [--spec ID] [--diff FILE] [--ca-file FILE] [--record DIR [--redact NAME] | --replay DIR] [--results FILE] [--list | --coverage | --mutate [--max-mutants N]] PATH...
+vo test      [--json] [--timeout SEC] [--seed N] [--clock-ms N] [--max-memory MiB] [--mem-stats] [--filter TEXT] [--test ID] [--spec ID] [--diff FILE] [--ca-file FILE] [--record DIR [--redact NAME] | --replay DIR] [--results FILE] [--list | --coverage | --mutate [--max-mutants N] [--in FILE]] PATH...
 vo fmt       [--json] [--check] PATH...
 vo effects   [--json] [--update] FILE
 vo explain   [--json] CODE

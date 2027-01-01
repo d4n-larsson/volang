@@ -1,0 +1,1 @@
+error[T0001]: `--in nope.vo`: the program has no such file of its own. Write the path as `vo test --list` does.

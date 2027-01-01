@@ -1,0 +1,7 @@
+PASS main (0ms)
+PASS part (0ms)
+SURVIVED part.vo:2:12 in is_child: `age < 13` -> `age <= 13` (1 test ran)
+SURVIVED part.vo:2:18 in is_child: `13` -> `14` (1 test ran)
+mutation: 2 changes, 0 caught, 2 survived, 0 not tried
+survivors are candidates: a change can behave exactly like the original
+2 passed, 0 failed

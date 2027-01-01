@@ -10,6 +10,7 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   `match` with `expect(false)`. A program with a function of its own called `expect_ok` must rename it (E0202).
 - **One mistake in a generic call is one error.** An anonymous function whose types cannot be told (E0343), as in `start_worker(fn(link) { ... })`,
   also gave "does not declare E" (E0501) in every function and test that called it. A wrong argument no longer gives E0343 or E0310 as well.
+- **`vo test --mutate --in FILE`** changes the code of one file only. The tests are still the whole program's. In `vo mcp` it is `in`.
 
 ## 0.50.0
 
