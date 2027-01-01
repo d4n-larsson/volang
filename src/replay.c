@@ -55,7 +55,8 @@ static const char *const ev_names[] = {0,         "read_line", "read_all",    "r
                                        "udp_open", "udp_send", "udp_recv", "udp_local", /* spec 132 */
                                        "shared_take", /* spec 149 */
                                        "flush", /* spec 163 */
-                                       "truncate", "sync", "elapsed", "tcp_some"}; /* spec 164 */
+                                       "truncate", "sync", "elapsed", "tcp_some", /* spec 164 */
+                                       "window"}; /* spec 167 */
 static const char *const ev_results[] = {"ok", "err", "denied"};
 static Str *run_desc(Str *program, Str *joined, Str *dir);
 static Str *rt_id;     /* spec 054: the replayed test's FILE::NAME (0 outside tests) */
@@ -125,7 +126,8 @@ static const char *const d_table[] = {0,
                                       "uses the limit `$1`", /* spec 149 */
                                       "writes out $1", /* spec 163 */
                                       "cuts the file `$1`", "syncs `$1`", "reads the $1 that only goes forward",
-                                      "sends a part to `$1`"}; /* spec 164 */
+                                      "sends a part to `$1`", /* spec 164 */
+                                      "shows `$1` in the window"}; /* spec 167 */
 static const char *const n_table[] = {0,
                                       "a line of stdin",
                                       "the rest of stdin",
@@ -185,7 +187,8 @@ static const char *const n_table[] = {0,
                                       "a use of the limit `$1`", /* spec 149 */
                                       "a write of $1", /* spec 163 */
                                       "a cut of the file `$1`", "a sync of `$1`", "a reading of the $1 that only goes forward",
-                                      "a part sent to `$1`"}; /* spec 164 */
+                                      "a part sent to `$1`", /* spec 164 */
+                                      "the window's `$1`"}; /* spec 167 */
 /* spec 082: every kind has its words (kinds 42 to 45 had none, and a mismatch on one read past the end) */
 _Static_assert(sizeof d_table / sizeof *d_table == EVK_LAST + 1, "d_table covers every event kind");
 _Static_assert(sizeof n_table / sizeof *n_table == EVK_LAST + 1, "n_table covers every event kind");
@@ -1536,6 +1539,11 @@ void rp_check_event(Event *e)
     if (rf_isint) rp_bad(); /* everything else: no integer value */
     if (e->kind == EVK_WORKER || e->kind == EVK_TERMINAL || e->kind == EVK_TLS || e->kind == EVK_ANCHOR || e->kind == EVK_SHARED_TAKE) { /* spec 047, 082, 083, 086, 149: the operation, and its answer */
         if (!e->name || !e->value.p) rp_bad();
+        return;
+    }
+    if (e->kind == EVK_WINDOW) { /* spec 167: open or a frame, and its outcome */
+        if (!e->name || (e->result != EVR_OK && e->result != EVR_ERR)) rp_bad();
+        if (!e->value.p && (e->result != EVR_OK || !str_eq_cstr(e->name, "open"))) rp_bad();
         return;
     }
     if (e->kind >= EVK_INFO) { /* spec 017: path or program, a result, `to` and `args`, and the value */

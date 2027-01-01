@@ -897,6 +897,7 @@ static void worker_child(int *a, int *b, Closure *fn, Node *call, long parent, l
     sys_die_with_parent(parent);
     workers_forget(); /* the other workers are the program's */
     term_forget(); /* spec 082: the terminal is the program's too */
+    window_forget();
     sw_child_forget(); /* spec 075: started by a server's background process, it is not part of the server */
     stop_child_reset(); /* spec 120: the program's stop is not armed here; the worker asks for its own */
     task_depth = task_top_depth = 0; /* ... nor a task: its exit and its errors are a worker's */

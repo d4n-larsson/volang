@@ -1,0 +1,6 @@
+# Spec 167, story 2: under vo test there is never a window, so a test gives the same result everywhere.
+import std.window;
+
+test "no window under vo test" uses window {
+    expect_eq(window.open_window("Test", 32, 32, 2, 60), err(window.WindowError.no_display));
+}

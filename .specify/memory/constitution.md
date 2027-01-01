@@ -1,17 +1,14 @@
 <!--
 Sync Impact Report
-- Version change: 1.8.0 → 1.9.0
-- Bump rationale: MINOR. New guidance for machine code that vo's C code emits at run time (spec 144),
-  which the rule on hand-written assembly did not cover. Decided with the user on 2026-12-28.
-- Modified principles: none
+- Version change: 1.9.0 → 1.10.0
+- Bump rationale: MINOR. Principle VI gains one named exception, the module std.window for 2D games
+  (spec 167). Decided with the user on 2027-01-01.
+- Modified principles: VI. Backend Network Services (title unchanged)
 - Added principles: none
-- Modified sections: Implementation Constraints (generated machine code)
+- Modified sections: none
 - Removed sections: none
-- Templates reviewed (read-only, not modified): plan-template.md, spec-template.md,
-  tasks-template.md; none names assembly or generated code.
-- Follow-up TODOs: docs/security.md S3 and S4 change with spec 144's code, not before. Plans in
-  progress: specs/144-native-code (written against this version).
-- Earlier amendments: 1.7.0 → 1.8.0 (V, the reference budget is 15,200 tokens), 1.6.0 → 1.7.0 (SESI lint no longer a gate), 1.5.0 → 1.6.0 (VI, backend network
+- Follow-up TODOs: docs/security.md S3 changes with spec 167's code, not before.
+- Earlier amendments: 1.8.0 → 1.9.0 (Implementation Constraints, generated machine code), 1.7.0 → 1.8.0 (V, the reference budget is 15,200 tokens), 1.6.0 → 1.7.0 (SESI lint no longer a gate), 1.5.0 → 1.6.0 (VI, backend network
   services), 1.4.1 → 1.5.0 (public-domain vendored code), 1.4.0 → 1.4.1 (pinning to a commit when no
   releases exist), 1.3.0 → 1.4.0 (rules for vendored third-party code).
 -->
@@ -102,15 +99,19 @@ that target.
 
 - Every spec MUST answer, in its plan's Constitution Check, how it makes an agent-written network
   service easier to write, review or operate. A feature that answers none of the three does not
-  enter the core; it may be a package.
+  enter the core; it may be a package. The one exception is `std.window`, below.
 - Rendering user interfaces (HTML pages and templates, client-side scripts, graphical windows) is
   out of scope for the core: pages belong to the frontend in front of a service. HTTP itself
   (requests, responses, form bodies, cookies, sessions) is in scope.
+- One module is excepted: `std.window`, for 2D games (a canvas drawn in software, one window, keys and
+  mouse). It MUST use only the Linux system call interface, like the rest of the toolchain, and it MUST
+  NOT grow into a user interface toolkit (widgets, layout, pages). Another exception needs an amendment.
 - Open gaps in `docs/roadmap.md` are ordered by the question above.
 
 Rationale: checked effects, scopes, review records and record/replay pay off most where a program
 holds credentials and talks to other systems; a clear target keeps the language small and tells
-agents and reviewers what vo is for. Decided 2026-11-23 (spec 053).
+agents and reviewers what vo is for. Decided 2026-11-23 (spec 053). Games are excepted because a package
+cannot make system calls, so only the core can open a window. Decided 2027-01-01 (spec 167).
 
 ## Implementation Constraints
 
@@ -195,4 +196,4 @@ other document, this constitution wins until it is amended.
 - **Compliance**: Every `/speckit-plan` runs the Constitution Check gate, and every change is
   reviewed against the quality gates above before it is considered complete.
 
-**Version**: 1.9.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-28
+**Version**: 1.10.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2027-01-01

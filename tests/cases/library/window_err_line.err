@@ -1,0 +1,5 @@
+window_err_line.vo:4:5: runtime error[R0012]: Precondition `within_a_million(x1) and within_a_million(y1)` of `draw_line` does not hold.
+   4 |     window.draw_line(window.new_canvas(5, 5), 0, 0, 1000001, 0, 0);
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (window_err_line.vo:4:5)

@@ -1,0 +1,5 @@
+window_unused.vo:3:4: warning[W0501]: `main` declares window, which it never needs.
+   3 | fn main() uses window {
+     |    ^^^^
+  fix: remove `uses window `
+0 errors, 1 warning

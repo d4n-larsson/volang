@@ -60,6 +60,7 @@ cases() {
     parquet) echo "parquet_steps bytes doc" ;; # spec 155
     path|cli_flags) echo "library doc" ;; # spec 114, 148
     matrix) echo "library doc" ;; # spec 115
+    window) echo "library window effects doc" ;; # spec 167
     time) echo "time sleep_steps doc library" ;; # spec 114: library/intervals_lists_durations
     spec) echo "spec hole query annotations fmt cli test" ;; # spec 064
     init) echo "init cli" ;; # spec 096
@@ -92,6 +93,7 @@ scripts() { # one per line, with arguments
     cli_flags) printf '%s\n' ref_examples.py doc_conformance.py std_names.py ;; # spec 148
     path) printf '%s\n' ref_examples.py doc_conformance.py "std_batch.py --group paths --quick" ;; # spec 114
     matrix) printf '%s\n' ref_examples.py doc_conformance.py matrix_seeds.py "matrix_speed.py --quick" ;; # spec 115
+    window) printf '%s\n' ref_examples.py doc_conformance.py std_names.py window_seeds.py "../tools/window_font.py --check" window.py ;; # spec 167
     text) printf '%s\n' doc_conformance.py catalog.py ref_examples.py strings.py "std_gaps.py --quick" text_width.py "../tools/unicode_width.py --check" "../tools/html_entities.py --check" "std_batch.py --group html,text,csv --quick" ;; # spec 042, 088, 114, 117
     effects) printf '%s\n' fmt_corpus.py catalog.py effect_sets_records.py apply_fixes.py "scope_paths.py --count 300 --seed 1" "scope_fuzz.py --iterations 300 --seed 1" "scope_calls.py --iterations 300 --seed 1" anchored_scopes.py ;; # spec 050, 062, 086
     const) printf '%s\n' apply_fixes.py catalog.py fmt_corpus.py ref_examples.py const_equiv.py ;; # spec 031
@@ -198,6 +200,7 @@ area_of() {
     std/parquet.vo|tests/parquet_*.py) echo parquet ;; # spec 155
     std/cli.vo) echo cli_flags ;; # spec 148
     src/matrix.c|std/matrix.vo|tests/matrix_*.py) echo matrix ;; # spec 115
+    src/canvas.c|src/window.c|src/window_font.c|std/window.vo|tests/window*.py|tools/window_font.py|third_party/misc-fixed/*) echo window ;; # spec 167
     tests/std_batch.py) echo "path text http time json" ;; # spec 114, 117
     std/text.vo|src/text.c|src/text_width.c|src/text_width_table.c|tools/unicode_width.py|tools/html_entities.py|tests/text_width.py|tests/std_gaps.py) echo text ;;
     std/time.vo|src/tz.c|tests/zones.py|third_party/tzdata/*|tools/vendor_tzdata.sh) echo zones ;; # spec 048
@@ -252,7 +255,7 @@ for a in $areas; do
     dir:*) dirs="$dirs ${a#dir:}"; continue ;;
     esac
     c=$(cases "$a")
-    if [ -z "$c" ]; then echo "quick: unknown area $a (known: path matrix imports lambdas match math format regex sqlite structure serve_workers web effects const typed_errors map_keys build crypto image bytes float json text time random collections http fs front query testing tasks trace packages docs cli tcp stream bits decimal web_security iteration workers zones recorded spec)"; exit 2; fi
+    if [ -z "$c" ]; then echo "quick: unknown area $a (known: path matrix window imports lambdas match math format regex sqlite structure serve_workers web effects const typed_errors map_keys build crypto image bytes float json text time random collections http fs front query testing tasks trace packages docs cli tcp stream bits decimal web_security iteration workers zones recorded spec)"; exit 2; fi
     dirs="$dirs $c"; scr="$scr
 $(scripts "$a")"; tgt="$tgt $(targets "$a")"
 done

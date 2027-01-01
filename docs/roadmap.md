@@ -171,6 +171,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [164](../specs/164-broker-needs/) | What a log on disk and many slow connections need: `truncate_file`, `sync`, `write_some`, `wait_any`, `elapsed_ms`, `read_stdin_line`, limits on an `Option`, survivors at once | **Implemented** ([results](../specs/164-broker-needs/results.md)) |
 | [165](../specs/165-expect-ok/) | `expect_ok(r)`: the value of a result in a test, or the test fails and shows the `err` | **Implemented** ([results](../specs/165-expect-ok/results.md)) |
 | [166](../specs/166-follow-on-errors/) | One mistake in a generic call is one error: no E0501 in the callers after E0343 | **Implemented** ([results](../specs/166-follow-on-errors/results.md)) |
+| [167](../specs/167-window/) | `std.window`: a canvas, sprites and text, a window on X11, keys and the mouse, for 2D games | **Implemented**, tried by hand on X11, not yet on Wayland ([results](../specs/167-window/results.md)) |
 | [168](../specs/168-mutate-one-file/) | `vo test --mutate --in FILE`: mutation testing of one file | **Implemented** ([results](../specs/168-mutate-one-file/results.md)) |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
@@ -1033,4 +1034,4 @@ The next specs start from C. The qemu-only effects (the pinned page offsets) are
 ## Out of scope for now
 
 - User-defined interfaces or traits: generics with `ordered` and effect parameters cover the cases seen so far.
-- Rendering pages (decided 2026-11-23, spec 053): vo is for backend services; templates, client scripts and static files belong to the frontend in front of them.
+- Rendering pages (decided 2026-11-23, spec 053): vo is for backend services; templates, client scripts and static files belong to the frontend in front of them. The one exception to "no graphics" is `std.window` (decided 2027-01-01, spec 167).

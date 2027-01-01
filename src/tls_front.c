@@ -542,6 +542,7 @@ long tls_front_listener(long listener, long count)
         if (pid == 0) {
             sys_die_with_parent(parent);
             term_forget();
+            window_forget();
             workers_forget();
             for (int fd = 3; fd < 1024; fd++) /* only the listener and the server's socket */
                 if (fd != (int)listener && fd != sv[1]) sys_close(fd);

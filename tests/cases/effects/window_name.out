@@ -1,0 +1,5 @@
+window_name.vo:3:16: error[E0509]: `windows` is not an effect: use console, input, file.read, file.write, file.delete, net, clock, random, env, serve, process, entropy, log, shared or window.
+   3 | fn main() uses windows {
+     |                ^^^^^^^
+  fix: replace with `window`
+1 error, 0 warnings

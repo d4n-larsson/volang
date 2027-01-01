@@ -244,6 +244,12 @@ static int inflate(Inf *s)
 
 uint32_t gzip_crc(const char *p, long n)
 {
+    return gzip_crc_on(0, p, n);
+}
+
+/* The checksum of what gave crc followed by the n bytes at p (spec 167). */
+uint32_t gzip_crc_on(uint32_t crc, const char *p, long n)
+{
     static uint32_t table[256];
     if (!table[1])
         for (uint32_t i = 0; i < 256; i++) {
@@ -251,7 +257,7 @@ uint32_t gzip_crc(const char *p, long n)
             for (int k = 0; k < 8; k++) c = c & 1 ? 0xedb88320u ^ (c >> 1) : c >> 1;
             table[i] = c;
         }
-    uint32_t c = 0xffffffffu;
+    uint32_t c = ~crc;
     for (long i = 0; i < n; i++) c = table[(c ^ (uint8_t)p[i]) & 0xff] ^ (c >> 8);
     return c ^ 0xffffffffu;
 }

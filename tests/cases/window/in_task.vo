@@ -1,0 +1,10 @@
+# Spec 167, story 2: a task cannot use the window (E0511).
+import std.window;
+
+fn held(n: int) -> bool uses window {
+    return window.is_down(new window.Window { id: n }, window.GameKey.left);
+}
+
+fn main() uses console, window {
+    print(str(concurrent_map([1, 2], 2, held)[0]));
+}

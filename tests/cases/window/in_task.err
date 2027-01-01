@@ -1,0 +1,4 @@
+in_task.vo:9:41: error[E0511]: Tasks cannot use the window: draw the parts in tasks and show the canvas outside `concurrent_map`.
+   9 |     print(str(concurrent_map([1, 2], 2, held)[0]));
+     |                                         ^^^^
+1 error, 0 warnings

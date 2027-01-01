@@ -100,6 +100,7 @@ const unsigned short builtin_effects[B_LAST + 1] = {
     [B_LOCAL_TZ] = EF_CLOCK, /* spec 048 */
     [B_LOG] = EF_LOG, [B_METRIC] = EF_LOG, /* spec 055 */
     [B_SHARED_TAKE] = EF_SHARED, /* spec 149 */
+    [B_WINDOW] = EF_WINDOW, /* spec 167 */
     [B_SERVE_TAKE] = EF_SERVE, /* spec 063 */
     [B_SERVE_HOLD] = EF_SERVE, [B_SERVE_BACKGROUND] = EF_SERVE, /* spec 070 */
     [B_SERVE_HELD] = EF_SERVE, /* spec 071 */
@@ -314,7 +315,7 @@ void fx_unknown_effect(Node *eff)
         return;
     }
     Diag *d = ck_err1(
-        "E0509", eff, "`$1` is not an effect: use console, input, file.read, file.write, file.delete, net, clock, random, env, serve, process, entropy, log or shared.",
+        "E0509", eff, "`$1` is not an effect: use console, input, file.read, file.write, file.delete, net, clock, random, env, serve, process, entropy, log, shared or window.",
         name);
     char *best = 0;
     unsigned long dist = 3;

@@ -350,7 +350,8 @@
 #define EF_ENTROPY (2048) /* spec 035: the system's random source */
 #define EF_LOG (4096) /* spec 055: log records and metrics */
 #define EF_SHARED (8192) /* spec 149: what a server's workers share (std.shared) */
-#define EF_ALL (16383)
+#define EF_WINDOW (16384) /* spec 167: a window on the display (std.window). builtin_effects has room for one more */
+#define EF_ALL (32767)
 #define ES_MASK (0) /* u64 bits */
 #define ES_SCOPES (8) /* vec of scope pairs (ESC_*) sorted by (bit, bytes) | 0 */
 #define ES_EVARS (16) /* vec of effect-variable N_TPARAM nodes | 0 */
@@ -504,7 +505,9 @@
 #define B_ELAPSED (168) /* spec 164: __elapsed(units in a ms) -> int: std.time's elapsed_ms and elapsed_us */
 #define B_STDIN_LINE (169) /* spec 164: __stdin_line(max) -> result[bytes]: std.bytes's read_stdin_line */
 #define B_EXPECT_OK (170) /* spec 165: expect_ok(r: result[T, E]) -> T: the value, or the test fails */
-#define B_LAST (170) /* the last builtin id with a btab entry */
+#define B_CANVAS (171) /* spec 167: __canvas(op, a, b): std.window's drawing, typed loosely (src/canvas.c) */
+#define B_WINDOW (172) /* spec 167: __window(op, a, b): std.window's window, typed loosely (src/window.c) */
+#define B_LAST (172) /* the last builtin id with a btab entry */
 
 /* operator codes (set by the checker) */
 #define OP_ADD_INT (1)
@@ -927,7 +930,8 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define EVK_SYNC (62) /* spec 164: std.fs.sync (path, result) */
 #define EVK_ELAPSED (63) /* spec 164: a reading of elapsed_ms or elapsed_us (name: "clock"; value: the number) */
 #define EVK_TCP_SOME (64) /* spec 164: std.tcp.write_some (value: the count; in a test's recording then a line end and the bytes) */
-#define EVK_LAST (64)
+#define EVK_WINDOW (65) /* spec 167: std.window (name: open, or a frame's number and checksum; value: its events) */
+#define EVK_LAST (65)
 #define EVK_WORKER_ENDED (22) /* spec 028: the request's worker ended without answering (its response is 500) */
 #define EVR_OK (0)
 #define EVR_ERR (1)
@@ -2174,6 +2178,9 @@ extern long rt_text_width(Str *s); /* spec 088 */
 extern List *rt_text_cells(Str *s); /* spec 114 */
 extern long rt_text_letter(long c);
 extern long matrix_op(long op, long a, long b, Node *call); /* spec 115 */
+extern long canvas_op(long op, long a, long b, Node *call); /* spec 167 */
+extern long window_op(long op, long a, long b, Node *call);
+extern void window_forget(void); /* a forked child: the window is the program's */
 extern Str *crypto_sha1(Str *b); /* spec 116 */
 extern Str *crypto_hmac_sha1(Str *key, Str *msg);
 extern Str *crypto_ed25519_public(Str *seed); /* spec 126 */
@@ -2753,6 +2760,7 @@ extern Str *rt_read_key(Node *node);      /* spec 082: one key's bytes; empty at
 extern int term_resize_pending;           /* spec 082 (src/terminal.c) */
 extern void term_restore(void);
 extern void term_forget(void);
+extern char *env_raw(char *name); /* rt_effects.c: the runtime's own read of the environment */
 extern int term_winch_fd(void);
 extern void term_winch_take(void);
 extern long terminal_op(long op, Node *call);
@@ -2816,6 +2824,7 @@ extern long rt_float_of_int(long i);
 extern long rt_abs(long v, int kind, Node *node);
 extern long rt_minmax(long a, long b, int kind, int want_max);
 extern Str *rt_case(Str *s, int upper);
+extern unsigned lower_cp(unsigned cp);
 extern long rt_ord(Str *s, Node *node);
 extern long rt_byte_at(Str *s, long i, Node *node);
 extern Str *rt_chr(long cp, Node *node);
@@ -2862,6 +2871,7 @@ extern void pbkdf2_sha256(char *pw, long pwlen, char *salt, long saltlen, long i
 extern int bytes_same(char *a, long alen, char *b, long blen);
 extern Str *crypto_sha256(Str *b);
 extern Variant *image_op(long op, Str *b, long box, Node *call); /* spec 068 */
+extern Str *image_png(List *pixels, long w, long h, Node *call); /* spec 167 */
 extern Str *crypto_hmac(Str *key, Str *msg);
 extern Str *crypto_pbkdf2(Str *pw, Str *salt, long iterations, Node *call);
 extern Str *rt_entropy(long n, Node *call);
@@ -3219,6 +3229,7 @@ extern int gzip_unpack(char *in, long n, char **out, long *out_n, long *cap, lon
 extern Variant *bytes_from_gzip(Str *b, long max); /* spec 085 */
 extern Str *bytes_to_gzip(Str *b, Node *call); /* spec 151 */
 extern uint32_t gzip_crc(const char *p, long n);
+extern uint32_t gzip_crc_on(uint32_t crc, const char *p, long n);
 extern Vec *untar(char *buf, long n, char **why);
 extern Vec *untar_select(Vec *files, Str *inner);
 extern char *path_unsafe(char *p, long n);

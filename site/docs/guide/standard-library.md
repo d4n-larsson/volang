@@ -2037,9 +2037,14 @@ unsupported_media: the bytes are a GIF image; send JPEG or PNG
   result can be compared or hashed in a test.
 - Not read: WebP, AVIF, HEIC, GIF, and JPEGs with arithmetic coding or 12 bits. Colors are kept as
   they are and the profile is dropped, so a wide-gamut photo may look slightly less saturated.
-  There is no cropping and no access to pixels.
+  There is no cropping. For the pixels themselves, [`window.picture`](games.md#sprites) reads a picture as a canvas.
 
 Receiving the file and serving the result are in [APIs](apis.md#files).
+
+## std.window: games
+
+A canvas of pixels with sprites, lines and text, and a window that shows it and gives keys and the mouse. Drawing needs no
+effect; the window has its own, `window`. See [Games](games.md).
 
 ## What is not in the library
 

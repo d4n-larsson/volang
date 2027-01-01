@@ -1,0 +1,14 @@
+3 by 2, 6 pixels, ff000000
+ff0102ff
+alpha 0: ffc86400, beside it ffc86400
+alpha 1: ffc76501, beside it ffc86400
+alpha 127: ff64b17f, beside it ffc86400
+alpha 128: ff64b280, beside it ffc86400
+alpha 254: ff01fefe, beside it ffc86400
+alpha 255: ff00ffff, beside it ffc86400
+fill keeps alpha: 12345678
+only the low 32 bits: 12345678
+-1 is opaque white: ffffffff
+empty rectangles draw nothing: true
+set by hand: ff070707
+the list is shared: ff080808

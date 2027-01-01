@@ -1,0 +1,5 @@
+misuse_key_other.vo:4:15: runtime error[R0012]: Precondition `can_come(key)` of `is_down` does not hold.
+   4 |     print(str(window.is_down(new window.Window { id: 1 }, window.GameKey.other(-1))));
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (misuse_key_other.vo:4:15)

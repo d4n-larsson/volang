@@ -1,0 +1,26 @@
+write whole.jsonl {"v":1,"kind":"recording","program":"main.vo","fingerprint":"0","seed":1,"clock_ms":null,"args":[]}\n{"v":1,"kind":"window","name":"open","result":"ok"}\n{"v":1,"kind":"window","name":"frame 1, checksum 9ecf9520","result":"ok","value":"1 229 0 3 -4 70"}\n{"v":1,"kind":"window","name":"frame 2, checksum 9ecf9520","result":"ok","value":"2 229 0 11 0 0 12 0 0"}\n{"v":1,"kind":"end","status":0}\n
+vo replay whole.jsonl
+write closed.jsonl {"v":1,"kind":"recording","program":"main.vo","fingerprint":"0","seed":1,"clock_ms":null,"args":[]}\n{"v":1,"kind":"window","name":"open","result":"ok"}\n{"v":1,"kind":"window","name":"frame 1, checksum 9ecf9520","result":"ok","value":""}\n{"v":1,"kind":"window","name":"frame 2, checksum 9ecf9520","result":"err","value":"closed"}\n{"v":1,"kind":"end","status":0}\n
+vo replay closed.jsonl
+write count.jsonl {"v":1,"kind":"recording","program":"main.vo","fingerprint":"0","seed":1,"clock_ms":null,"args":[]}\n{"v":1,"kind":"window","name":"open","result":"ok"}\n{"v":1,"kind":"window","name":"frame 1, checksum 9ecf9520","result":"ok","value":"1 229"}\n{"v":1,"kind":"end","status":0}\n
+vo replay count.jsonl
+write kind.jsonl {"v":1,"kind":"recording","program":"main.vo","fingerprint":"0","seed":1,"clock_ms":null,"args":[]}\n{"v":1,"kind":"window","name":"open","result":"ok"}\n{"v":1,"kind":"window","name":"frame 1, checksum 9ecf9520","result":"ok","value":"13 0 0"}\n{"v":1,"kind":"end","status":0}\n
+vo replay kind.jsonl
+write zero.jsonl {"v":1,"kind":"recording","program":"main.vo","fingerprint":"0","seed":1,"clock_ms":null,"args":[]}\n{"v":1,"kind":"window","name":"open","result":"ok"}\n{"v":1,"kind":"window","name":"frame 1, checksum 9ecf9520","result":"ok","value":"0 0 0"}\n{"v":1,"kind":"end","status":0}\n
+vo replay zero.jsonl
+write range.jsonl {"v":1,"kind":"recording","program":"main.vo","fingerprint":"0","seed":1,"clock_ms":null,"args":[]}\n{"v":1,"kind":"window","name":"open","result":"ok"}\n{"v":1,"kind":"window","name":"frame 1, checksum 9ecf9520","result":"ok","value":"3 99999999999999999999 1"}\n{"v":1,"kind":"end","status":0}\n
+vo replay range.jsonl
+write key.jsonl {"v":1,"kind":"recording","program":"main.vo","fingerprint":"0","seed":1,"clock_ms":null,"args":[]}\n{"v":1,"kind":"window","name":"open","result":"ok"}\n{"v":1,"kind":"window","name":"frame 1, checksum 9ecf9520","result":"ok","value":"1 2097152 0"}\n{"v":1,"kind":"end","status":0}\n
+vo replay key.jsonl
+write letter.jsonl {"v":1,"kind":"recording","program":"main.vo","fingerprint":"0","seed":1,"clock_ms":null,"args":[]}\n{"v":1,"kind":"window","name":"open","result":"ok"}\n{"v":1,"kind":"window","name":"frame 1, checksum 9ecf9520","result":"ok","value":"1 a 0"}\n{"v":1,"kind":"end","status":0}\n
+vo replay letter.jsonl
+write space.jsonl {"v":1,"kind":"recording","program":"main.vo","fingerprint":"0","seed":1,"clock_ms":null,"args":[]}\n{"v":1,"kind":"window","name":"open","result":"ok"}\n{"v":1,"kind":"window","name":"frame 1, checksum 9ecf9520","result":"ok","value":"1 229 0 "}\n{"v":1,"kind":"end","status":0}\n
+vo replay space.jsonl
+write release.jsonl {"v":1,"kind":"recording","program":"main.vo","fingerprint":"0","seed":1,"clock_ms":null,"args":[]}\n{"v":1,"kind":"window","name":"open","result":"ok"}\n{"v":1,"kind":"window","name":"frame 1, checksum 9ecf9520","result":"ok","value":"2 229 0"}\n{"v":1,"kind":"end","status":0}\n
+vo replay release.jsonl
+write picture.jsonl {"v":1,"kind":"recording","program":"main.vo","fingerprint":"0","seed":1,"clock_ms":null,"args":[]}\n{"v":1,"kind":"window","name":"open","result":"ok"}\n{"v":1,"kind":"window","name":"frame 1, checksum 9ecf9521","result":"ok","value":""}\n{"v":1,"kind":"end","status":0}\n
+vo replay picture.jsonl
+write denied.jsonl {"v":1,"kind":"recording","program":"main.vo","fingerprint":"0","seed":1,"clock_ms":null,"args":[]}\n{"v":1,"kind":"window","name":"open","result":"ok"}\n{"v":1,"kind":"window","name":"frame 1, checksum 9ecf9520","result":"denied","value":""}\n{"v":1,"kind":"end","status":0}\n
+vo replay denied.jsonl
+write novalue.jsonl {"v":1,"kind":"recording","program":"main.vo","fingerprint":"0","seed":1,"clock_ms":null,"args":[]}\n{"v":1,"kind":"window","name":"open","result":"ok"}\n{"v":1,"kind":"window","name":"frame 1, checksum 9ecf9520","result":"ok"}\n{"v":1,"kind":"end","status":0}\n
+vo replay novalue.jsonl

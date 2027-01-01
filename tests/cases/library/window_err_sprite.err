@@ -1,0 +1,6 @@
+window_err_sprite.vo:5:5: runtime error[R0012]: Precondition `valid(sprite)` of `draw` does not hold.
+   5 |     window.draw(window.new_canvas(2, 2), s, 0, 0);
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (window_err_sprite.vo:5:5)
+      s: Canvas = new Canvas { width: 5000, height: 0, pixels: [] }

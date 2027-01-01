@@ -1,0 +1,5 @@
+import std.window;
+
+fn main() uses console, window {
+    print(str(window.is_down(new window.Window { id: 1 }, window.GameKey.char(""))));
+}

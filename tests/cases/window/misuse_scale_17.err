@@ -1,0 +1,5 @@
+misuse_scale_17.vo:4:15: runtime error[R0012]: Precondition `scale >= 1 and scale <= 16` of `open_window` does not hold.
+   4 |     print(str(window.open_window("T", 32, 32, 17, 60) == err(window.WindowError.closed)));
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (misuse_scale_17.vo:4:15)

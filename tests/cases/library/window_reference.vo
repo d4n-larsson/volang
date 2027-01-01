@@ -1,0 +1,203 @@
+# Spec 167, story 1: every drawing function of std.window against a plain vo version of its rule, pixel for pixel, on
+# canvases of 1 to 24 a side with places around and far outside them. Written from the contract, not from src/canvas.c.
+import std.window;
+
+fn size(n: int) -> int {
+    return 1 + abs(n % 24);
+}
+
+fn place(n: int) -> int {
+    # mostly on or near the canvas; some far away, and the ends of int
+    let k = abs(n % 11);
+    if k == 0 {
+        return 9223372036854775807 - abs(n % 30);
+    }
+    if k == 1 {
+        return -9223372036854775807 - 1 + abs(n % 30);
+    }
+    if k == 2 {
+        return n % 5000;
+    }
+    return n % 40;
+}
+
+fn color(n: int) -> int {
+    let alphas = [0, 1, 127, 128, 254, 255, 255, 60];
+    let k = abs(n % 100003);
+    return alphas[k % 8] * 16777216 + k * 7919 % 16777216;
+}
+
+fn noise(width: int, height: int, seed: int, opaque: bool) -> window.Canvas {
+    let c = window.new_canvas(width, height);
+    for i in 0..width * height {
+        var v = color(seed % 100000 + i * 31);
+        if opaque {
+            set v = 255 * 16777216 + v % 16777216;
+        }
+        set c.pixels[i] = v;
+    }
+    return c;
+}
+
+fn channel(c: int, shift: int) -> int {
+    return c / shift % 256;
+}
+
+fn mixed(new_color: int, old: int) -> int {
+    let a = channel(new_color, 16777216);
+    if a == 0 {
+        return old;
+    }
+    var out = 255;
+    for shift in [65536, 256, 1] {
+        set out = out * 256 + (channel(new_color, shift) * a + channel(old, shift) * (255 - a) + 127) / 255;
+    }
+    return out;
+}
+
+fn plot(c: window.Canvas, x: int, y: int, new_color: int) {
+    if x >= 0 and x < c.width and y >= 0 and y < c.height {
+        let at = y * c.width + x;
+        set c.pixels[at] = mixed(new_color, c.pixels[at]);
+    }
+}
+
+fn inside(at: int, start: int, length: int) -> bool {
+    # start <= at < start + length, for any start and length
+    return at >= start and (start < 0 or at - start < length) and (start >= 0 or length > 0 and at < start + length);
+}
+
+fn ref_rect(c: window.Canvas, x: int, y: int, width: int, height: int, new_color: int) {
+    for py in 0..c.height {
+        for px in 0..c.width {
+            if inside(px, x, width) and inside(py, y, height) {
+                plot(c, px, py, new_color);
+            }
+        }
+    }
+}
+
+fn ref_line(c: window.Canvas, x0: int, y0: int, x1: int, y1: int, new_color: int) {
+    let n = max(abs(x1 - x0), abs(y1 - y0));
+    let m = min(abs(x1 - x0), abs(y1 - y0));
+    let sx = sign(x1 - x0);
+    let sy = sign(y1 - y0);
+    var x = x0;
+    var y = y0;
+    var owed = 0;
+    for _ in 0..n + 1 {
+        plot(c, x, y, new_color);
+        set owed = owed + 2 * m;
+        let turn = owed >= n and m > 0;
+        if turn {
+            set owed = owed - 2 * n;
+        }
+        if abs(x1 - x0) >= abs(y1 - y0) {
+            set x = x + sx;
+            if turn {
+                set y = y + sy;
+            }
+        } else {
+            set y = y + sy;
+            if turn {
+                set x = x + sx;
+            }
+        }
+    }
+}
+
+fn sign(n: int) -> int {
+    return max(-1, min(1, n));
+}
+
+fn ref_blit(
+    c: window.Canvas,
+    sheet: window.Canvas,
+    from_x: int,
+    from_y: int,
+    width: int,
+    height: int,
+    x: int,
+    y: int
+) {
+    let from = clone(sheet);
+    for sy in 0..from.height {
+        for sx in 0..from.width {
+            if inside(sx, from_x, width) and inside(sy, from_y, height) and abs(x) < 10000 and abs(y) < 10000 {
+                plot(c, x + sx - from_x, y + sy - from_y, from.pixels[sy * from.width + sx]);
+            }
+        }
+    }
+}
+
+prop "fill and fill_rect" (w: int, h: int, x: int, y: int, rw: int, rh: int, seed: int) {
+    let a = noise(size(w), size(h), seed, true);
+    let b = clone(a);
+    window.fill_rect(a, place(x), place(y), place(rw), place(rh), color(seed));
+    ref_rect(b, place(x), place(y), place(rw), place(rh), color(seed));
+    expect(a == b);
+    window.fill(a, color(seed));
+    for p in a.pixels {
+        expect(p == color(seed));
+    }
+}
+
+prop "draw_line" (w: int, h: int, x0: int, y0: int, x1: int, y1: int, seed: int) {
+    let a = noise(size(w), size(h), seed, true);
+    let b = clone(a);
+    window.draw_line(a, x0 % 60, y0 % 60, x1 % 60, y1 % 60, color(seed));
+    ref_line(b, x0 % 60, y0 % 60, x1 % 60, y1 % 60, color(seed));
+    expect(a == b);
+}
+
+prop "draw_part" (w: int, h: int, sw: int, sh: int, fx: int, fy: int, x: int, y: int) {
+    let a = noise(size(w), size(h), w % 1000, true);
+    let sheet = noise(size(sw), size(sh), h % 1000, false);
+    let b = clone(a);
+    window.draw_part(a, sheet, fx % 30, fy % 30, place(x), place(y), y % 30, x % 30);
+    ref_blit(b, sheet, fx % 30, fy % 30, place(x), place(y), y % 30, x % 30);
+    expect(a == b);
+}
+
+prop "draw, far away too" (w: int, h: int, sw: int, sh: int, x: int, y: int) {
+    let a = noise(size(w), size(h), w % 1000, true);
+    let sprite = noise(size(sw), size(sh), h % 1000, false);
+    let b = clone(a);
+    window.draw(a, sprite, place(x), place(y));
+    ref_blit(b, sprite, 0, 0, sprite.width, sprite.height, place(x), place(y));
+    expect(a == b);
+}
+
+prop "a canvas drawn onto itself" (w: int, h: int, fx: int, fy: int, x: int, y: int) {
+    let a = noise(size(w), size(h), w % 1000, false);
+    let b = clone(a);
+    window.draw_part(a, a, fx % 24, fy % 24, 12, 12, x % 24, y % 24);
+    ref_blit(b, b, fx % 24, fy % 24, 12, 12, x % 24, y % 24);
+    expect(a == b);
+}
+
+prop "text at a scale is the text at scale 1, magnified" (
+    w: int,
+    h: int,
+    x: int,
+    y: int,
+    s: int,
+    pick: int
+) {
+    let scale = 1 + abs(s % 5);
+    let texts = ["Hi", "å\nÖg", "€~", "", "a\n\nb", "jQ|"];
+    let text = texts[abs(pick % 6)];
+    let small = window.new_canvas(18, 30);
+    window.draw_text(small, text, 0, 0, 1, window.rgb(255, 255, 255));
+    let a = noise(size(w), size(h), pick % 1000, true);
+    let b = clone(a);
+    window.draw_text(a, text, x % 40, y % 40, scale, color(s));
+    for sy in 0..30 {
+        for sx in 0..18 {
+            if small.pixels[sy * 18 + sx] == window.rgb(255, 255, 255) {
+                ref_rect(b, x % 40 + sx * scale, y % 40 + sy * scale, scale, scale, color(s));
+            }
+        }
+    }
+    expect(a == b);
+}

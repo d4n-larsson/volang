@@ -18,6 +18,7 @@ the grant of `vo test` is each test's `uses` clause. A grant names effects and, 
 | clock, random | the time and the machine's time zone setting (`std.time.local_zone` reads the `TZ` variable and `/etc/localtime`, and nothing else of the environment or the file system); random numbers | — |
 | env | environment variables | variable names |
 | serve | answer HTTP requests | an address (`"8000"`: this machine; `"0.0.0.0:8000"`: the network) |
+| window | open one window on this machine's display, draw in it, and see the keys and the mouse while it has the focus (`std.window`) | — |
 | process | start a named program and wait for it (`std.process`) | programs: a name found through `PATH`, or a path; required (E0512) |
 
 The promise holds **whatever the rest of the program does**: every function, anonymous function,
@@ -39,7 +40,7 @@ with the hash of every kept file, checked by `make lint`) and the Linux kernel. 
 | A1 | **Hostile program author**: an agent or a person writing vo code that someone else runs; a package author | all vo source except the grant the runner reviewed | to act outside the grant: read secrets, write elsewhere, reach other hosts, run commands, persist; or to hide what the program does |
 | A2 | **Remote peer**: an HTTP server the program talks to, a DNS responder, a client of a vo server | bytes on the network | to take over or crash the program or server, read data it should not, or exhaust it |
 | A3 | **Hostile data**: files and stdin the program reads within its scopes, JSON, a recording given to `vo replay`, a `vo.packages` manifest or package directory, source given to `vo check`/`fmt`/`doc`/`query`/`edit` | the bytes of one input | to turn input into code execution, effects outside the grant, or writes the command does not document |
-| A4 | **Local process** running beside the program as another user or the same user | the file system the program uses (renames, symlinks) | to redirect a scoped file access outside its scope |
+| A4 | **Local process** running beside the program as another user or the same user | the file system the program uses (renames, symlinks); what answers on a display's socket (an X server, or something in its place) | to redirect a scoped file access outside its scope; to crash or take over a program with a window |
 
 Out of scope: an attacker who can change the `vo` binary or the runner's account, the kernel, physical
 or side-channel access (timing, cache), the confidentiality and integrity of plain `http://` on the
@@ -102,6 +103,11 @@ Each property is a claim the review must try to break; each break is a finding.
   can name. `vo run --port N` (spec 145) moves an HTTP server to another port for the person who starts it:
   never to another interface, and a program cannot read or set it. No environment variable, file or
   argument outside the grant changes what a program may do.
+  The effect `window` (spec 167) reaches the display's socket in `/tmp/.X11-unix`, and to connect the runtime reads
+  `DISPLAY`, `XAUTHORITY`, `HOME`, the authority file and the machine's name; the program is given none of them. X11 itself lets
+  any client see every key and window, but the runtime asks only for its own window's events and sends only the
+  requests of `specs/167-window/contracts/x11.md`, so a program cannot watch other windows or the screen. Workers, tasks
+  and request workers do not hold the connection (R0007, E0511).
   Embedding (specs 111 and 147) reads files when a program is checked, without an effect, and only inside the
   entry file's repository. `embed_dir` takes only the endings the source names, never a name that begins with `.`,
   and refuses links, so a `.env`, an editor's copy or a file linked from elsewhere does not end up in an executable

@@ -3,7 +3,7 @@
  * library source, builtins from the reference's table. `vo doc [--json] [NAME]` (contracts/cli.md). */
 #include "vo.h"
 
-static char *const doc_modules[] = {"json", "time", "text", "random", "http", "collections", "fs", "process", "math", "bytes", "regex", "sqlite", "web", "option", "crypto", "tcp", "udp", "bits", "decimal", "security", "lists", "workers", "log", "metrics", "sse", "websocket", "image", "migrations", "terminal", "path", "matrix", "csv", "cli", "shared", "parquet", 0};
+static char *const doc_modules[] = {"json", "time", "text", "random", "http", "collections", "fs", "process", "math", "bytes", "regex", "sqlite", "web", "option", "crypto", "tcp", "udp", "bits", "decimal", "security", "lists", "workers", "log", "metrics", "sse", "websocket", "image", "migrations", "terminal", "path", "matrix", "csv", "cli", "shared", "parquet", "window", 0};
 
 static Vec *doc_collect; /* doc_module and doc_builtins collect names here instead of printing */
 

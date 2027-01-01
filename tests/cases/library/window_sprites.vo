@@ -1,0 +1,55 @@
+# Spec 167, story 1: sprites over every edge, far outside, with transparency, from a sheet, and onto themselves.
+import std.window;
+
+fn show(title: str, c: window.Canvas) uses console {
+    print(title);
+    for y in 0..c.height {
+        var row = "";
+        for x in 0..c.width {
+            set row = row + slice(".abcdefghi", c.pixels[y * c.width + x] % 256, c.pixels[y * c.width + x] % 256 + 1);
+        }
+        print("  " + row);
+    }
+}
+
+fn sheet() -> window.Canvas {
+    # a b c / d . f / g h i, the middle one transparent
+    let s = window.new_canvas(3, 3);
+    for i in 0..9 {
+        set s.pixels[i] = window.rgb(0, 0, i + 1);
+    }
+    set s.pixels[4] = 5;
+    return s;
+}
+
+fn main() uses console {
+    let s = sheet();
+    for at in [[1, 1], [-1, -1], [3, -2], [-2, 3], [3, 3]] {
+        let c = window.new_canvas(5, 5);
+        window.draw(c, s, at[0], at[1]);
+        show(format("at {}, {}", at[0], at[1]), c);
+    }
+    let least = -9223372036854775807 - 1;
+    let most = 9223372036854775807;
+    let c = window.new_canvas(5, 5);
+    for far in [least, least + 1, -3, 5, most - 1, most] {
+        window.draw(c, s, far, 0);
+        window.draw(c, s, 0, far);
+        if far != -3 {
+            window.draw_part(c, s, far, 0, most, 3, 0, 0);
+            window.draw_part(c, s, 0, far, 3, most, 0, 0);
+        }
+    }
+    print("far outside: " + str(c == window.new_canvas(5, 5)));
+    window.draw_part(c, s, 1, 1, 1, 2, 0, 0);
+    window.draw_part(c, s, -1, -1, 3, 3, 2, 2);
+    show("parts of the sheet, the second reaching outside it", c);
+    window.draw_part(c, s, 0, 0, most, most, 0, 0);
+    show("a part larger than the sheet", c);
+    let a = sheet();
+    window.draw(a, a, 1, 0);
+    show("onto itself, to the right", a);
+    let b = sheet();
+    window.draw(b, new window.Canvas { width: 3, height: 3, pixels: b.pixels }, 0, 1);
+    show("onto itself through another record, down", b);
+}

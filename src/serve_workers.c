@@ -391,6 +391,7 @@ static void worker_run(Worker *w, int *p, long listener, long parent)
     sw_i_am_bg = w == sw_bg; /* spec 072 */
     workers_forget(); /* spec 047: the program's workers are not this process's */
     term_forget(); /* spec 082: nor is the terminal */
+    window_forget();
     sv_child_close(listener);
     for (int i = 0; i <= WORKER_MAX; i++) { /* the other workers' pipes */
         Worker *o = &sw[i];

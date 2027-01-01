@@ -1,0 +1,15 @@
+png_rgb.png: 64 by 48, first ffdc2828, ce45b2f6c7c1c40a, same again true
+png_rgba.png: 64 by 48, first ffdc2828, 5fd862e2c3b9551e, same again true
+png_palette_trns.png: 64 by 48, first ffdc2828, 8761ee6e3a63e9c6, same again true
+png_gray.png: 64 by 48, first ff5e5e5e, 8e5a9b937b74221e, same again true
+png_exif_6.png: 64 by 48, first ffdc2828, ce45b2f6c7c1c40a, same again true
+jpeg_baseline.jpg: 64 by 48, first ffdc2829, 71c9988fb1025d6b, same again true
+orient_1.jpg: 64 by 48, first ffdc2829, 71c9988fb1025d6b, same again true
+orient_6.jpg: 64 by 48, first ffdc2829, 9fe35a7267a7f7c3, same again true
+orient_8.jpg: 64 by 48, first ffdc2829, 242323d02bd486aa, same again true
+good/png_tall_10000x3.png: image_too_large: 10000 by 3 pixels; a canvas has at most 4096 a side
+bad/other.gif: unsupported_media: the bytes are a GIF image; send JPEG or PNG
+bad/other_empty.bin: unsupported_media: the bytes are not an image; send JPEG or PNG
+bad/png_cut_at_half.png: bad_image: the PNG is cut off or damaged (truncated input)
+bad/png_60000x60000.png: image_too_large: 60000 by 60000 pixels; at most 25000000 pixels and 16384 a side
+color under alpha 0 kept: true

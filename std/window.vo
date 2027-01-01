@@ -1,0 +1,563 @@
+# std.window: 2D games: a canvas of pixels, sprites, lines and text, a window that shows it, keys and the mouse.
+# Part of the vo standard library (spec 167). Import the module, `import std.window;`, and write its items as `window.NAME`.
+# A Canvas is a plain record: the pixel at x, y is `c.pixels[y * c.width + x]`, and a color is an int, 0xAARRGGBB (rgb
+# makes an opaque one; only the low 32 bits count). Functions draw into the canvas they are given. They blend: a color
+# with alpha a gives each channel (new * a + old * (255 - a) + 127) / 255 and an opaque pixel, and alpha 0 changes
+# nothing. Coordinates are any int, and what falls outside the canvas is not drawn. Drawing needs no effect and gives
+# the same pixels on every machine, so a test can compare them, and to_png shows what was drawn. A canvas whose fields
+# disagree stops the program at the call (R0012).
+# The window has the effect `window`. `open_window(title, width, height, scale, fps)` opens the program's one window, for a
+# canvas of width by height. Then loop: draw, and `show(w, c)`, which shows the canvas, waits for the next frame's time
+# and gives what happened (WindowEvent) since the last call. `is_down(w, key)` tells whether a key is held. The window
+# scales the canvas by the largest whole number that fits, on black. It needs an X11 display on this machine, or a
+# Wayland desktop with XWayland. Under `vo test`, open_window gives no_display. In a worker or a task: R0007 and E0511.
+import std.image;
+
+# A picture to draw on. Make one with new_canvas or picture.
+#     new_canvas(3, 2).width is 3
+export record Canvas {
+    # Pixels across, 1 to 4096.
+    width: int;
+    # Pixels down, 1 to 4096.
+    height: int;
+    # The colors, row after row: (x, y) is pixels[y * width + x].
+    pixels: list[int];
+    # (src/canvas.c reads these three fields by position, and those of the private records below: keep their order.)
+}
+
+record Box {
+    x: int;
+    y: int;
+    width: int;
+    height: int;
+    color: int;
+}
+
+record Line {
+    x0: int;
+    y0: int;
+    x1: int;
+    y1: int;
+    color: int;
+}
+
+record Blit {
+    sheet: Canvas;
+    from_x: int;
+    from_y: int;
+    width: int;
+    height: int;
+    x: int;
+    y: int;
+}
+
+record Words {
+    text: str;
+    x: int;
+    y: int;
+    scale: int;
+    color: int;
+}
+
+# An opaque black canvas; each side is 1 to 4096 (R0012).
+#     new_canvas(2, 2).pixels[3] == rgb(0, 0, 0) is true
+export fn new_canvas(width: int, height: int) -> Canvas
+    requires side_fits(width)
+    requires side_fits(height) {
+    # op 1: new
+    let pixels: list[int] = __canvas(1, width, height);
+    return new Canvas { width: width, height: height, pixels: pixels };
+}
+
+# The PNG or JPEG in b, upright, with a PNG's transparency: a sprite, a sheet of sprites or a background, for example
+# from embed_bytes. An err begins with its kind, as std.image's: unsupported_media, bad_image, or image_too_large (also
+# for a side over 4096).
+#     picture(to_png(new_canvas(5, 4))) == ok(new_canvas(5, 4)) is true
+export fn picture(b: bytes) -> result[Canvas] {
+    let info = try image.image_info(b);
+    if info.width > 4096 or info.height > 4096 {
+        return err(format(
+            "image_too_large: {} by {} pixels; a canvas has at most 4096 a side",
+            info.width,
+            info.height
+        ));
+    }
+    # op 7: picture
+    let decoded: result[list[int]] = __canvas(7, b, 0);
+    let pixels = try decoded;
+    return ok(new Canvas { width: info.width, height: info.height, pixels: pixels });
+}
+
+# c as a PNG, the same bytes on every machine: write it with std.fs.write_bytes to look at a frame. A very large picture
+# of noise can need more than the 256 MiB there is for this (R0006).
+#     len(to_png(new_canvas(8, 8))) > 8 is true
+export fn to_png(c: Canvas) -> bytes
+    requires valid(c) {
+    # op 8: png
+    let b: bytes = __canvas(8, c, 0);
+    return b;
+}
+
+# The opaque color of red, green and blue, each 0 to 255 (R0012).
+#     rgb(255, 128, 0) == 0xFFFF8000 is true
+export fn rgb(r: int, g: int, b: int) -> int
+    requires channel(r)
+    requires channel(g)
+    requires channel(b) {
+    return 0xFF000000 + r * 65536 + g * 256 + b;
+}
+
+# Gives every pixel this color, its alpha too: fill(c, 0) makes c transparent, to draw as a sprite.
+#     let c = new_canvas(2, 2); fill(c, rgb(1, 2, 3)); c.pixels[3] == rgb(1, 2, 3) is true
+export fn fill(c: Canvas, color: int)
+    requires valid(c) {
+    # op 2: fill
+    __canvas(2, c, color);
+}
+
+# A filled rectangle with its top left corner at x, y. A width or height of 0 or less draws nothing.
+#     let c = new_canvas(4, 4); fill_rect(c, 3, -1, 9, 2, rgb(9, 9, 9)); c.pixels[3] == rgb(9, 9, 9) is true
+export fn fill_rect(c: Canvas, x: int, y: int, width: int, height: int, color: int)
+    requires valid(c) {
+    # op 3: rect
+    __canvas(3, c, new Box { x: x, y: y, width: width, height: height, color: color });
+}
+
+# A line one pixel wide, both ends included. Coordinates are within 1000000 of 0 (R0012).
+#     let c = new_canvas(3, 3); draw_line(c, 0, 0, 2, 2, rgb(9, 9, 9)); c.pixels[4] == rgb(9, 9, 9) is true
+export fn draw_line(c: Canvas, x0: int, y0: int, x1: int, y1: int, color: int)
+    requires valid(c)
+    requires within_a_million(x0) and within_a_million(y0)
+    requires within_a_million(x1) and within_a_million(y1) {
+    # op 4: line
+    __canvas(4, c, new Line { x0: x0, y0: y0, x1: x1, y1: y1, color: color });
+}
+
+# The whole sprite with its top left corner at x, y.
+#     let c = new_canvas(4, 4); let s = new_canvas(1, 1); fill(s, rgb(7, 7, 7)); draw(c, s, 1, 0); c.pixels[1] == rgb(7, 7, 7) is true
+export fn draw(c: Canvas, sprite: Canvas, x: int, y: int)
+    requires valid(c)
+    requires valid(sprite) {
+    # op 5: blit
+    __canvas(5, c, new Blit {
+        sheet: sprite,
+        from_x: 0,
+        from_y: 0,
+        width: sprite.width,
+        height: sprite.height,
+        x: x,
+        y: y
+    });
+}
+
+# The width by height pixels of sheet from from_x, from_y, drawn at x, y: one picture of a sheet of sprites.
+#     let c = new_canvas(2, 2); let s = new_canvas(4, 1); set s.pixels[2] = rgb(7, 7, 7); draw_part(c, s, 2, 0, 1, 1, 0, 0); c.pixels[0] == rgb(7, 7, 7) is true
+export fn draw_part(
+    c: Canvas,
+    sheet: Canvas,
+    from_x: int,
+    from_y: int,
+    width: int,
+    height: int,
+    x: int,
+    y: int
+)
+    requires valid(c)
+    requires valid(sheet) {
+    # op 5: blit
+    __canvas(5, c, new Blit {
+        sheet: sheet,
+        from_x: from_x,
+        from_y: from_y,
+        width: width,
+        height: height,
+        x: x,
+        y: y
+    });
+}
+
+# Text in a fixed font with its top left corner at x, y: a character takes 6 by 10 pixels times scale (1 to 64, R0012),
+# so a line is len(chars(text)) * 6 * scale wide. "\n" starts a new line. The font has ASCII and Latin-1 (å, é, ß); other
+# characters are boxes.
+#     let c = new_canvas(12, 10); draw_text(c, "I", 0, 0, 1, rgb(9, 9, 9)); c.pixels[2 * 12 + 2] == rgb(9, 9, 9) is true
+export fn draw_text(c: Canvas, text: str, x: int, y: int, scale: int, color: int)
+    requires valid(c)
+    requires scale >= 1 and scale <= 64 {
+    # op 6: words
+    __canvas(6, c, new Words { text: text, x: x, y: y, scale: scale, color: color });
+}
+
+# The program's window, from open_window.
+#     new Window { id: 0 }.id is 0
+export record Window {
+    # Which window; not for the program to read or set.
+    id: int;
+}
+
+# A place on the canvas, in its pixels: below 0 or past the canvas over the black border, and when the mouse is dragged
+# outside the window.
+#     new Spot { x: 3, y: 4 }.x is 3
+export record Spot {
+    # Pixels from the left.
+    x: int;
+    # Pixels from the top.
+    y: int;
+}
+
+# A mouse button, and where the mouse was (as in Spot).
+#     new Click { button: MouseButton.left, x: 3, y: 4 }.y is 4
+export record Click {
+    # Which button.
+    button: MouseButton;
+    # Pixels from the left.
+    x: int;
+    # Pixels from the top.
+    y: int;
+}
+
+# What happened in the window since the last show.
+#     WindowEvent.key_down(GameKey.left) == WindowEvent.key_up(GameKey.left) is false
+export variant WindowEvent {
+    # A key was pressed. A held key gives this once.
+    key_down(GameKey);
+    # ... and was released.
+    key_up(GameKey);
+    # The mouse moved: its last place, at most once in a list.
+    mouse_moved(Spot);
+    # A mouse button was pressed.
+    mouse_down(Click);
+    # ... and was released.
+    mouse_up(Click);
+    # The wheel turned: 1 is a step up, -1 a step down.
+    wheel(int);
+    # The player went to another window. The held keys came as key_up before this.
+    focus_lost;
+    # The player closed the window. It stays open: call close_window, or ask whether to save.
+    close_asked;
+}
+
+# A key on the keyboard, whatever Shift does to it.
+#     GameKey.char("a") == GameKey.char("b") is false
+export variant GameKey {
+    # The key's character without Shift, in lower case: "a", "1", "å". Also the keypad's.
+    char(str);
+    # The space bar.
+    space;
+    # Enter, the keypad's too.
+    enter;
+    # Escape.
+    escape;
+    # Tab.
+    tab;
+    # Backspace.
+    backspace;
+    # The left arrow.
+    left;
+    # The right arrow.
+    right;
+    # The up arrow.
+    up;
+    # The down arrow.
+    down;
+    # Either Shift.
+    shift;
+    # Either Ctrl.
+    ctrl;
+    # Either Alt.
+    alt;
+    # F1 to F35.
+    f(int);
+    # Any other key, by X11's number for it: 0xff50 Home, 0xff55 Page Up, 0xff56 Page Down, 0xff57 End, 0xffff Delete.
+    other(int);
+}
+
+# A button of the mouse.
+#     MouseButton.left == MouseButton.right is false
+export variant MouseButton {
+    # The left button.
+    left;
+    # The middle button, or the wheel pressed.
+    middle;
+    # The right button.
+    right;
+}
+
+# Why there is no window.
+#     WindowError.closed == WindowError.too_many is false
+export variant WindowError {
+    # No display: DISPLAY is not set, nothing answers there, or the program runs under `vo test`.
+    no_display;
+    # The display said no, and why.
+    refused(str);
+    # A display that is not on this machine, a screen without 24-bit color, or a window over 32767 pixels.
+    unsupported(str);
+    # The window is closed, by close_window or from outside, or the display ended.
+    closed;
+    # The program has a window open already.
+    too_many;
+    # The display does not answer, or its answer makes no sense.
+    other(str);
+}
+
+# Opens the program's window for a canvas of width by height pixels (each 1 to 4096), scale times as large (1 to 16), with
+# fps frames a second (1 to 240) and a title of at most 1000 bytes; R0012 otherwise. Gives up after 10 seconds.
+#     open_window("Too wide", 4096, 180, 16, 60) == ok(new Window { id: 1 }) is false
+export fn open_window(
+    title: str,
+    width: int,
+    height: int,
+    scale: int,
+    fps: int
+) -> result[Window, WindowError] uses window
+    requires side_fits(width) and side_fits(height)
+    requires scale >= 1 and scale <= 16
+    requires fps >= 1 and fps <= 240
+    requires len(title) <= 1000 {
+    # op 1: open
+    let opened: result[int] = __window(
+        1,
+        new Opening { title: title, width: width, height: height, scale: scale, fps: fps },
+        0
+    );
+    match opened {
+        case ok(id) {
+            return ok(new Window { id: id });
+        }
+        case err(e) {
+            return err(window_error(e));
+        }
+    }
+}
+
+# Shows c, waits until it is time for the next frame, and gives what happened since the last show, in order: at most 1024
+# presses, clicks and wheel steps; more are dropped, each with its release. A call that comes late does not wait.
+# err(closed) when the window is closed. R0012 when c has another size than the window was opened with.
+#     show(new Window { id: 0 }, new_canvas(2, 2)) == err(WindowError.closed) is true
+export fn show(w: Window, c: Canvas) -> result[list[WindowEvent], WindowError] uses window
+    requires valid(c) {
+    # op 2: show
+    let shown: result[list[int]] = __window(2, w.id, c);
+    match shown {
+        case ok(numbers) {
+            let events = new list[WindowEvent];
+            for i in 0..len(numbers) / 3 {
+                push(events, event_of(numbers[3 * i], numbers[3 * i + 1], numbers[3 * i + 2]));
+            }
+            return ok(events);
+        }
+        case err(e) {
+            return err(window_error(e));
+        }
+    }
+}
+
+# Whether key was held down after the events of the last show; false for a closed window. R0012 for a key that never comes:
+# char of other than one character, of a space (GameKey.space) or of a capital letter (char("a"), not char("A")), and f and
+# other outside their numbers.
+#     is_down(new Window { id: 0 }, GameKey.left) is false
+export fn is_down(w: Window, key: GameKey) -> bool uses window
+    requires can_come(key) {
+    # op 3: is_down
+    let held: bool = __window(3, w.id, code_of(key));
+    return held;
+}
+
+# Closes the window; nothing when it is closed already. The end of the program closes it too.
+#     let w = new Window { id: 0 }; close_window(w); is_down(w, GameKey.left) is false
+export fn close_window(w: Window) uses window {
+    # op 4: close
+    __window(4, w.id, 0);
+}
+
+# e in words, for a message to the player or the result of main.
+#     window_error_text(WindowError.closed) == "the window is closed" is true
+export fn window_error_text(e: WindowError) -> str {
+    match e {
+        case no_display {
+            return "no display to open a window on";
+        }
+        case refused(reason) {
+            return "the display refused: " + reason;
+        }
+        case unsupported(what) {
+            return "not supported: " + what;
+        }
+        case closed {
+            return "the window is closed";
+        }
+        case too_many {
+            return "a window is open already";
+        }
+        case other(reason) {
+            return reason;
+        }
+    }
+}
+
+record Opening {
+    # (src/window.c reads it by position)
+    title: str;
+    width: int;
+    height: int;
+    scale: int;
+    fps: int;
+}
+
+fn window_error(e: str) -> WindowError {
+    # The error src/window.c names, its text after a space.
+    let parts = split(e + " ", " ");
+    let text = trim(slice(e, min(len(e), len(parts[0]) + 1), len(e)));
+    if parts[0] == "no_display" {
+        return WindowError.no_display;
+    }
+    if parts[0] == "closed" {
+        return WindowError.closed;
+    }
+    if parts[0] == "too_many" {
+        return WindowError.too_many;
+    }
+    if parts[0] == "refused" {
+        return WindowError.refused(text);
+    }
+    if parts[0] == "unsupported" {
+        return WindowError.unsupported(text);
+    }
+    return WindowError.other(text);
+}
+
+fn event_of(kind: int, a: int, b: int) -> WindowEvent {
+    # An event is three numbers, a key one (both as in src/window.c).
+    if kind == 1 {
+        return WindowEvent.key_down(key_of(a));
+    }
+    if kind == 2 {
+        return WindowEvent.key_up(key_of(a));
+    }
+    if kind == 3 {
+        return WindowEvent.mouse_moved(new Spot { x: a, y: b });
+    }
+    let buttons = [MouseButton.left, MouseButton.middle, MouseButton.right];
+    if kind <= 6 {
+        return WindowEvent.mouse_down(new Click { button: buttons[kind - 4], x: a, y: b });
+    }
+    if kind <= 9 {
+        return WindowEvent.mouse_up(new Click { button: buttons[kind - 7], x: a, y: b });
+    }
+    if kind == 10 {
+        return WindowEvent.wheel(a);
+    }
+    if kind == 11 {
+        return WindowEvent.focus_lost;
+    }
+    return WindowEvent.close_asked;
+}
+
+fn named_keys() -> list[GameKey] {
+    return [
+        GameKey.space,
+        GameKey.enter,
+        GameKey.escape,
+        GameKey.tab,
+        GameKey.backspace,
+        GameKey.left,
+        GameKey.right,
+        GameKey.up,
+        GameKey.down,
+        GameKey.shift,
+        GameKey.ctrl,
+        GameKey.alt
+    ];
+}
+
+fn key_of(code: int) -> GameKey {
+    if code >= 0x40000000 {
+        return GameKey.other(code - 0x40000000);
+    }
+    if code > 0x200100 {
+        return GameKey.f(code - 0x200100);
+    }
+    if code > 0x200000 {
+        return named_keys()[code - 0x200001];
+    }
+    return GameKey.char(chr(code));
+}
+
+fn can_come(key: GameKey) -> bool {
+    return code_of(key) != 0;
+}
+
+fn code_of(key: GameKey) -> int {
+    # The key's number, 0 for a key that never comes.
+    match key {
+        case char(s) {
+            if len(chars(s)) == 1 and s != " " and lower(s) == s {
+                return ord(s);
+            }
+            return 0;
+        }
+        case space {
+            return 0x200001;
+        }
+        case enter {
+            return 0x200002;
+        }
+        case escape {
+            return 0x200003;
+        }
+        case tab {
+            return 0x200004;
+        }
+        case backspace {
+            return 0x200005;
+        }
+        case left {
+            return 0x200006;
+        }
+        case right {
+            return 0x200007;
+        }
+        case up {
+            return 0x200008;
+        }
+        case down {
+            return 0x200009;
+        }
+        case shift {
+            return 0x20000A;
+        }
+        case ctrl {
+            return 0x20000B;
+        }
+        case alt {
+            return 0x20000C;
+        }
+        case f(n) {
+            if n >= 1 and n <= 35 {
+                return 0x200100 + n;
+            }
+            return 0;
+        }
+        case other(n) {
+            if n >= 0 and n <= 0x1FFFFFFF {
+                return 0x40000000 + n;
+            }
+            return 0;
+        }
+    }
+}
+
+fn side_fits(side: int) -> bool {
+    return side >= 1 and side <= 4096;
+}
+
+fn valid(c: Canvas) -> bool {
+    return side_fits(c.width) and side_fits(c.height) and len(c.pixels) == c.width * c.height;
+}
+
+fn channel(value: int) -> bool {
+    return value >= 0 and value <= 255;
+}
+
+fn within_a_million(coordinate: int) -> bool {
+    return coordinate >= -1000000 and coordinate <= 1000000;
+}

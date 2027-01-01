@@ -1,0 +1,6 @@
+window_err_invalid.vo:5:5: runtime error[R0012]: Precondition `valid(c)` of `fill` does not hold.
+   5 |     window.fill(c, 0);
+     |     ^^^^^^^^^^^^^^^^^
+trace:
+  at main (window_err_invalid.vo:5:5)
+      c: Canvas = new Canvas { width: 2, height: 2, pixels: [0, 0, 0] }

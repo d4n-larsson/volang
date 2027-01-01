@@ -3756,7 +3756,7 @@ A `uses` clause names something that is not an effect.
 
 Fixable: sometimes
 
-The effects are `console`, `input`, `file.read`, `file.write`, `file.delete`, `net`, `clock`, `random`, `env`, `serve`, `process`, `entropy`, `log` and `shared`. When the name is within two edits of one of them, the fix replaces it. A capitalized name must be an effect parameter or an effect set in scope (`effects Storage = ...;`, declared in the file or imported); the fix replaces it with the nearest one.
+The effects are `console`, `input`, `file.read`, `file.write`, `file.delete`, `net`, `clock`, `random`, `env`, `serve`, `process`, `entropy`, `log`, `shared` and `window`. When the name is within two edits of one of them, the fix replaces it. A capitalized name must be an effect parameter or an effect set in scope (`effects Storage = ...;`, declared in the file or imported); the fix replaces it with the nearest one.
 
 ### Example
 
@@ -3818,11 +3818,11 @@ main.vo:main uses console
 
 ## E0511 task_reads_input
 
-The function given to `concurrent_map` reads stdin.
+The function given to `concurrent_map` reads stdin or uses the window.
 
 Fixable: no
 
-The tasks of `concurrent_map` run at the same time, so they cannot share stdin: which task would get which line would depend on timing. A function whose effects include `input` cannot run as a task. Read the input before the call and pass the lines or the text to the tasks.
+The tasks of `concurrent_map` run at the same time, so they cannot share stdin: which task would get which line would depend on timing. A function whose effects include `input` cannot run as a task. Read the input before the call and pass the lines or the text to the tasks. The same holds for `window`: the window belongs to the program, so draw the parts in tasks and show the canvas after the call.
 
 ### Example
 

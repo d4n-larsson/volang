@@ -304,12 +304,13 @@ test "loads fixtures" uses file.read("fixtures/") { ... }
 | process | `std.process` |
 | entropy | `std.crypto.random_bytes`, `hash_password` |
 | log | `std.log`, `std.metrics` |
-| shared | `std.shared`: what workers share |
+| shared | `std.shared` |
+| window | `std.window` |
 
-- No `uses` clause means pure: the function cannot do any of these, so the same arguments give the same result (`std.workers` excepted).
-- A function must declare everything it does and everything its callees declare (E0501; its fix adds exactly the missing effects). An effect nothing needs is W0501; its fix removes it.
+- No `uses` clause means pure: none of these, so the same arguments give the same result (`std.workers` excepted).
+- A function must declare everything it does and its callees declare (E0501; its fix adds exactly the missing effects). An effect nothing needs is W0501; its fix removes it.
 - Scopes (string literals or constants) narrow an effect: directories or files for `file.read`/`file.write`/`file.delete` (relative to where the program starts, e.g. `"out/"`; `"./"` is that directory; or under the user's home, configuration or entry file's directory: `"home:notes/"`, `"config:app/"`, `"entry:../web/"` (`..` within its git repository), paths from `std.fs.home_path(p)`, `config_path(p)`, `entry_path(p)`), variable names for `env`, hosts for `net` (`"db"`: any port; `"db:5432"`: that port), addresses for `serve` (`"8000"`: this machine only; `"0.0.0.0:8000"`: the network), programs for `process` (`"git"`: found through `PATH`; `"tools/gen"`, `"/usr/bin/git"`: that file; required, E0512; matched exactly). Scopes cover what is under them. A caller's scopes must cover its callees' scopes (E0503); a callee's effect without scopes takes its callers'; an empty or absolute scope, or one with `..`, is E0506.
-- Canonical order (`vo fmt`): console, input, file.read, file.write, file.delete, net, clock, random, env, serve, process, entropy, log, shared; scopes sorted; then effect parameters and sets, alphabetically.
+- Canonical order (`vo fmt`): console, input, file.read, file.write, file.delete, net, clock, random, env, serve, process, entropy, log, shared, window; scopes sorted; then effect parameters and sets, alphabetically.
 - An effect set names effects a program repeats: `effects Storage = file.read("data/"), file.write("data/");` (an item, `export` like others). `uses console, Storage` means the union; a set may include sets (a cycle is E0513), and an unused private set is W0505. In a type's effect argument (`Db[uses Storage]`) its scopes are dropped. Records and reports show the effects it stands for.
 - `main`'s clause is the grant of `vo run`, a test's clause the grant of that test. Paths and names are also checked at run time against every scoped declaration on the call path: one outside is R0010, one a link leads out an `err`. A literal target outside the scopes is E0503 at check time.
 - `--seed N` fixes `random_int`; `--clock-ms N` makes `now_ms` return N, N+1, ... (`sleep` moves it at once, a passed time limit too, for started workers as well; theirs, their own). `vo test`: seed 1, clock 0, per test.
@@ -1156,21 +1157,21 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 
 ## Standard library and packages
 
-`import std.MODULE;` imports a standard library module (built into `vo`), its items written `MODULE.NAME`. `vo doc std.json` lists a module, `vo doc std.json.parse_json` one item.
+`import std.MODULE;` imports a standard library module with its items written `MODULE.NAME`. `vo doc std.json` lists a module, `vo doc std.json.parse_json` one item.
 
 | Module | Contents |
 |---|---|
 | std.json | `Json` values: `parse_json`, `write_json`, `write_json_pretty`, field readers; `to_json(v)`, `from_json(j)` (`from_json_lenient` skips undeclared keys) for any `T: json` (`none` is `null` or absent) |
 | std.time | times in UTC and zones (`load_zone`, `in_zone`), durations (ms), `sleep`, `stop_requested()`, `elapsed_ms()` (never set back) (clock); `expiring(value, until)`: read by `.value_at(now)` |
-| std.text | `replace`, `contains`, `pad_left`, `lines`, ... |
+| std.text | `replace`, `contains`, `pad_left`, `lines` |
 | std.random | `unit`, `pick`, `shuffled` |
 | std.http | clients `get`, `post`, `send`, `send_stream`, `fetch` (net); servers `serve`, `serve_workers` (serve); `tls` (file.read) |
-| std.collections | neighbors and ranges of the ordered collections, set algebra, deque fronts, `_by(cmp)` orders, intervals |
+| std.collections | neighbors and ranges of ordered collections, set algebra, deque fronts, `_by(cmp)` orders, intervals |
 | std.fs | `info`, `modified`, `executable`, `mode`, `list_dir`, `walk`, `read_bytes`, `each_line` (file.read); `append_file`, `write_bytes`, `make_dir`, `truncate_file`, `sync` (to disk), `set_executable`, `set_mode` (file.write); `delete`, `rename` (file.delete) |
 | std.process | `run`, `run_with`, `run_lines` (and `_bytes` forms), `start_detached` (process); `inherited(names)` (env) |
 | std.bytes | text, ints, hex and base64 to and from `bytes`; `to_gzip`, `from_gzip(b, max_bytes)`; `read_stdin`, `read_stdin_line`, `write_stdout`, `flush_stdout` |
 | std.decimal | exact amounts: `parse_decimal`, arithmetic, `round_to`, `split_evenly` |
-| std.bits | `bit_and`, `shift_left`, `parse_hex`, ... |
+| std.bits | `bit_and`, `shift_left`, `parse_hex` |
 | std.math | `sqrt`, `pow`, `exp`, `log`, trigonometry; `floor`, `round` to `int` |
 | std.regex | `regex("...")` (checked), `parse_regex`, matching, `replace_matches` (`$1`), `split_on`: linear time |
 | std.sqlite | `open` (`_readonly`, `_memory`) gives a `Database[E]` (`E`: its file effects); `exec`, `query` with `sql("...")` (checked) and `?` parameters; `transaction`; `query_as`, `row_as`: rows as records; `migrate(db, migrations.named("SET"))` applies `migrations/SET/*.sql` once each |
@@ -1178,18 +1179,19 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.tcp | TCP as `bytes`: `connect`, `connect_tls`, `start_tls` (net), `listen`, `accept` (serve); `write_all`, `write_some`, `read`, `read_until`, `close_conn` on a `Conn[E]`; `wait`, `wait_any`; `TcpError` |
 | std.udp | IPv4 datagrams (net): `open_udp`, `send_datagram`, `receive_datagram` |
 | std.option | `Option[T]` (`some`, `none`), `or_else`, `is_some`, `to_result` |
-| std.web | APIs over `serve_workers`: `web_app`, `on_get` (etc.), `on_upload`, `form_parts`, `bytes_reply`, `embedded`, `compressed`, `serve_app`, `health_routes`, `load_settings` |
+| std.web | APIs over `serve_workers`: `web_app`, `on_get`, `on_post`, `on_upload`, `form_parts`, `bytes_reply`, `embedded`, `compressed`, `serve_app`, `health_routes`, `load_settings` |
 | std.image | `image_info`, `fit(b, max_w, max_h, "jpeg")`: uploads made small, metadata-free |
 | std.log | JSON log records (`log`): `log_info`, `log_warn`, `logged()` in tests; secret-like names redacted |
 | std.metrics | `counter`, `gauge`, `histogram`; `add_to`, `set_to`, `observe` (`log`); `metrics_text` |
 | std.security | access control for `std.web`: `policy`, `rule`, `secure`, ways `tokens`, `basic`, `browser(b)` (session cookie, `start_session`, `end_session`); `require_user` |
-| std.lists | `has_item`, `index_of`, `reversed`, `sum`, `group_by`, ... |
+| std.lists | `has_item`, `index_of`, `reversed`, `sum`, `group_by` |
 | std.sse | event streams: `read_events` (net) calls `f` per event; `serve_events` answers with one (serve), `subscribe`: the server holds it; `publish(topic, e)` reaches a topic's streams |
 | std.websocket | `ws_connect` (net), `ws_accept` (serve); `send_text`, `receive_message`, `close_socket` on a `Socket[E]`; `ws_hold`: the server holds it, messages to `serve_held`'s function; rooms: state kept per room, a tick |
 | std.workers | processes beside the program: `start_worker(f)`, `tell`, `receive`, `receive_first` (stdin too: `_line_or_first`), `stop_worker`, `with_deadline(ms, f)`, `retry`; inside: `next_message`, `emit` |
 | std.terminal | `key_mode()`: keys at once; `receive_key_or_first(ws, wait)`; `line_mode()`; `size()` (console) |
 | std.path | `base`, `dir`, `ext`, `join_path`, `relative`, `glob_match` |
 | std.matrix | `matmul`, `solve`, `least_squares`, `nearest(m, q, k)` |
+| std.window | 2D games: `draw`, `to_png`; `open_window`, `show`, `is_down` (window) |
 | std.csv | `parse_csv(s, sep)`, `write_csv(rows, sep)`: RFC 4180 |
 | std.parquet | Parquet files (flat columns): `open_table(path, max_bytes)`, `each_row(t, f)`: rows as records; `write_rows`; `create`, `add_row`, `finish` |
 | std.shared | rate limits for all workers: `limit`, `take`; `web.rate_limit` (429) |
@@ -1202,7 +1204,7 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 - `std.web`: an app is `web_app([on_get("/notes/{id}", show), ...])` (or a `new App` with steps and error kinds); an operation is `fn(ctx: C, input: I) -> result[Response]`, `I` a record whose fields take the path variable of their name, the JSON body (field `body`), a header (`@header("Name")`) or the query parameter of their name, checked by its annotations (else a 400/415/422 problem whose `errors` each have `field`, `reason`, a stable `code` and its `params`). `err("not_found: detail")` answers 404 (also `bad_request`, `unauthorized`, `forbidden`, `conflict`, `gone`, `unprocessable`, and `App.errors`; `not_found[no_note]` adds `"code":"no_note"`); other errors 500. An operation with a typed error is wrapped, `typed(op, answer)`, `answer` mapping each error to a `Problem { status, detail }`. Patterns are checked literals (E0330, E0331). `serve_app(address, workers, setup, app)` serves it; tests call `handle_request(app, ctx, request(method, path, body))`. Answers: `ok(json_reply(200, note))`, `created("/notes/7", note)`, `no_content()`. Bodies are JSON or an HTML form, whose fields bind like query parameters. Cookies: `read_cookie(header, name)`, `with_cookie(resp, cookie(name, value))` (HttpOnly, Secure, SameSite=Lax unless changed).
 - `std.process.run(program, args)` runs a program with no shell, no input and an empty environment, returning `Output { code, stdout, stderr }`; `run_with` adds input text, `NAME=value` variables and a working directory (`"./"`, or inside a `file.read` scope). A non-zero exit is `ok`. `--timeout` covers the program and everything it starts. A started program is not confined: `process("git")` grants whatever `git` can do.
 - `parse_X` reads text, `from_X` decodes (`from_hex`); a failure is `err("invalid X: ...")`.
-- Large inputs come in pieces: `each_line(path, f)`, `each_chunk`, `send_stream` and `run_lines` call `f` per piece; `f` returns `ok(true)` to go on, `ok(false)` to stop.
+- Large inputs: `each_line(path, f)`, `each_chunk`, `send_stream` and `run_lines` call `f` per piece; `f` returns `ok(true)` to go on, `ok(false)` to stop.
 - File operations fail with `err` values (`"not found"`, `"already exists"`, `"not empty"`, `"cannot read PATH"`, ...); `info` reports `missing` as a value. `delete` and `rename` never remove a scope directory.
 - Packages: `vo.packages` (found like `vo.effects`) has one `NAME DIRECTORY sha256:HASH [SOURCE@VERSION [indirect]]` line per package; `import NAME.a.b;` loads `DIRECTORY/a/b.vo`. A directory whose `.vo` files no longer match the hash stops check and run (E0701). `vo package ENTRY NAME DIRECTORY` pins one; `https://HOST/REPO[@VERSION]` fetches that git tag and what its own `vo.packages` requires (`indirect`), each at the highest compatible version any manifest asks. Package functions are `@NAME/path.vo:fn` in `vo.effects`; `vo doc NAME.module` documents them. A line `vo 0.9.0` pins the toolchain: an older one refuses the program (E0712), one a minor version newer warns (W0707).
 
@@ -1353,7 +1355,7 @@ vo lsp
 - `PATH` is a `.vo` file or a directory (every `*.vo` under it, sorted). Each file is checked as the entry of its own program.
 - `run` checks first and runs only without errors. Arguments after `--` are its `args()`.
 - `build` checks like `check` and writes one executable: `./app ARG...` runs as `vo run FILE -- ARG...`, without sources. Its `vo run` options are `--vo-NAME` (`--vo-seed 3`); it has no default timeout; `--vo-effects` prints what `main` declares; `--vo-replay FILE` replays. `--base` takes another architecture's `vo`.
-- `--timeout SEC`: whole seconds, default 10 (none if `main` uses serve); `0` disables it. For `test`, each test.
+- `--timeout SEC`: whole seconds, default 10 (none with serve or window); `0` disables it. For `test`, each test.
 - Memory: unreachable values are reclaimed. The limit applies to live data (512 MiB by default; `--max-memory MiB`, 1 to 65536); holding more is R0006. `--mem-stats` reports peak live size, total allocated and collections (on stderr; a `memory` record with `--json`).
 - `run --profile` reports the CPU time by function (on stderr).
 - `fmt` rewrites files in canonical form; `--check` only lists the others.

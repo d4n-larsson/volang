@@ -1,0 +1,13 @@
+# Spec 167, story 4: recordings of a window written by hand, whole and damaged.
+import std.window;
+
+fn main() -> result[void] uses window, console {
+    let w = try map_err(window.open_window("Square", 4, 2, 2, 60), window.window_error_text);
+    let c = window.new_canvas(4, 2);
+    for _ in 0..2 {
+        let events = try map_err(window.show(w, c), window.window_error_text);
+        print(str(len(events)) + " " + str(window.is_down(w, window.GameKey.char("å"))));
+    }
+    let shown = window.show(w, window.new_canvas(2, 4));
+    return ok();
+}

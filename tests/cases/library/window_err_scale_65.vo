@@ -1,0 +1,5 @@
+import std.window;
+
+fn main() {
+    window.draw_text(window.new_canvas(5, 5), "a", 0, 0, 65, 0);
+}

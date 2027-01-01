@@ -1,0 +1,7 @@
+import std.window;
+
+fn main() uses console, window {
+    print(str(
+        window.open_window(format("{:1000}", "t") + "t", 32, 32, 1, 60) == err(window.WindowError.closed)
+    ));
+}

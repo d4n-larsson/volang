@@ -1,0 +1,45 @@
+# Spec 167, story 2: the window is the program's: R0007 in a worker.
+import std.window;
+import std.workers;
+
+fn main() uses console, window {
+    let started: result[workers.Worker[int, bool], workers.WorkerError] = workers.start_worker(
+        fn(link) {
+            let sent = workers.emit(link, window.is_down(
+                new window.Window { id: 1 },
+                window.GameKey.left
+            ));
+            print(str(sent == ok()));
+        }
+    );
+    match started {
+        case ok(w) {
+            match workers.receive(w, workers.Wait.forever) {
+                case ok(_) {
+                    print("an answer");
+                }
+                case err(e) {
+                    print(str(e == workers.WorkerError.ended));
+                    match e {
+                        case failed(text) {
+                            print(text);
+                        }
+                        case timed_out {
+                        }
+                        case ended {
+                        }
+                        case full {
+                        }
+                        case too_large {
+                        }
+                        case too_many {
+                        }
+                    }
+                }
+            }
+        }
+        case err(_) {
+            print("no worker");
+        }
+    }
+}

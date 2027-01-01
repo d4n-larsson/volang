@@ -1,0 +1,69 @@
+# Spec 167, story 1: lines in every direction, ties, far ends, and text, shown as the pixels they are.
+import std.window;
+
+fn show(title: str, c: window.Canvas) uses console {
+    print(title);
+    for y in 0..c.height {
+        var row = "";
+        for x in 0..c.width {
+            if c.pixels[y * c.width + x] == window.rgb(0, 0, 0) {
+                set row = row + ".";
+            } else {
+                set row = row + "#";
+            }
+        }
+        print("  " + row);
+    }
+}
+
+fn main() uses console {
+    let white = window.rgb(255, 255, 255);
+    for end in [
+        [8, 4],
+        [4, 8],
+        [0, 8],
+        [-4, 8],
+        [-8, 4],
+        [-8, 0],
+        [-8, -4],
+        [-4, -8],
+        [0, -8],
+        [4, -8],
+        [8, -4],
+        [8, 0],
+        [8, 8],
+        [0, 0]
+    ] {
+        let c = window.new_canvas(17, 17);
+        window.draw_line(c, 8, 8, 8 + end[0], 8 + end[1], white);
+        show(format("line to {}, {}", end[0], end[1]), c);
+    }
+    let far = window.new_canvas(16, 5);
+    window.draw_line(far, -1000000, -250000, 1000000, 250000, white);
+    window.draw_line(far, 1000000, 1000000, 999999, 1000000, white);
+    show("a line from far to far", far);
+    let once = window.new_canvas(3, 1);
+    window.draw_line(once, 0, 0, 2, 0, 0x80FFFFFF);
+    print(format(
+        "each pixel is blended once: {:x} {:x} {:x}",
+        once.pixels[0],
+        once.pixels[1],
+        once.pixels[2]
+    ));
+    let words = window.new_canvas(42, 20);
+    window.draw_text(words, "Åäö €ß\nVo, 1~", 0, 0, 1, white);
+    show("text", words);
+    let big = window.new_canvas(40, 24);
+    window.draw_text(big, "gå", -6, -3, 3, white);
+    show("scale 3, partly outside", big);
+    let huge = window.new_canvas(4, 4);
+    window.draw_text(huge, "I", -64 * 2, -64 * 2, 64, white);
+    show("scale 64", huge);
+    let least = -9223372036854775807 - 1;
+    let c = window.new_canvas(9, 9);
+    for place in [least, 9223372036854775807] {
+        window.draw_text(c, "WW\nWW", place, 0, 64, white);
+        window.draw_text(c, "WW\nWW", 0, place, 64, white);
+    }
+    print("text far outside: " + str(c == window.new_canvas(9, 9)));
+}

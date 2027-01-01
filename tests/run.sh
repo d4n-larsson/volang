@@ -11,6 +11,7 @@
 # Cases run in $VO_JOBS parallel workers (default: the number of cores), each in its own
 # build/tmp.K and build/run-work.K; VO_JOBS=1 runs them one at a time, in order.
 root=$(cd "$(dirname "$0")/.." && pwd)
+unset DISPLAY # spec 167: no case opens a window on the desktop of whoever runs the suite
 vo="$root/bin/vo"
 repeat=1
 accept=0

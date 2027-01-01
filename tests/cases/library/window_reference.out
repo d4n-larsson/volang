@@ -1,0 +1,7 @@
+PASS fill and fill_rect (100 cases, 0ms)
+PASS draw_line (100 cases, 0ms)
+PASS draw_part (100 cases, 0ms)
+PASS draw, far away too (100 cases, 0ms)
+PASS a canvas drawn onto itself (100 cases, 0ms)
+PASS text at a scale is the text at scale 1, magnified (100 cases, 0ms)
+6 passed, 0 failed

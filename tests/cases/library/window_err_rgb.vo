@@ -1,0 +1,5 @@
+import std.window;
+
+fn main() {
+    window.fill(window.new_canvas(5, 5), window.rgb(256, 0, 0));
+}

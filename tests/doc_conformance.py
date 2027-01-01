@@ -383,7 +383,7 @@ def main():
                 ret_eff = [e.strip() for e in ret_uses.group(1).split(",")] if ret_uses else []
                 eff = sorted(set(["console"] + [e for e in r.get("effects", []) + ret_eff if not re.fullmatch(r"[A-Z]", e)]),
                              key=["console", "input", "file.read", "file.write", "file.delete", "net", "clock", "random",
-                                  "env", "serve", "process", "entropy", "log", "shared"].index)  # effect parameters (E) are not effects to declare
+                                  "env", "serve", "process", "entropy", "log", "shared", "window"].index)  # effect parameters (E) are not effects to declare
                 # spec 021: an example in another module may make its bytes with std.bytes functions
                 extra = [f"std.bytes.{r2['name']}" for r2 in items.get("std.bytes", [])
                          if module != "std.bytes" and re.search(r"\b" + r2["name"] + r"\(", ex)]

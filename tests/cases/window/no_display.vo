@@ -1,0 +1,25 @@
+# Spec 167, story 2: without a display, open_window says so; a closed window's functions do nothing.
+import std.window;
+
+fn main() uses console, window {
+    match window.open_window("Nowhere", 32, 32, 2, 60) {
+        case ok(_) {
+            print("open");
+        }
+        case err(e) {
+            print(window.window_error_text(e));
+        }
+    }
+    let w = new window.Window { id: 1 };
+    print(str(window.show(w, window.new_canvas(4, 4)) == err(window.WindowError.closed)));
+    print(str(window.is_down(w, window.GameKey.left)));
+    window.close_window(w);
+    for e in [
+        window.WindowError.refused("no"),
+        window.WindowError.unsupported("this"),
+        window.WindowError.too_many,
+        window.WindowError.other("it broke")
+    ] {
+        print(window.window_error_text(e));
+    }
+}

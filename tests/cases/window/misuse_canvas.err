@@ -1,0 +1,5 @@
+misuse_canvas.vo:5:9: runtime error[R0012]: Precondition `valid(c)` of `show` does not hold.
+   5 |         window.show(new window.Window { id: 1 }, new window.Canvas { width: 2, height: 2, pixels: [0] }) == err(window.WindowError.closed)
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (misuse_canvas.vo:5:9)

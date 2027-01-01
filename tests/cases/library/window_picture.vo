@@ -1,0 +1,57 @@
+# Spec 167, story 1: pictures from PNG and JPEG files, and back to PNG. The hashes are the same on every platform.
+import std.bytes;
+import std.crypto;
+import std.fs;
+import std.window;
+
+fn hash(c: window.Canvas) -> str {
+    return slice(bytes.to_hex(crypto.sha256(window.to_png(c))), 0, 16);
+}
+
+fn main() -> result[void] uses console, file.read {
+    let dir = args()[0];
+    for name in [
+        "png_rgb.png",
+        "png_rgba.png",
+        "png_palette_trns.png",
+        "png_gray.png",
+        "png_exif_6.png",
+        "jpeg_baseline.jpg",
+        "orient_1.jpg",
+        "orient_6.jpg",
+        "orient_8.jpg"
+    ] {
+        let c = try window.picture(try fs.read_bytes(dir + "/good/" + name));
+        let back = try window.picture(window.to_png(c));
+        print(format(
+            "{}: {} by {}, first {:08x}, {}, same again {}",
+            name,
+            c.width,
+            c.height,
+            c.pixels[0],
+            hash(c),
+            back == c
+        ));
+    }
+    for name in [
+        "good/png_tall_10000x3.png",
+        "bad/other.gif",
+        "bad/other_empty.bin",
+        "bad/png_cut_at_half.png",
+        "bad/png_60000x60000.png"
+    ] {
+        match window.picture(try fs.read_bytes(dir + "/" + name)) {
+            case ok(_) {
+                print(name + ": read");
+            }
+            case err(why) {
+                print(name + ": " + why);
+            }
+        }
+    }
+    let c = window.new_canvas(2, 2);
+    set c.pixels[0] = 0x00123456;
+    set c.pixels[1] = 0x80FFFFFF;
+    print("color under alpha 0 kept: " + str(window.picture(window.to_png(c)) == ok(c)));
+    return ok();
+}

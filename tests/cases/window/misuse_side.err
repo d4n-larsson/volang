@@ -1,0 +1,5 @@
+misuse_side.vo:4:15: runtime error[R0012]: Precondition `side_fits(width) and side_fits(height)` of `open_window` does not hold.
+   4 |     print(str(window.open_window("T", 32, 4097, 1, 60) == err(window.WindowError.closed)));
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (misuse_side.vo:4:15)

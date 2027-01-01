@@ -1,0 +1,6 @@
+import std.window;
+
+fn main() {
+    let c = new window.Canvas { width: 2, height: 2, pixels: [0, 0, 0] };
+    window.fill(c, 0);
+}

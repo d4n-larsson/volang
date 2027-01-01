@@ -1,0 +1,5 @@
+window_err_side_0.vo:4:17: runtime error[R0012]: Precondition `side_fits(width)` of `new_canvas` does not hold.
+   4 |     window.fill(window.new_canvas(0, 5), 0);
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (window_err_side_0.vo:4:17)

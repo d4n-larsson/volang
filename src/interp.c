@@ -504,8 +504,8 @@ int run_main(Node *main_fn)
     interp_init();
     gc_start();
     EffSet *grant = main_fn->a.n && main_fn->a.n->b.fx ? main_fn->a.n->b.fx->declared : 0;
-    if (!opt_timeout_given && grant && ((grant->mask | grant->any) & EF_SERVE))
-        opt_timeout = 0; /* spec 120: a program that may serve runs until it is stopped */
+    if (!opt_timeout_given && grant && ((grant->mask | grant->any) & (EF_SERVE | EF_WINDOW)))
+        opt_timeout = 0; /* spec 120: a program that may serve (spec 167: or open a window) runs until it is stopped */
     if (opt_timeout) {
         long ms = opt_timeout * 1000;
         deadline_ms = sys_clock_ms() + ms;

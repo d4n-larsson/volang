@@ -296,6 +296,13 @@ static unsigned case_lookup(const unsigned (*t)[2], long n, unsigned cp)
     return cp;
 }
 
+/* cp in lower case, as `lower` gives it (spec 167). */
+unsigned lower_cp(unsigned cp)
+{
+    if (cp < 128) return cp >= 'A' && cp <= 'Z' ? cp + 32 : cp;
+    return case_lookup(case_lower, (long)(sizeof case_lower / sizeof case_lower[0]), cp);
+}
+
 /* Letters to upper (1) or lower (0) case. ASCII in place; spec 042: Latin, Greek and Cyrillic letters by
  * their simple (one code point) mapping from src/case_table.h, whose UTF-8 length may differ; every
  * other character unchanged. */

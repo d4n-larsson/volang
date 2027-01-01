@@ -454,7 +454,7 @@ static Str *test_home;           /* its home's path, built on first use (no allo
 static int test_home_made;       /* made by this test (a directory already there is refused, not used) */
 
 /* The value of environment variable name as the process got it, or 0 (no grant: the runtime's own read). */
-static char *env_raw(char *name)
+char *env_raw(char *name)
 {
     long n = cstr_len(name);
     for (char **env = (char **)envp; env && *env; env++)

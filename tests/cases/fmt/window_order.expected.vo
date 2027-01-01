@@ -1,0 +1,5 @@
+import std.window;
+
+fn main() uses console, shared, window {
+    print("x");
+}

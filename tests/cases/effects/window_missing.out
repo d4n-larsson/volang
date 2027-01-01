@@ -1,0 +1,5 @@
+window_missing.vo:3:4: error[E0501]: `main` does not declare window, which it needs.
+   3 | fn main() {
+     |    ^^^^
+  fix: insert `uses window `
+1 error, 0 warnings

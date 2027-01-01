@@ -1,0 +1,5 @@
+import std.window;
+
+fn main() uses window {
+    window.fill(window.new_canvas(2, 2), 0);
+}

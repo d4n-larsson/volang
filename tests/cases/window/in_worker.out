@@ -1,0 +1,12 @@
+false
+in_worker.vo:8:43: runtime error[R0007]: The window belongs to the program: a worker, a task and a server's request worker cannot use it.
+   8 |             let sent = workers.emit(link, window.is_down(
+     |                                           ^^^^^^^^^^^^^^^
+trace:
+  at is_down (in_worker.vo:8:43)
+      w: Window = new Window { id: 1 }, key: GameKey = GameKey.left
+  at anonymous function (in_worker.vo:8:43)
+      link: Link[int, bool] = new Link[int, bool] { id: 0 }
+  at start_worker (std/workers.vo:66:45)
+      body: fn(Link[int, bool]) uses console, window = <fn(Link[int, bool]) uses console, window>
+  at main (in_worker.vo:6:75)

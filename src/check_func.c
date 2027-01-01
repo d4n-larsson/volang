@@ -603,6 +603,9 @@ Type *check_hof(Node *call, long id, Type *expected)
         if (eff->mask & EF_INPUT)
             ck_err("E0511", fn_arg,
                    str_from_cstr("Tasks cannot read stdin: read it before `concurrent_map` and pass the text in."));
+        if (eff->mask & EF_WINDOW) /* spec 167 */
+            ck_err("E0511", fn_arg,
+                   str_from_cstr("Tasks cannot use the window: draw the parts in tasks and show the canvas outside `concurrent_map`."));
         return ty_list(ft->b.t);
     }
     case B_FILTER: return lt;

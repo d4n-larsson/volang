@@ -1,0 +1,5 @@
+misuse_title.vo:5:9: runtime error[R0012]: Precondition `len(title) <= 1000` of `open_window` does not hold.
+   5 |         window.open_window(format("{:1000}", "t") + "t", 32, 32, 1, 60) == err(window.WindowError.closed)
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (misuse_title.vo:5:9)

@@ -53,7 +53,7 @@ reachable from the function. Reading `main`'s clause tells you everything the wh
 
 The clause comes after the return type (or after the parameters when there is none) and before any
 contract (`requires`, `ensures`). Effects are separated by commas; `vo fmt` puts them in a canonical
-order: console, input, file.read, file.write, net, clock, random, env, serve.
+order, the one of the table below.
 
 ## The effects
 
@@ -73,6 +73,7 @@ order: console, input, file.read, file.write, net, clock, random, env, serve.
 | `entropy` | `std.crypto.random_bytes`, `hash_password` (the system's random source, for secrets) | |
 | `log` | `std.log` records and `std.metrics` updates (outputs to the operator) | |
 | `shared` | `std.shared`: what a server's workers share in memory, so one request can see what another left | |
+| `window` | `std.window`: the program's window, and the keys and mouse in it (see [Games](games.md)) | |
 
 Everything else is pure: arithmetic, strings, lists and maps, the collections, `std.json`,
 `std.text`, in-memory databases (`std.sqlite.open_memory`). Program arguments (`args()`) and `exit` need no effect.

@@ -373,10 +373,65 @@ static void put_whole(void *ctx, void *data, int n)
     enc_len = n;
 }
 
+/* ---- pixels for std.window (spec 167) ---- */
+
+/* ok(the decoded picture, turned as orientation o says, as a list[int]). A color under a transparent
+   pixel is kept: what image_png writes reads back the same. */
+static Variant *pixels_of(uint8_t *px, long sw, long sh, int ch, int o)
+{
+    long n = sw * sh;
+    if (o != 1) {
+        uint8_t *turned = img_alloc((size_t)(n * ch));
+        turn(px, sw, sh, ch, o, turned);
+        px = turned;
+    }
+    List *l = list_new(n); /* (running out of memory leaves the area to the next call) */
+    GC_ROOT(&l);
+    for (long i = 0; i < n; i++, px += ch)
+        l->data[i].i = (ch == 4 ? (long)px[3] << 24 : 0xff000000L) | (long)px[0] << 16 | (long)px[1] << 8 | px[2];
+    l->len = n;
+    area_reset();
+    Variant *r = make_result(0, (long)l);
+    GC_UNROOT(1);
+    return r;
+}
+
+/* The w by h pixels as a PNG: three channels when every pixel is opaque, else four. */
+Str *image_png(List *pixels, long w, long h, Node *call)
+{
+    area_start(call);
+    if (jmp_save(area_jb)) {
+        area_reset();
+        rt_raise_c("R0006", "Out of memory: this picture needs more than 256 MiB of working memory as a PNG.", call);
+    }
+    long n = w * h;
+    int ch = 3;
+    for (long i = 0; i < n && ch == 3; i++)
+        if (((unsigned long)pixels->data[i].i >> 24 & 255) != 255) ch = 4;
+    uint8_t *px = img_alloc((size_t)(n * ch)), *o = px;
+    for (long i = 0; i < n; i++, o += ch) {
+        unsigned long p = (unsigned long)pixels->data[i].i;
+        o[0] = (uint8_t)(p >> 16);
+        o[1] = (uint8_t)(p >> 8);
+        o[2] = (uint8_t)p;
+        if (ch == 4) o[3] = (uint8_t)(p >> 24);
+    }
+    POLL(n);
+    enc_len = 0;
+    if (!img_enc_png(put_whole, (int)w, (int)h, ch, px)) jmp_restore(area_jb, 1);
+    Str *r = alloc_obj(OBJ_STR, enc_len + 9); /* pixels is not used after this */
+    r->len = enc_len;
+    memcpy(r->data, enc_out, (size_t)enc_len);
+    enc_out = 0;
+    area_reset();
+    return r;
+}
+
 /* ---- the primitive ----
  * __image(op, b, box) -> result[bytes]. op 0: the header, as 5 bytes: format (1 JPEG, 2 PNG), width
  * and height as shown, each as two bytes, high first. op 1 and 2: b as a JPEG or a PNG that fits
- * box = max_w * 65536 + max_h (each 1 to 16384; std/image.vo checks). */
+ * box = max_w * 65536 + max_h (each 1 to 16384; std/image.vo checks). op 3 (spec 167, from
+ * src/canvas.c, which checks the size): result[list[int]], the pixels as shown, 0xAARRGGBB. */
 Variant *image_op(long op, Str *b, long box, Node *call)
 {
     const uint8_t *in = (const uint8_t *)b->data; /* (no allocation on the collected heap until the result) */
@@ -442,6 +497,7 @@ Variant *image_op(long op, Str *b, long box, Node *call)
         POLL(BUDGET_UNITS / 4);
     }
     if (m) return decoder_err(format, m);
+    if (op == 3) return pixels_of(px, sw, sh, ch, o);
 
     /* The size that fits the box, on the picture as shown (research R3), then as stored. */
     long bw = box >> 16, bh = box & 0xffff, fw = w, fh = h;

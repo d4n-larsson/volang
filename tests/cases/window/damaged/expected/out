@@ -1,0 +1,80 @@
+$ vo replay whole.jsonl
+2 true
+3 false
+--- stderr
+note: the program differs from the recorded one (recorded main.vo)
+main.vo:11:17: runtime error[R0012]: Precondition `c has the size the window was opened with` of `show` does not hold.
+  11 |     let shown = window.show(w, window.new_canvas(2, 4));
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at show (main.vo:11:17)
+      w: Window = new Window { id: 1 }, c: Canvas = new Canvas { width: 2, height: 4, pixels: [4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080] }
+  at main (main.vo:11:17)
+      w: Window = new Window { id: 1 }, c: Canvas = new Canvas { width: 4, height: 2, pixels: [4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080] }
+--- exit 70
+$ vo replay closed.jsonl
+0 false
+--- stderr
+note: the program differs from the recorded one (recorded main.vo)
+error: the window is closed
+--- exit 1
+$ vo replay count.jsonl
+--- stderr
+note: the program differs from the recorded one (recorded main.vo)
+error[T0008]: `count.jsonl` is not a complete recording: record the run again with `vo run --record FILE`.
+--- exit 64
+$ vo replay kind.jsonl
+--- stderr
+note: the program differs from the recorded one (recorded main.vo)
+error[T0008]: `kind.jsonl` is not a complete recording: record the run again with `vo run --record FILE`.
+--- exit 64
+$ vo replay zero.jsonl
+--- stderr
+note: the program differs from the recorded one (recorded main.vo)
+error[T0008]: `zero.jsonl` is not a complete recording: record the run again with `vo run --record FILE`.
+--- exit 64
+$ vo replay range.jsonl
+--- stderr
+note: the program differs from the recorded one (recorded main.vo)
+error[T0008]: `range.jsonl` is not a complete recording: record the run again with `vo run --record FILE`.
+--- exit 64
+$ vo replay key.jsonl
+--- stderr
+note: the program differs from the recorded one (recorded main.vo)
+error[T0008]: `key.jsonl` is not a complete recording: record the run again with `vo run --record FILE`.
+--- exit 64
+$ vo replay letter.jsonl
+--- stderr
+note: the program differs from the recorded one (recorded main.vo)
+error[T0008]: `letter.jsonl` is not a complete recording: record the run again with `vo run --record FILE`.
+--- exit 64
+$ vo replay space.jsonl
+--- stderr
+note: the program differs from the recorded one (recorded main.vo)
+error[T0008]: `space.jsonl` is not a complete recording: record the run again with `vo run --record FILE`.
+--- exit 64
+$ vo replay release.jsonl
+--- stderr
+note: the program differs from the recorded one (recorded main.vo)
+error[T0008]: `release.jsonl` is not a complete recording: record the run again with `vo run --record FILE`.
+--- exit 64
+$ vo replay picture.jsonl
+--- stderr
+note: the program differs from the recorded one (recorded main.vo)
+std/window.vo:339:36: runtime error[R0014]: The program shows `frame 1, checksum 9ecf9520` in the window, but the recording has the window's `frame 1, checksum 9ecf9521` next: replay the program that was recorded, or record this one.
+ 339 |     let shown: result[list[int]] = __window(2, w.id, c);
+     |                                    ^^^^^^^^^^^^^^^^^^^^
+trace:
+  at show (std/window.vo:339:36)
+      w: Window = new Window { id: 1 }, c: Canvas = new Canvas { width: 4, height: 2, pixels: [4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080] }
+  at main (main.vo:8:34)
+      w: Window = new Window { id: 1 }, c: Canvas = new Canvas { width: 4, height: 2, pixels: [4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080] }
+--- exit 70
+$ vo replay denied.jsonl
+--- stderr
+error[T0008]: `denied.jsonl` is not a complete recording (line 3): record the run again with `vo run --record FILE`.
+--- exit 64
+$ vo replay novalue.jsonl
+--- stderr
+error[T0008]: `novalue.jsonl` is not a complete recording (line 3): record the run again with `vo run --record FILE`.
+--- exit 64

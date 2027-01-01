@@ -1,0 +1,5 @@
+misuse_fps_0.vo:4:15: runtime error[R0012]: Precondition `fps >= 1 and fps <= 240` of `open_window` does not hold.
+   4 |     print(str(window.open_window("T", 32, 32, 1, 0) == err(window.WindowError.closed)));
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (misuse_fps_0.vo:4:15)

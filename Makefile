@@ -157,7 +157,7 @@ $(BUILD)/third_party/sqlite/%.o: third_party/sqlite/%.c third_party/sqlite/sqlit
 $(BUILD)/third_party/monocypher/%.o: third_party/monocypher/%.c $(MONO)/VENDOR.md Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -Wall $(MONO_FLAGS) -c -o $@ $<
-$(BUILD)/crypto.o: CFLAGS += -isystem $(MONO)
+$(BUILD)/crypto.o $(BUILD)/window.o: CFLAGS += -isystem $(MONO)
 $(BUILD)/image_wuffs.o: src/image_wuffs.c src/image.h third_party/wuffs/wuffs-v0.4.c Makefile | $(BUILD)
 	$(CC) $(filter-out -g,$(CFLAGS)) -Wall -Wno-unused-function $(IMG_FLAGS) -c -o $@ $<
 $(BUILD)/image_stbw.o: src/image_stbw.c src/image.h third_party/stb/stb_image_write.h Makefile | $(BUILD)
@@ -178,7 +178,7 @@ $(BUILD)/native.o $(BUILD)/native_x86_64.o $(BUILD)/native_aarch64.o: CFLAGS += 
 $(BUILD)/vo_c.o: CFLAGS += -fno-tree-loop-distribute-patterns
 
 # Spec 008 research R8: the reference, the catalog and the standard library, embedded as C arrays.
-STD_FILES := std/json.vo std/time.vo std/text.vo std/random.vo std/http.vo std/collections.vo std/fs.vo std/process.vo std/math.vo std/bytes.vo std/regex.vo std/sqlite.vo std/web.vo std/option.vo std/crypto.vo std/tcp.vo std/bits.vo std/decimal.vo std/security.vo std/lists.vo std/workers.vo std/log.vo std/metrics.vo std/sse.vo std/websocket.vo std/image.vo std/migrations.vo std/terminal.vo std/path.vo std/matrix.vo std/csv.vo std/udp.vo std/cli.vo std/shared.vo std/parquet.vo
+STD_FILES := std/json.vo std/time.vo std/text.vo std/random.vo std/http.vo std/collections.vo std/fs.vo std/process.vo std/math.vo std/bytes.vo std/regex.vo std/sqlite.vo std/web.vo std/option.vo std/crypto.vo std/tcp.vo std/bits.vo std/decimal.vo std/security.vo std/lists.vo std/workers.vo std/log.vo std/metrics.vo std/sse.vo std/websocket.vo std/image.vo std/migrations.vo std/terminal.vo std/path.vo std/matrix.vo std/csv.vo std/udp.vo std/cli.vo std/shared.vo std/parquet.vo std/window.vo
 TZ_BLOB := third_party/tzdata/zones.bin # spec 048: made by tools/vendor_tzdata.sh
 TEMPLATE_FILES := $(shell find templates -type f | LC_ALL=C sort) # spec 096: vo init
 $(BUILD)/embedded.c: docs/reference.md docs/errors.md $(STD_FILES) $(TZ_BLOB) $(TEMPLATE_FILES) tools/embed.py | $(BUILD)
@@ -279,7 +279,7 @@ test: all
 	  "steps.py --shard 1/4" "steps.py --shard 2/4" "steps.py --shard 3/4" "steps.py --shard 4/4" json_stream.py https_interop.py "steps.py --repeat 3 tests/cases/trace tests/cases/replay" "fuzz_inputs.py --iterations 300 --seed 1" \
 	  math_vectors.py "bytes_fuzz.py --count 2000 --runs 200" "format_diff.py --quick" "regex_diff.py --quick" \
 	  "regex_fuzz.py --count 20000" "sqlite_scope.py --quick" "sqlite_fuzz.py --count 1000" sqlite_corpus.py structure_corpus.py "serve_workers.py --quick" "web_fuzz.py --quick" effect_sets_records.py \
-	  "const_equiv.py --count 300" const_records.py build_examples.py native.py profile.py crypto_vectors.py mcp.py grammars.py lsp.py example_quiet.py tcp.py http_keep.py stream.py "package_fetch.py --group fuzz" "package_fetch.py --group corpus" "package_fetch.py --group fetch" "package_fetch.py --group hostile" "package_fetch.py --group quiet" "package_fetch.py --group restore" "package_fetch.py --group effects" package_git.py package_graphs.py strings.py bits.py "gzip_check.py --quick" "form_parts.py --quick" "fetch.py --quick" "anchored_scopes.py" path_cost.py udp.py "shared.py --quick" "detached.py --quick" "std_gaps.py --quick" "std_batch.py --quick" matrix_seeds.py text_width.py "clone_check.py --quick" example_forms.py decimals.py web_security.py iteration.py workers.py output.py broker.py terminal.py "https_serve.py --quick" zones.py "events.py --quick" "held.py --quick" "held_ws.py --quick" "teardown.py --quick" "rooms.py --quick" "server_clients.py --quick" "migrations.py --quick" "init_templates.py --quick" "serve_listener.py --quick" "scope_paths.py --count 300 --seed 1" "recorded_tests.py --quick" "operations.py --quick" \
+	  "const_equiv.py --count 300" const_records.py build_examples.py native.py profile.py crypto_vectors.py mcp.py grammars.py lsp.py example_quiet.py tcp.py http_keep.py stream.py "package_fetch.py --group fuzz" "package_fetch.py --group corpus" "package_fetch.py --group fetch" "package_fetch.py --group hostile" "package_fetch.py --group quiet" "package_fetch.py --group restore" "package_fetch.py --group effects" package_git.py package_graphs.py strings.py bits.py "gzip_check.py --quick" "form_parts.py --quick" "fetch.py --quick" "anchored_scopes.py" path_cost.py udp.py "shared.py --quick" "detached.py --quick" "std_gaps.py --quick" "std_batch.py --quick" matrix_seeds.py window_seeds.py window.py text_width.py "clone_check.py --quick" example_forms.py decimals.py web_security.py iteration.py workers.py output.py broker.py terminal.py "https_serve.py --quick" zones.py "events.py --quick" "held.py --quick" "held_ws.py --quick" "teardown.py --quick" "rooms.py --quick" "server_clients.py --quick" "migrations.py --quick" "init_templates.py --quick" "serve_listener.py --quick" "scope_paths.py --count 300 --seed 1" "recorded_tests.py --quick" "operations.py --quick" \
 	  image_check.py "image_fuzz.py --count 20000" "security/pkg_race.py bin/vo 100"
 	@echo "== examples"; for m in examples/*/src/main.vo examples/*/*/src/main.vo; do d=$$(dirname $$(dirname $$m)); \
 	  (cd $$d && $(CURDIR)/bin/vo check src/main.vo >/dev/null && \
@@ -390,6 +390,7 @@ gate-step: all asm
 	@echo "== gate: math determinism and speed" && tests/run.sh --repeat 20 tests/cases/math && \
 	  python3 tests/math_speed.py
 	@echo "== gate: matrix speed (spec 115)" && python3 tests/matrix_speed.py
+	@echo "== gate: window speed (spec 167)" && python3 tests/window_speed.py
 	@echo "== gate: bytes determinism, fuzz and scale" && tests/run.sh --repeat 20 tests/cases/bytes && \
 	  python3 tests/steps.py --repeat 20 tests/cases/bytes_steps && python3 tests/bytes_fuzz.py && \
 	  python3 tests/bytes_scale.py
