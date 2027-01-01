@@ -1,0 +1,28 @@
+# Spec 166: an anonymous function whose types stay open is one error, not one more in each caller.
+import std.workers;
+
+# A helper starts a worker with an anonymous function whose messages nothing fixes.
+fn with_server(port: int) -> int uses clock {
+    match workers.start_worker(fn(link) {
+        let _ = now_ms();
+    }) {
+        case ok(w) {
+            return port;
+        }
+        case err(_) {
+            return 0;
+        }
+    }
+}
+
+test "one" uses clock {
+    expect_eq(with_server(1), 1);
+}
+
+test "two" uses clock {
+    expect_eq(with_server(2), 2);
+}
+
+test "three" uses clock {
+    expect_eq(with_server(3), 3);
+}

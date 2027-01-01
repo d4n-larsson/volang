@@ -90,7 +90,8 @@ int ty_func_fits(Type *value, Type *expected)
     if (!same_type_loose(value->b.t, expected->b.t)) return 1;
     if (value->a.v->n != expected->a.v->n) return 1;
     for (long i = 0; i < value->a.v->n; i++)
-        if (!same_type_loose(vec_get(value->a.v, i), vec_get(expected->a.v, i))) return 1;
+        if (((Type *)vec_get(value->a.v, i))->kind != TY_ERROR && /* spec 166: a parameter is that only after a reported error */
+            !same_type_loose(vec_get(value->a.v, i), vec_get(expected->a.v, i))) return 1;
     return es_covers(expected->decl.es, value->decl.es) ? 0 : 2;
 }
 
@@ -451,7 +452,7 @@ int ty_unify(Type *pattern, Type *t, Node *owner, Type **bindings)
             *slot = t;
             return 1;
         }
-        return *slot == t;
+        return *slot == t || (*slot)->kind == TY_ERROR; /* spec 166: reported already */
     }
     if (pattern == t && !ty_has_params(pattern)) return 1; /* with parameters it still binds them */
     if (pattern->kind != t->kind) return 0;

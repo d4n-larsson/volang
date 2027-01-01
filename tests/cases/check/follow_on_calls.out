@@ -1,0 +1,33 @@
+follow_on_calls.vo:6:4: warning[W0501]: `twice` declares E, which it never needs.
+   6 | fn twice[T, E: effects](f: fn(T) -> T uses E) -> int uses E {
+     |    ^^^^^
+  fix: remove `uses E `
+follow_on_calls.vo:15:9: error[E0201]: `missing` is not defined.
+  15 |     run(missing, fn(x) {
+     |         ^^^^^^^
+follow_on_calls.vo:21:10: error[E0201]: `no_such_function` is not defined.
+  21 |     only(no_such_function);
+     |          ^^^^^^^^^^^^^^^^
+follow_on_calls.vo:25:5: error[E0302]: `only` takes 1 argument(s), found 0.
+  25 |     only();
+     |     ^^^^^^
+follow_on_calls.vo:29:10: error[E0301]: Expected `fn(int) uses E`, found `int`.
+  29 |     only(3);
+     |          ^
+  expected `fn(int) uses E`, found `int`
+follow_on_calls.vo:33:19: error[E0343]: `T` of `twice` is known only from this function's parameters: pass a named function, or give a binding its type.
+  33 |     let n = twice(fn(x) {
+     |                   ^^
+follow_on_calls.vo:42:15: error[E0201]: `unknown` is not defined.
+  42 |         print(unknown);
+     |               ^^^^^^^
+follow_on_calls.vo:56:21: error[E0343]: `T` of `go` is known only from this function's parameters: pass a named function, or give a binding its type.
+  56 |     let s = Step.go(fn(x) {
+     |                     ^^
+follow_on_calls.vo:62:13: error[E0343]: Cannot tell the parameter types of this anonymous function: give `f` a function type, `let f: fn(...) -> ... = fn(...)`.
+  62 |     let f = fn(x) {
+     |             ^^
+follow_on_calls.vo:70:9: error[E0201]: `missing` is not defined.
+  70 |         missing,
+     |         ^^^^^^^
+9 errors, 1 warning

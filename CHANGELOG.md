@@ -8,6 +8,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 - **`expect_ok(r)` in a test gives the value of a result**, and fails the test when it is an `err`, which it shows. It takes the place of a
   `match` with `expect(false)`. A program with a function of its own called `expect_ok` must rename it (E0202).
+- **One mistake in a generic call is one error.** An anonymous function whose types cannot be told (E0343), as in `start_worker(fn(link) { ... })`,
+  also gave "does not declare E" (E0501) in every function and test that called it. A wrong argument no longer gives E0343 or E0310 as well.
 
 ## 0.50.0
 

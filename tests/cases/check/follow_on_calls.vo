@@ -1,0 +1,90 @@
+# Spec 166: each wrong call gives its own error only: no E0501, E0502 or E0343 because of it, and no W0501.
+fn run[T, E: effects](x: T, f: fn(T) uses E) uses E {
+    f(x);
+}
+
+fn twice[T, E: effects](f: fn(T) -> T uses E) -> int uses E {
+    return 1;
+}
+
+fn only[E: effects](f: fn(int) uses E) uses E {
+    f(1);
+}
+
+fn bad_argument() uses console {
+    run(missing, fn(x) {
+        print("a");
+    });
+}
+
+fn bad_name() uses console {
+    only(no_such_function);
+}
+
+fn bad_count() uses console {
+    only();
+}
+
+fn bad_type() uses console {
+    only(3);
+}
+
+fn open_type() uses console {
+    let n = twice(fn(x) {
+        print("a");
+        return x;
+    });
+    print(str(n));
+}
+
+fn bad_body() uses console {
+    only(fn(x) {
+        print(unknown);
+    });
+}
+
+variant Step[T, E: effects] {
+    go(fn(T) uses E);
+    stop;
+}
+
+fn pair[T, U, E: effects](x: T, f: fn(T) -> U uses E, g: fn(U) -> T uses E) -> U uses E {
+    return f(x);
+}
+
+fn in_case() uses console {
+    let s = Step.go(fn(x) {
+        print("a");
+    });
+}
+
+fn in_binding() uses console {
+    let f = fn(x) {
+        print("a");
+    };
+    f(1);
+}
+
+fn wrong_first() uses console {
+    let n = pair(
+        missing,
+        fn(x) {
+            print("a");
+            return 3;
+        },
+        fn(y) => "b"
+    );
+    print(str(n));
+}
+
+fn main() uses console {
+    bad_argument();
+    bad_name();
+    bad_count();
+    bad_type();
+    open_type();
+    bad_body();
+    in_case();
+    in_binding();
+    wrong_first();
+}

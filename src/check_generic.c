@@ -618,6 +618,13 @@ static Type *open_param_in(Type *t, Node *owner)
     return p ? p : open_param_in(t->b.t, owner);
 }
 
+/* As report_undefined: the effects of a wrong call are not known, so none is reported as never needed. */
+static void fx_unfinished(void)
+{
+    Fx *fx = (Fx *)ck_fx;
+    if (fx) fx->holes = 1;
+}
+
 /* Spec 059 (research R3): the expected type of the anonymous function `fnode` whose parameter type is known
  * so far: its parameters and its return type, t_collect when it is still open (it then comes from the body
  * and binds what it mentions). A parameter still mentioning a type parameter of owner is E0343 naming it
@@ -631,6 +638,7 @@ Type *lambda_expected_in(Type *known, Node *owner, Node *fnode, Str *what)
         if (lambda_written(fnode)) return 0; /* 0.4 code: its written types stand (E0342 without a fix) */
         ck_err("E0343", fnode->a.n, msg("`$1` of `$2` is known only from this function's parameters: pass a named "
                                         "function, or give a binding its type.", ty_name(open), what, 0));
+        fx_unfinished();
         return t_error;
     }
     Type *ret = known->b.t;
@@ -650,12 +658,25 @@ static int mentions_param(Type *t, Node *owner, long i)
     return !str_eq(ty_name(t), ty_name(ty_subst_bindings(t, owner, one)));
 }
 
+/* Spec 166: after a reported error, what it leaves unknown is the error type, which nothing complains about
+ * again: the type parameters of owner that t (0: anything) mentions and nothing has bound. Not an effect
+ * parameter: unbound it is pure, or the value's effects; as an error it would be needed by every caller. */
+static void bind_failed(Type *t, Node *owner, Type **b)
+{
+    Vec *tps = ty_tparams_of(owner);
+    for (long k = 0; k < tps->n; k++)
+        if (!b[k] && ((Node *)vec_get(tps, k))->b.i != TPC_EFFECTS && (!t || mentions_param(t, owner, k))) b[k] = t_error;
+}
+
 /* A call of a generic function: arguments, inference, constraints, effects; the return type. */
 Type *check_generic_call(Node *call, Node *decl, Type *expected)
 {
     Vec *tparams = ty_tparams_of(decl);
     Type **b = alloc(tparams->n * 8); /* bindings */
-    if (!check_argc(call, decl->b.v->n)) return t_error;
+    if (!check_argc(call, decl->b.v->n)) {
+        fx_unfinished();
+        return t_error;
+    }
     if (expected) { /* spec 029 (R10): parameters the expected type determines are bound first, so function
                        values with fewer effects fit (checked again below, E0502 otherwise) */
         Type **eb = alloc(tparams->n * 8);
@@ -673,6 +694,10 @@ Type *check_generic_call(Node *call, Node *decl, Type *expected)
     long deferred = 0; /* bit i: argument i takes its type from the parameter (spec 014, R8): checked last */
     for (long pass = 0; pass < 2; pass++) {
         if (pass && expected) ty_unify(decl->type, expected, decl, b); /* it can bind what the arguments did not */
+        for (long i = 0; pass && i < decl->b.v->n && i < 63; i++) { /* spec 166: a wrong argument is the one error */
+            Node *an = call->b.v->data[i].n;
+            if (!(deferred >> i & 1) && an->type && ty_bad(an->type)) bind_failed(((Node *)vec_get(decl->b.v, i))->type, decl, b);
+        }
         for (long i = 0; i < decl->b.v->n; i++) { /* each argument: unify its type with the parameter's */
             Type *pt = ((Node *)vec_get(decl->b.v, i))->type;
             Node *an = call->b.v->data[i].n;
@@ -705,9 +730,7 @@ Type *check_generic_call(Node *call, Node *decl, Type *expected)
                 at = check_expr(an, lambda_expected_in(ty_subst_bindings(pt, decl, b), decl, an, call->a.n->a.s));
             } else if (pass && lambda) { /* spec 059 (R3): the parameter as far as the arguments before made it known */
                 Type *le = lambda_expected_in(ty_subst_bindings(pt, decl, b), decl, an, call->a.n->a.s);
-                if (le == t_error) /* E0343 named what is open: no E0310 for it as well */
-                    for (long k = 0; k < tparams->n; k++)
-                        if (!b[k]) b[k] = t_error;
+                if (le == t_error) bind_failed(0, decl, b); /* E0343 named what is open: no E0310 for it as well */
                 at = check_expr(an, le);
             } else if (pass && (an->kind == N_IDENT || an->kind == N_CALL)) { /* spec 029: a generic value or call that
                                                                           takes its type from this parameter */
@@ -729,6 +752,7 @@ Type *check_generic_call(Node *call, Node *decl, Type *expected)
                 continue;
             }
             ck_mismatch(an, known, at);
+            fx_unfinished();
         }
     }
     int open_effects = 0; /* an effect parameter only the result mentions, in `let x = f();` without a type:
@@ -800,10 +824,11 @@ Type *vcase_generic(Node *node, Node *decl, Node *payload_type_node, Type *expec
     }
     if (node->c.n && payload_type_node) { /* the payload */
         Node *pv = node->c.n; /* spec 059: an anonymous function gets the payload type as far as it is known */
-        Type *at = check_expr(pv, pv->kind == N_LAMBDA
-                                      ? lambda_expected_in(ty_subst_bindings(payload_type_node->type, decl, b), decl, pv,
-                                                           node->b.n->a.s)
-                                      : 0);
+        Type *le = pv->kind == N_LAMBDA ? lambda_expected_in(ty_subst_bindings(payload_type_node->type, decl, b), decl, pv,
+                                                             node->b.n->a.s)
+                                        : 0;
+        if (le == t_error) bind_failed(0, decl, b); /* spec 166: as a generic call */
+        Type *at = check_expr(pv, le);
         if (!ty_unify(payload_type_node->type, at, decl, b)) {
             Type *known = ty_subst_bindings(payload_type_node->type, decl, b);
             expect_type(node->c.n, known, at); /* (a Conn with fewer effects fits, spec 122) */
