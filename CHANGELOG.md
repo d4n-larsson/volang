@@ -4,7 +4,7 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
-## Unreleased
+## 0.50.0
 
 - **A budget in `vo.spec` also holds for what is passed in.** A function annotated with a requirement could be given a function with
   an effect outside the requirement's budget, through an effect parameter, and nothing was said. That call is now E0514. This can
@@ -15,14 +15,12 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   `std.workers`. A loop with a deadline could run almost for ever in `vo test`. A test that counts on the old clock may need another
   number. The same with `--clock-ms`.
 - **`keys(s)` lists an `ordered_set`.** The reference said so, and it was E0301.
-
 - **What a program prints is out before it waits for the network or another program, and before it sends anything.** It stayed in
   memory during `tcp.read`, an HTTP request or `process.run`, so nothing was seen until later, and a kill lost it.
 - **Output that cannot be written is no longer lost in silence.** On a full disk or a closed pipe the program ends with T0009 and
   status 74 where it ended with 0. `bytes.flush_stdout()` writes what was printed and returns the failure to the program.
 - **A full non-blocking pipe as standard output loses nothing.** Some programs that start others give them such a pipe; most
   of a long output was dropped.
-
 - **`fs.truncate_file(path, size)` cuts a file short** and `fs.sync(path)` waits until it is on the disk.
 - **`tcp.write_some` sends what a connection takes now** and says how much, and `tcp.wait_any` also waits until a connection takes bytes. One
   loop can serve many clients without waiting for the slowest.
