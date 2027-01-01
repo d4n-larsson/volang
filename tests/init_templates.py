@@ -4,6 +4,8 @@
 For each template in templates/list, in a fresh temporary directory:
   - `vo init NAME` exits 0 and writes exactly the template's files, byte for byte;
   - `vo check`, `vo test` and `vo fmt --check` pass on src/main.vo, and `vo effects --update` changes nothing;
+  - skill, which holds no program: its examples check together as one, and the reference has every command and
+    option it names;
   - web: its .vo files are at most 150 lines, and (without --quick) a run on a free port answers
     GET /health with 200 and stops on SIGTERM with status 0 (8080 may be taken on this machine).
 Then the refusals leave the directory as it was: files that exist (T0016) and an unwritable src/ (T0009,
@@ -13,6 +15,7 @@ after data/.gitignore was written: the rollback removes it and data/).
 """
 import http.client
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -81,6 +84,24 @@ def run_web(d):
     expect(proc.returncode == 0, f"web: stopped with {proc.returncode}: {err.decode()[-500:]}")
 
 
+def skill_examples(d, name):
+    """Spec 158 (FR-004): the skill's vo blocks and its vo.spec block are one program that checks."""
+    for path in [p for p, data in tree(d).items() if data is not None]:
+        text = open(os.path.join(d, path)).read()
+        blocks = re.findall(r"^```(\w+)\n(.*?)^```$", text, re.M | re.S)
+        for file, kind in (("ex.vo", "vo"), ("vo.spec", "text")):
+            open(os.path.join(d, file), "w").write("\n".join(b for k, b in blocks if k == kind))
+        p = vo(d, "check", "ex.vo")
+        expect(p.returncode == 0 and "W0601" in p.stdout, f"{name}: the examples in {path}: {p.stdout}{p.stderr}")
+        with open(os.path.join(ROOT, "docs", "reference.md")) as f:
+            usage = {l.split()[1]: l for l in re.search(r"^```sh\nvo check.*?^```", f.read(), re.M | re.S)[0].splitlines()
+                     if l.startswith("vo ")}
+        for call in re.findall(r"`[^`\n]*?\bvo ([a-z]+[^`\n]*)`", text):
+            cmd = call.split()[0]
+            for word in [cmd] + re.findall(r"--[a-z-]+", call):
+                expect(cmd in usage and word in usage[cmd], f"{name}: {path} names `vo {call}`: no {word} in the reference")
+
+
 def main():
     quick = "--quick" in sys.argv[1:]
     names = [l.split()[0] for l in open(os.path.join(TEMPLATES, "list")) if l.strip()]
@@ -93,6 +114,9 @@ def main():
             if not expect(p.returncode == 0, f"{name}: vo init exited {p.returncode}: {p.stderr}"):
                 continue
             expect(tree(d) == want, f"{name}: the files written differ from templates/{name}")
+            if "src/main.vo" not in want:
+                skill_examples(d, name)
+                continue
             for args in (("check", "src/main.vo"), ("test", "src/main.vo"), ("fmt", "--check", "src"),
                          ("effects", "--update", "src/main.vo")):
                 p = vo(d, *args)

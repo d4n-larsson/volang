@@ -10,19 +10,30 @@ vo init --list [--json]
 ```
 
 `TEMPLATE` defaults to `hello`. The templates are built into `vo`, so `vo init` needs no network, and a
-template always matches the toolchain that writes it. A project made from any template passes `vo check`,
+template always matches the toolchain that writes it. A project made from `hello` or `web` passes `vo check`,
 `vo test` and `vo fmt --check` as written, and its `vo.effects` is up to date.
 
 | Template | Writes |
 |---|---|
 | `hello` | `src/main.vo`: a pure function, its test, and a `main` that prints; `src/vo.effects` |
 | `web` | a JSON service on SQLite: `src/main.vo` serves it on port 8080 with 4 workers; `src/app.vo` holds the routes (`GET` and `POST /items`, `GET` and `DELETE /items/ID`, `GET /health`) and a test for each, run on a database in memory; `src/vo.spec` lists the requirements the tests name; `src/vo.effects`; `data/.gitignore` (the database, `data/app.db`, is not committed) |
+| `skill` | `.claude/skills/vo-spec/SKILL.md`: instructions for an AI agent, in the format Claude Code reads (see below) |
 
 `vo init` never overwrites. It first checks every file it would write. If any of them already exists (a
 link counts, even a broken one), it names them all and writes nothing
 ([T0016](../errors/T0016.md)). Other files in the directory, such as a `README.md` or `.git/`, don't
 matter, and `src/` may already exist. If a write fails, `vo init` removes the files and directories it
 made and reports [T0009](../errors/T0009.md), so the directory is left as it was.
+
+## The agent skill
+
+`vo init skill` adds to a project, new or old, what an AI agent needs to know to build from
+[requirements](../guide/requirements.md). Claude Code finds the file by itself and uses it when you ask for a new program or a
+change in what one does. The agent then writes the requirements in `vo.spec` and shows them to you before it writes code,
+gives each a test, and tells you what `vo spec status` says is proven. It is not used for a bug fix or a rename.
+
+It is an ordinary file in your project: read it, change it and commit it. `vo init` does not update a copy that is there.
+To get the one of a newer `vo`, move yours away first.
 
 ## Options
 

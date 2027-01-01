@@ -1,2 +1,3 @@
 hello  a program with a pure function and its test (the default)
 web    a JSON service on SQLite under data/, its routes tested without a network
+skill  instructions for an AI agent (Claude Code) to build from requirements; also into an existing project

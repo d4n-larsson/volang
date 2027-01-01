@@ -6,6 +6,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **`vo init skill` writes instructions for an AI agent** into a new or an existing project (`.claude/skills/vo-spec/SKILL.md`, for
+  Claude Code): requirements in `vo.spec` first, a test for each, and `vo spec status` for what is done.
 - **`vo run --profile` says where the time goes.** After the run it lists the functions by their share of the CPU time, their own
   (`self`) and with what they call (`total`); an anonymous function by its place. With `--json` it is a `profile` record.
 - **`any` and `all` are about four times as fast.** They now run as `map`, `filter` and `fold` do.

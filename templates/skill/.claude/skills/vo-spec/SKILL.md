@@ -8,8 +8,9 @@ description: Builds a feature or a new program in vo from requirements the toolc
 What the program must do is written in `vo.spec`. How far the work has come is computed from the code and
 its tests by `vo spec status`. Keep no task list, checklist or progress file beside them.
 
-`ENTRY` below is the program's entry file, such as `src/main.vo`. If you do not know vo, read
-`vo reference` before step 3.
+`ENTRY` below is the program's entry file, such as `src/main.vo`. If you do not know vo, read the parts of
+`vo reference` that the work needs before step 3, not all of it: `vo reference | grep -n "^##"` lists its
+sections. `vo doc std.text` documents a module of the standard library, `vo doc` lists them.
 
 ## 1. Find out what is wanted
 
@@ -46,7 +47,9 @@ save/empty A note that is empty after stripping is refused with `err("a note nee
   files, the network, a database or money. Leave it out when it would say nothing.
 - **Leave out how it is built.** Modules, types and function names belong in the code.
 
-When the behaviour changes, change the sentence. When it goes away, delete the line, and its code and tests.
+When the behaviour changes, change the sentence. Read every line that was there before: a new feature often makes
+an old one untrue ("GET /notes lists the notes", once some are archived). When behaviour goes away, delete the line,
+and its code and tests.
 
 **Then show the user the new and changed lines, with what you decided yourself, and wait for their answer
 before you write code.** If they asked you to go ahead without stopping, or nobody is there to answer, list
@@ -76,6 +79,8 @@ Run `vo check ENTRY`. It checks types, effects, IDs and budgets while the bodies
 the cheap moment to change the design. Keep rules in `pure` functions, and effects in a thin layer that
 calls them: pure functions are tested without files or a network.
 
+In a small change that leaves the design as it is, skip the holes and write the bodies in step 4.
+
 If a budget is exceeded (E0514), the design is wrong or the requirement is. Fix the code if it is the
 design. Widening a budget changes what the user agreed to, so ask first.
 
@@ -84,7 +89,8 @@ design. Widening a budget changes what the user agreed to, so ask first.
 `vo spec status ENTRY` is the list of what is left. Take one requirement at a time:
 
 1. Read its sentence in `vo.spec`; the name alone does not say enough. Write its test, with `@spec("ID")`
-   above it. Test the sentence, its exact values included, and not what the code happens to do.
+   above it. Test the sentence, its exact values included, and not what the code happens to do. Give each
+   requirement a test of its own: when one test names four, its failure does not say which of them is broken.
 2. Fill its holes.
 3. Run `vo check ENTRY` and `vo test --spec ID ENTRY`.
 
@@ -110,8 +116,10 @@ budget or move an `@spec` to get a better state.
    test the whole sentence. This is the check the toolchain cannot do for you.
 4. `vo test --mutate ENTRY` in a new program, or with `--diff FILE` for the changed functions. Each
    `SURVIVED` is a change no test noticed: add the missing check, or know why it does not matter.
-5. `vo fmt ENTRY` and the program's other changed files. If the effects changed, `vo effects --update ENTRY`.
-6. Run the program once as its user would.
+5. Run the program once as its user would. Start a server too, and send it a request. If what it stores has
+   changed, run it on data that the program wrote before the change.
+6. Last, after every other edit: `vo fmt DIR`, with the directory that holds the program (with `ENTRY` it formats that
+   one file), and `vo effects --update ENTRY` if the effects changed.
 
 In a git repository, `git diff | vo impact ENTRY --diff -` lists the requirements the change touches. One
 that you did not mean to touch deserves a look.

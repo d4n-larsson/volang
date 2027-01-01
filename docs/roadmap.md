@@ -162,7 +162,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [155](../specs/155-parquet/) | `std.parquet`: reading and writing Parquet files | **Implemented** ([results](../specs/155-parquet/results.md)) |
 | [156](../specs/156-small-hints/) | `held back by` in `vo spec status`, `fn(_) => 0`, `expect(false)` without a warning | **Implemented** ([results](../specs/156-small-hints/results.md)) |
 | [157](../specs/157-any-all-loop/) | `any` and `all` as fast as `filter` | **Implemented** ([results](../specs/157-any-all-loop/results.md)) |
-| 158 | `vo init skill` writes the `vo-spec` agent skill, in a new or an existing project | Planned, once the draft skill has been tried on real builds |
+| [158](../specs/158-init-skill/) | `vo init skill` writes the `vo-spec` agent skill, in a new or an existing project | **Implemented** ([results](../specs/158-init-skill/results.md)) |
 | [159](../specs/159-profiler/) | `vo run --profile`: CPU time by function | **Implemented** ([results](../specs/159-profiler/results.md)) |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
@@ -991,25 +991,6 @@ question puts them; the first that a program in hand needs is next.
 | macOS | Linux only (x86-64, ARM64, RISC-V) | the raw-syscall, no-libc design makes this a real port |
 
 User-defined interfaces, compiling to machine code and rendering pages stay out of scope (below).
-
-### 158: the vo-spec skill through `vo init` (planned)
-
-`skills/vo-spec/SKILL.md` tells an agent how to build from `vo.spec`, holes and `vo spec status`. It is a
-draft and not bundled with vo.
-
-- **First, try it** on one new program and on one change to an existing program, and correct it. A released
-  copy in someone's project cannot be fixed from here.
-- **Then a template of its own**, `vo init skill`, which writes `.claude/skills/vo-spec/SKILL.md`. It works
-  in an existing project, because only its own files must be absent, and the skill matches the vo that wrote
-  it. `vo init` and `vo init web` do not write it.
-- **Perhaps a second skill, `vo`**, written by the same command: a few lines that tell an agent to read
-  `vo reference` before it writes vo, and to use `vo check --json`, `vo explain`, `vo test` and `vo fmt`. It
-  repeats nothing from the reference. It is separate because `vo-spec` is not for bug fixes or refactoring.
-  Try a small bug fix in an existing project with and without it, and leave it out if agents find
-  `vo reference` by themselves.
-- The `vo-spec` file moves from `skills/` to `templates/skill/`, so there is one copy. `tests/init_templates.py` must
-  accept a template without `src/main.vo`.
-- Out of scope: other agents' skill directories, and updating a copy that is already there.
 
 ## Benchmarks (ongoing)
 

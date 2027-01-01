@@ -1,0 +1,23 @@
+$ vo init hello
+wrote src/main.vo
+wrote src/vo.effects
+next: vo run src/main.vo
+      vo test src/main.vo
+--- stderr
+--- exit 0
+$ vo init skill
+wrote .claude/skills/vo-spec/SKILL.md
+--- stderr
+--- exit 0
+$ vo check src/main.vo
+0 errors, 0 warnings
+--- stderr
+--- exit 0
+$ vo init skill
+error[T0016]: `vo init` would overwrite `.claude/skills/vo-spec/SKILL.md`: nothing was written. Run it in an empty directory, or move those files away.
+--- stderr
+--- exit 65
+$ vo init skill --json
+{"v":1,"kind":"toolchain_error","code":"T0016","name":"init_would_overwrite","message":"`vo init` would overwrite `.claude/skills/vo-spec/SKILL.md`: nothing was written. Run it in an empty directory, or move those files away."}
+--- stderr
+--- exit 65

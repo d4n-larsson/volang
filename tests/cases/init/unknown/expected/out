@@ -1,4 +1,4 @@
 $ vo init nope
-error[T0001]: Unknown template `nope`. Templates: hello, web.
+error[T0001]: Unknown template `nope`. Templates: hello, web, skill.
 --- stderr
 --- exit 64

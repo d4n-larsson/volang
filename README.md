@@ -97,7 +97,7 @@ bin/vo version
 (`VO_BIN=build-riscv64/vo bin/vo ...`). `make check-tools` lists what the cross checks still need.
 
 ```sh
-bin/vo init web                    # start a project from a template (hello, web; --list)
+bin/vo init web                    # start a project from a template (hello, web, skill; --list)
 bin/vo check --json main.vo        # diagnostics with fixes (JSON lines)
 bin/vo run main.vo                 # check, then run
 bin/vo build main.vo -o app        # one executable: ./app runs it anywhere, ./app --vo-effects says what it may touch

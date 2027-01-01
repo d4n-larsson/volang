@@ -1,0 +1,8 @@
+# The agent skill (spec 158): into a project that is there, and never over itself.
+vo init hello
+write README.md mine\n
+vo init skill
+vo check src/main.vo
+vo init skill
+vo init skill --json
+keep README.md
