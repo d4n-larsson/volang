@@ -1,0 +1,9 @@
+native_any_all_error.vo:3:32: runtime error[R0002]: Division by zero.
+   3 |     return all(parts, fn(p) => total % p == 0);
+     |                                ^^^^^^^^^
+trace:
+  at anonymous function (native_any_all_error.vo:3:32)
+      p: int = 0, total: int = 12
+  at divides (native_any_all_error.vo:3:12)
+      total: int = 12, parts: list[int] = [4, 0]
+  at main (native_any_all_error.vo:9:15)

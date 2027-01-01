@@ -52,3 +52,14 @@ test "only generic calls" {
 test "only calls from fold" {
     expect_eq(folds(1), 0);
 }
+
+# (The same for any, spec 157.)
+test "only calls from any" {
+    let xs = new list[int];
+    for i in 0..400000 {
+        push(xs, i);
+    }
+    while not any(xs, fn(v) => v < 0) {
+    }
+    expect_eq(len(xs), 0);
+}

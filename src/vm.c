@@ -388,14 +388,15 @@ int vm_for_value(Instr *pc, W *slots)
     return 1;
 }
 
-/* Spec 125: map(xs, f), filter(xs, f) and fold(xs, init, f) as a loop in the VM. Each call of f is
+/* Spec 125, 157: map(xs, f), filter(xs, f), fold(xs, init, f), any(xs, f) and all(xs, f) as a loop in the VM. Each call of f is
  * an ordinary frame, which returns to HOF_STEP (its rpc is HOF_INIT, just before), instead of
- * call_value entering vm_run again per element. As hof_map, hof_filter and hof_fold do it: the
+ * call_value entering vm_run again per element. As hof_map, hof_filter, hof_fold and hof_any do it: the
  * list's length and element read afresh before each call, the same frame (vm_push's, with the
  * call's node), then the step (tick); nothing sets cur_node after HOF_INIT. The state, in the slots
  * from b (chof): map: the list, f, the result list (its length is the index), f's result; filter:
  * the list, f, the index, the result list, the element, f's result; fold: the list, f, the index,
- * the accumulator (f's first argument and its result), the element (its second).
+ * the accumulator (f's first argument and its result), the element (its second); any and all: the list, f,
+ * the index, f's result, which ends the loop when it is true (any) or false (all).
  *
  * pc is HOF_STEP. first: sets the state up; otherwise takes the result of the call before. Then the next
  * call's frame, which becomes the current one, or 0 with the whole result in slot a.
@@ -412,6 +413,9 @@ __attribute__((always_inline)) static inline Frame *hof_frame(Instr *pc, W *slot
         }
     } else if (op == B_MAP) {
         list_push((List *)st[2], st[3]);
+    } else if (op >= B_ANY && st[3] == (op == B_ANY)) { /* decided */
+        SL(pc->a) = st[3];
+        return 0;
     } else {
         if (op == B_FILTER && st[5]) list_push((List *)st[3], st[4]);
         st[2]++;
@@ -419,11 +423,11 @@ __attribute__((always_inline)) static inline Frame *hof_frame(Instr *pc, W *slot
     List *l = (List *)st[0];
     long i = op == B_MAP ? ((List *)st[2])->len : st[2];
     if (i >= l->len) {
-        SL(pc->a) = op == B_MAP ? st[2] : st[3];
+        SL(pc->a) = op == B_MAP ? st[2] : op >= B_ANY ? op == B_ALL : st[3];
         return 0;
     }
     long *vals, rdst = op == B_FILTER ? pc->b + 40 : pc->b + 24;
-    if (op == B_MAP) {
+    if (op == B_MAP || op >= B_ANY) {
         vals = &l->data[i].i; /* (copied into the frame before anything allocates) */
     } else {
         st[4] = l->data[i].i;

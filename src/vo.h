@@ -795,7 +795,7 @@ static inline int vo_int_op(long op, long x, long y, long *r)
 #define OPC_FOR_VALUE (95) /* spec 046: a = the value of the key (map) or the element at the index (list) in slot a-8 of b; gone: pc = c */
 #define OPC_JEQ_STR_K (96) /* spec 125: if str a == the literal on the right of the node's `==`/`!=`: pc = c */
 #define OPC_JNE_STR_K (97) /* spec 125: if str a != that literal: pc = c */
-#define OPC_HOF_INIT (98) /* spec 125: map/filter/fold (c: the builtin) in the VM: the state in slots from b (chof), then the first call */
+#define OPC_HOF_INIT (98) /* spec 125, 157: map/filter/fold/any/all (c: the builtin) in the VM: the state in slots from b (chof), then the first call */
 #define OPC_HOF_STEP (99) /* spec 125: f's result taken, then the next call, or a = the result */
 #define OPC_CALL_PURE (100) /* spec 140: CALL_FAST of a function whose results are remembered (src/pure_calls.c) */
 #define OPC_RET_PURE (101) /* spec 140: RET in such a function */

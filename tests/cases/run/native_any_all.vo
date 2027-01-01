@@ -1,0 +1,89 @@
+# Spec 157: any and all run their loop in the VM, as map, filter and fold do (spec 125). The same results, order of
+# calls, early stops and list rereads as the loop in C.
+fn positive(x: int) -> bool {
+    return x > 0;
+}
+
+fn same[T: ordered](a: T, b: T) -> bool {
+    return a == b;
+}
+
+fn has_item[T: ordered](xs: list[T], want: T) -> bool {
+    return any(xs, fn(x) => same(x, want));
+}
+
+fn prime(n: int, below: list[int]) -> bool {
+    return n > 1 and all(below, fn(d) => d * d > n or n % d != 0);
+}
+
+fn upto(n: int) -> list[int] {
+    let xs = new list[int];
+    for i in 2..n {
+        push(xs, i);
+    }
+    return xs;
+}
+
+# Each level is one call of the function that any was given.
+fn down(n: int) -> bool {
+    return n == 0 or any([n - 1], fn(m) => down(m));
+}
+
+fn said(x: int, answer: bool) -> bool uses console {
+    print("  " + str(x));
+    return answer;
+}
+
+fn main() uses console {
+    let xs = [3, 1, 4, 1, 5];
+    let k = 4;
+    print(str(any(xs, fn(x) => x == k)) + " " + str(any(xs, fn(x) => x == k + 5)));
+    print(str(all(xs, fn(x) => x < k)) + " " + str(all(xs, fn(x) => x < k + 2)));
+    print(str(any(xs, positive)) + " " + str(all(xs, positive)));
+    print(str(any(new list[int], fn(_) => true)) + " " + str(all(new list[int], fn(_) => false)));
+    print(str(any([7], fn(x) => x == 7)) + " " + str(all([7], fn(x) => x == 8)));
+    print("any stops at the first true");
+    print(str(any(xs, fn(x) => said(x, x == 4))));
+    print("all stops at the first false");
+    print(str(all(xs, fn(x) => said(x, x != 1))));
+    print("any to the end");
+    print(str(any(xs, fn(x) => said(x, x == 9))));
+    print("the last decides");
+    print(str(any(xs, fn(x) => x == 5)) + " " + str(all(xs, fn(x) => x != 5)));
+    print(str(has_item(["a", "b"], "b")) + " " + str(has_item(["a", "b"], "c")) + " " + str(has_item([1.5, 2.5], 2.5)) + " " + str(has_item([1, 2], 3)));
+    let below = upto(30);
+    print(join(map(filter(upto(60), fn(n) => prime(n, below)), fn(n) => str(n)), " "));
+    print(str(any([[1, 2], [3]], fn(ys) => all(ys, fn(y) => y > 2))) + " " + str(all([[1, 2], [3]], fn(ys) => any(ys, fn(y) => y > k))));
+    let grows = [1, 2, 3];
+    var calls = 0;
+    print(str(all(grows, fn(x) {
+        if x == 1 {
+            push(grows, 4);
+        }
+        return x < 4;
+    })) + " " + str(len(grows)));
+    let shrinks = [1, 2, 3, 4];
+    print(str(any(shrinks, fn(x) {
+        if x < 3 {
+            match pop(shrinks) {
+                case ok(_) {
+                }
+                case err(_) {
+                }
+            }
+        }
+        return x == 3;
+    })) + " " + str(len(shrinks)));
+    for _ in 0..1000 {
+        if any(below, fn(x) => x > 28) {
+            set calls = calls + 1;
+        }
+        if not all(below, fn(x) => x < 29) {
+            set calls = calls + 1;
+        }
+    }
+    print(str(calls) + " " + str(down(1000)));
+    if any(xs, fn(x) => x == 5) and not any(xs, fn(x) => x == 6) {
+        print("as conditions");
+    }
+}

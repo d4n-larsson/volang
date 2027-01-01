@@ -248,7 +248,7 @@ HELPER(h_for_value)
     return vm_for_value(pc, s);
 }
 
-/* map, filter and fold: the callee's code for the first and the next call, or 0 at the end */
+/* map, filter, fold, any and all: the callee's code for the first and the next call, or 0 at the end */
 HELPER(h_hof_init)
 {
     HERE;
@@ -624,7 +624,7 @@ static void call_made(const void *helper, Instr *pc)
     nx_st(T0, SLOTS, pc->a);
 }
 
-/* map, filter and fold, back from f with its result in T0, also in its slot: what vm_hof does, when nothing
+/* map, filter, fold, any and all, back from f with its result in T0, also in its slot: what vm_hof does, when nothing
  * is unusual and there is a next element. Nothing has touched the frame f returned from but f, so its header
  * and captured values are still right: only the parameters are written. Otherwise to the helper, before
  * anything is done. pc: HOF_STEP. */
@@ -662,6 +662,10 @@ static void hof_again(Instr *pc, long slots)
     } else {
         nx_ld(i, SLOTS, st + 16);
     }
+    if (op >= B_ANY) { /* decided: true for any, false for all */
+        nx_test(T0);
+        fix(nx_jcc(op == B_ANY ? NX_NE : NX_EQ), TO, pc);
+    }
     nx_addi(i, 1);
     nx_ld(T2, from, L_LEN);
     nx_cmp(i, T2);
@@ -697,13 +701,13 @@ static void hof_again(Instr *pc, long slots)
     }
     nx_ld(T2, from, L_DATA);
     nx_lda(T2, T2, i);
-    if (op != B_MAP) nx_st(T2, SLOTS, st + 32);
+    if (op == B_FILTER || op == B_FOLD) nx_st(T2, SLOTS, st + 32);
     if (op == B_FOLD) nx_st(T0, SLOTS, slots);
     nx_st(T2, SLOTS, slots + (op == B_FOLD ? 8 : 0));
     nx_mov(T0, x);
 }
 
-/* map, filter and fold: this instruction and the next, HOF_STEP, where the interpreter can come back */
+/* map, filter, fold, any and all: this instruction and the next, HOF_STEP, where the interpreter can come back */
 static void hof(Instr *pc)
 {
     long slots = F->slots * 8 + FR_SLOTS;

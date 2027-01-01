@@ -6,6 +6,7 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
+- **`any` and `all` are about four times as fast.** They now run as `map`, `filter` and `fold` do.
 - **`vo spec status` says what holds a requirement back.** `tick` with a passing test is still `unproven` while `tick/speed` is,
   and a line under it now says so: `held back by tick/speed`. In JSON it is `held_back_by`, with all of them.
 - **`_` as a parameter of an anonymous function:** `map_err(r, fn(_) => "no number")`. It was E0110.

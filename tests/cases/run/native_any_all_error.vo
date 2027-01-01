@@ -1,0 +1,10 @@
+# Spec 157: an error inside a function that any or all calls reports the trace and the locals of each frame.
+fn divides(total: int, parts: list[int]) -> bool {
+    return all(parts, fn(p) => total % p == 0);
+}
+
+fn main() uses console {
+    print(str(divides(12, [1, 2, 3])));
+    print(str(divides(12, [4, 5, 0])));
+    print(str(divides(12, [4, 0])));
+}

@@ -1,0 +1,30 @@
+true false
+false true
+true true
+false true
+true false
+any stops at the first true
+  3
+  1
+  4
+true
+all stops at the first false
+  3
+  1
+false
+any to the end
+  3
+  1
+  4
+  1
+  5
+false
+the last decides
+true false
+true false true false
+2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 53 59
+true false
+false 4
+false 2
+2000 true
+as conditions
