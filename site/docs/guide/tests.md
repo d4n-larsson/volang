@@ -588,7 +588,7 @@ as a failure and the exit status stays 0; each one is a question to look at. `--
 
 Two warnings point at tests that cannot fail: [W0602](../errors/W0602.md) for a test without
 `expect` or `expect_eq`, and [W0603](../errors/W0603.md) for a check that compares literals with
-literals.
+literals. `expect(false)` is fine: it fails the test in a branch that must not be reached, such as `case err(_)`.
 
 ## Where tests go
 

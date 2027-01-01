@@ -111,7 +111,7 @@ P2 because it adds a token and a rule for which body shape applies, and stories 
 - **Wrong arity**: a lambda with two parameters where `fn(T) -> U` is expected is E0301 with both
   arities named; no fix.
 - **Parameter name `_`**: not allowed, as today (the reference: `_` "is not allowed as a parameter";
-  corrected during implementation, T004).
+  corrected during implementation, T004). Since spec 156 it is allowed.
 - **Hover, `vo query type-at`, traces and runtime error reports** show the inferred parameter types,
   since a reader no longer sees them written.
 - **Captured variables, closures, contracts**: unchanged; anonymous functions still cannot have

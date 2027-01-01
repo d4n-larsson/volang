@@ -1,0 +1,31 @@
+# Spec 156: `_` is a parameter that an anonymous function doesn't use.
+fn twice(n: int, f: fn(int, str) -> int) -> int {
+    return f(n, "a") + f(n, "b");
+}
+
+fn each(xs: list[int], f: fn(int) uses console) uses console {
+    for x in xs {
+        f(x);
+    }
+}
+
+fn main() uses console {
+    let r: result[int] = err("low level");
+    match map_err(r, fn(_) => "no number") {
+        case ok(n) {
+            print(str(n));
+        }
+        case err(e) {
+            print(e);
+        }
+    }
+    print(str(twice(3, fn(n, _) => n * 2)));
+    print(str(twice(3, fn(_, s) => len(s))));
+    print(str(twice(3, fn(_, _) => 5)));
+    print(str(len(map([1, 2, 3], fn(_) => fold([1, 2], 0, fn(sum, _) => sum + 1)))));
+    let k = 7;
+    each([1, 2], fn(_) {
+        let _ = k;
+        print("k " + str(k));
+    });
+}

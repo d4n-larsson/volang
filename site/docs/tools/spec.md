@@ -35,7 +35,8 @@ A requirement's state is the first of these that holds:
 
 A requirement with children (`US1` with `US1/AC1`) that no hole or test names directly takes the least
 advanced state of its children, in the order above; one that is named directly takes the least advanced
-of its own state and theirs.
+of its own state and theirs. So `US1` can be `unproven` although its own test passes: a line under it, `held back by US1/AC2`,
+names the requirement that the state comes from.
 
 ## Options
 
@@ -51,7 +52,8 @@ The options of `vo test` that select or report tests (`--filter`, `--test`, `--s
 ## Output
 
 On stdout, in the order of `vo.spec`, each requirement's state, ID and sentence. Under an open requirement,
-each of its holes with its place, the function around it, its description and the type it needs. Under
+each of its holes with its place, the function around it, its description and the type it needs. Under one whose state comes
+from a requirement below it, `held back by` and the first of those, with `and N more` when there are several. Under
 any requirement, each test that did not pass, as `FAIL`, `ERROR` or `TIMEOUT` and its identifier.
 The last line counts the requirements in each state and the holes that name no requirement. What the
 tests print is not shown, and warnings are not printed.

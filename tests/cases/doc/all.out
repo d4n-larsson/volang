@@ -100,7 +100,7 @@ embed (path: str) -> str
 embed_bytes (path: str) -> bytes
     a file's bytes, likewise
 embed_dir (path: str, endings: list[str]) -> map[str, bytes]
-    a folder's files with these endings, by path
+    a folder's files by path; endings like `"html"`
 ok (v: T) -> result[T]
     success; `ok()` for `result[void]`; its type comes from its place
 err (message: str) -> result[T]

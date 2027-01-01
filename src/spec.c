@@ -622,6 +622,18 @@ static void status_pos(SB *sb, int file, long start)
     json_pos(sb, file, start);
 }
 
+/* Spec 156: where a requirement's state comes from when it is not its own: the next requirement under
+ * it, from index `from` on, whose own state is the same; -1 when there is none. */
+static long held_back_by(SpecReq *r, long from)
+{
+    if (r->state == r->own || r->state == RS_PROVEN) return -1;
+    for (long i = from; i < reqs->n; i++) {
+        SpecReq *c = vec_get(reqs, i);
+        if (c != r && c->own == r->state && id_under(c->id, r->id)) return i;
+    }
+    return -1;
+}
+
 static void status_json(SB *sb, SpecReq *r)
 {
     sb_cstr(sb, "{\"v\":1,\"kind\":\"requirement\",\"id\":");
@@ -635,6 +647,15 @@ static void status_json(SB *sb, SpecReq *r)
     if (r->parent) {
         sb_cstr(sb, ",\"parent\":");
         json_str_into(sb, r->parent->id);
+    }
+    long by = held_back_by(r, 0);
+    if (by >= 0) {
+        sb_cstr(sb, ",\"held_back_by\":");
+        for (char *sep = "["; by >= 0; by = held_back_by(r, by + 1), sep = ",") {
+            sb_cstr(sb, sep);
+            json_str_into(sb, ((SpecReq *)vec_get(reqs, by))->id);
+        }
+        sb_byte(sb, ']');
     }
     sb_cstr(sb, ",\"holes\":[");
     for (long k = 0; k < r->holes->n; k++) {
@@ -690,6 +711,19 @@ static void status_text(SB *sb, SpecReq *r)
     sb_byte(sb, ' ');
     sb_str(sb, r->sentence);
     sb_byte(sb, '\n');
+    long by = held_back_by(r, 0);
+    if (by >= 0) {
+        long more = 0;
+        for (long i = held_back_by(r, by + 1); i >= 0; i = held_back_by(r, i + 1)) more++;
+        sb_cstr(sb, "    held back by ");
+        sb_str(sb, ((SpecReq *)vec_get(reqs, by))->id);
+        if (more) {
+            sb_cstr(sb, " and ");
+            int_to_dec(sb, more);
+            sb_cstr(sb, " more");
+        }
+        sb_byte(sb, '\n');
+    }
     for (long k = 0; r->state == RS_OPEN && k < r->holes->n; k++) {
         SpecHole *h = vec_get(r->holes, k);
         sb_cstr(sb, "    hole ");
@@ -747,8 +781,8 @@ int req_status_report(void)
         for (long i = 0; i < n; i++) {
             SpecReq *r = vec_get(reqs, i);
             if (r->depth != d) continue;
-            long own = own_state(r, r->state != RS_NONE); /* a child has set it already */
-            if (own < r->state) r->state = own;
+            r->own = own_state(r, r->state != RS_NONE); /* a child has set it already */
+            if (r->own < r->state) r->state = r->own;
             if (r->parent && r->state < r->parent->state) r->parent->state = r->state;
         }
     }

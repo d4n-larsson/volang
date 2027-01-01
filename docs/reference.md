@@ -28,7 +28,7 @@ hello vo, count = 3
 - Source is UTF-8. Spaces, tabs and newlines only separate tokens; indentation has no meaning.
 - **Comments** are whole lines whose first non-blank character is `#`. A `#` after code is E0101. No block comments.
 - **Names**: functions, variables, parameters, record fields and variant cases are `snake_case` (`[a-z][a-z0-9_]*`). Records, variants and effect sets are `PascalCase` (`[A-Z][A-Za-z0-9]*`). Other spellings are E0207, whose fix is the converted name.
-- `_` alone is the discard name: `let _ = ...;`, a `case` binding such as `case err(_)`, and a `for` variable (`for _ in 0..n`). It is not allowed as a parameter.
+- `_` alone is the discard name: `let _ = ...;`, a `case` binding such as `case err(_)`, a `for` variable (`for _ in 0..n`) and an anonymous function's parameter (`fn(_) => 0`).
 - **Integers**: `0`, `42`, `1000000`; `0xFF` and `0b1010` are 64-bit patterns (`0xFFFFFFFFFFFFFFFF` is `-1`). No `_` separators, leading zeros or suffixes. Negative numbers use unary `-`: `-5`. The maximum is 9223372036854775807 (larger literals are E0105).
 - **Floats**: `1.0`, `0.5`, `1e9`, `1.5e-3` (not `1E9`, `1e+9`). Both sides of `.` are required (`1.` and `.5` are invalid); at most 17 significant digits.
 - **Strings**: `"..."` on one line, with the escapes `\n`, `\t`, `\r`, `\\`, `\"` and `\u{HEX}` (any other is E0103). A raw string, `` `...` ``, is its text as written (no escapes, any lines, no backtick), only for text with a backslash, a `"` or a line break (W0102). No single quotes, character type or interpolation: use `format` or `+`.
@@ -907,7 +907,7 @@ fn main() uses console {
 | value_or | `(r: result[T, E], default: T) -> T` | the `ok` value, else `default` |
 | embed | `(path: str) -> str` | a file's text, read when checked (E0218) |
 | embed_bytes | `(path: str) -> bytes` | a file's bytes, likewise |
-| embed_dir | `(path: str, endings: list[str]) -> map[str, bytes]` | a folder's files with these endings, by path |
+| embed_dir | `(path: str, endings: list[str]) -> map[str, bytes]` | a folder's files by path; endings like `"html"` |
 | ok | `(v: T) -> result[T]` | success; `ok()` for `result[void]`; its type comes from its place |
 | err | `(message: str) -> result[T]` | failure with a message |
 | todo | `(what: str) -> T` | a hole of any type: the program checks; reaching it is R0011; `todo(id, what)` names its requirement |
@@ -1113,7 +1113,7 @@ PASS sorting twice changes nothing (100 cases, 0ms)
 1 passed, 1 failed
 ```
 
-`@spec("FR-003", "US1/AC2")` right above a `test` or `prop` names the requirements it proves, above a `fn` those its code belongs to (ID: letters, digits, `-`, `_`, parts separated by `/`). `vo test` adds the IDs to a failing test's line and a summary per ID. With a `vo.spec` beside or above the entry file (lines `ID sentence`; `#` comments; malformed E0123, repeated E0124) every ID must be defined (E0125), and a line `    pure` or `    uses ...` under a requirement bounds the effects of its `fn`s (E0514). `vo spec status ENTRY [ID]` runs the tests naming each requirement: `open` (a `todo(id, what)` names it), `failing`, `unproven` (no test) or `proven`; exit 0 when all are proven. With `--results FILE` it reads the results `vo test --results FILE` wrote instead (T0017 when the program changed).
+`@spec("FR-003", "US1/AC2")` right above a `test` or `prop` names the requirements it proves, above a `fn` those its code belongs to (ID: letters, digits, `-`, `_`, parts separated by `/`). `vo test` adds the IDs to a failing test's line and a summary per ID. With a `vo.spec` beside or above the entry file (lines `ID sentence`; `#` comments; malformed E0123, repeated E0124) every ID must be defined (E0125), and a line `    pure` or `    uses ...` under a requirement bounds the effects of its `fn`s (E0514). `vo spec status ENTRY [ID]` runs the tests naming each requirement: `open` (a `todo(id, what)` names it), `failing`, `unproven` (no test) or `proven`; `US1/AC1` holds back `US1`; exit 0: all proven. With `--results FILE` it reads the results `vo test --results FILE` wrote instead (T0017: changed program).
 
 ### Coverage and mutation testing
 

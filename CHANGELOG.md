@@ -4,6 +4,13 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **`vo spec status` says what holds a requirement back.** `tick` with a passing test is still `unproven` while `tick/speed` is,
+  and a line under it now says so: `held back by tick/speed`. In JSON it is `held_back_by`, with all of them.
+- **`_` as a parameter of an anonymous function:** `map_err(r, fn(_) => "no number")`. It was E0110.
+- **`expect(false)` no longer warns (W0603).** It marks the branch a test must not reach, such as `case err(_)`.
+
 ## 0.47.0
 
 - **What may stop a command that worked in 0.46.0:** a folder or file vo is not permitted to read. `vo check DIR`, `vo fmt DIR` and

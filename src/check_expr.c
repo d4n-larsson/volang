@@ -384,8 +384,9 @@ Type *check_builtin(Node *call, long id, Type *expected)
         Node *c = args->n ? vec_get(args, 0) : 0;
         int fixed = 0;
         if (c && id == B_EXPECT) {
+            int unreached = c->kind == N_BOOL && !c->a.i; /* spec 156: `expect(false)` marks a branch not to be reached */
             if (c->kind == N_UNARY && c->a.n->kind == N_BOOL) c = c->a.n; /* not true */
-            fixed = fixed_operand(c) || (c->kind == N_BINARY && fixed_operand(c->a.n) && fixed_operand(c->b.n));
+            fixed = (!unreached && fixed_operand(c)) || (c->kind == N_BINARY && fixed_operand(c->a.n) && fixed_operand(c->b.n));
         } else if (c && args->n == 2) {
             fixed = fixed_operand(c) && fixed_operand(vec_get(args, 1));
         }

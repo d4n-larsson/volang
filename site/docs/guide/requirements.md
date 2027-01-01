@@ -16,6 +16,8 @@ In vo the list is a file the checker reads, and the state of the work is compute
 - **unproven** while no test names it,
 - **proven** otherwise.
 
+A requirement with others under it (`US1` with `US1/AC1`) is never ahead of them; the report names the one that holds it back.
+
 There is nothing to tick off. Filling the hole, writing the test and making it pass are the only ways
 to move a requirement, and `vo spec status` says where each one stands.
 

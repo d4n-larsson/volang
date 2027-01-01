@@ -1,0 +1,5 @@
+discard_param_named.vo:1:18: error[E0110]: Expected a name, found `_`.
+   1 | fn first(a: int, _: int) -> int {
+     |                  ^
+  expected `name`, found `_`
+1 error, 0 warnings

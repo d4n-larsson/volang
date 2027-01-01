@@ -1,0 +1,5 @@
+open     list/hide Hiding notes.
+    held back by list/hide/all
+open     list/hide/all Hiding all of them.
+    hole main.vo:7:12 in hide: hide every note (bool)
+2 requirements: 2 open, 0 failing, 0 unproven, 0 proven; 0 holes name no requirement

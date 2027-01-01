@@ -1,0 +1,7 @@
+fn apply(f: fn(int, int) -> int) -> int {
+    return f(8, 0);
+}
+
+fn main() uses console {
+    print(str(apply(fn(_, d) => 100 / d)));
+}

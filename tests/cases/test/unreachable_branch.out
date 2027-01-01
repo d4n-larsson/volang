@@ -1,0 +1,9 @@
+unreachable_branch.vo:32:5: warning[W0603]: This check always has the same outcome: it does not depend on the program.
+  32 |     expect(not true);
+     |     ^^^^^^^^^^^^^^^^
+PASS an even number (0ms)
+FAIL reaches it (0ms)
+  unreachable_branch.vo:26:13: `expect` failed: the condition is false.
+FAIL still fixed (0ms)
+  unreachable_branch.vo:32:5: `expect` failed: the condition is false.
+1 passed, 2 failed

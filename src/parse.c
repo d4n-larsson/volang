@@ -1363,7 +1363,12 @@ static Node *parse_fn_kind(int kind)
             if (p_failed()) goto finish;
             long pstart = p_start();
             Node *param = p_node(N_PARAM);
-            param->a.n = p_name();
+            if (kind == N_LAMBDA && p_kind() == T_UNDERSCORE) { /* spec 156: `fn(_) => 0`: a parameter that names nothing */
+                param->a.n = p_node(N_NAME);
+                param->a.n->a.s = p_tok_str(p_next());
+            } else {
+                param->a.n = p_name();
+            }
             if (kind != N_LAMBDA) {
                 p_expect(T_COLON);
                 param->b.n = parse_type();

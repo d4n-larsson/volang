@@ -1553,7 +1553,7 @@ static Vec *frame_locals(Frame *frame, Node *pos)
     Vec *params = tr_params(fn);
     for (long i = 0; params && i < params->n; i++) {
         Node *p = vec_get(params, i);
-        fl_add(vec, p->a.n->a.s, p->type, p->e.i);
+        if (!str_eq_cstr(p->a.n->a.s, "_")) fl_add(vec, p->a.n->a.s, p->type, p->e.i);
     }
     if (fn->kind == N_LAMBDA && fn->a.n->b.fx && fn->a.n->b.fx->caps) { /* its captures */
         Vec *caps = fn->a.n->b.fx->caps;

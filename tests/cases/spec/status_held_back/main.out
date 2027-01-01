@@ -1,0 +1,19 @@
+unproven tick A tick, which has a test of its own.
+    held back by tick/speed and 1 more
+proven   tick/act It acts.
+unproven tick/speed It is fast, which no test shows.
+unproven tick/size It is small, which no test shows.
+open     list The notes, two levels above the hole.
+    held back by list/hide/all
+open     list/hide Hiding notes.
+    held back by list/hide/all
+open     list/hide/all Hiding all of them.
+    hole main.vo:7:12 in hide: hide every note (bool)
+failing  save Saving, which has no test of its own.
+    held back by save/twice
+failing  save/twice Saving twice.
+    FAIL main.vo::fails
+unproven save/never Not saving.
+proven   all Everything proven.
+unproven none No test and no children.
+12 requirements: 3 open, 2 failing, 5 unproven, 2 proven; 0 holes name no requirement

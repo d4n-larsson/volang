@@ -517,5 +517,5 @@ documentation, so that comment describes nothing.
 Functions, variables, parameters, record fields and variant cases are `snake_case`; records and variants
 are `PascalCase`. Other spellings are [E0207](../errors/E0207.md), whose fix is the converted name.
 Keywords such as `list`, `map`, `result`, `str` and `new` cannot be used as names; the full list is in
-[Lexical rules](../reference/lexical-rules.md). `_` alone is the discard name, allowed only in
-`let _ = ...;` and in a `case` binding such as `case err(_)`.
+[Lexical rules](../reference/lexical-rules.md). `_` alone is the discard name: in `let _ = ...;`, in a
+`case` binding such as `case err(_)`, in `for _ in 0..n` and as a parameter of an anonymous function, `fn(_) => 0`.

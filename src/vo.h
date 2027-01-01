@@ -2213,6 +2213,7 @@ typedef struct SpecReq {
     Vec *results; /* status: the test status of tests[i] + 1, 0 when it did not run */
     struct SpecReq *parent;
     long state;
+    long own; /* its state without its children's, or RS_NONE */
     long shown;
     long depth;
     EffSet *effects;   /* the union of its functions' effects, or 0 */

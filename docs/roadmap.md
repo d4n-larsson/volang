@@ -160,6 +160,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [153](../specs/153-safe-fetch/) | `http.fetch` for URLs that others choose | **Implemented** ([results](../specs/153-safe-fetch/results.md)) |
 | [154](../specs/154-jobs-package/) | vo-jobs, a package for background jobs on SQLite and PostgreSQL | **Implemented** ([results](../specs/154-jobs-package/results.md)) |
 | [155](../specs/155-parquet/) | `std.parquet`: reading and writing Parquet files | **Implemented** ([results](../specs/155-parquet/results.md)) |
+| [156](../specs/156-small-hints/) | `held back by` in `vo spec status`, `fn(_) => 0`, `expect(false)` without a warning | **Implemented** ([results](../specs/156-small-hints/results.md)) |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code

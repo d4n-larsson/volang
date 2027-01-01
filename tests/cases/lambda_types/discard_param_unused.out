@@ -1,0 +1,5 @@
+discard_param_unused.vo:2:33: error[E0110]: Expected an expression, found `_`.
+   2 |     print(str(map([1], fn(_) => _ + 1)));
+     |                                 ^
+  expected `expression`, found `_`
+1 error, 0 warnings

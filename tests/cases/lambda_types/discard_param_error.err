@@ -1,0 +1,9 @@
+discard_param_error.vo:6:33: runtime error[R0002]: Division by zero.
+   6 |     print(str(apply(fn(_, d) => 100 / d)));
+     |                                 ^^^^^^^
+trace:
+  at anonymous function (discard_param_error.vo:6:33)
+      d: int = 0
+  at apply (discard_param_error.vo:2:12)
+      f: fn(int, int) -> int = <fn(int, int) -> int>
+  at main (discard_param_error.vo:6:15)

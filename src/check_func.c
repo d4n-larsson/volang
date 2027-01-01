@@ -237,6 +237,10 @@ Type *check_lambda(Node *node, Type *expected)
         Node *p = vec_get(params, i);
         p->type = p->b.n ? resolve_type(p->b.n) : known ? vec_get(known->a.v, i) : t_error;
         if (!p->a.n) continue;
+        if (str_eq_cstr(p->a.n->a.s, "_")) { /* spec 156: a place without a name */
+            p->e.i = ck_locals++;
+            continue;
+        }
         Sym *s = new_local(p->a.n, p->type, 0);
         p->e.i = s->slot;
         s->flags |= SYF_USED;

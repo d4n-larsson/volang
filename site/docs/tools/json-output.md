@@ -50,7 +50,7 @@ the fields and kinds it does not know. Fields marked "optional" below are left o
 | `ref` | `query callers`, `query refs` | `target`, `role`, `file`, `start`, `end`, `text`, optional `in` |
 | `type_at` | `query type-at` | `file`, `start`, `end`, `text`, `type`, optional `name` and `declaration` |
 | `spec` | `query specs` | `id`, `tests`, optional `sentence`, `functions` and `holes` |
-| `requirement` | `spec status` | `id`, `sentence`, `state`, `file`, `start`, `holes`, `tests`, `functions`, optional `parent`, `budget` and `effects` |
+| `requirement` | `spec status` | `id`, `sentence`, `state`, `file`, `start`, `holes`, `tests`, `functions`, optional `parent`, `held_back_by` (the requirements under it that its state comes from), `budget` and `effects` |
 | `impact` | `impact` | `name`, `role`, optional `file`, `start` and `via` |
 | `edit` | `edit` | `file`, `start`, `end`, `text`, `replacement` |
 | `replay` | `replay` (stderr) | `program`, `changed` |

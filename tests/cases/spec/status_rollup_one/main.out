@@ -1,4 +1,5 @@
 open     US1 A visitor keeps notes.
+    held back by US1/AC2
 proven   US1/AC1 Saving a note shows it.
 open     US1/AC2 Deleting a note hides it.
     hole main.vo:7:12 in hide: remove the note (bool)

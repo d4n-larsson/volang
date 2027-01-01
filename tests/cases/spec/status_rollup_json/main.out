@@ -1,4 +1,4 @@
-{"v":1,"kind":"requirement","id":"US1","sentence":"A visitor keeps notes.","state":"open","file":"vo.spec","start":{"line":1,"col":1},"holes":[],"tests":[],"functions":[]}
+{"v":1,"kind":"requirement","id":"US1","sentence":"A visitor keeps notes.","state":"open","file":"vo.spec","start":{"line":1,"col":1},"held_back_by":["US1/AC2"],"holes":[],"tests":[],"functions":[]}
 {"v":1,"kind":"requirement","id":"US1/AC1","sentence":"Saving a note shows it.","state":"proven","file":"vo.spec","start":{"line":2,"col":1},"parent":"US1","holes":[],"tests":[{"id":"main.vo::counts","kind":"test","status":"pass"}],"functions":[]}
 {"v":1,"kind":"requirement","id":"US1/AC2","sentence":"Deleting a note hides it.","state":"open","file":"vo.spec","start":{"line":3,"col":1},"parent":"US1","holes":[{"file":"main.vo","start":{"line":7,"col":12},"function":"hide","description":"remove the note","expected":"bool"}],"tests":[],"functions":[]}
 {"v":1,"kind":"requirement","id":"US2","sentence":"A visitor finds notes.","state":"proven","file":"vo.spec","start":{"line":4,"col":1},"holes":[],"tests":[],"functions":[]}

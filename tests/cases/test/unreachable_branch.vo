@@ -1,0 +1,36 @@
+# Spec 156: `expect(false)` marks the branch that must not be reached; the other fixed checks are still W0603.
+fn half(n: int) -> result[int] {
+    if n % 2 == 1 {
+        return err("odd");
+    }
+    return ok(n / 2);
+}
+
+test "an even number" {
+    match half(4) {
+        case ok(v) {
+            expect_eq(v, 2);
+        }
+        case err(_) {
+            expect(false);
+        }
+    }
+}
+
+test "reaches it" {
+    match half(3) {
+        case ok(v) {
+            expect_eq(v, 1);
+        }
+        case err(_) {
+            expect(false);
+        }
+    }
+}
+
+test "still fixed" {
+    expect(not true);
+}
+
+fn main() {
+}

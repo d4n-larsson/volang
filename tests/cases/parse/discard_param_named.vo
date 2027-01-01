@@ -1,0 +1,6 @@
+fn first(a: int, _: int) -> int {
+    return a;
+}
+
+fn main() {
+}

@@ -72,8 +72,8 @@ module.exports = grammar({
     constraint: _ => choice('ordered', 'effects', 'json', 'key'),
 
     parameters: $ => seq('(', commaSep($.parameter), ')'),
-    // spec 059: an anonymous function's parameters are names only
-    parameter: $ => seq(field('name', choice($.identifier, $.type_identifier)), optional(seq(':', field('type', $._type)))),
+    // spec 059: an anonymous function's parameters are names only, or `_` (spec 156)
+    parameter: $ => seq(field('name', choice($.identifier, $.type_identifier, '_')), optional(seq(':', field('type', $._type)))),
 
     uses_clause: $ => seq('uses', commaSep1($.effect)),
     effect: $ => choice(

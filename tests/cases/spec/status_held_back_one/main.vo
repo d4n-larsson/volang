@@ -1,0 +1,18 @@
+# Spec 156: a requirement that takes its state from another names it.
+fn inc(n: int) -> int {
+    return n + 1;
+}
+
+fn hide(id: int) -> bool {
+    return todo("list/hide/all", "hide every note");
+}
+
+@spec("tick", "tick/act", "list", "all")
+test "counts" {
+    expect_eq(inc(1), 2);
+}
+
+@spec("save/twice")
+test "fails" {
+    expect_eq(inc(1), 3);
+}
