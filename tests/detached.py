@@ -205,8 +205,9 @@ fn main() -> result[void] uses console, process("./show") {
 
 def group_streams(d):
     # read before any redirection of the shell's own: its 0, 1, 2, how many descriptors, its session
+    # (counted through a file: with $(ls | wc) the shell's end of the pipe may still be open when ls looks)
     write(d, "show", '#!/bin/sh\na=$(readlink /proc/$$/fd/0); b=$(readlink /proc/$$/fd/1); c=$(readlink /proc/$$/fd/2)\n'
-                     'n=$(ls /proc/$$/fd | wc -l); s=$(ps -o sid= -p $$)\n'
+                     'ls /proc/$$/fd > "$1.n"; n=$(wc -l < "$1.n"); s=$(ps -o sid= -p $$)\n'
                      'printf "%s\\n%s\\n%s\\n%s\\n%s\\n" "$a" "$b" "$c" "$n" "$s" > "$1.tmp"; mv "$1.tmp" "$1"\n', 0o755)
     write(d, "t.vo", STREAMS)
     out = os.path.join(d, "fds")
