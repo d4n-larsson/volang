@@ -352,7 +352,8 @@ in the listed order, so a test can see files that an earlier one wrote.
 
 Other options:
 
-- `--timeout SEC` limits each test (default 10 seconds); a test that runs out is `TIMEOUT`.
+- `--timeout SEC` limits each test (default 10 seconds); a test that runs out is `TIMEOUT`. One slow test gets more with
+  `@timeout(30)` on the line above it, which holds when the option is not given.
 - `--seed N`, `--clock-ms N` and `--max-memory MiB` work as for `vo run`.
 - `--trace FILE` writes a trace of every call, with a `test` record before each test (see
   [Traces and replay](../reference/traces-and-replay.md)).

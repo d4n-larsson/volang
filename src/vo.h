@@ -2384,6 +2384,10 @@ extern long import_insert_at(int file);
 extern long opt_json;
 extern long opt_timeout;
 extern long opt_timeout_given; /* spec 093 */
+extern long test_limit;        /* spec 161 */
+#define CASES_MAX 10000  /* the largest `@cases` and `@timeout` (spec 161) */
+#define TIMEOUT_MAX 3600
+long test_setting(Node *test, long index, char *name);
 extern long opt_mem_stats;
 extern long opt_remove;
 extern long opt_filter;

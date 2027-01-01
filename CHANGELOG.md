@@ -4,6 +4,11 @@ What changed in each released version of vo, for people and agents who use it. T
 decision is in [`specs/`](specs/) and summarized in [`docs/roadmap.md`](docs/roadmap.md); what a version
 may and may not change is in [`docs/stability.md`](docs/stability.md).
 
+## Unreleased
+
+- **`@cases(20)` above a `prop` sets how many inputs it gets, `@timeout(30)` above a `test` or `prop` its time limit.** For slow
+  tests, where 100 cases and 10 seconds don't fit. Fewer cases still reach the large inputs. `vo test --timeout` goes before `@timeout`.
+
 ## 0.48.0
 
 - **`vo init skill` writes instructions for an AI agent** into a new or an existing project (`.claude/skills/vo-spec/SKILL.md`, for

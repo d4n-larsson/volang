@@ -2,13 +2,11 @@
  * be generated, the generator, deep copies, type-directed shrinking and the property runner.
  * Generated values live in the collected heap: locals that hold them across an allocation are
  * rooted (GC_ROOT, research R4); pr_args/pr_best/pr_cand are globals.
- * ponytail: a fixed 100 cases / 1,000 attempts per property; an option if real properties need more.
  * ponytail: at most 2,000 shrink runs per property; raise it if counterexamples come out unshrunk.
  * ponytail: greedy shrinking (first candidate that still fails); locally minimal, not globally. */
 #include "vo.h"
 
-#define PR_CASES 100
-#define PR_ATTEMPTS 1000
+#define PR_CASES 100 /* unless `@cases` says another number (spec 161); ten times as many attempts */
 #define PR_BUDGET 2000
 #define PR_DEPTH 6
 enum { O_PASS, O_DISCARD, O_FAIL, O_ERROR, O_TIMEOUT, O_OOM }; /* pr_try outcomes */
@@ -742,26 +740,29 @@ static void pr_shrink(Node *test, int outcome, long kind)
     }
 }
 
-/* Runs property `test` (item index `item` in its file) until 100 cases pass or 1,000 attempts are
- * made, shrinking the first failure. Returns the test status (ST_*); the report reads pr_*.
+/* Runs property `test` (item index `item` in its file) until its cases pass (100, or `@cases`) or ten
+ * times as many attempts are made, shrinking the first failure. Returns the test status (ST_*); the report reads pr_*.
  * The caller has started the heap and set the deadline for the whole property. */
 int prop_run(Node *test, long item)
 {
     Vec *params = test->d.fx->params;
     long np = params->n;
+    long set = test_setting(test, item, "cases"), want = set ? set : PR_CASES;
     pr_cases = 0;
     pr_discarded = 0;
     pr_shrinks = 0;
     pr_stopped = 0;
     pr_starved = 0;
     pr_best = 0;
-    for (long attempts = 0; pr_cases < PR_CASES;) {
-        if (attempts >= PR_ATTEMPTS) { /* too many discards: a failure at the `prop` keyword */
+    for (long attempts = 0; pr_cases < want;) {
+        if (attempts >= want * 10) { /* too many discards: a failure at the `prop` keyword */
             pr_starved = 1;
             SB *sb = sb_new();
             sb_cstr(sb, "too many inputs were discarded by `assume` (");
             int_to_dec(sb, pr_cases);
-            sb_cstr(sb, " of 1000 accepted)");
+            sb_cstr(sb, " of ");
+            int_to_dec(sb, want * 10);
+            sb_cstr(sb, " accepted)");
             tf_msg = (long)sb_finish(sb);
             tf_node = (long)test;
             tf_expected = 0;
@@ -769,10 +770,12 @@ int prop_run(Node *test, long item)
             return ST_FAIL;
         }
         prop_seed(opt_seed_set ? opt_seed : 1, item, attempts); /* --seed (default 1), item, attempt */
+        /* size 1..100: early cases are tiny; fewer than 100 cases are spread over the same sizes (spec 161, D4) */
+        long size = want < 100 ? (attempts % want + 1) * 100 / want : attempts % 100 + 1;
         pr_args = (long)list_new(np);
         for (long i = 0; i < np; i++) {
             Type *pt = ((Node *)vec_get(params, i))->type;
-            long v = prop_gen(pt, attempts % 100 + 1, PR_DEPTH); /* size 1..100: early cases are tiny */
+            long v = prop_gen(pt, size, PR_DEPTH);
             list_push((List *)pr_args, v);
         }
         int o = pr_try(test, (List *)pr_args);

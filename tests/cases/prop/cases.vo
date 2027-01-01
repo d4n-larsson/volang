@@ -1,0 +1,33 @@
+# Spec 161: `@cases` sets how many inputs a property gets; fewer of them still reach the large sizes.
+@cases(20)
+prop "twenty" (a: int) {
+    expect(a == a + 0);
+}
+
+@cases(250)
+prop "more than the default" (a: int) {
+    expect(a == a + 0);
+}
+
+@spec("settings/one")
+@timeout(5)
+@cases(1)
+prop "one" (a: int) {
+    expect(a == a + 0);
+}
+
+# The smallest tenth of the sizes has lists of at most two elements.
+@cases(10)
+prop "a long list is found" (xs: list[int]) {
+    expect(len(xs) < 9);
+}
+
+@cases(5)
+prop "ten times as many are tried" (a: int) {
+    assume(a > 1000 and a < 2000);
+    expect(a > 0);
+}
+
+prop "the default" (a: int) {
+    expect(a == a + 0);
+}

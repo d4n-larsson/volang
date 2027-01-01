@@ -1,0 +1,13 @@
+PASS twenty (20 cases, 0ms)
+PASS more than the default (250 cases, 0ms)
+PASS one (1 case, 0ms)
+FAIL a long list is found (10 cases, 0ms)
+  cases.vo:22:5: `expect` failed: `len(xs) < 9` is false.
+    len(xs): 9
+    counterexample: xs = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+    shrunk in 10 steps
+FAIL ten times as many are tried (0 cases, 0ms)
+  cases.vo:26:1: too many inputs were discarded by `assume` (0 of 50 accepted)
+PASS the default (100 cases, 0ms)
+spec settings/one: 1 test, all passing
+4 passed, 2 failed

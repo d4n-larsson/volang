@@ -300,7 +300,9 @@ void rt_timeout(Node *node)
     stop_end(); /* spec 120: the stop's drain ended: the program ends with its signal */
     deadline_ms = 0; /* one report: the polls inside it must not raise again */
     char *tmpl = opt_timeout_given ? "Time limit of $1 s exceeded." /* spec 093: the default names its way out */
-                 : t_running ? "Time limit of $1 s exceeded: each test gets $1 s unless `vo test --timeout SEC` gives it more."
+                 : test_limit ? "Time limit of $1 s exceeded: `@timeout($1)` above the test sets it." /* spec 161 */
+                 : t_running ? "Time limit of $1 s exceeded: each test gets $1 s unless `@timeout(SEC)` above it or `vo test --timeout SEC` "
+                               "gives it more."
                              : "Time limit of $1 s exceeded: `vo run` stops a program after $1 s unless given `--timeout SEC`; a "
                                "program meant to run longer takes `--timeout 0` (no limit) or is built with `vo build`.";
     rt_raise(r0009, msg(tmpl, int_to_str(opt_timeout), 0, 0), node);

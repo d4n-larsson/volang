@@ -1821,9 +1821,21 @@ static int allow_args_ok(Node *a)
     return 1;
 }
 
+/* Spec 161: 1 when the argument of `@cases` or `@timeout` is one whole number from 1 to max; E0130 otherwise. */
+static int setting_args_ok(Node *a, long max)
+{
+    Node *v = a->b.v->n == 1 ? vec_get(a->b.v, 0) : 0;
+    if (v && v->kind == N_INT && v->a.i >= 1 && v->a.i <= max) return 1;
+    int cases = max == CASES_MAX;
+    ck_err("E0130", v ? v : a, msg(cases ? "`@cases` takes the number of inputs, a whole number from 1 to $1: `@cases(20)`."
+                                         : "`@timeout` takes the seconds the test may take, a whole number from 1 to $1: `@timeout(30)`.",
+                                   int_to_str(max), 0, 0));
+    return 0;
+}
+
 /* The annotations in front of each item: E0116 unknown name, E0117 not on a test or prop (`@allow`: not on
  * a fn, test or prop), E0118 a bad or missing ID, E0119 two @spec on one item, W0101 an ID twice (spec 012
- * research R2), E0121 bad `@allow` arguments (spec 027). */
+ * research R2), E0121 bad `@allow` arguments (spec 027), E0130 those of `@cases` and `@timeout` (spec 161). */
 static void check_annotations(Vec *items)
 {
     for (long i = 0; i < items->n;) {
@@ -1841,11 +1853,21 @@ static void check_annotations(Vec *items)
                 a->c.i = allow_args_ok(a);
                 continue;
             }
+            if (str_eq_cstr(name, "cases") || str_eq_cstr(name, "timeout")) { /* spec 161: its target is checked below */
+                setting_args_ok(a, str_eq_cstr(name, "cases") ? CASES_MAX : TIMEOUT_MAX);
+                continue;
+            }
             if (!str_eq_cstr(name, "spec")) {
-                Diag *d = ck_err1("E0116", a->a.n, "`@$1` is not an annotation: they are `@spec` and `@allow`.", name);
-                long ds = name_distance(name, str_from_cstr("spec")), da = name_distance(name, str_from_cstr("allow"));
-                if ((ds < da ? ds : da) <= 2)
-                    diag_add_fix(d, (int)a->file, a->a.n->start, a->a.n->end, str_from_cstr(ds <= da ? "spec" : "allow"));
+                Diag *d = ck_err1("E0116", a->a.n, "`@$1` is not an annotation: they are `@spec`, `@allow`, `@cases` and `@timeout`.", name);
+                static char *const known[] = {"spec", "allow", "cases", "timeout"};
+                Str *best = 0;
+                long at = 3; /* within two letters */
+                int number = a->b.v->n && ((Node *)vec_get(a->b.v, 0))->kind != N_STR; /* @spec and @allow take strings */
+                for (int k = number ? 2 : 0; k < 4; k++) {
+                    long dist = name_distance(name, str_from_cstr(known[k]));
+                    if (dist < at) at = dist, best = str_from_cstr(known[k]);
+                }
+                if (best) diag_add_fix(d, (int)a->file, a->a.n->start, a->a.n->end, best);
                 a->c.i = -1; /* unknown: no placement error on top */
                 continue;
             }
@@ -1891,6 +1913,14 @@ static void check_annotations(Vec *items)
                     ck_err("E0117", a, str_from_cstr("`@allow` goes on a `fn`, `test` or `prop`, on the line right above it."));
                 else if (a->c.i)
                     structure_allow(a, target);
+            } else if (!str_eq_cstr(a->a.n->a.s, "spec")) { /* spec 161: @cases, @timeout */
+                int cases = str_eq_cstr(a->a.n->a.s, "cases"), again = 0;
+                for (long m = i; m < k; m++) again |= str_eq(((Node *)vec_get(items, m))->a.n->a.s, a->a.n->a.s);
+                if (again)
+                    fix_remove_line(ck_err1("E0119", a, "`@$1` is given twice for this test: keep one.", a->a.n->a.s), a);
+                else if (target->kind != N_TEST || (cases && !(target->flags & NF_PROP)))
+                    ck_err("E0117", a, str_from_cstr(cases ? "`@cases` goes on a `prop`, on the line right above it."
+                                                           : "`@timeout` goes on a `test` or `prop`, on the line right above it."));
             } else if (target->kind != N_TEST && target->kind != N_FN) { /* spec 064: also on a fn */
                 ck_err("E0117", a, str_from_cstr("`@spec` goes on a `fn`, `test` or `prop`, on the line right above it."));
             }

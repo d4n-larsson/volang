@@ -1737,9 +1737,20 @@ static Node *parse_item(void)
     case T_AT: { /* spec 012: @NAME("ID", ...) on the line before an item */
         n = p_node(N_ANNOTATION);
         p_next();
-        n->a.n = p_name();
+        if (p_kind() == T_CASE) { /* spec 161: `@case(20)`, a keyword: E0116 with `cases` as its fix */
+            n->a.n = p_node(N_NAME);
+            n->a.n->a.s = p_tok_str(p_next());
+        } else {
+            n->a.n = p_name();
+        }
         n->b.v = vec_new();
-        if (!n->a.n || !p_expect(T_LPAREN)) goto finish;
+        if (!n->a.n) goto finish;
+        if (!str_eq_cstr(n->a.n->a.s, "spec") && !str_eq_cstr(n->a.n->a.s, "allow") && p_kind() == T_LPAREN) {
+            n->b.v = parse_args(); /* spec 161: @cases(20); the checker reads them (E0130, or E0116) */
+            p_finish(n, start);
+            goto annotated;
+        }
+        if (!p_expect(T_LPAREN)) goto finish;
         while (p_kind() != T_RPAREN) {
             if (p_kind() != T_STRING) {
                 p_expect(T_STRING);
@@ -1753,6 +1764,7 @@ static Node *parse_item(void)
         }
         p_expect(T_RPAREN);
         p_finish(n, start);
+    annotated:;
         int next = p_kind();
         if (next == T_EOF || next == T_COMMENT) /* E0117: nothing (or a comment) follows it */
             diag_add("E0117", SEV_ERROR, (int)cur_file, n->start, n->end,

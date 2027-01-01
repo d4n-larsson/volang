@@ -297,7 +297,7 @@ An annotation name is not one vo knows.
 
 Fixable: yes
 
-Annotations come from a closed set: `@spec`, which links a `test` or `prop` to requirement IDs, and `@allow`, which accepts a structure warning (or W0506) on a `fn`, `test` or `prop`. The fix replaces a misspelled name (within two letters) with the closer of the two.
+Annotations come from a closed set: `@spec`, which links a `test` or `prop` to requirement IDs, `@allow`, which accepts a structure warning (or W0506) on a `fn`, `test` or `prop`, `@cases`, the number of inputs of a `prop`, and `@timeout`, the seconds a `test` or `prop` may take. The fix replaces a misspelled name (within two letters) with the closest of them.
 
 ### Example
 
@@ -327,11 +327,11 @@ test "doubles" {
 
 ## E0117 misplaced_annotation
 
-An annotation is not on the line right above the item it annotates (`@spec` and `@allow`: a `fn`, `test` or `prop`).
+An annotation is not on the line right above the item it annotates (`@spec` and `@allow`: a `fn`, `test` or `prop`; `@timeout`: a `test` or `prop`; `@cases`: a `prop`).
 
 Fixable: no
 
-`@spec` and `@allow` annotate the `fn`, `test` or `prop` that follows, with nothing but blank lines or other annotations in between. Above a function `@spec` names the requirement its code belongs to, above a test or property the requirement it proves. On any other item (a record, a variant, a constant, an import), after a comment or at the end of the file, it is this error: move it above the function or the test.
+`@spec` and `@allow` annotate the `fn`, `test` or `prop` that follows, with nothing but blank lines or other annotations in between. Above a function `@spec` names the requirement its code belongs to, above a test or property the requirement it proves. `@timeout` is the time limit of a `test` or `prop`, and `@cases` the number of inputs of a `prop`; a `test` has no inputs. On any other item (a record, a variant, a constant, an import), after a comment or at the end of the file, it is this error: move it above the function or the test.
 
 ### Example
 
@@ -406,11 +406,11 @@ test "doubles" {
 
 ## E0119 repeated_annotation
 
-An annotation is repeated: more than one `@spec` on an item, the same code in two `@allow`s, or a field annotation given twice.
+An annotation is repeated: more than one `@spec` on an item, the same code in two `@allow`s, or `@cases`, `@timeout` or a field annotation given twice.
 
 Fixable: yes
 
-Each `test` or `prop` has one `@spec` with all its IDs: the fix merges them into one. A repeated `@allow` or field annotation (`@size`, `@range`, ...) is removed by the fix: keep the one you mean.
+Each `test` or `prop` has one `@spec` with all its IDs: the fix merges them into one. A repeated `@allow`, `@cases`, `@timeout` or field annotation (`@size`, `@range`, ...) is removed by the fix: keep the one you mean.
 
 ### Example
 
@@ -820,6 +820,40 @@ fn main() uses console {
 ```text
 # file: migrations/store/0001_initial.sql
 create table notes (id integer primary key);
+```
+
+## E0130 invalid_test_setting
+
+The argument of `@cases` or `@timeout` is not one whole number within its limits.
+
+Fixable: no
+
+`@cases(20)` above a `prop` is the number of inputs `vo test` runs it on, 1 to 10000 (100 without it). `@timeout(30)` above a `test` or `prop` is the seconds it may take, 1 to 3600, all cases of a property together (10 without it); `vo test --timeout` goes before it, and `--timeout 0` is the way to run without a limit. The number is written as a literal, not as a constant or a calculation.
+
+### Example
+
+```vo
+fn double(x: int) -> int {
+    return x * 2;
+}
+
+@cases(0)
+prop "a double is even" (x: int) {
+    expect(double(x % 1000) % 2 == 0);
+}
+```
+
+### Fixed
+
+```vo
+fn double(x: int) -> int {
+    return x * 2;
+}
+
+@cases(20)
+prop "a double is even" (x: int) {
+    expect(double(x % 1000) % 2 == 0);
+}
 ```
 
 ## E0201 undefined_name
@@ -5820,7 +5854,7 @@ The program ran longer than the time limit.
 
 Fixable: no
 
-The program ran longer than its time limit and was stopped. `vo run` stops a program after 10 s and `vo test` each test after 10 s, unless `--timeout SECONDS` says otherwise (`--timeout 0`: no limit); an executable made by `vo build` has none. The usual cause is a loop whose condition never becomes false: make sure the loop ends. A program meant to run longer (a client that stays connected, a tool waiting for keys) is run with `--timeout 0` or built with `vo build`; when the limit was the default, the message says so (spec 093).
+The program ran longer than its time limit and was stopped. `vo run` stops a program after 10 s and `vo test` each test after 10 s, unless `--timeout SECONDS` says otherwise (`--timeout 0`: no limit) or, for one test, `@timeout(SECONDS)` on the line above it; an executable made by `vo build` has none. The usual cause is a loop whose condition never becomes false: make sure the loop ends. A program meant to run longer (a client that stays connected, a tool waiting for keys) is run with `--timeout 0` or built with `vo build`; when the limit was the default, the message says so (spec 093).
 
 ### Example
 

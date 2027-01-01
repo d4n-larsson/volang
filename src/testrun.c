@@ -698,6 +698,17 @@ void test_homes_remove(long pid, long n)
     perm_end();
 }
 
+/* Spec 161: the number in `@NAME(N)` right above the test (items[index] of its file); 0 without one. */
+long test_setting(Node *test, long index, char *name)
+{
+    Vec *items = file_get((int)test->file)->ast->a.v;
+    for (long i = index - 1; i >= 0 && ((Node *)vec_get(items, i))->kind == N_ANNOTATION; i--) {
+        Node *a = vec_get(items, i);
+        if (str_eq_cstr(a->a.n->a.s, name)) return ((Node *)vec_get(a->b.v, 0))->a.i;
+    }
+    return 0;
+}
+
 /* Runs one test or property (items[index] of its file) with its own heap, recovery point and deadline;
  * its status (ST_*). The report reads the tf_* and rt_err_* globals it leaves. */
 long run_one_test(Node *test_in, long index_in)
@@ -721,6 +732,9 @@ long run_one_test(Node *test_in, long index_in)
         rt_begin(test); /* spec 054: its recording, started or loaded */
         volatile long start = sys_clock_ms();
         deadline_ms = 0; /* a deadline per test */
+        volatile long command_limit = opt_timeout;
+        test_limit = opt_timeout_given ? 0 : test_setting(test, i, "timeout"); /* spec 161: --timeout goes first */
+        if (test_limit) opt_timeout = test_limit;
         if (opt_timeout) deadline_ms = opt_timeout * 1000 + start;
         long status; /* 0 pass, 1 expect failed, 2 runtime error */
         if (test->flags & NF_PROP) { /* a property runs its own cases (prop.s) */
@@ -751,6 +765,8 @@ long run_one_test(Node *test_in, long index_in)
         gc_mark_on_raise = 0;
         recover_point = 0;
         deadline_ms = 0;
+        opt_timeout = command_limit;
+        test_limit = 0;
         cap_on = 0;
         t_running = 0;
         interp_reset();

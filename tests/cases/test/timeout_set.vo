@@ -1,0 +1,22 @@
+# Spec 161: `@timeout` is the test's own limit, the other tests keep the default.
+fn one() -> int {
+    return 1;
+}
+
+@timeout(1)
+test "a limit of its own" {
+    expect(one() == 1);
+    while true {
+    }
+}
+
+@timeout(1)
+prop "for all cases together" (a: int) {
+    expect(a == a * one());
+    while true {
+    }
+}
+
+test "the default is back" {
+    expect(one() == 1);
+}

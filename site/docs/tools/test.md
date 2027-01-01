@@ -54,7 +54,7 @@ file order.
 | `--coverage` | After the tests, list the functions, branches, `match` cases and loop bodies of the program's own files that no selected test ran. |
 | `--mutate` | After the tests (which must pass, [T0012](../errors/T0012.md)), change the code one small step at a time and list the changes no test notices. |
 | `--max-mutants N` | With `--mutate`: try at most `N` changes (1 to 100000, default 500). |
-| `--timeout SEC` | The time limit of **each** test, in whole seconds (default 10, `0`: none). A property's limit covers all its cases. |
+| `--timeout SEC` | The time limit of **each** test, in whole seconds (default 10, `0`: none), also of those with a [`@timeout`](../guide/properties.md#the-number-of-cases-and-the-time-limit). A property's limit covers all its cases. |
 | `--seed N` | The seed of `random_int` in every test, and of the inputs a `prop` generates. Default 1. |
 | `--clock-ms N` | `now_ms` returns `N`, `N+1`, ... in every test, one more on each reading. Default 0. |
 | `--max-memory MiB` | The live-data limit of each test, 1 to 65536 MiB (default 512); more is [R0006](../errors/R0006.md). |
@@ -79,7 +79,7 @@ test:
   difference (`first difference at [412].name: ...`). A property adds `counterexample: x = ...` lines
   (the input shrunk to a small one that fails the same way) and `shrunk in N steps`.
 - `ERROR name (Nms)` for a runtime error, with the error and the call stack with values.
-- `TIMEOUT name (Nms)` when the test ran past `--timeout` ([R0009](../errors/R0009.md)).
+- `TIMEOUT name (Nms)` when the test ran past its time limit ([R0009](../errors/R0009.md)).
 - A test with `@spec` IDs shows them after a failing line: `[clamp]`. Before the summary, each ID gets
   a line: `spec clamp: 2 tests, 1 not passing` (or `all passing`).
 - The last line counts the results: `2 passed, 1 failed`, plus `N errored` and `N timed out` when there are any.

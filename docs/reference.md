@@ -1072,11 +1072,12 @@ FAIL doubles (1ms)
 
 ### Property tests
 
-`prop "name" (x: T, ...) uses ... { ... }` is a test with parameters: `vo test` runs the body on 100 generated inputs. Write what must hold for every input, not one example.
+`prop "name" (x: T, ...) uses ... { ... }` is a test with parameters: `vo test` runs the body on 100 generated inputs.
 
 - Types: `int` (mostly -100..100, often 0, ±1 and the extremes; build larger values from several), `float` (finite), `bool`, `str` (short, with separators and non-ASCII characters), lists, maps, `result`, records and variants. A parameter whose type contains a function type, or has no finite value, is E0602.
-- Inputs are fixed by `--seed N` (default 1): the same file and seed give the same report. Each case gets fresh arguments and the default seed and clock; `--timeout` covers the whole property.
-- `assume(cond)` discards an input that does not apply, only in a `prop` (E0604). Fewer than 100 accepted inputs in 1,000 attempts fails the property.
+- Inputs are fixed by `--seed N` (default 1). Each case gets fresh arguments and the default seed and clock.
+- `@cases(20)` right above a `prop` sets its number of inputs, `@timeout(30)` above a `test` or `prop` its seconds, all cases together (default 10; `--timeout` wins).
+- `assume(cond)` discards an input that does not apply, only in a `prop` (E0604). Too few accepted in ten times as many attempts fails the property.
 - A failing input is shrunk to a smaller one that fails the same way, and reported as `counterexample` lines (JSON: `prop`, `cases`, `discarded`, `shrinks`, `counterexample`).
 
 ```vo-test

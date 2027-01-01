@@ -397,8 +397,45 @@ the next run goes back to seed 1.
 
 Each case runs with fresh arguments, and with the default seed and clock for `random_int` and `now_ms`,
 like a test (see [Determinism](determinism.md)). A property declares effects as a test does:
-`prop "name" (x: int) uses console { ... }`. `--timeout` covers the whole property, all its cases together,
-not each case.
+`prop "name" (x: int) uses console { ... }`.
+
+## The number of cases and the time limit
+
+A property has 100 cases and 10 seconds for all of them together. When one case takes long, say so on the lines above it:
+
+```vo-test
+# The number of steps until n reaches 1.
+fn steps(n: int) -> int {
+    var left = n;
+    var count = 0;
+    while left > 1 {
+        if left % 2 == 0 {
+            set left = left / 2;
+        } else {
+            set left = left * 3 + 1;
+        }
+        set count = count + 1;
+    }
+    return count;
+}
+
+@cases(20)
+@timeout(30)
+prop "doubling adds one step" (n: int) {
+    assume(n > 0 and n < 1000000);
+    expect_eq(steps(n * 2), steps(n) + 1);
+}
+```
+
+```output
+PASS doubling adds one step (20 cases, 0ms)
+1 passed, 0 failed
+```
+
+`@cases(N)` takes 1 to 10000. With fewer than 100 cases the inputs are as large as with 100: there are only fewer of each size. More
+cases look further, which suits a property that is fast and matters. `@timeout(SEC)` takes 1 to 3600, and goes on a
+[test](tests.md) too. `vo test --timeout` goes before it, for all tests. Anything but a whole number in these limits is
+[E0130](../errors/E0130.md).
 
 ## JSON output
 

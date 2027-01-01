@@ -993,6 +993,14 @@ static void fm_item(Node *item)
         fm_s(item->a.n->a.s);
         fm_b('(');
         Vec *ids = item->b.v;
+        if (!str_eq_cstr(item->a.n->a.s, "spec") && !str_eq_cstr(item->a.n->a.s, "allow")) { /* spec 161: @cases(20) */
+            for (long i = 0; i < ids->n; i++) {
+                if (i) fm_c(", ");
+                fm_expr(vec_get(ids, i), 0);
+            }
+            fm_b(')');
+            break;
+        }
         Str **sorted = alloc(8 * (ids->n + 1));
         for (long i = 0; i < ids->n; i++) {
             Str *s = ((Node *)vec_get(ids, i))->a.s;

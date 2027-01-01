@@ -1,0 +1,11 @@
+# Spec 161: `--timeout` goes before `@timeout`.
+fn one() -> int {
+    return 1;
+}
+
+@timeout(3600)
+test "never ends" {
+    expect(one() == 1);
+    while true {
+    }
+}

@@ -1,0 +1,10 @@
+@cases(20)
+@timeout(30)
+prop "slow" (a: int) {
+    expect(a == a + 0);
+}
+
+@timeout(0x10)
+test "t" {
+    expect(len("a") == 1);
+}

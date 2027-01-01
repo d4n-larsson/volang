@@ -27,6 +27,7 @@ enum {
 
 long opt_json;
 long opt_timeout = 10;
+long test_limit; /* spec 161: the running test's `@timeout`, in opt_timeout while it runs; else 0 */
 long opt_timeout_given; /* spec 093: `--timeout` was given (R0009 names the default otherwise) */
 long opt_mem_stats;
 long opt_workers; /* spec 028: vo run --workers N (0: as declared) */

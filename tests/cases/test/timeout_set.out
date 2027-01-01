@@ -1,0 +1,7 @@
+TIMEOUT a limit of its own (0ms)
+  timeout_set.vo:9:5: runtime error[R0009]: Time limit of 1 s exceeded: `@timeout(1)` above the test sets it.
+TIMEOUT for all cases together (1 case, 0ms)
+  timeout_set.vo:16:5: runtime error[R0009]: Time limit of 1 s exceeded: `@timeout(1)` above the test sets it.
+    counterexample: a = 1
+PASS the default is back (0ms)
+1 passed, 0 failed, 2 timed out

@@ -1,0 +1,52 @@
+# Spec 161: what `@cases` and `@timeout` refuse.
+const many: int = 20;
+
+@cases(0)
+@timeout(3601)
+prop "out of range" (a: int) {
+    expect(a == a + 0);
+}
+
+@cases("20")
+@timeout()
+prop "not a number" (a: int) {
+    expect(a == a + 0);
+}
+
+@cases(many)
+@timeout(1, 2)
+prop "not a literal" (a: int) {
+    expect(a == a + 0);
+}
+
+@cases(-5)
+prop "negative" (a: int) {
+    expect(a == a + 0);
+}
+
+@cases(20)
+test "no inputs" {
+    expect(f() == 20);
+}
+
+@timeout(30)
+fn f() -> int {
+    return many;
+}
+
+@timeout(30)
+@timeout(40)
+test "twice" {
+    expect(f() == 20);
+}
+
+@case(20)
+@timeouts(30)
+prop "misspelled" (a: int) {
+    expect(a == a + 0);
+}
+
+@slow(20)
+test "unknown" {
+    expect(f() == 20);
+}
