@@ -8,9 +8,11 @@ description: Builds a feature or a new program in vo from requirements the toolc
 What the program must do is written in `vo.spec`. How far the work has come is computed from the code and
 its tests by `vo spec status`. Keep no task list, checklist or progress file beside them.
 
-`ENTRY` below is the program's entry file, such as `src/main.vo`. If you do not know vo, read the parts of
-`vo reference` that the work needs before step 3, not all of it: `vo reference | grep -n "^##"` lists its
-sections. `vo doc std.text` documents a module of the standard library, `vo doc` lists them.
+`ENTRY` below is the program's entry file, such as `src/main.vo`. If you do not know vo, run
+`vo reference --list` before step 3: it says how to begin and names the sections of the reference. For a start,
+`vo reference types statements "results and errors"` is enough. Read another section when you come to what it is about,
+such as `vo reference builtins` or `vo reference "property tests"`: `vo check` names most mistakes, with the fix. `vo doc`
+lists the modules of the standard library and `vo doc std.text` documents one.
 
 ## 1. Find out what is wanted
 

@@ -271,12 +271,16 @@ int vo_main(long argc, char **argv, char **env)
         usage_error(str_from_cstr("Missing command. Commands: check, run, test, build, fmt, effects, query, impact, "
                                   "edit, replay, doc, package, spec, init, mcp, lsp, explain, reference, version."));
     char *cmd = argv[1];
+    if (cstr_eq(cmd, "--help") || cstr_eq(cmd, "-h") || cstr_eq(cmd, "help")) return cmd_help(0); /* spec 160 */
+    if (cstr_eq(cmd, "--version")) cmd = "version";
     long c = 0;
     while (cmd_names[c] && !cstr_eq(cmd, cmd_names[c])) c++;
     if (!cmd_names[c])
         usage_error_arg("Unknown command `$1`. Commands: check, run, test, build, fmt, effects, query, impact, edit, "
                         "replay, doc, package, spec, init, mcp, lsp, explain, reference, version.",
                         cmd);
+    for (int i = 2; i < argc && !cstr_eq(argv[i], "--"); i++)
+        if (cstr_eq(argv[i], "--help") || cstr_eq(argv[i], "-h")) return cmd_help(cmd);
     opt_cmd = c + 1;
     opt_status = 0;
     if (cstr_eq(cmd, "spec")) { /* spec 064: runs as `test` does */
@@ -503,7 +507,7 @@ void opt_spec006_check(void)
         if (opt_filter) only_with("--filter", "test");
     }
     if (cmd != CMD_TEST || opt_status) { /* spec 018: the options of `vo test` */
-        if (opt_list && cmd != CMD_INIT) only_with("--list", "test` or `init"); /* spec 096 */
+        if (opt_list && cmd != CMD_INIT && cmd != CMD_REFERENCE) only_with("--list", "test`, `init` or `reference");
         if (opt_coverage) only_with("--coverage", "test");
         if (opt_mutate) only_with("--mutate", "test");
         if (opt_tests) only_with("--test", "test");
@@ -636,21 +640,6 @@ int cmd_explain(void)
     sb_cstr(sb, catalog_fixable(code) ? "true" : "false");
     sb_cstr(sb, ",\"text\":");
     json_str_into(sb, section);
-    sb_cstr(sb, "}\n");
-    out_bytes(1, sb->ptr, sb->len);
-    return 0;
-}
-
-/* Prints the embedded language reference unchanged (or a `reference` record under --json). */
-int cmd_reference(void)
-{
-    if (!opt_json) {
-        out_bytes(1, (char *)ref_md, ref_md_len);
-        return 0;
-    }
-    SB *sb = sb_new();
-    sb_cstr(sb, "{\"v\":1,\"kind\":\"reference\",\"text\":");
-    json_str_into(sb, str_new((char *)ref_md, ref_md_len));
     sb_cstr(sb, "}\n");
     out_bytes(1, sb->ptr, sb->len);
     return 0;

@@ -1,17 +1,30 @@
 # vo reference
 
-`vo reference` prints the complete language reference built into the toolchain, the one document an agent reads before writing vo.
+`vo reference` prints the language reference built into the toolchain, all of it or the sections you name.
 
 ## Synopsis
 
 ```text
-vo reference [--json]
+vo reference [--json] [--list | SECTION...]
 ```
 
 The text is exactly `docs/reference.md` of the toolchain's source, so it always matches the `vo` that
-prints it. It is about 50 KB of Markdown in 20 sections, from Lexical rules to Error codes, each with
+prints it. It is about 75 KB of Markdown in 20 sections, from Lexical rules to Error codes, each with
 checked examples. On this site it is split into one page per section under [Reference](../reference/index.md),
 for example [Command line](../reference/command-line.md).
+
+The whole document is long for an agent that needs four of its sections. `vo reference --list` prints the introduction
+and the names of the sections with the words in each, and `vo reference SECTION...` prints those:
+
+```sh
+vo reference --list
+vo reference types statements "results and errors"
+vo reference json
+```
+
+A name is a heading or a part of one, in capitals or not. When a heading is exactly the name, only that one is meant, so
+`types` is the section Types. Otherwise it is every heading that contains it. A section comes with its subsections, and they are
+printed in the document's order, each once. For a function of the standard library, ask [vo doc](doc.md).
 
 The reference opens with the working loop it expects:
 
@@ -26,7 +39,8 @@ The reference opens with the working loop it expects:
 
 | Option | Meaning |
 |---|---|
-| `--json` | Print one `reference` record whose `text` is the whole document. |
+| `--list` | Print the introduction and the names of the sections, with the words in each, and of their subsections. |
+| `--json` | Print one `reference` record whose `text` is what would be printed; with `--list` the introduction, and `sections` with the `name` and `words` of each, and for a subsection the section it is `in`. |
 
 ## Output
 
@@ -43,7 +57,7 @@ Text: the Markdown document on stdout, starting with `# vo-lang Reference`. With
 | Status | When |
 |---|---|
 | 0 | Printed. |
-| 64 | Usage error, such as an unknown option ([T0001](../errors/T0001.md)). |
+| 64 | Usage error, such as an unknown option, or a name that is in no heading ([T0001](../errors/T0001.md)). |
 
 ## Example
 
@@ -88,5 +102,5 @@ $ vo run main.vo
 hello vo, count = 3
 ```
 
-To give an agent the reference, put the output of `vo reference` in its context, or point it at this
-site's `llms-full.txt`.
+To give an agent the language, tell it to run `vo reference --list` first and then to read the sections it needs. To have
+it all in its context, give it the output of `vo reference`, or this site's `llms-full.txt`.

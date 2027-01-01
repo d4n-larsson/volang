@@ -1,1 +1,1 @@
-error[T0001]: `--list` only works with `test` or `init`.
+error[T0001]: `--list` only works with `test`, `init` or `reference`.

@@ -2469,7 +2469,8 @@ extern int finish_check(long files);
 extern int cmd_check(void);
 extern int cmd_effects(void);
 extern int cmd_explain(void);
-extern int cmd_reference(void);
+extern int cmd_reference(void); /* src/reference.c (spec 160) */
+extern int cmd_help(char *cmd);
 extern int cmd_run(void);
 extern int cmd_test(void);
 extern int cmd_fmt(void);

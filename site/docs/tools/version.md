@@ -12,6 +12,8 @@ The version is a semantic version (`0.47.0`). The schema version is the `"v"` of
 toolchain prints. It is 1, and within version 1, fields and record kinds are only ever added, never removed
 or renamed (see [JSON output](json-output.md#versions)).
 
+`vo --version` prints the same. `vo --help` lists the commands, and `vo COMMAND --help` shows one.
+
 ## Options
 
 | Option | Meaning |

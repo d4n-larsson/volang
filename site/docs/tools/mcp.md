@@ -31,13 +31,14 @@ Each tool is the command of the same name with `--json`, and its arguments are t
 | Tool | Arguments | Does |
 |---|---|---|
 | `check` | `paths` | [vo check](check.md): diagnostics with fixes |
-| `run` | `file`, `args`, `stdin`, `timeout`, `seed`, `clock_ms`, `max_memory`, `mem_stats`, `workers`, `port`, `ca_files` | [vo run](run.md): checks, then runs `main` with the effects it declares |
+| `run` | `file`, `args`, `stdin`, `timeout`, `seed`, `clock_ms`, `max_memory`, `mem_stats`, `profile`, `workers`, `port`, `ca_files` | [vo run](run.md): checks, then runs `main` with the effects it declares |
 | `test` | `paths`, `filter`, `tests`, `specs`, `diff`, `mode` (`list`, `coverage`, `mutate`), `max_mutants`, and `run`'s limits | [vo test](test.md) |
 | `spec` | `entry`, `id`, and `run`'s limits | [vo spec status](spec.md): the state of each requirement |
 | `fmt` | `paths`, `check` | [vo fmt](fmt.md): rewrites files unless `check` is true |
 | `effects` | `file`, `update` | [vo effects](effects.md) |
 | `explain` | `code` | [vo explain](explain.md) |
 | `doc` | `entry`, `name` | [vo doc](doc.md) |
+| `reference` | `list`, `sections` | [vo reference](reference.md): how to begin and the sections, or the sections named |
 | `query` | `question` (`callers`, `refs`, `type-at`, `specs`), `entry`, `target` | [vo query](query.md) |
 | `impact` | `entry`, `diff` | [vo impact](impact.md) |
 | `edit` | `edit` (`rename`, `add-field`), `entry`, `target`, `change`, `dry_run` | [vo edit](edit.md) |
@@ -63,7 +64,7 @@ Arguments are checked before anything runs. An unknown tool or argument, a missi
 
 ## The reference
 
-The server has one resource, `vo://reference`, which is the language reference that [vo reference](reference.md) prints. An agent should read it before writing vo.
+Before writing vo, an agent should call the tool `reference` with `list`, which answers with how to begin and the names of the sections, and then with the `sections` it needs. The server also has one resource, `vo://reference`: the whole document, as [vo reference](reference.md) prints it.
 
 ## Limits and isolation
 

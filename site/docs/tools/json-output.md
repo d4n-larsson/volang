@@ -59,7 +59,8 @@ the fields and kinds it does not know. Fields marked "optional" below are left o
 | `doc` | `doc` | `module`, `name`, `item`, `signature`, `description`, optional `example`, and per item kind `tparams`, `params`, `returns`, `effects`, `fields`, `cases` |
 | `package` | `package` | `name`, `change`, `directory`, optional `hash` and `old_hash`; for a fetched package `url`, `effects`, and on an update `gained` and `lost`; `note` when its effects could not be read |
 | `explain` | `explain` | `code`, `name`, `fixable`, `text` |
-| `reference` | `reference` | `text` |
+| `reference` | `reference` | `text`; with `--list` also `sections` (`name`, `words`, optional `in`) |
+| `help` | any command with `--help` | `text` |
 | `version` | `version` | `version`, `schema` |
 | `init` | `init` | `template`, `files` |
 | `template` | `init --list` | `name`, `description` |

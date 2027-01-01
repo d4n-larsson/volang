@@ -254,6 +254,10 @@ static const Tool tools[] = {
                  "`name`: a module or item such as std.json or std.json.parse_json) or of a program (`entry`).",
      {{"entry", 's', K_OPERAND, 0, 0, "A program's entry file, to document its own items."},
       {"name", 's', K_OPERAND, 0, 0, "A module or an item."}}},
+    {"reference", 'r', "The language reference by section: with `list`, how to begin and the sections; with `sections`, those "
+                       "sections; with neither, all of it (long).",
+     {{"list", 'b', K_FLAG, 0, "--list", "The introduction and the names of the sections."},
+      {"sections", 'l', K_OPERAND, 0, 0, "Names of sections, or parts of names, such as effects or json."}}},
     {"query", 'r', "Ask about a checked program: the callers of a function, the references to an item, the type "
                    "at a position, or its @spec identifiers.",
      {{"question", 's', K_CHOICE, 1, "callers|refs|type-at|specs", "What to ask."},
@@ -700,8 +704,8 @@ static void initialize(char *params)
     w(version);
     w("\",\"capabilities\":{\"tools\":{},\"resources\":{}},\"serverInfo\":{\"name\":\"vo\",\"version\":\"");
     w_raw((char *)vo_version_text + 3, vn);
-    w("\"},\"instructions\":\"The vo toolchain. Read the resource vo://reference before writing vo: it is the "
-      "whole language. Each tool is the `vo` command of the same name; a result holds the command's JSON lines "
+    w("\"},\"instructions\":\"The vo toolchain. Before writing vo, call `reference` with `list`, then with the "
+      "sections you need (the resource vo://reference is the whole document). Each tool is the `vo` command of the same name; a result holds the command's JSON lines "
       "(diagnostics carry a stable code and fixes), then its stderr if any, then one line with its exit "
       "status.\"}");
     reply_end();

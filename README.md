@@ -107,7 +107,7 @@ bin/vo lsp                         # the toolchain as a language server for edit
 bin/vo fmt main.vo                 # rewrite in canonical form (--check to only report)
 bin/vo effects --update main.vo    # write vo.effects; prints the capability changes
 bin/vo explain E0501               # catalog entry for an error code
-bin/vo reference                   # the complete language reference
+bin/vo reference --list            # how to begin, and the sections of the language reference
 bin/vo doc std.json                # exact signatures of a library module (or of one item)
 bin/vo package main.vo money ../shared/money   # pin a package directory by its content hash
 ```
