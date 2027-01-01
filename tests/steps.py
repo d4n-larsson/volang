@@ -465,8 +465,10 @@ def main():
     passed = failed = 0
     for case in cases(args or [os.path.join(ROOT, "tests", "cases")])[shard - 1::of]:
         name = os.path.relpath(case, ROOT)
-        if os.environ.get("VO_GC_STRESS") and os.path.exists(os.path.join(case, "stress-skip")):
-            print("SKIP", name, "(output depends on collections)")  # as <case>.stress-every `skip` in run.sh
+        skip = os.path.join(case, "stress-skip")  # the reason, or empty
+        if os.environ.get("VO_GC_STRESS") and os.path.exists(skip):
+            why = open(skip).read().strip() or "output depends on collections"
+            print("SKIP", name, f"({why})")  # as <case>.stress-every `skip` in run.sh
             continue
         got = run_case(case)
         if b"\nskipped: no user namespaces\n" in got["out"]:
