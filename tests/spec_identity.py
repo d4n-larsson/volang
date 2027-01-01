@@ -45,6 +45,8 @@ def run(binary, cwd, args):
         b = re.sub(rb"\"files\":\d+", b"FILES", re.sub(rb"\"ms\":\d+|\b\d+ms\b", b"MS", b))
         b = re.sub(rb"make it (a list of at most one item|an `option.Option\[T\]`) to make", b"OPTIONAL", b)
         b = re.sub(rb"@default(,| or) @header( or @json)?", b"ANNOTATIONS", b)
+        # (spec 165: W0602 names expect_ok)
+        b = b.replace(b"`expect`, `expect_eq` or `expect_ok`", b"`expect` or `expect_eq`")
         # (spec 093: R0009 names the default limit and the way out when --timeout was not given)
         return re.sub(rb"(Time limit of \d+ s exceeded)(: each test gets [^\n\"]*|: `vo run` stops [^\n\"]*)?\.", rb"\1.", b)
     return p.returncode, mask(p.stdout), mask(p.stderr)
@@ -63,14 +65,15 @@ def main():
             if os.path.exists(sibling):
                 text += open(sibling, encoding="utf-8", errors="replace").read()
         grouped = re.search(r"^ *case (?:[^{(\n]|\([^)\n]*\))*,", text, re.M)  # (spec 090: grouped arms)
-        if NEW_SYNTAX.search(text) or "import std.image;" in text or "@json(" in text or grouped:  # (spec 068: a module the old build lacks; spec 084: @json)
+        if NEW_SYNTAX.search(text) or "@json(" in text or grouped:  # (spec 084: @json)
             skipped += 1
             continue
         with tempfile.TemporaryDirectory() as tmp:
             work = os.path.join(tmp, "p")
             shutil.copytree(d, work, ignore=shutil.ignore_patterns("vo.spec", "expected", "recordings"))
             old_check = b"".join(run(OLD, work, ["check", name])[1:])
-            if b"has no item" in old_check or b"has no field" in old_check:  # (a std item or field added after spec 064)
+            # (a std item, field or module added after spec 064; spec 164: @range, @size and @pattern on an Option)
+            if any(x in old_check for x in (b"has no item", b"has no field", b"Cannot find `std/", b"this field is `option.Option[")):
                 skipped += 1
                 continue
             for args in COMMANDS:
