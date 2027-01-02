@@ -2916,6 +2916,7 @@ extern long sys_file_size(int fd);
 extern long sys_fchmod(int fd, long mode);
 extern long sys_pread_all(int fd, char *buf, long n, long off);
 /* src/build.c (spec 034) */
+#define VO_VERSION "0.51.0-dev" /* written by tools/set_version.sh (spec 170, D7) */
 extern const char vo_version_text[];
 extern long app_options; /* build.c: 1 in a built executable */
 extern long ld_app;      /* 1 while a built executable loads its embedded program (no source is read from the disk) */
@@ -3285,6 +3286,14 @@ extern int stop_ask(void);         /* stopping() outside a server: arms the stop
 extern int stop_poll(void);        /* begins the stop if a signal came; whether it has begun */
 extern int stop_wake_fd(void);     /* the signal descriptor a wait also watches, or -1 */
 extern void stop_now(void);       /* ends the program with the signal that began the stop */
+extern void cut_start(void);      /* spec 170: a signal to the run completes what it writes */
+extern void cut_arm(void);
+extern int cut_note(int sig);
+extern int cut_came(void);
+extern void cut_end(void);
+extern void cut_die(int code);
+extern long term_action(int sig, void (*handler)(int)); /* src/terminal.c */
+extern char *rcd_program(char *path);
 extern void stop_end(void);        /* past the drain's end: ends the program with its signal */
 extern void stop_child_reset(void); /* a new std.workers worker: the stop is not armed in it */
 extern int net_wake_check(void);

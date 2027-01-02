@@ -383,5 +383,5 @@ An HTTP client, then a server that answered one request and was stopped:
 {"v":1,"kind":"end","status":0}
 ```
 
-A recording that is cut short (a run killed by a signal leaves no `end`) or misses what an event needs is
+A recording that is cut short (a run killed with SIGKILL leaves no `end`) or misses what an event needs is
 [T0008](../errors/T0008.md) when replayed.

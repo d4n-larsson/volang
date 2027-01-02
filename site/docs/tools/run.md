@@ -31,7 +31,7 @@ address outside it stops the program with [R0010](../errors/R0010.md) (see [Effe
 | `--trace FILE` | Write a trace of every vo function call and return to `FILE` as JSON lines. |
 | `--trace-limit N` | With `--trace`: write at most `N` records (1 to 100000000, default 100000) and only count the rest. |
 | `--ca-file FILE` | Trust the certificate authorities in `FILE` (PEM) for HTTPS, in addition to the machine's trust store, for this run; repeatable. Read before the program starts: unreadable is [T0002](../errors/T0002.md), no certificate is [T0013](../errors/T0013.md). Nothing turns certificate verification off. |
-| `--record FILE` | Save everything the program receives to `FILE`, so [vo replay](replay.md) can run it again exactly. |
+| `--record FILE` | Save everything the program receives to `FILE`, so [vo replay](replay.md) can run it again exactly. The program must be under the current directory. |
 | `--workers N` | Serve with `N` worker processes (1 to 64) in every `std.http.serve_workers` call, whatever the program declares. A program that serves with `serve` keeps answering one request at a time, with a note. |
 | `--port N` | Serve HTTP on port `N` (1 to 65535) instead of the declared one, with a note on stderr. Who can reach the server stays as declared: `"8000"` is still this machine only, `"0.0.0.0:8000"` every network interface. So the source and `vo.effects` don't change. A server on a `std.tcp` listener, or in a `std.workers` worker, keeps its own port. |
 
@@ -105,6 +105,10 @@ bytes. The record kinds are listed in [JSON output](json-output.md#traces); the 
 reference's [Traces and replay](../reference/traces-and-replay.md).
 
 ### Recordings
+
+With `--record`, `--trace`, `--profile` or `--mem-stats`, Ctrl-C and SIGTERM end the program at its next step or wait, and the
+file or report is completed first. So a server or a game can be recorded until something goes wrong, and then stopped. A
+second Ctrl-C ends it at once, without them.
 
 `--record FILE` saves the arguments, standard input, environment variables read, file reads, the results
 of file writes, HTTP requests and responses, the clock, the seed and the bytes `random_bytes` returned,

@@ -15,6 +15,8 @@ fail.
 
 - An unchanged program gives the same stdout, stderr and exit status as the recorded run (unless that run
   timed out, in which case the replay times out too, but how far it got depends on the machine's speed).
+- A run that was ended with Ctrl-C or SIGTERM is replayed to its last input. The replay ends where the program asks for more.
+- The program is opened by the path in the recording, which is always below the directory where it was recorded. Run `vo replay` there.
 - A changed program runs with a note on stderr: `note: the program differs from the recorded one (recorded main.vo)`.
 - Each input is taken from the recording in order. A program that asks for a different input (another
   file, variable or HTTP request: host, port, method or path) stops with [R0014](../errors/R0014.md).
@@ -72,8 +74,8 @@ The recording format, one JSON line per input, is in [JSON output](json-output.m
 
 | Status | When |
 |---|---|
-| any | The replayed run's own status, as for [vo run](run.md): 0–63, 1, 70, 124. |
-| 64 | Usage error ([T0001](../errors/T0001.md)), or the file is not a complete recording ([T0008](../errors/T0008.md)), for example from a run killed by a signal. |
+| any | The replayed run's own status, as for [vo run](run.md): 0–63, 1, 70, 124, and 130 or 143 when Ctrl-C or SIGTERM ended the recorded run. |
+| 64 | Usage error ([T0001](../errors/T0001.md)), or the file is not a complete recording ([T0008](../errors/T0008.md)), or its program is not here. |
 | 65 | The current program has check errors. |
 | 66 | The recording cannot be read ([T0002](../errors/T0002.md)). |
 | 70 | The program asked for an input that is not next in the recording ([R0014](../errors/R0014.md)), or another runtime error. |

@@ -45,7 +45,7 @@ bin/vo version
 ```
 
 ```text
-vo 0.50.0 schema 1
+vo 0.51.0-dev schema 1
 tzdata 2026f
 ```
 

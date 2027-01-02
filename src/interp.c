@@ -297,6 +297,7 @@ void rt_poll(void)
 
 void rt_timeout(Node *node)
 {
+    cut_end();  /* spec 170: a signal ended the run */
     stop_end(); /* spec 120: the stop's drain ended: the program ends with its signal */
     deadline_ms = 0; /* one report: the polls inside it must not raise again */
     char *tmpl = opt_timeout_given ? "Time limit of $1 s exceeded." /* spec 093: the default names its way out */
@@ -510,6 +511,7 @@ int run_main(Node *main_fn)
         long ms = opt_timeout * 1000;
         deadline_ms = sys_clock_ms() + ms;
     }
+    if (rcd_mode != 2 && (opt_record || opt_trace || opt_profile || opt_mem_stats)) cut_start(); /* spec 170 */
     long r = call_fn(main_fn, 0, 0, 0, 0);
     gc_roots_check(); /* spec 008: stress builds check the C root stack is balanced */
     if (main_fn->type->kind != TY_RESULT || !(uint32_t)((Variant *)r)->tag) return 0;

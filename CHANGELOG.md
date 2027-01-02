@@ -15,6 +15,13 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   `match` with `expect(false)`. A program with a function of its own called `expect_ok` must rename it (E0202).
 - **One mistake in a generic call is one error.** An anonymous function whose types cannot be told (E0343), as in `start_worker(fn(link) { ... })`,
   also gave "does not declare E" (E0501) in every function and test that called it. A wrong argument no longer gives E0343 or E0310 as well.
+- **Ctrl-C keeps the recording and the profile.** SIGINT or SIGTERM to `vo run` with `--record`, `--trace`, `--profile` or `--mem-stats` left an
+  empty file and no report. Now they are completed, the exit status is still the signal's, and `vo replay` plays such a recording to its last
+  input. A second signal ends the program at once.
+- **`vo run --record` with an absolute path gives a recording that can be replayed.** The program is run by its path under the current directory.
+  One that is not under it is T0001; before, the run ended well and `vo replay` called the recording incomplete. `vo replay` now also says
+  when the program is not there.
+- **`vo version` says `X.Y.Z-dev` between releases**, so that what is built from `main` is not taken for the last release.
 - **`vo test --mutate --in FILE`** changes the code of one file only. The tests are still the whole program's. In `vo mcp` it is `in`.
 
 ## 0.50.0
