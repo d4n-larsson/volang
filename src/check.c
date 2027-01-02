@@ -636,6 +636,22 @@ static Str *local_name_for(Node *name_node)
     return 0;
 }
 
+/* ... and the one that E0202 suggests for a function: `keys_of`, `find_in`. Only in the message: a fix would have to rename
+ * the calls too, and a call may mean the builtin. */
+static Str *function_name_for(Node *name_node)
+{
+    static const char *const names[][2] = {
+        {"all", "all_of"},   {"any", "any_of"},   {"keys", "keys_of"}, {"len", "len_of"},     {"min", "min_of"},
+        {"max", "max_of"},   {"find", "find_in"}, {"has", "has_item"}, {"push", "push_to"},   {"pop", "pop_from"},
+        {"remove", "remove_from"}, {"sort", "sort_all"}, {"filter", "only_those"}, {"join", "join_all"}, {"split", "split_up"},
+        {"format", "format_one"}, {"print", "print_all"}, {"clone", "copy_of"},
+    };
+    for (unsigned long i = 0; i < sizeof names / sizeof *names; i++)
+        if (str_eq_cstr(name_node->a.s, (char *)names[i][0]))
+            return word_in_file((int)name_node->file, names[i][1]) ? 0 : str_from_cstr((char *)names[i][1]);
+    return 0;
+}
+
 /* Defines a local in the current scope (E0203 when the name is already visible). */
 Sym *new_local(Node *name_node, Type *type, int mutable_)
 {
@@ -1508,7 +1524,9 @@ void define_item(Node *item)
     check_naming(nn, upper);
     if (builtin_id(nn->a.s)) {
         if (kind == SYM_CONST) item->d.i = CS_BAD; /* spec 031: no value, no W0202 */
-        ck_err1("E0202", nn, "`$1` is a builtin and cannot be redefined.", nn->a.s);
+        Str *other = kind == SYM_FN ? function_name_for(nn) : kind == SYM_CONST ? local_name_for(nn) : 0;
+        ck_err("E0202", nn, msg(other ? "`$1` is a builtin and cannot be redefined: give this one another name, such as `$2`."
+                                      : "`$1` is a builtin and cannot be redefined.", nn->a.s, other, 0));
         return;
     }
     Sym *prev = scope_find(nn->a.s);

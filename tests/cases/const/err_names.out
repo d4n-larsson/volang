@@ -10,7 +10,7 @@ err_names.vo:5:7: warning[W0202]: `limit` is never used.
    5 | const limit = 10;
      |       ^^^^^
   fix: remove `const limit = 10;\n`
-err_names.vo:6:7: error[E0202]: `len` is a builtin and cannot be redefined.
+err_names.vo:6:7: error[E0202]: `len` is a builtin and cannot be redefined: give this one another name, such as `length`.
    6 | const len = 3;
      |       ^^^
 err_names.vo:12:7: error[E0202]: `limit_of` is already defined.

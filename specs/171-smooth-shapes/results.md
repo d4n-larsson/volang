@@ -16,3 +16,8 @@
 - **Four heights to a row**: an almost level edge has four steps of shade, an almost upright one 256.
 - **`draw` takes no angle** (D1). voblast still has its own `rounded` and its rows of sines; its blocks have another color in each row of a corner, which
   `fill_round_rect` does not do.
+
+## Afterwards
+
+voblast reported a board with 688 flying bits at 2.5 ms, where its own strips took 1.5. Each row of a polygon cleared and walked as many columns as the canvas is wide.
+It is now only the columns the shape can touch: 688 squares of 8 pixels on a canvas 480 wide take 0.50 ms, before 0.95. The pixels are the same.
