@@ -1388,7 +1388,8 @@ Details: [std.decimal](../std/decimal.md).
 
 The loops everybody writes, once: `has_item(xs, x)` and `index_of(xs, x)` (-1 when absent),
 `reversed(xs)` (a new list), `sort_by_desc(xs, key)` (in place, largest key first; equal keys keep
-their order), `min_by(xs, key)` and `max_by(xs, key)` (the first element with the smallest or largest
+their order), `count(xs, f)` (how many `f` is true for), `filled(n, value)` (a list of `n` times `value`),
+`flatten(xss)` (a list of lists as one list), `min_by(xs, key)` and `max_by(xs, key)` (the first element with the smallest or largest
 key; an error for an empty list), `sum(xs)` for a list of `int`, and `group_by(xs, key)`, a map from
 each key to the list of its elements.
 

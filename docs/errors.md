@@ -3381,7 +3381,7 @@ A `match` on a variant or a `result` has an `else` arm.
 
 Fixable: yes
 
-A `match` on a variant or a `result` lists every case, so the checker can tell when one is added and not handled (E0401); an `else` would hide that (spec 060). The fix removes the `else`.
+A `match` on a variant or a `result` lists every case, so the checker can tell when one is added and not handled (E0401); an `else` would hide that (spec 060). The fix writes the cases that are missing in place of the `else` and keeps its body, `case green, blue(_) { ... }`; when none is missing it removes the arm.
 
 ### Example
 

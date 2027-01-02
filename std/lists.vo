@@ -129,6 +129,42 @@ export fn concat[T](xs: list[T], ys: list[T]) -> list[T] {
     return out;
 }
 
+# How many elements of xs f is true for.
+#     count([1, 2, 3, 4], fn(n) => n > 2) is 2
+export fn count[T, E: effects](xs: list[T], f: fn(T) -> bool uses E) -> int uses E {
+    var n = 0;
+    for x in xs {
+        if f(x) {
+            set n = n + 1;
+        }
+    }
+    return n;
+}
+
+# A list with value n times; n is 0 or more (R0012). Each place has the same value: a record or a list is one that they
+# share, so fill a list of those with a loop.
+#     filled(3, 0) == [0, 0, 0] is true
+export fn filled[T](n: int, value: T) -> list[T]
+    requires n >= 0 {
+    let out = new list[T];
+    for _ in 0..n {
+        push(out, value);
+    }
+    return out;
+}
+
+# The elements of the lists in xss, in order, as one list.
+#     flatten([[1, 2], [], [3]]) == [1, 2, 3] is true
+export fn flatten[T](xss: list[list[T]]) -> list[T] {
+    let out = new list[T];
+    for xs in xss {
+        for x in xs {
+            push(out, x);
+        }
+    }
+    return out;
+}
+
 # The elements a predicate split xs into, each list in the order of xs (spec 114).
 #     new Partition { matching: [1], rest: [2] }.rest[0] is 2
 export record Partition[T] {

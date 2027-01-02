@@ -24,6 +24,57 @@ static long *mt_index, *mt_ms;
 static long mt_n, mt_cap;
 static long surv_n, m_caught, m_not_tried, m_total;
 
+/* Spec 172: the changes tried in a function, and the survivors; fn without NF_LIVE: left out, tried 0. */
+typedef struct FnCount {
+    Node *fn;
+    long tried, survived;
+} FnCount;
+static FnCount *fc;
+static long fc_n;
+
+/* Marks the functions that the program reaches without its tests (NF_LIVE): main and the exported ones, and
+ * what these reach, by the reference log. */
+void mut_find_helpers(long *files, long n)
+{
+    for (long f = 0; f < n; f++) {
+        Vec *items = file_get((int)files[f])->ast->a.v;
+        for (long i = 0; i < items->n; i++) {
+            Node *it = vec_get(items, i);
+            if (it->kind == N_FN && ((it->flags & NF_EXPORT) || str_eq_cstr(it->a.n->a.s, "main"))) it->flags |= NF_LIVE;
+        }
+    }
+    for (int more = 1; more;) {
+        more = 0;
+        for (long i = 0; q_log && i < q_log->n; i++) {
+            RefLog *r = vec_get(q_log, i);
+            if ((r->role != RR_CALL && r->role != RR_VALUE) || r->key_b.i != -1 || !r->key_a.p) continue;
+            Node *to = r->key_a.p;
+            if (to->kind != N_FN || (to->flags & NF_LIVE) || !r->item || r->item->kind != N_FN || !(r->item->flags & NF_LIVE)) continue;
+            to->flags |= NF_LIVE;
+            more = 1;
+        }
+    }
+}
+
+/* In a file where the tests reach nothing that the program uses, what they do reach is what they test: no helpers there. */
+static void keep_tested_files(void)
+{
+    for (long lo = 0, hi; lo < mut_n; lo = hi) { /* (the changes are in order: those of a file are together) */
+        int live = 0;
+        for (hi = lo; hi < mut_n && muts[hi].node->file == muts[lo].node->file; hi++)
+            for (long t = 0; t < mt_n && !live; t++) live = (muts[hi].fn->flags & NF_LIVE) && cov_reach[t * cov_nfn + muts[hi].fn_index];
+        for (long k = lo; k < hi && !live; k++) muts[k].fn->flags |= NF_LIVE;
+    }
+}
+
+static FnCount *count_of(Node *fn)
+{
+    for (long i = fc_n - 1; i >= 0; i--) /* (the changes come in order: nearly always the last) */
+        if (fc[i].fn == fn) return &fc[i];
+    fc[fc_n] = (FnCount){fn, 0, 0};
+    return &fc[fc_n++];
+}
+
 /* The other operator of the R10 table, or 0. */
 static long swap_op(long op)
 {
@@ -274,6 +325,8 @@ long mutate_run(void)
         muts = tmp;
     }
     long *tests = perm_alloc((mt_n ? mt_n : 1) * 8);
+    keep_tested_files();
+    fc = perm_alloc((mut_n ? mut_n : 1) * (long)sizeof *fc);
     long tried = 0;
     for (long k = 0; k < mut_n; k++) {
         Mutant *m = &muts[k];
@@ -290,20 +343,77 @@ long mutate_run(void)
                 ms += mt_ms[t];
             }
         if (!nt) continue; /* no test reaches it: coverage reports that */
+        FnCount *count = count_of(m->fn);
+        if (!(m->fn->flags & NF_LIVE)) continue; /* spec 172: the tests' own helper */
         m_total++;
         if (tried == opt_max_mutants) {
             m_not_tried++;
             continue;
         }
         tried++;
+        count->tried++;
         if (mut_try(m, tests, nt, 10 * ms + 1000)) {
             m_caught++;
         } else {
             surv_n++;
+            count->survived++;
             survived(m);
         }
     }
     return surv_n;
+}
+
+/* Spec 172: the functions with survivors, most first; then the helpers that were left out. */
+static void functions_report(SB *sb)
+{
+    long with = 0, helpers = 0;
+    for (long i = 1; i < fc_n; i++) /* an insertion sort: stable, and a program's functions are few */
+        for (long k = i; k && fc[k - 1].survived < fc[k].survived; k--) {
+            FnCount t = fc[k];
+            fc[k] = fc[k - 1];
+            fc[k - 1] = t;
+        }
+    for (long i = 0; i < fc_n; i++) {
+        with += fc[i].survived > 0;
+        helpers += !(fc[i].fn->flags & NF_LIVE);
+    }
+    if (opt_json) sb_cstr(sb, ",\"functions\":[");
+    for (long i = 0; i < with && (opt_json || with > 1); i++) {
+        Node *fn = fc[i].fn;
+        if (opt_json) {
+            sb_cstr(sb, i ? ",{\"function\":" : "{\"function\":");
+            json_str_into(sb, fn->a.n->a.s);
+            sb_cstr(sb, ",\"file\":");
+            json_str_into(sb, file_get((int)fn->file)->path);
+            sb_cstr(sb, ",\"start\":");
+            json_pos(sb, (int)fn->file, fn->start);
+            sb_cstr(sb, ",\"tried\":");
+            int_to_dec(sb, fc[i].tried);
+            sb_cstr(sb, ",\"survived\":");
+            int_to_dec(sb, fc[i].survived);
+            sb_byte(sb, '}');
+        } else {
+            sb_cstr(sb, "  ");
+            int_to_dec(sb, fc[i].survived);
+            sb_cstr(sb, " of ");
+            int_to_dec(sb, fc[i].tried);
+            sb_cstr(sb, " survived in ");
+            sb_str(sb, fn->a.n->a.s);
+            sb_cstr(sb, " (");
+            human_loc(sb, (int)fn->file, fn->start);
+            sb_cstr(sb, ")\n");
+        }
+    }
+    if (opt_json) sb_cstr(sb, "],\"test_helpers\":[");
+    else if (helpers) sb_cstr(sb, "not changed, only tests call them: ");
+    for (long i = 0, k = 0; i < fc_n; i++) {
+        if (fc[i].fn->flags & NF_LIVE) continue;
+        if (k++) sb_cstr(sb, opt_json ? "," : ", ");
+        if (opt_json) json_str_into(sb, fc[i].fn->a.n->a.s);
+        else sb_str(sb, fc[i].fn->a.n->a.s);
+    }
+    if (opt_json) sb_byte(sb, ']');
+    else if (helpers) sb_byte(sb, '\n');
 }
 
 /* The summary (contracts/cli.md). */
@@ -318,6 +428,7 @@ void mut_report(SB *sb)
         int_to_dec(sb, surv_n);
         sb_cstr(sb, ",\"not_tried\":");
         int_to_dec(sb, m_not_tried);
+        functions_report(sb);
         sb_cstr(sb, "}\n");
         return;
     }
@@ -330,5 +441,6 @@ void mut_report(SB *sb)
     sb_cstr(sb, " survived, ");
     int_to_dec(sb, m_not_tried);
     sb_cstr(sb, " not tried\n");
+    functions_report(sb);
     if (surv_n) sb_cstr(sb, "survivors are candidates: a change can behave exactly like the original\n");
 }

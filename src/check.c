@@ -1110,6 +1110,43 @@ static void check_group_binding(Vec *arms, long i)
                arm->b.n->a.s, src_text(other->a.n), arm->a.n->a.s));
 }
 
+/* E0415 for an `else` in a match on a variant or a result. Spec 172: it stands for the cases that are missing, and the fix
+ * writes them in its place (`case a, b(_)`); with none missing it removes the arm. */
+static void report_else(Node *match, Node *arm, Type *type, long *seen, long ncases)
+{
+    SB *list = sb_new(), *pattern = sb_new();
+    long missing = 0;
+    for (long i = 0; i < ncases; i++) {
+        if (seen[i]) continue;
+        Str *name = case_name(type, i);
+        sb_cstr(list, missing ? ", `" : "`");
+        sb_str(list, name);
+        sb_byte(list, '`');
+        sb_cstr(pattern, missing ? ", " : "case ");
+        sb_str(pattern, name);
+        if (case_payload(type, i)) sb_cstr(pattern, "(_)");
+        else if (type->kind == TY_RESULT) sb_cstr(pattern, "()"); /* `case ok()` of a result[void] */
+        missing++;
+    }
+    if (arm->flags & NF_DISCARD) diag_drop("E0110", (int)arm->file, arm->start); /* `case _`: `else` would be no better */
+    char *kind = type->kind == TY_RESULT ? "`result`" : "variant";
+    if (has_unknown_arm(match)) { /* a misspelt case is not missing: its fix comes first */
+        ck_err1("E0415", arm, "A `match` on a $1 lists every case: no `else`.", str_from_cstr(kind));
+        return;
+    }
+    if (!missing) {
+        Diag *d = ck_err1("E0415", arm, "A `match` on a $1 lists every case, and this one does: remove the `else`.", str_from_cstr(kind));
+        diag_add_fix(d, (int)arm->file, arm->start, arm->end, str_new(0, 0));
+        return;
+    }
+    Diag *d = ck_err("E0415", arm, msg("A `match` on a $1 lists every case: name the others instead of `else`: $2.", str_from_cstr(kind), sb_finish(list), 0));
+    char *t = file_get((int)arm->file)->text;
+    long end = arm->start + 4; /* `else`, or `case _` */
+    if (arm->flags & NF_DISCARD)
+        while (t[end - 1] != '_') end++;
+    diag_add_fix(d, (int)arm->file, arm->start, end, sb_finish(pattern));
+}
+
 void check_match(Node *match)
 {
     Node *saved = ck_result_ctx; /* spec 056: arms `ok`/`err` read a lookup's call as the result it gave before */
@@ -1139,17 +1176,16 @@ void check_match(Node *match)
     long *seen = alloc((ncases + 1) * 8);
     Vec *arms = match->b.v;
     int all_end = 1; /* all arms terminate */
+    Node *else_arm = 0;
     Sym *group_scope = 0;
     for (long i = 0; i < arms->n; i++) {
         Node *arm = vec_get(arms, i);
         if (arm->kind == N_ELSE_ARM) { /* spec 060: a variant or result match lists every case instead */
-            if (!ty_bad(st)) {
-                Diag *d = ck_err("E0415", arm, str_from_cstr("A `match` on a variant lists every case: no `else`."));
-                diag_add_fix(d, (int)arm->file, arm->start, arm->end, str_new(0, 0));
-            }
             Sym *outer = ck_scope;
             check_block(arm->c.n);
             scope_leave(outer);
+            if (!terminates(arm->c.n)) all_end = 0;
+            else_arm = arm;
             continue;
         }
         if (arm->kind != N_ARM) continue;
@@ -1165,6 +1201,11 @@ void check_match(Node *match)
         if (!terminates(arm->c.n)) all_end = 0;
     }
     if (ty_bad(st)) return;
+    if (else_arm) {
+        report_else(match, else_arm, st, seen, ncases);
+        if (all_end) mark_terminates(match); /* (spec 172: no E0403 beside it) */
+        return;
+    }
     if (has_unknown_arm(match)) return; /* its fix comes first, no E0401 */
     if (report_missing_cases(match, st, seen, ncases)) return;
     if (all_end) mark_terminates(match);

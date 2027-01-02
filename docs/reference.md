@@ -1120,7 +1120,7 @@ PASS sorting twice changes nothing (100 cases, 0ms)
 
 ### Coverage and mutation testing
 
-`vo test --coverage` lists the functions, branches (also an `if` that was never false), `match` cases and loop bodies of the program's files that no selected test ran. `vo test --mutate` runs the tests (they must pass, T0012), then makes one small change at a time where they reach (`<` to `<=`) and reruns those tests. A change none notices (`SURVIVED`) probably lacks a check. `--max-mutants N` (default 500) caps them, `--in FILE` picks a file, `--diff` changed functions. `--mutate` goes with `--replay DIR`, not `--record` (T0001).
+`vo test --coverage` lists the functions, branches (also an `if` that was never false), `match` cases and loop bodies of the program's files that no selected test ran. `vo test --mutate` runs the tests (they must pass, T0012), then makes one small change at a time where they reach (`<` to `<=`) and reruns those tests. A change none notices (`SURVIVED`) may lack a check. `--max-mutants N` (default 500) caps them, `--in FILE` picks a file, `--diff` changed functions. `--mutate` goes with `--replay DIR`, not `--record` (T0001).
 
 ## Programs in several files
 
@@ -1184,7 +1184,7 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.log | JSON log records (`log`): `log_info`, `log_warn`, `logged()` in tests; secret-like names redacted |
 | std.metrics | `counter`, `gauge`, `histogram`; `add_to`, `set_to`, `observe` (`log`); `metrics_text` |
 | std.security | access control for `std.web`: `policy`, `rule`, `secure`, ways `tokens`, `basic`, `browser(b)` (session cookie, `start_session`, `end_session`); `require_user` |
-| std.lists | `has_item`, `index_of`, `reversed`, `sum`, `group_by` |
+| std.lists | `has_item`, `index_of`, `count`, `sum`, `group_by` |
 | std.sse | event streams: `read_events` (net) calls `f` per event; `serve_events` answers with one (serve), `subscribe`: the server holds it; `publish(topic, e)` reaches a topic's streams |
 | std.websocket | `ws_connect` (net), `ws_accept` (serve); `send_text`, `receive_message`, `close_socket` on a `Socket[E]`; `ws_hold`: the server holds it, messages to `serve_held`'s function; rooms: state kept per room, a tick |
 | std.workers | processes beside the program: `start_worker(f)`, `tell`, `receive`, `receive_first` (stdin too: `_line_or_first`), `stop_worker`, `with_deadline(ms, f)`, `retry`; inside: `next_message`, `emit` |
@@ -1431,7 +1431,7 @@ With `print(total);` on line 3 instead, `vo check --json main.vo` prints:
 
 **summary**: the last record of every command that reads a program (`check`, `test`, `fmt`, `effects`, `query`, ...), of `build` when it fails, and of `run` when it stops before the program starts: `{"v":1,"kind":"summary","command":"check","errors":1,"warnings":0,"truncated":0,"files":1}`. `test` adds `passed`, `failed`, `errored`, `timed_out`; `fmt` adds `changed`. At most 50 diagnostics are listed; `truncated` counts the rest.
 
-Other kinds: `toolchain_error` (`code`, `name`, `message`, optional `path` and `related` declarations) for T codes, `ref`, `type_at`, `impact` and `edit` (see Querying and editing programs; `edit` is a fix with the replaced `text`), `replay` (a changed program), `explain` (`code`, `name`, `fixable`, `text`), `reference` (`text`), `version` (`version`, `schema`), `requirement` (`vo spec status`), `fmt` (`file`, `changed`), `capabilities` (`vo effects`: `entry`, `file`, `uses`), `build` (`output`, `files`, `bytes`), and from `test`: `test_entry` (`--list`: `id`, `name`, `test_kind`, `file`, `start`, `end`, `doc`, `uses`, `spec`), `coverage` (`file`, `start`, `end`, `point`, `function`), `coverage_summary`, `mutant` (`file`, `start`, `end`, `function`, `text`, `mutated`, `tests`) and `mutation_summary` (`mutants`, `caught`, `survived`, `not_tried`). The test summary adds `selected` (or `listed`).
+Other kinds: `toolchain_error` (`code`, `name`, `message`, optional `path` and `related` declarations) for T codes, `ref`, `type_at`, `impact` and `edit` (see Querying and editing programs; `edit` is a fix with the replaced `text`), `replay` (a changed program), `explain` (`code`, `name`, `fixable`, `text`), `reference` (`text`), `version` (`version`, `schema`), `requirement` (`vo spec status`), `fmt` (`file`, `changed`), `capabilities` (`vo effects`: `entry`, `file`, `uses`), `build` (`output`, `files`, `bytes`), and from `test`: `test_entry` (`--list`: `id`, `name`, `test_kind`, `file`, `start`, `end`, `doc`, `uses`, `spec`), `coverage` (`file`, `start`, `end`, `point`, `function`), `coverage_summary`, `mutant` (`file`, `start`, `end`, `function`, `text`, `mutated`, `tests`) and `mutation_summary` (`mutants`, `caught`, `survived`, `not_tried`, `functions`). The test summary adds `selected` (or `listed`).
 
 ## Error codes
 

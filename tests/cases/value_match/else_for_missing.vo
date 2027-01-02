@@ -1,0 +1,53 @@
+variant Shape {
+    dot;
+    circle(int);
+    box { w: int; h: int; }
+}
+
+fn a(s: Shape) -> int {
+    match s {
+        case dot {
+            return 1;
+        }
+        else {
+            return 0;
+        }
+    }
+}
+
+fn b(s: Shape) -> int {
+    match s {
+        case dot {
+            return 1;
+        }
+        case _ {
+            return 0;
+        }
+    }
+}
+
+fn c(r: result[void]) -> int {
+    match r {
+        case err(_) {
+            return 1;
+        }
+        else {
+            return 0;
+        }
+    }
+}
+
+fn d(s: Shape) -> int {
+    match s {
+        case dott {
+            return 1;
+        }
+        else {
+            return 0;
+        }
+    }
+}
+
+fn main() uses console {
+    print(str(a(Shape.dot) + b(Shape.dot) + c(ok()) + d(Shape.dot)));
+}

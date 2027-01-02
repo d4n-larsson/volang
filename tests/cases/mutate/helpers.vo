@@ -1,0 +1,34 @@
+fn main() uses console {
+    print(str(score(3) + start()));
+}
+
+fn start() -> int {
+    return 0;
+}
+
+fn score(n: int) -> int
+    requires fits(n) {
+    return n * 2 + 1;
+}
+
+fn bonus(n: int) -> int {
+    return n + 5;
+}
+
+fn fits(n: int) -> bool {
+    return n < 100;
+}
+
+fn helper() -> int {
+    return deeper() + 1;
+}
+
+fn deeper() -> int {
+    return 2;
+}
+
+test "it runs" {
+    expect(score(helper()) > 0);
+    expect(bonus(1) > 0);
+    expect(start() < 9);
+}
