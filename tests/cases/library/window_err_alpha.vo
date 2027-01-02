@@ -1,0 +1,5 @@
+import std.window;
+
+fn main() uses console {
+    print(str(window.with_alpha(0, 256)));
+}

@@ -6,7 +6,7 @@ fn main() uses console, window {
     let started: result[workers.Worker[int, bool], workers.WorkerError] = workers.start_worker(
         fn(link) {
             let sent = workers.emit(link, window.is_down(
-                new window.Window { id: 1 },
+                new window.Window { id: 1, script: [], held: [] },
                 window.GameKey.left
             ));
             print(str(sent == ok()));

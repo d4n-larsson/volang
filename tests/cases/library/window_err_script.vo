@@ -1,0 +1,7 @@
+import std.window;
+
+fn main() uses console {
+    print(str(
+        window.scripted_window([[window.WindowEvent.key_down(window.GameKey.char("A"))]]).id
+    ));
+}

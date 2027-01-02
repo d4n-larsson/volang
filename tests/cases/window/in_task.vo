@@ -2,7 +2,7 @@
 import std.window;
 
 fn held(n: int) -> bool uses window {
-    return window.is_down(new window.Window { id: n }, window.GameKey.left);
+    return window.is_down(new window.Window { id: n, script: [], held: [] }, window.GameKey.left);
 }
 
 fn main() uses console, window {

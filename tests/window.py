@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Spec 167: std.window against an X server of this file's own, and against Xvfb.
+"""Specs 167 and 169: std.window against an X server of this file's own, and against Xvfb.
 
   window.py [--group NAME]                       every group (part of `make test`), or one
   window.py --group fuzz [--count N] [--seed N]  a broken server (SC-006; 200 runs without --count)
 
 open    what is sent at open (specs/167-window/contracts/x11.md: anything else fails), the cookie, every WindowError
-frames  the pixels sent are the canvas, scaled; strips; resizes; the pace; a slow server; the connection's end
+frames  the pixels sent are the canvas, scaled; strips; resizes; the pace; a slow server; a still picture; the connection's end
 ends    return, exit, a runtime error, --timeout, Ctrl-C and SIGTERM end the program at once; children do not hold the socket
 keys    held and repeated keys, every named key, two Shifts, a changed keyboard, lost focus, the event limit, SC-004
 mouse   places, buttons and the wheel
@@ -202,7 +202,7 @@ class Server:
         op, depth, d = self.request()
         win, parent, x, y, w, h, border, cls, visual, mask, back, events = struct.unpack("<IIhhHHHHIIII", d)
         need((op, depth, win, parent, x, y, border, cls, visual, mask, back) == (1, 0, BASE | 1, ROOT_WINDOW, 0, 0, 0, 1, 0, 0x802, 0), f"CreateWindow: {op} {d}")
-        need(events == 0x1 | 0x2 | 0x4 | 0x8 | 0x40 | 0x20000 | 0x200000, f"events {events:x}")
+        need(events == 0x1 | 0x2 | 0x4 | 0x8 | 0x40 | 0x8000 | 0x20000 | 0x200000, f"events {events:x}")
         self.asked = self.size = (w, h)
         self.screen = bytearray(w * h * 4)
         self.props = {}
@@ -250,6 +250,9 @@ class Server:
 
     def event(self, code, detail=0, x=0, y=0):
         self.send(struct.pack("<BBHIIIIhhhhHBx", code, detail, self.seq, 0, ROOT_WINDOW, BASE | 1, 0, 0, 0, x, y, 0, 1))
+
+    def expose(self):
+        self.send(struct.pack("<BxHIHHHHH14x", 12, self.seq, BASE | 1, 0, 0, 4, 4, 0))
 
     def press(self, *codes):
         for c in codes:
@@ -368,7 +371,8 @@ fn error_name(e: window.WindowError) -> str {
               "space enter escape tab backspace left right up down shift ctrl alt".split())
 
 # Arguments: width, height, scale, fps, frames (then it returns), what else. It prints each list of events on a line, and a
-# line when is_down disagrees with them. Pixel x, y of frame n is rgb(x, y, n).
+# line when is_down disagrees with them. Pixel x, y of frame n is rgb(x, y, n); "blank" changes one pixel of each frame and
+# "still" none, until its frame 100.
 GAME = NAMES_VO + """
 import std.time;
 import std.workers;
@@ -443,7 +447,13 @@ fn play(w: window.Window, c: window.Canvas, frames: int, what: str) uses window,
         }
     }
     for n in 1..frames + 1 {
-        if find(what, "blank") < 0 {
+        if find(what, "still") >= 0 {
+            if n == 1 or n == 100 {
+                paint(c, n);
+            }
+        } else if find(what, "blank") >= 0 {
+            set c.pixels[len(c.pixels) - 1] = window.rgb(0, 0, n % 256);
+        } else {
             paint(c, n);
         }
         if find(what, "late") >= 0 and n == 10 {
@@ -647,8 +657,8 @@ def group_open():
             r = Run(d, s, 8, 8, 1, 60, 1, what="again")
             for _ in range(2):
                 s.accept()
-                s.opened()
                 try:
+                    s.opened()  # (the second time the program ends at once, perhaps before FocusIn is sent)
                     while True:
                         s.frame()
                 except (EOFError, ConnectionError):
@@ -798,6 +808,34 @@ def group_frames():
             t = [int(x.split()[1]) for x in r.out[1:-1]]
             gaps = [b - a for a, b in zip(t, t[1:])]
             case("frames/late", 300 <= gaps[8] <= 325 and all(15 <= g <= 25 for g in gaps[9:]), gaps)
+
+        def still(s):  # spec 169: sent once, then only when the server asks, the size is new or a pixel differs
+            def quiet(seconds):
+                s.conn.settimeout(seconds)
+                try:
+                    return s.conn.recv(1) == b"never"
+                except TimeoutError:
+                    return True
+                finally:
+                    s.conn.settimeout(15 * SLOW)
+            start = time.time()
+            s.frame()
+            case("frames/still-first", shown(s) == expected(16, 16, 1, s.size, 1), "")
+            case("frames/still-quiet", quiet(0.3), "a frame like the last one was sent")
+            s.screen = bytearray(len(s.screen))
+            s.expose()
+            s.frame()
+            case("frames/still-exposed", shown(s) == expected(16, 16, 1, s.size, 1), "")
+            s.resize(40, 40)
+            s.frame()
+            case("frames/still-resized", shown(s) == expected(16, 16, 1, s.size, 2), "")
+            case("frames/still-quiet-again", quiet(0.1), "a frame like the last one was sent")
+            s.frame()
+            took = time.time() - start
+            case("frames/still-changed", shown(s) == expected(16, 16, 100, s.size, 2), "")
+            case("frames/still-pace", abs(took - 99 / 60) < 0.1 * SLOW, took)
+        r = session("frames/still", d, still, 16, 16, 1, 60, 105, what="still")
+        case("frames/still", r and r.status == 0 and r.out[-1] == "closed, true", r and (r.out, r.err))
 
         def slow(s):  # the answer to a frame is late: no other frame comes before it
             for _ in range(3):
@@ -1340,6 +1378,16 @@ def group_xvfb():
             got = x.image(px, py, pw, ph)
             same = b"".join(got[i:i + 3] + b"\0" for i in range(0, len(got), 4)) == expected(320, 180, 7, (960, 540), 3)
             case("xvfb/screen", (pw, ph) == (960, 540) and same, (px, py, pw, ph))
+            # Another window on top, and gone again: the picture has not changed, so only Expose brings it back.
+            top, cover = begin(200, 200, 1, 60, 100000, what="blank")
+            covered = x.image(px, py, 8, 8) != got[:4 * 8] + got[pw * 4:pw * 4 + 4 * 8]
+            x.fake(2, 24)
+            top.done()
+            x.fake(3, 24)
+            time.sleep(0.2 * SLOW)
+            case("xvfb/uncovered", x.image(px, py, pw, ph) == got, f"covered: {covered}")
+            x.focus(w)
+            time.sleep(0.2 * SLOW)
             x.fake(2, 38)
             time.sleep(1.2)
             x.fake(3, 38)

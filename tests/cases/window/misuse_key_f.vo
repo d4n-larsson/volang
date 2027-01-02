@@ -1,5 +1,8 @@
 import std.window;
 
 fn main() uses console, window {
-    print(str(window.is_down(new window.Window { id: 1 }, window.GameKey.f(0))));
+    print(str(window.is_down(
+        new window.Window { id: 1, script: [], held: [] },
+        window.GameKey.f(0)
+    )));
 }

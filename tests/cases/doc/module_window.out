@@ -8,6 +8,8 @@ fn to_png(c: Canvas) -> bytes
     c as a PNG, the same bytes on every machine: write it with std.fs.write_bytes to look at a frame. A very large picture of noise can need more than the 256 MiB there is for this (R0006).
 fn rgb(r: int, g: int, b: int) -> int
     The opaque color of red, green and blue, each 0 to 255 (R0012).
+fn with_alpha(color: int, alpha: int) -> int
+    color with another alpha: 0 is clear, 255 opaque (R0012 outside), 128 lets half through.
 fn fill(c: Canvas, color: int)
     Gives every pixel this color, its alpha too: fill(c, 0) makes c transparent, to draw as a sprite.
 fn fill_rect(c: Canvas, x: int, y: int, width: int, height: int, color: int)
@@ -19,9 +21,11 @@ fn draw(c: Canvas, sprite: Canvas, x: int, y: int)
 fn draw_part(c: Canvas, sheet: Canvas, from_x: int, from_y: int, width: int, height: int, x: int, y: int)
     The width by height pixels of sheet from from_x, from_y, drawn at x, y: one picture of a sheet of sprites.
 fn draw_text(c: Canvas, text: str, x: int, y: int, scale: int, color: int)
-    Text in a fixed font with its top left corner at x, y: a character takes 6 by 10 pixels times scale (1 to 64, R0012), so a line is len(chars(text)) * 6 * scale wide. "\n" starts a new line. The font has ASCII and Latin-1 (å, é, ß); other characters are boxes.
-record Window { id: int; }
-    The program's window, from open_window.
+    Text in a fixed font with its top left corner at x, y: a character takes 6 by 10 pixels times scale (1 to 64, R0012), so a line is as wide as text_width says. "\n" starts a new line. The font has ASCII and Latin-1 (å, é, ß); other characters are boxes.
+fn text_width(text: str, scale: int) -> int
+    How many pixels wide draw_text draws text, its widest line; scale is 1 to 64 (R0012). To center it in c: x is (c.width - text_width(text, scale)) / 2.
+record Window { id: int; script: list[list[WindowEvent]]; held: list[GameKey]; }
+    The program's window, from open_window, or a scripted_window. Its fields are not for the program to read or set.
 record Spot { x: int; y: int; }
     A place on the canvas, in its pixels: below 0 or past the canvas over the black border, and when the mouse is dragged outside the window.
 record Click { button: MouseButton; x: int; y: int; }
@@ -36,8 +40,10 @@ variant WindowError { no_display; refused(str); unsupported(str); closed; too_ma
     Why there is no window.
 fn open_window(title: str, width: int, height: int, scale: int, fps: int) -> result[Window, WindowError] uses window
     Opens the program's window for a canvas of width by height pixels (each 1 to 4096), scale times as large (1 to 16), with fps frames a second (1 to 240) and a title of at most 1000 bytes; R0012 otherwise. Gives up after 10 seconds.
+fn scripted_window(frames: list[list[WindowEvent]]) -> Window
+    A window on no display, for tests of the loop around a window: each show gives the next list of frames at once, and when there are no more the window is closed. is_down follows its keys, and focus_lost lets them all go. The test needs `uses window`. R0012 for a key that never comes (as in is_down).
 fn show(w: Window, c: Canvas) -> result[list[WindowEvent], WindowError] uses window
-    Shows c, waits until it is time for the next frame, and gives what happened since the last show, in order: at most 1024 presses, clicks and wheel steps; more are dropped, each with its release. A call that comes late does not wait. err(closed) when the window is closed. R0012 when c has another size than the window was opened with.
+    Shows c, waits until it is time for the next frame, and gives what happened since the last show, in order: at most 1024 presses, clicks and wheel steps; more are dropped, each with its release. A call that comes late does not wait. A canvas that has not changed costs next to nothing to show. err(closed) when the window is closed. R0012 when c has another size than the window was opened with.
 fn is_down(w: Window, key: GameKey) -> bool uses window
     Whether key was held down after the events of the last show; false for a closed window. R0012 for a key that never comes: char of other than one character, of a space (GameKey.space) or of a capital letter (char("a"), not char("A")), and f and other outside their numbers.
 fn close_window(w: Window) uses window

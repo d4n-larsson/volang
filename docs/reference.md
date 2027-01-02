@@ -1191,7 +1191,7 @@ A program is a thin shell over a pure core: `main` and the other functions with 
 | std.terminal | `key_mode()`: keys at once; `receive_key_or_first(ws, wait)`; `line_mode()`; `size()` (console) |
 | std.path | `base`, `dir`, `ext`, `join_path`, `relative`, `glob_match` |
 | std.matrix | `matmul`, `solve`, `least_squares`, `nearest(m, q, k)` |
-| std.window | 2D games: `draw`, `to_png`; `open_window`, `show`, `is_down` (window) |
+| std.window | 2D games: `draw`, `to_png`; `open_window`, `show`, `scripted_window` (window) |
 | std.csv | `parse_csv(s, sep)`, `write_csv(rows, sep)`: RFC 4180 |
 | std.parquet | Parquet files (flat columns): `open_table(path, max_bytes)`, `each_row(t, f)`: rows as records; `write_rows`; `create`, `add_row`, `finish` |
 | std.shared | rate limits for all workers: `limit`, `take`; `web.rate_limit` (429) |

@@ -1,5 +1,5 @@
 # std.window: 2D games: a canvas of pixels, sprites, lines and text, a window that shows it, keys and the mouse.
-# Part of the vo standard library (spec 167). Import the module, `import std.window;`, and write its items as `window.NAME`.
+# Part of the vo standard library (specs 167 and 169). Import the module, `import std.window;`, and write its items as `window.NAME`.
 # A Canvas is a plain record: the pixel at x, y is `c.pixels[y * c.width + x]`, and a color is an int, 0xAARRGGBB (rgb
 # makes an opaque one; only the low 32 bits count). Functions draw into the canvas they are given. They blend: a color
 # with alpha a gives each channel (new * a + old * (255 - a) + 127) / 255 and an opaque pixel, and alpha 0 changes
@@ -10,7 +10,8 @@
 # canvas of width by height. Then loop: draw, and `show(w, c)`, which shows the canvas, waits for the next frame's time
 # and gives what happened (WindowEvent) since the last call. `is_down(w, key)` tells whether a key is held. The window
 # scales the canvas by the largest whole number that fits, on black. It needs an X11 display on this machine, or a
-# Wayland desktop with XWayland. Under `vo test`, open_window gives no_display. In a worker or a task: R0007 and E0511.
+# Wayland desktop with XWayland. Under `vo test`, open_window gives no_display: let the loop be a function that takes a
+# Window, and test it with a scripted_window. In a worker or a task: R0007 and E0511.
 import std.image;
 
 # A picture to draw on. Make one with new_canvas or picture.
@@ -107,6 +108,14 @@ export fn rgb(r: int, g: int, b: int) -> int
     return 0xFF000000 + r * 65536 + g * 256 + b;
 }
 
+# color with another alpha: 0 is clear, 255 opaque (R0012 outside), 128 lets half through.
+#     with_alpha(rgb(255, 128, 0), 128) == 0x80FF8000 is true
+export fn with_alpha(color: int, alpha: int) -> int
+    requires channel(alpha) {
+    # % keeps the sign of a negative color.
+    return alpha * 0x1000000 + (color % 0x1000000 + 0x1000000) % 0x1000000;
+}
+
 # Gives every pixel this color, its alpha too: fill(c, 0) makes c transparent, to draw as a sprite.
 #     let c = new_canvas(2, 2); fill(c, rgb(1, 2, 3)); c.pixels[3] == rgb(1, 2, 3) is true
 export fn fill(c: Canvas, color: int)
@@ -177,7 +186,7 @@ export fn draw_part(
 }
 
 # Text in a fixed font with its top left corner at x, y: a character takes 6 by 10 pixels times scale (1 to 64, R0012),
-# so a line is len(chars(text)) * 6 * scale wide. "\n" starts a new line. The font has ASCII and Latin-1 (å, é, ß); other
+# so a line is as wide as text_width says. "\n" starts a new line. The font has ASCII and Latin-1 (å, é, ß); other
 # characters are boxes.
 #     let c = new_canvas(12, 10); draw_text(c, "I", 0, 0, 1, rgb(9, 9, 9)); c.pixels[2 * 12 + 2] == rgb(9, 9, 9) is true
 export fn draw_text(c: Canvas, text: str, x: int, y: int, scale: int, color: int)
@@ -187,11 +196,27 @@ export fn draw_text(c: Canvas, text: str, x: int, y: int, scale: int, color: int
     __canvas(6, c, new Words { text: text, x: x, y: y, scale: scale, color: color });
 }
 
-# The program's window, from open_window.
-#     new Window { id: 0 }.id is 0
+# How many pixels wide draw_text draws text, its widest line; scale is 1 to 64 (R0012). To center it in c:
+# x is (c.width - text_width(text, scale)) / 2.
+#     text_width("Score\n10", 2) is 60
+export fn text_width(text: str, scale: int) -> int
+    requires scale >= 1 and scale <= 64 {
+    var widest = 0;
+    for line in split(text, "\n") {
+        set widest = max(widest, len(chars(line)));
+    }
+    return widest * 6 * scale;
+}
+
+# The program's window, from open_window, or a scripted_window. Its fields are not for the program to read or set.
+#     scripted_window([]).id is -1
 export record Window {
-    # Which window; not for the program to read or set.
+    # Which window: 0 is a closed one, -1 a scripted one.
     id: int;
+    # What a scripted window still has to give, the last frame first.
+    script: list[list[WindowEvent]];
+    # The keys held in a scripted window.
+    held: list[GameKey];
 }
 
 # A place on the canvas, in its pixels: below 0 or past the canvas over the black border, and when the mouse is dragged
@@ -301,7 +326,7 @@ export variant WindowError {
 
 # Opens the program's window for a canvas of width by height pixels (each 1 to 4096), scale times as large (1 to 16), with
 # fps frames a second (1 to 240) and a title of at most 1000 bytes; R0012 otherwise. Gives up after 10 seconds.
-#     open_window("Too wide", 4096, 180, 16, 60) == ok(new Window { id: 1 }) is false
+#     open_window("Too wide", 4096, 180, 16, 60) == ok(scripted_window([])) is false
 export fn open_window(
     title: str,
     width: int,
@@ -321,7 +346,7 @@ export fn open_window(
     );
     match opened {
         case ok(id) {
-            return ok(new Window { id: id });
+            return ok(new Window { id: id, script: [], held: [] });
         }
         case err(e) {
             return err(window_error(e));
@@ -329,12 +354,28 @@ export fn open_window(
     }
 }
 
+# A window on no display, for tests of the loop around a window: each show gives the next list of frames at once, and when
+# there are no more the window is closed. is_down follows its keys, and focus_lost lets them all go. The test needs
+# `uses window`. R0012 for a key that never comes (as in is_down).
+#     len(scripted_window([[WindowEvent.close_asked], []]).script) is 2
+export fn scripted_window(frames: list[list[WindowEvent]]) -> Window
+    requires keys_can_come(frames) {
+    let script = new list[list[WindowEvent]];
+    for i in 0..len(frames) {
+        push(script, frames[len(frames) - 1 - i]);
+    }
+    return new Window { id: -1, script: script, held: [] };
+}
+
 # Shows c, waits until it is time for the next frame, and gives what happened since the last show, in order: at most 1024
 # presses, clicks and wheel steps; more are dropped, each with its release. A call that comes late does not wait.
-# err(closed) when the window is closed. R0012 when c has another size than the window was opened with.
-#     show(new Window { id: 0 }, new_canvas(2, 2)) == err(WindowError.closed) is true
+# A canvas that has not changed costs next to nothing to show. err(closed) when the window is closed. R0012 when c has another size than the window was opened with.
+#     show(scripted_window([]), new_canvas(2, 2)) == err(WindowError.closed) is true
 export fn show(w: Window, c: Canvas) -> result[list[WindowEvent], WindowError] uses window
     requires valid(c) {
+    if w.id == -1 {
+        return next_scripted(w);
+    }
     # op 2: show
     let shown: result[list[int]] = __window(2, w.id, c);
     match shown {
@@ -354,19 +395,25 @@ export fn show(w: Window, c: Canvas) -> result[list[WindowEvent], WindowError] u
 # Whether key was held down after the events of the last show; false for a closed window. R0012 for a key that never comes:
 # char of other than one character, of a space (GameKey.space) or of a capital letter (char("a"), not char("A")), and f and
 # other outside their numbers.
-#     is_down(new Window { id: 0 }, GameKey.left) is false
+#     is_down(scripted_window([]), GameKey.left) is false
 export fn is_down(w: Window, key: GameKey) -> bool uses window
     requires can_come(key) {
+    if w.id == -1 {
+        return len(filter(w.held, fn(k) => k == key)) > 0;
+    }
     # op 3: is_down
     let held: bool = __window(3, w.id, code_of(key));
     return held;
 }
 
 # Closes the window; nothing when it is closed already. The end of the program closes it too.
-#     let w = new Window { id: 0 }; close_window(w); is_down(w, GameKey.left) is false
+#     let w = scripted_window([[]]); close_window(w); show(w, new_canvas(2, 2)) == err(WindowError.closed) is true
 export fn close_window(w: Window) uses window {
     # op 4: close
     __window(4, w.id, 0);
+    if w.id == -1 {
+        set w.id = 0;
+    }
 }
 
 # e in words, for a message to the player or the result of main.
@@ -392,6 +439,73 @@ export fn window_error_text(e: WindowError) -> str {
             return reason;
         }
     }
+}
+
+fn next_scripted(w: Window) -> result[list[WindowEvent], WindowError] {
+    match pop(w.script) {
+        case ok(events) {
+            for e in events {
+                match e {
+                    case key_down(key) {
+                        push(w.held, key);
+                    }
+                    case key_up(key) {
+                        set w.held = filter(w.held, fn(k) => k != key);
+                    }
+                    case focus_lost {
+                        set w.held = [];
+                    }
+                    case mouse_moved(_) {
+                    }
+                    case mouse_down(_) {
+                    }
+                    case mouse_up(_) {
+                    }
+                    case wheel(_) {
+                    }
+                    case close_asked {
+                    }
+                }
+            }
+            return ok(events);
+        }
+        case err(_) {
+            set w.id = 0;
+            return err(WindowError.closed);
+        }
+    }
+}
+
+fn keys_can_come(frames: list[list[WindowEvent]]) -> bool {
+    for events in frames {
+        for e in events {
+            match e {
+                case key_down(key) {
+                    if not can_come(key) {
+                        return false;
+                    }
+                }
+                case key_up(key) {
+                    if not can_come(key) {
+                        return false;
+                    }
+                }
+                case mouse_moved(_) {
+                }
+                case mouse_down(_) {
+                }
+                case mouse_up(_) {
+                }
+                case wheel(_) {
+                }
+                case focus_lost {
+                }
+                case close_asked {
+                }
+            }
+        }
+    }
+    return true;
 }
 
 record Opening {

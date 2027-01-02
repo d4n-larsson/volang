@@ -1,0 +1,5 @@
+window_err_alpha.vo:4:15: runtime error[R0012]: Precondition `channel(alpha)` of `with_alpha` does not hold.
+   4 |     print(str(window.with_alpha(0, 256)));
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (window_err_alpha.vo:4:15)

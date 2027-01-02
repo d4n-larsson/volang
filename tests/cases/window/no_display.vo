@@ -10,7 +10,7 @@ fn main() uses console, window {
             print(window.window_error_text(e));
         }
     }
-    let w = new window.Window { id: 1 };
+    let w = new window.Window { id: 1, script: [], held: [] };
     print(str(window.show(w, window.new_canvas(4, 4)) == err(window.WindowError.closed)));
     print(str(window.is_down(w, window.GameKey.left)));
     window.close_window(w);

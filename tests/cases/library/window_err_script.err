@@ -1,0 +1,5 @@
+window_err_script.vo:5:9: runtime error[R0012]: Precondition `keys_can_come(frames)` of `scripted_window` does not hold.
+   5 |         window.scripted_window([[window.WindowEvent.key_down(window.GameKey.char("A"))]]).id
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (window_err_script.vo:5:9)

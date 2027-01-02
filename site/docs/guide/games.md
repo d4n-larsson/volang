@@ -106,6 +106,7 @@ what happened since the last call. A program that may open a window has no time 
   the game does the same thing in every test and every replay.
 - **The window scales the canvas** by the largest whole number that fits, with black around it. Positions of the mouse
   are in the canvas's pixels.
+- **A picture that has not changed is not sent again**, so a game that waits for the player can go on calling `show`.
 - **When the player goes to another window**, every held key comes as `key_up`, then `focus_lost`.
 
 It needs Linux with an X11 display, or a Wayland desktop with XWayland, which most have. There is no sound and no gamepad.
@@ -114,7 +115,10 @@ It needs Linux with an X11 display, or a Wayland desktop with XWayland, which mo
 
 A color is an `int`, `0xAARRGGBB`; `rgb(r, g, b)` makes an opaque one. Drawing blends: half-transparent `0x80000000` over
 the canvas darkens it. `fill` alone writes its color as it is, so `fill(c, 0)` makes a transparent canvas to draw as a
-sprite. A program can also set any pixel: `set c.pixels[y * c.width + x] = color`.
+sprite. `with_alpha(color, 128)` is the color half-transparent. A program can also set any pixel:
+`set c.pixels[y * c.width + x] = color`.
+
+`text_width(text, scale)` tells how wide `draw_text` draws, to center it: `(c.width - window.text_width(text, 2)) / 2`.
 
 ## Sprites
 
@@ -162,7 +166,55 @@ fn main() -> result[void] uses file.write("out/") {
 }
 ```
 
-Under `vo test` there is never a window: `open_window` gives `err(no_display)`.
+## Testing the loop
+
+Under `vo test` there is never a window: `open_window` gives `err(no_display)`. So let the loop be a function that takes
+its window, and give it a `scripted_window` in a test. Each `show` gives the next list of events at once, `is_down`
+follows the keys, and after the last list the window is closed.
+
+```vo-test
+import std.window;
+
+record Player {
+    x: int;
+}
+
+fn run(w: window.Window, p: Player) -> result[void, window.WindowError] uses window {
+    let c = window.new_canvas(160, 120);
+    while true {
+        window.fill(c, window.rgb(20, 20, 40));
+        window.fill_rect(c, p.x, 60, 8, 8, window.rgb(255, 200, 0));
+        for e in try window.show(w, c) {
+            if e == window.WindowEvent.close_asked {
+                window.close_window(w);
+                return ok();
+            }
+        }
+        if window.is_down(w, window.GameKey.right) {
+            set p.x = p.x + 2;
+        }
+    }
+}
+
+fn main() -> result[void] uses window {
+    let opened = window.open_window("Walk", 160, 120, 4, 60);
+    return map_err(run(try map_err(opened, window.window_error_text), new Player { x: 0 }), window.window_error_text);
+}
+
+test "the player walks while the arrow is held" uses window {
+    let down = window.WindowEvent.key_down(window.GameKey.right);
+    let up = window.WindowEvent.key_up(window.GameKey.right);
+    let p = new Player { x: 0 };
+    let w = window.scripted_window([[], [down], [], [up], [window.WindowEvent.close_asked]]);
+    expect_eq(run(w, p), ok());
+    expect_eq(p.x, 4);
+}
+```
+
+```output
+PASS the player walks while the arrow is held (0ms)
+1 passed, 0 failed
+```
 
 ## Recording a session
 

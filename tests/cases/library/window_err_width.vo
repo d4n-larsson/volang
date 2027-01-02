@@ -1,0 +1,5 @@
+import std.window;
+
+fn main() uses console {
+    print(str(window.text_width("a", 65)));
+}

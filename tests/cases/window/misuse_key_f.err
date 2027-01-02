@@ -1,5 +1,5 @@
 misuse_key_f.vo:4:15: runtime error[R0012]: Precondition `can_come(key)` of `is_down` does not hold.
-   4 |     print(str(window.is_down(new window.Window { id: 1 }, window.GameKey.f(0))));
-     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   4 |     print(str(window.is_down(
+     |               ^^^^^^^^^^^^^^^
 trace:
   at main (misuse_key_f.vo:4:15)
