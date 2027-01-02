@@ -929,7 +929,7 @@ A local name reuses a name that is already visible; vo does not allow shadowing.
 
 Fixable: sometimes
 
-A local declaration (`let`, `var`, a parameter, a `for` variable or a `case` binding) reuses a name that is already in scope. The diagnostic's `related` location points at the outer definition. Give the inner one a different name, or use `set` on a `var` if you meant to change the outer one. A builtin's name (`len`, `min`, `lower`, ...) is not available for a local either (since vo 0.2.0), nor the name of a module the file imports (since vo 0.4.0: `text` with `import std.text;`): the fix renames the local to `NAME_value`, and each use reports the same rename.
+A local declaration (`let`, `var`, a parameter, a `for` variable or a `case` binding) reuses a name that is already in scope. The diagnostic's `related` location points at the outer definition. Give the inner one a different name, or use `set` on a `var` if you meant to change the outer one. A builtin's name (`len`, `min`, `lower`, ...) is not available for a local either (since vo 0.2.0), nor the name of a module the file imports (since vo 0.4.0: `text` with `import std.text;`): the fix renames the local to what it holds (`length` for `len`, `key_list` for `keys`), or to `NAME_value` when there is no such name or the file uses it already, and each use reports the same rename.
 
 ### Example
 

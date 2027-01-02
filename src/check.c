@@ -607,6 +607,35 @@ Type *decl_type(Node *decl)
     return ty_make(decl->kind == N_RECORD ? TY_RECORD : TY_VARIANT, 0, 0, decl);
 }
 
+/* Whether the file has this name anywhere (also in a comment or a text: then another name is no loss). */
+static int word_in_file(int file, const char *word)
+{
+    FileRec *f = file_get(file);
+    long n = cstr_len((char *)word);
+    for (long i = 0; i + n <= f->len; i++) {
+        if (f->text[i] != word[0] || !mem_eq(f->text + i, (char *)word, n)) continue;
+        if ((!i || !is_word_char((unsigned char)f->text[i - 1])) && (i + n == f->len || !is_word_char((unsigned char)f->text[i + n]))) return 1;
+    }
+    return 0;
+}
+
+/* The name that E0203's fix gives a local named like a builtin: one that says what it holds (notes from voblast, 13), when
+ * the builtin has such a name and the file does not use it yet; else 0. */
+static Str *local_name_for(Node *name_node)
+{
+    static const char *const names[][2] = {
+        {"abs", "magnitude"}, {"all", "all_items"}, {"any", "any_found"}, {"args", "arguments"}, {"chars", "characters"},
+        {"chr", "character"}, {"clone", "copy"},    {"env", "environment"}, {"err", "problem"},  {"find", "found_at"},
+        {"format", "layout"}, {"join", "joined"},   {"keys", "key_list"}, {"len", "length"},     {"lower", "low"},
+        {"max", "largest"},   {"min", "smallest"},  {"ord", "code"},      {"slice", "part"},     {"sort", "order"},
+        {"split", "parts"},   {"trim", "trimmed"},  {"upper", "high"},
+    };
+    for (unsigned long i = 0; i < sizeof names / sizeof *names; i++)
+        if (str_eq_cstr(name_node->a.s, (char *)names[i][0]))
+            return word_in_file((int)name_node->file, names[i][1]) ? 0 : str_from_cstr((char *)names[i][1]);
+    return 0;
+}
+
 /* Defines a local in the current scope (E0203 when the name is already visible). */
 Sym *new_local(Node *name_node, Type *type, int mutable_)
 {
@@ -626,7 +655,8 @@ Sym *new_local(Node *name_node, Type *type, int mutable_)
     s->flags = mutable_ ? SYF_MUT : 0;
     s->rename = naming_rename(name_node, 0);
     if (!prev && (mod || builtin_id(name_node->a.s))) { /* spec 056: a builtin is never hidden; spec 058: nor a module */
-        Str *free = msg("$1_value", name_node->a.s, 0, 0);
+        Str *free = mod ? 0 : local_name_for(name_node);
+        if (!free) free = msg("$1_value", name_node->a.s, 0, 0);
         for (long k = 2; scope_find(free); k++) free = msg("$1_value$2", name_node->a.s, int_to_str(k), 0);
         Diag *d = mod ? ck_err("E0203", name_node, msg("`$1` is the module `$2` in this file: name the local differently.",
                                                        name_node->a.s, module_label(mod->slot), 0))

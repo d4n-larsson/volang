@@ -1,5 +1,5 @@
 # Spec 056 (FR-006): a parameter, local, `for` variable or case binding named like a builtin is E0203, with a
-# fix renaming it (and each use) to NAME_value; `len(...)` beside it is still the builtin.
+# fix renaming it (and each use) to what it holds, or to NAME_value when the file has that name (`length`); `len(...)` beside it is still the builtin.
 import std.option;
 
 fn total(keys: list[str]) -> int {
@@ -24,4 +24,10 @@ fn value_of(o: option.Option[int]) -> int {
 
 fn main() uses console {
     print(str(total(["ab", "c"])) + " " + str(value_of(option.Option.some(2))));
+}
+
+fn longest(length: int) -> int {
+    let max = length;
+    let push = max;
+    return push;
 }
