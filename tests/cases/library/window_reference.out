@@ -4,4 +4,9 @@ PASS draw_part (100 cases, 0ms)
 PASS draw, far away too (100 cases, 0ms)
 PASS a canvas drawn onto itself (100 cases, 0ms)
 PASS text at a scale is the text at scale 1, magnified (100 cases, 0ms)
-6 passed, 0 failed
+PASS fill_round_rect (100 cases, 0ms)
+PASS fill_round_rect, far away and large too (100 cases, 0ms)
+PASS fill_polygon (100 cases, 0ms)
+PASS a polygon along the pixels is fill_rect, and one of a million a side covers all (0ms)
+PASS discs of every small size, and corners exactly at the heights where a row is cut (0ms)
+11 passed, 0 failed

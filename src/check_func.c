@@ -201,7 +201,8 @@ static void lambda_types_written(Node *node, Type *expected)
 
 /* Checks an anonymous function; returns its function type. Without written types (spec 059) its
  * parameter and return types come from `expected`; an expected return of t_collect (a call that leaves
- * it open, research R3) or no expected type: the return type comes from the body (R4). */
+ * it open, research R3) or no expected type: the return type comes from the body (R4). So does that of one
+ * with written parameter types only (spec 171): "returns nothing" gave E0301 in its body and a wrong fix. */
 Type *check_lambda(Node *node, Type *expected)
 {
     int written = lambda_written(node), bad = 0;
@@ -209,7 +210,7 @@ Type *check_lambda(Node *node, Type *expected)
     for (long i = 0; i < node->b.v->n; i++) untyped |= !((Node *)vec_get(node->b.v, i))->b.n;
     Type *known = !written || (untyped && expected) ? lambda_expected(node, expected, &bad) : 0;
     Type *exp = written ? 0 : known;
-    int collect = !written && (!exp || ty_open_ret(exp->b.t));
+    int collect = written ? !node->c.n : !exp || ty_open_ret(exp->b.t);
     if (!written && !exp && !bad && node->b.v->n && !(expected && ty_bad(expected))) lambda_unknown(node);
     Ctx *cx = alloc(sizeof(Ctx)); /* save the enclosing context */
     cx->node = node;
@@ -247,8 +248,8 @@ Type *check_lambda(Node *node, Type *expected)
     }
     if (collect)
         node->type = exp ? exp->b.t : t_collect;
-    else /* written (none: void), or the expected one */
-        node->type = written ? (node->c.n ? resolve_type(node->c.n) : t_void) : exp->b.t;
+    else /* written, or the expected one */
+        node->type = written ? resolve_type(node->c.n) : exp->b.t;
     ck_ret = node->type;
     if (node->d.n) {
         if (!written) lambda_single_return(node);

@@ -61,11 +61,11 @@ error[T0008]: `release.jsonl` is not a complete recording: record the run again 
 $ vo replay picture.jsonl
 --- stderr
 note: the program differs from the recorded one (recorded main.vo)
-std/window.vo:380:36: runtime error[R0014]: The program shows `frame 1, checksum 9ecf9520` in the window, but the recording has the window's `frame 1, checksum 9ecf9521` next: replay the program that was recorded, or record this one.
- 380 |     let shown: result[list[int]] = __window(2, w.id, c);
+std/window.vo:441:36: runtime error[R0014]: The program shows `frame 1, checksum 9ecf9520` in the window, but the recording has the window's `frame 1, checksum 9ecf9521` next: replay the program that was recorded, or record this one.
+ 441 |     let shown: result[list[int]] = __window(2, w.id, c);
      |                                    ^^^^^^^^^^^^^^^^^^^^
 trace:
-  at show (std/window.vo:380:36)
+  at show (std/window.vo:441:36)
       w: Window = new Window { id: 1, script: [], held: [] }, c: Canvas = new Canvas { width: 4, height: 2, pixels: [4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080] }
   at main (main.vo:8:34)
       w: Window = new Window { id: 1, script: [], held: [] }, c: Canvas = new Canvas { width: 4, height: 2, pixels: [4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080, 4278190080] }

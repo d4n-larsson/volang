@@ -1,0 +1,11 @@
+fn main() uses console {
+    let xs = [1, 2, 3];
+    let at = fn(x: int) => xs[x];
+    let next = fn(x: int) {
+        return at(x) + 1;
+    };
+    var shout = fn(s: str) {
+        print(s + "!");
+    };
+    shout(str(at(1) + next(2)));
+}

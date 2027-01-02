@@ -1,5 +1,5 @@
 # std.window: 2D games: a canvas of pixels, sprites, lines and text, a window that shows it, keys and the mouse.
-# Part of the vo standard library (specs 167 and 169). Import the module, `import std.window;`, and write its items as `window.NAME`.
+# Part of the vo standard library (specs 167, 169 and 171). Import the module, `import std.window;`, and write its items as `window.NAME`.
 # A Canvas is a plain record: the pixel at x, y is `c.pixels[y * c.width + x]`, and a color is an int, 0xAARRGGBB (rgb
 # makes an opaque one; only the low 32 bits count). Functions draw into the canvas they are given. They blend: a color
 # with alpha a gives each channel (new * a + old * (255 - a) + 127) / 255 and an opaque pixel, and alpha 0 changes
@@ -31,6 +31,20 @@ record Box {
     y: int;
     width: int;
     height: int;
+    color: int;
+}
+
+record RoundBox {
+    x: int;
+    y: int;
+    width: int;
+    height: int;
+    radius: int;
+    color: int;
+}
+
+record Shape {
+    points: list[Point];
     color: int;
 }
 
@@ -130,6 +144,53 @@ export fn fill_rect(c: Canvas, x: int, y: int, width: int, height: int, color: i
     requires valid(c) {
     # op 3: rect
     __canvas(3, c, new Box { x: x, y: y, width: width, height: height, color: color });
+}
+
+# A filled rectangle with round corners and smooth edges there. radius is 0 to 4096 (R0012), and at most half the shorter
+# side is used: with radius, width and height alike it is a disc.
+#     let c = new_canvas(9, 9); fill_round_rect(c, 0, 0, 9, 9, 3, rgb(9, 9, 9)); c.pixels[0] == rgb(0, 0, 0) and c.pixels[4] == rgb(9, 9, 9) is true
+export fn fill_round_rect(
+    c: Canvas,
+    x: int,
+    y: int,
+    width: int,
+    height: int,
+    radius: int,
+    color: int
+)
+    requires valid(c)
+    requires radius >= 0 and radius <= 4096 {
+    # op 9: round
+    __canvas(9, c, new RoundBox {
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        radius: radius,
+        color: color
+    });
+}
+
+# A corner of a polygon, in pixels from the canvas's top left corner: the pixel at 2, 3 is the square from (2.0, 3.0) to
+# (3.0, 4.0).
+#     new Point { x: 2.5, y: 3.0 }.x is 2.5
+export record Point {
+    # Pixels from the left.
+    x: float;
+    # Pixels from the top.
+    y: float;
+}
+
+# The filled shape with these corners in order, the last joined to the first, with smooth edges: a triangle, an arrow, a
+# square turned by an angle. Where it crosses itself, what is inside twice is outside. Fewer than 3 points draw nothing;
+# R0012 for more than 1000, and for a coordinate that is not within 1000000 of 0.
+#     let c = new_canvas(4, 4); fill_polygon(c, [new Point { x: 0.0, y: 0.0 }, new Point { x: 4.0, y: 0.0 }, new Point { x: 0.0, y: 4.0 }], rgb(9, 9, 9)); c.pixels[0] == rgb(9, 9, 9) and c.pixels[15] == rgb(0, 0, 0) is true
+export fn fill_polygon(c: Canvas, points: list[Point], color: int)
+    requires valid(c)
+    requires len(points) <= 1000
+    requires all_within_a_million(points) {
+    # op 10: polygon
+    __canvas(10, c, new Shape { points: points, color: color });
 }
 
 # A line one pixel wide, both ends included. Coordinates are within 1000000 of 0 (R0012).
@@ -670,6 +731,10 @@ fn valid(c: Canvas) -> bool {
 
 fn channel(value: int) -> bool {
     return value >= 0 and value <= 255;
+}
+
+fn all_within_a_million(points: list[Point]) -> bool {
+    return all(points, fn(p) => abs(p.x) <= 1000000.0 and abs(p.y) <= 1000000.0);
 }
 
 fn within_a_million(coordinate: int) -> bool {

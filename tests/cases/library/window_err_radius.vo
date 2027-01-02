@@ -1,0 +1,5 @@
+import std.window;
+
+fn main() {
+    window.fill_round_rect(window.new_canvas(5, 5), 0, 0, 5, 5, -1, 0);
+}
