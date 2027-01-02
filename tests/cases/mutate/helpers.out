@@ -1,0 +1,15 @@
+PASS it runs (0ms)
+SURVIVED helpers.vo:6:12 in start: `0` -> `1` (1 test ran)
+SURVIVED helpers.vo:11:12 in score: `n * 2 + 1` -> `n * 2 - 1` (1 test ran)
+SURVIVED helpers.vo:11:12 in score: `n * 2` -> `n / 2` (1 test ran)
+SURVIVED helpers.vo:11:16 in score: `2` -> `3` (1 test ran)
+SURVIVED helpers.vo:11:20 in score: `1` -> `2` (1 test ran)
+SURVIVED helpers.vo:19:12 in fits: `n < 100` -> `n <= 100` (1 test ran)
+SURVIVED helpers.vo:19:16 in fits: `100` -> `101` (1 test ran)
+mutation: 7 changes, 0 caught, 7 survived, 0 not tried
+  4 of 4 survived in score (helpers.vo:9:1)
+  2 of 2 survived in fits (helpers.vo:18:1)
+  1 of 1 survived in start (helpers.vo:5:1)
+not changed, only tests call them: bonus, helper, deeper
+survivors are candidates: a change can behave exactly like the original
+1 passed, 0 failed

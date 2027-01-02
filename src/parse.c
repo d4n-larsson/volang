@@ -1207,6 +1207,7 @@ static Node *parse_stmt(void)
             }
             if (a == T_CASE && p_kind_at(1) == T_UNDERSCORE && p_kind_at(2) == T_LBRACE) { /* `case _ {`: read as `else {` */
                 Node *e = p_node(N_ELSE_ARM);
+                e->flags |= NF_DISCARD; /* (spec 172: check_match may say more than this E0110) */
                 p_next();
                 long end = p_tok()->end;
                 Diag *d = p_soft_err("E0110", arm_start, end, "The arm for every other value is `else`, not `case _`.");

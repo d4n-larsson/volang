@@ -24,6 +24,10 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - **`vo version` says `X.Y.Z-dev` between releases**, so that what is built from `main` is not taken for the last release.
 - **An anonymous function with written parameter types and no return type**, `let f = fn(x: int) => x + 1;`, is one error (E0342) with a fix that
   works. It also gave E0301 in its body and an error at each use, and the fix left the return type out.
+- **`vo test --mutate` counts survivors for each function**, most first, and leaves out private functions that only tests call. The summary names
+  them. In JSON `mutation_summary` has `functions` and `test_helpers`.
+- **An `else` in a `match` on a variant is one error** (E0415), not three, also as `case _`. Its fix writes the missing cases in place of the `else`.
+- **`std.lists` has `count`, `filled` and `flatten`.**
 - **`vo test --mutate --in FILE`** changes the code of one file only. The tests are still the whole program's. In `vo mcp` it is `in`.
 
 ## 0.50.0

@@ -704,7 +704,7 @@ int cmd_test(void)
     }
     long n = path_n;
     Vec *files = vec_new(); /* the program files of every entry (spec 027: not only the entries), each once */
-    if (opt_diff) q_collect = 1; /* spec 018: --diff needs the reference log, as `vo impact` */
+    if (opt_diff || opt_mutate) q_collect = 1; /* spec 018: --diff needs the reference log, as `vo impact`; spec 172: --mutate */
     for (long i = 0; i < n; i++) {
         long entry = load_source(((Str **)path_list)[i]);
         check_program((int)entry, 2); /* mode: test */
@@ -734,6 +734,7 @@ int cmd_test(void)
     if (opt_in && !in_found)
         usage_error(msg("`--in $1`: the program has no such file of its own. Write the path as `vo test --list` does.", opt_in, 0, 0));
     test_select_start(ids, m); /* spec 018: --diff, and T0011 before anything runs */
+    if (opt_mutate) mut_find_helpers(ids, m); /* spec 172 */
     if (!opt_status) diag_emit_all((int)opt_json, 1); /* warnings first, then the tests */
     ca_files_load();                 /* spec 019: --ca-file, before any test runs */
     if (opt_list) { /* spec 018: nothing is compiled or run */

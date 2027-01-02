@@ -376,6 +376,7 @@
 #define NF_EXPECT_OPS (1024) /* spec 018: an `expect` call compiled with the comparison's operands */
 #define NF_EXPECT_NEG (2048) /* spec 018: ... of `not (comparison)` */
 #define NF_MUT_SKIP (4096)   /* spec 018: a `not` that a mutant child compiles as its operand alone */
+#define NF_LIVE (4096)       /* spec 172: N_FN that the program reaches without its tests (--mutate) */
 #define NF_CONST (8192) /* spec 031: a literal the checker worked out (a constant's use: N_B its N_CONST) */
 #define NF_PAIR (16384) /* spec 046: N_FOR with two variables (`for k, v in m`) */
 #define NF_ARROW (32768) /* spec 059: N_LAMBDA written `fn(a) => expr` (D: a block of one N_RETURN of expr) */
@@ -1874,6 +1875,7 @@ extern long line_start(int file, long line);
 extern long line_end(int file, long line);
 extern long pos_col(int file, long off);
 extern void diag_reset(void);
+extern void diag_drop(const char *code, int file, long start);
 extern long pos_offset(int file, long line, long col);
 extern Diag *diag_add(char *code, int sev, int file, long start, long end, Str *message);
 extern void diag_set_ef(Diag *d, Str *expected, Str *found);
@@ -3046,6 +3048,7 @@ extern void run_file_tests(int file);
 extern long run_one_test(Node *test, long index);
 extern void mut_note_test(Node *test, long index, long ms);
 extern void mut_note(Node *n, Node *fn, long fn_index);
+extern void mut_find_helpers(long *files, long n);
 extern void compile_reset(void);
 extern long mutate_run(void);
 extern void mut_report(SB *sb);

@@ -109,6 +109,19 @@ void diag_reset(void)
     emitted_n = 0;
 }
 
+/* Takes back the error with this code at this place, when a later one says more. */
+void diag_drop(const char *code, int file, long start)
+{
+    for (long i = diag_n - 1; i >= 0; i--) {
+        Diag *d = diag_arr[i];
+        if (d->file != file || d->start != start || !cstr_eq((char *)d->code, (char *)code)) continue;
+        for (long k = i + 1; k < diag_n; k++) diag_arr[k - 1] = diag_arr[k];
+        diag_n--;
+        diag_errors--;
+        return;
+    }
+}
+
 /* The byte offset of a 1-based line and column (columns in code points), the inverse of pos_line
  * and pos_col; -1 when the line or column is outside the file. Column = line length + 1 is the end of
  * the line. */
