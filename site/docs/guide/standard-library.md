@@ -2043,7 +2043,7 @@ Receiving the file and serving the result are in [APIs](apis.md#files).
 
 ## std.window: games
 
-A canvas of pixels with sprites, lines and text, and a window that shows it and gives keys and the mouse. Drawing needs no
+A canvas of pixels with sprites, shapes, lines and text, and a window that shows it and gives keys and the mouse. Drawing needs no
 effect; the window has its own, `window`. See [Games](games.md).
 
 ## What is not in the library

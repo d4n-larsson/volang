@@ -1,0 +1,6 @@
+window_err_polygon.vo:5:5: runtime error[R0012]: Precondition `all_within_a_million(points)` of `fill_polygon` does not hold.
+   5 |     window.fill_polygon(window.new_canvas(5, 5), [far, far, far], 0);
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (window_err_polygon.vo:5:5)
+      far: Point = new Point { x: 0.0, y: 1000001.0 }

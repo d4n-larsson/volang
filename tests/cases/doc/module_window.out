@@ -14,6 +14,12 @@ fn fill(c: Canvas, color: int)
     Gives every pixel this color, its alpha too: fill(c, 0) makes c transparent, to draw as a sprite.
 fn fill_rect(c: Canvas, x: int, y: int, width: int, height: int, color: int)
     A filled rectangle with its top left corner at x, y. A width or height of 0 or less draws nothing.
+fn fill_round_rect(c: Canvas, x: int, y: int, width: int, height: int, radius: int, color: int)
+    A filled rectangle with round corners and smooth edges there. radius is 0 to 4096 (R0012), and at most half the shorter side is used: with radius, width and height alike it is a disc.
+record Point { x: float; y: float; }
+    A corner of a polygon, in pixels from the canvas's top left corner: the pixel at 2, 3 is the square from (2.0, 3.0) to (3.0, 4.0).
+fn fill_polygon(c: Canvas, points: list[Point], color: int)
+    The filled shape with these corners in order, the last joined to the first, with smooth edges: a triangle, an arrow, a square turned by an angle. Where it crosses itself, what is inside twice is outside. Fewer than 3 points draw nothing; R0012 for more than 1000, and for a coordinate that is not within 1000000 of 0.
 fn draw_line(c: Canvas, x0: int, y0: int, x1: int, y1: int, color: int)
     A line one pixel wide, both ends included. Coordinates are within 1000000 of 0 (R0012).
 fn draw(c: Canvas, sprite: Canvas, x: int, y: int)

@@ -11,6 +11,7 @@
 
 #define SIDE_MAX 4096
 #define LINE_MAX 1000000
+#define POINT_MAX 1000
 #define GLYPH_W 6
 #define GLYPH_H 10
 
@@ -23,6 +24,8 @@ enum {
     CV_WORDS,   /* words(c, Words) */
     CV_PICTURE, /* picture(b): result[list[int]] (src/image.c) */
     CV_PNG,     /* png(c): bytes (src/image.c) */
+    CV_ROUND,   /* round(c, RoundBox) */
+    CV_POLYGON, /* polygon(c, Shape) */
 };
 
 extern const unsigned char window_font[191][GLYPH_H]; /* src/window_font.c */
@@ -132,6 +135,113 @@ static void cv_line(Canvas c, W *f, Node *call)
     POLL(SIDE_MAX);
 }
 
+/* ---- spec 171: smooth shapes. Lengths are in 1/256 pixel. A row of pixels is cut at four heights, 32, 96, 160 and 224,
+ * and a pixel's cover is the sum of its covered widths there: 1024 is all of it. ---- */
+
+static inline void blend_part(W *d, unsigned color, long cover)
+{
+    if (cover != 1024) color = (color & 0xffffff) | (unsigned)(((color >> 24) * cover + 512) / 1024) << 24;
+    blend(d, color);
+}
+
+static long at_most(long a, long b)
+{
+    return a < b ? a : b;
+}
+
+/* How much of the pixel i pixels from a side is cut off by an inset from that side. */
+static long cut_off(long inset, long i)
+{
+    long k = inset - at_most(i, SIDE_MAX) * 256;
+    return k < 0 ? 0 : at_most(k, 256);
+}
+
+static void cv_round(Canvas c, W *f, Node *call)
+{
+    long x = f[0].i, y = f[1].i, w = f[2].i, h = f[3].i, r = f[4].i * 256;
+    unsigned color = (unsigned)(unsigned long)f[5].i;
+    if (f[4].i < 0 || f[4].i > SIDE_MAX) cv_bug(call);
+    if (w < 1 || h < 1) return;
+    r = at_most(r, at_most(at_most(w, h), 2 * SIDE_MAX) * 128);
+    Span sx = cut((Span){0, w}, x, c.w), sy = cut((Span){0, h}, y, c.h);
+    for (long j = sy.lo; j < sy.hi && sx.lo < sx.hi; j++) {
+        long inset[4], widest = 0; /* of the row at each height, from both sides */
+        for (int s = 0; s < 4; s++) {
+            long top = at_most(j, SIDE_MAX) * 256 + 32 + 64 * s, bottom = at_most(h - 1 - j, SIDE_MAX) * 256 + 224 - 64 * s;
+            long up = r - at_most(top, bottom); /* above the corner circles' middles */
+            inset[s] = up > 0 ? r - (long)__builtin_sqrt((double)(r * r - up * up)) : 0; /* (below 2^41: the root rounds down right) */
+            if (inset[s] > widest) widest = inset[s];
+        }
+        W *row = c.list->data + (y + j) * c.w + x;
+        for (long i = sx.lo; i < sx.hi; i++) {
+            long near = at_most(i, w - 1 - i), cover = 1024;
+            if (at_most(near, SIDE_MAX) * 256 < widest) { /* (widest is at most r, 4096 pixels) */
+                cover = 0;
+                for (int s = 0; s < 4; s++) {
+                    long k = 256 - cut_off(inset[s], i) - cut_off(inset[s], w - 1 - i);
+                    if (k > 0) cover += k;
+                }
+            }
+            blend_part(row + i, color, cover);
+        }
+        POLL(sx.hi - sx.lo + 8);
+    }
+}
+
+static long floor_div(long a, long b) /* b > 0 */
+{
+    return a / b - (a % b < 0);
+}
+
+static void cv_polygon(Canvas c, W *f, Node *call)
+{
+    static long px[POINT_MAX], py[POINT_MAX], cross[POINT_MAX], cover[SIDE_MAX]; /* (too large for a stack; a worker is a process) */
+    List *points = f[0].p;
+    unsigned color = (unsigned)(unsigned long)f[1].i;
+    if (!points || points->len > POINT_MAX) cv_bug(call);
+    long n = points->len, lowest = 0, highest = 0;
+    if (n < 3) return;
+    for (long i = 0; i < n; i++) {
+        double at[2];
+        memcpy(at, ((Record *)points->data[i].p)->fields, sizeof at);
+        for (int k = 0; k < 2; k++) {
+            if (!(at[k] >= -LINE_MAX && at[k] <= LINE_MAX)) cv_bug(call);
+            long v = (long)((at[k] + LINE_MAX) * 256 + 0.5) - LINE_MAX * 256L; /* (above 0 the cast rounds down) */
+            *(k ? &py[i] : &px[i]) = v;
+        }
+        if (!i || py[i] < highest) highest = py[i]; /* (up is smaller) */
+        if (!i || py[i] > lowest) lowest = py[i];
+    }
+    long from = floor_div(highest, 256), to = at_most(floor_div(lowest, 256), c.h - 1), right = c.w * 256;
+    for (long y = from < 0 ? 0 : from; y <= to; y++) {
+        long lo = c.w, hi = -1; /* the pixels with a cover */
+        memset(cover, 0, (size_t)c.w * sizeof *cover);
+        for (long at = y * 256 + 32; at < y * 256 + 256; at += 64) {
+            long m = 0;
+            for (long i = 0, j = n - 1; i < n; j = i++) {
+                long a = py[i] <= py[j] ? i : j, b = a == i ? j : i; /* a is the upper end */
+                if (at < py[a] || at >= py[b]) continue;
+                long v = px[a] + floor_div((at - py[a]) * (px[b] - px[a]), py[b] - py[a]), k = m++;
+                for (; k && cross[k - 1] > v; k--) cross[k] = cross[k - 1];
+                cross[k] = v;
+            }
+            for (long k = 0; k + 1 < m; k += 2) { /* (an even number of edges cross any height) */
+                long l = cross[k] < 0 ? 0 : cross[k], r = at_most(cross[k + 1], right);
+                if (l >= r) continue;
+                long first = l / 256, last = (r - 1) / 256;
+                lo = at_most(lo, first);
+                if (last > hi) hi = last;
+                for (long i = first; i <= last; i++) cover[i] += 256;
+                cover[first] -= l - first * 256;
+                cover[last] -= (last + 1) * 256 - r;
+            }
+            POLL(n + m);
+        }
+        for (long i = lo; i <= hi; i++) blend_part(c.list->data + y * c.w + i, color, cover[i]);
+        POLL(c.w / 4);
+    }
+}
+
 static void cv_blit(Canvas c, W *f, Node *call)
 {
     Canvas s = canvas_of(f[0].p, call);
@@ -216,6 +326,8 @@ long canvas_op(long op, long a, long b, Node *call)
     else if (op == CV_LINE) cv_line(c, f, call);
     else if (op == CV_BLIT) cv_blit(c, f, call);
     else if (op == CV_WORDS) cv_words(c, f, call);
+    else if (op == CV_ROUND) cv_round(c, f, call);
+    else if (op == CV_POLYGON) cv_polygon(c, f, call);
     else rt_raise_c("R0007", "Unknown canvas operation.", call);
     GC_UNROOT(2);
     return r;

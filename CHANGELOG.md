@@ -6,7 +6,7 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 ## Unreleased
 
-- **`std.window`: 2D games.** A canvas with rectangles, lines, sprites (`picture` reads PNG and JPEG), text and `to_png` needs no effect, so a
+- **`std.window`: 2D games.** A canvas with rectangles, polygons, round corners, lines, sprites (`picture` reads PNG and JPEG), text and `to_png` needs no effect, so a
   game's drawing is tested without a display. `open_window`, `show`, `is_down` and `close_window` have the new effect `window`: a window on an
   X11 display or through XWayland, with keys as they are held and the mouse. Sessions can be recorded and replayed. `scripted_window` runs the loop
   around the window in a test, and a picture that has not changed is not sent again.
@@ -22,6 +22,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
   One that is not under it is T0001; before, the run ended well and `vo replay` called the recording incomplete. `vo replay` now also says
   when the program is not there.
 - **`vo version` says `X.Y.Z-dev` between releases**, so that what is built from `main` is not taken for the last release.
+- **An anonymous function with written parameter types and no return type**, `let f = fn(x: int) => x + 1;`, is one error (E0342) with a fix that
+  works. It also gave E0301 in its body and an error at each use, and the fix left the return type out.
 - **`vo test --mutate --in FILE`** changes the code of one file only. The tests are still the whole program's. In `vo mcp` it is `in`.
 
 ## 0.50.0

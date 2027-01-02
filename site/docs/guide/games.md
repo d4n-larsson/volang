@@ -120,6 +120,39 @@ sprite. `with_alpha(color, 128)` is the color half-transparent. A program can al
 
 `text_width(text, scale)` tells how wide `draw_text` draws, to center it: `(c.width - window.text_width(text, 2)) / 2`.
 
+## Shapes
+
+`fill_rect` draws rectangles along the pixels. `fill_round_rect` rounds their corners, and draws a disc when the width, the
+height and the radius are the same. `fill_polygon` draws any shape from its corners. They are `Point`s of two floats, so a
+shape can turn or move by less than a pixel. Both have smooth edges.
+
+```vo
+import std.math;
+import std.window;
+
+fn turned_square(x: float, y: float, half: float, angle: float) -> list[window.Point] {
+    let corners = new list[window.Point];
+    for k in 0..4 {
+        let a = angle + float(k) * math.pi() / 2.0;
+        push(corners, new window.Point { x: x + half * math.cos(a), y: y + half * math.sin(a) });
+    }
+    return corners;
+}
+
+fn main() uses console {
+    let c = window.new_canvas(64, 64);
+    window.fill_round_rect(c, 4, 4, 56, 56, 12, window.rgb(40, 60, 120));
+    window.fill_polygon(c, turned_square(32.0, 32.0, 20.0, 0.3), window.rgb(255, 200, 0));
+    print(str(c.pixels[0] == window.rgb(0, 0, 0)));
+    print(str(c.pixels[32 * c.width + 32] == window.rgb(255, 200, 0)));
+}
+```
+
+```output
+true
+true
+```
+
 ## Sprites
 
 `picture` reads a PNG or a JPEG, and `embed_bytes` puts the file in the program, so an executable from `vo build`

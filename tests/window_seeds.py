@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Spec 167 SC-001: std.window's drawing equals its plain-vo version on at least 1,000 generated inputs
+"""Specs 167 and 171, SC-001: std.window's drawing equals its plain-vo version on at least 1,000 generated inputs
 each. The golden case library/window_reference runs every prop with --seed 1 (100 inputs per function);
 this runs it with --seed 2 to 10. VO_BIN picks the binary (bin/vo)."""
 import os
@@ -18,7 +18,7 @@ def main():
         if r.returncode != 0:
             failures += 1
             print(f"FAIL seed {seed}:\n{r.stdout[-2000:]}{r.stderr[-1000:]}")
-    print(f"window_seeds: seeds 2 to 10, 6 props each, {failures} failures")
+    print(f"window_seeds: seeds 2 to 10, 9 props each, {failures} failures")
     return 1 if failures else 0
 
 

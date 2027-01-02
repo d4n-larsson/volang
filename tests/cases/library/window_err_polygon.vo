@@ -1,0 +1,6 @@
+import std.window;
+
+fn main() {
+    let far = new window.Point { x: 0.0, y: 1000001.0 };
+    window.fill_polygon(window.new_canvas(5, 5), [far, far, far], 0);
+}

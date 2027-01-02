@@ -1,5 +1,6 @@
-# Spec 167, story 1: every drawing function of std.window against a plain vo version of its rule, pixel for pixel, on
+# Specs 167 (story 1) and 171: every drawing function of std.window against a plain vo version of its rule, pixel for pixel, on
 # canvases of 1 to 24 a side with places around and far outside them. Written from the contract, not from src/canvas.c.
+import std.math;
 import std.window;
 
 fn size(n: int) -> int {
@@ -200,4 +201,199 @@ prop "text at a scale is the text at scale 1, magnified" (
         }
     }
     expect(a == b);
+}
+
+# How far a shape reaches into each of a row's four heights, in 1/256 pixel: what of from..to lies in the pixel at px.
+fn overlap(from: int, to: int, px: int) -> int {
+    return max(0, min(to, px * 256 + 256) - max(from, px * 256));
+}
+
+fn part(new_color: int, cover: int) -> int {
+    return (channel(new_color, 16777216) * cover + 512) / 1024 * 16777216 + new_color % 16777216;
+}
+
+# The round corner: at a height up above the circle's middle, its edge is the largest whole root from the middle.
+fn corner_inset(r: int, up: int) -> int {
+    if up <= 0 {
+        return 0;
+    }
+    var root = 0;
+    for step in [65536, 16384, 4096, 1024, 256, 64, 16, 4, 1] {
+        while (root + step) * (root + step) <= r * r - up * up {
+            set root = root + step;
+        }
+    }
+    return r - root;
+}
+
+fn ref_round(
+    c: window.Canvas,
+    x: int,
+    y: int,
+    width: int,
+    height: int,
+    radius: int,
+    new_color: int
+) {
+    let r = min(radius * 256, min(width, height) * 128);
+    for py in 0..c.height {
+        for px in 0..c.width {
+            var cover = 0;
+            for h in [32, 96, 160, 224] {
+                let at = (py - y) * 256 + h;
+                if at > 0 and at < height * 256 {
+                    let inset = corner_inset(r, r - min(at, height * 256 - at));
+                    set cover = cover + overlap(x * 256 + inset, (x + width) * 256 - inset, px);
+                }
+            }
+            plot(c, px, py, part(new_color, cover));
+        }
+    }
+}
+
+prop "fill_round_rect" (w: int, h: int, x: int, y: int, rw: int, rh: int, r: int, seed: int) {
+    let a = noise(size(w), size(h), seed, true);
+    let b = clone(a);
+    window.fill_round_rect(a, x % 30, y % 30, rw % 50, rh % 50, abs(r % 30), color(seed));
+    if rw % 50 > 0 and rh % 50 > 0 {
+        ref_round(b, x % 30, y % 30, rw % 50, rh % 50, abs(r % 30), color(seed));
+    }
+    expect(a == b);
+}
+
+prop "fill_round_rect, far away and large too" (
+    w: int,
+    h: int,
+    x: int,
+    y: int,
+    rw: int,
+    rh: int,
+    seed: int
+) {
+    let a = noise(size(w), size(h), seed, true);
+    let b = clone(a);
+    window.fill_round_rect(a, place(x), place(y), place(rw), place(rh), 0, color(seed));
+    ref_rect(b, place(x), place(y), place(rw), place(rh), color(seed));
+    expect(a == b);
+    # No corner of this one is near the canvas.
+    window.fill_round_rect(
+        a,
+        -1000000,
+        -1000000,
+        9000000000000000000,
+        9000000000000000000,
+        4096,
+        color(
+            seed
+        )
+    );
+    window.fill_rect(b, -1000000, -1000000, 9000000000000000000, 9000000000000000000, color(seed));
+    expect(a == b);
+}
+
+fn ref_polygon(c: window.Canvas, points: list[window.Point], new_color: int) {
+    let xs = map(points, fn(p) => math.floor(p.x * 256.0 + 0.5));
+    let ys = map(points, fn(p) => math.floor(p.y * 256.0 + 0.5));
+    for py in 0..c.height {
+        let edges = new list[list[int]];
+        for h in [32, 96, 160, 224] {
+            let at = py * 256 + h;
+            let found = new list[int];
+            for i in 0..len(xs) {
+                let j = (i + 1) % len(xs);
+                if (ys[i] <= at) != (ys[j] <= at) {
+                    # the edge's place at this height, rounded down, from its upper end
+                    let up = if_else(ys[i] < ys[j], i, j);
+                    let down = i + j - up;
+                    push(
+                        found,
+                        xs[up] + floor_div((at - ys[up]) * (xs[down] - xs[up]), ys[down] - ys[up])
+                    );
+                }
+            }
+            sort(found);
+            push(edges, found);
+        }
+        for px in 0..c.width {
+            var cover = 0;
+            for found in edges {
+                for k in 0..len(found) / 2 {
+                    set cover = cover + overlap(found[2 * k], found[2 * k + 1], px);
+                }
+            }
+            plot(c, px, py, part(new_color, cover));
+        }
+    }
+}
+
+fn if_else(which: bool, a: int, b: int) -> int {
+    if which {
+        return a;
+    }
+    return b;
+}
+
+fn floor_div(a: int, b: int) -> int {
+    if a < 0 and a % b != 0 {
+        return a / b - 1;
+    }
+    return a / b;
+}
+
+prop "fill_polygon" (w: int, h: int, n: int, seed: int) {
+    let a = noise(size(w), size(h), seed, true);
+    let b = clone(a);
+    let points = new list[window.Point];
+    for i in 0..abs(n % 9) {
+        # whole, half and uneven places near the canvas, and some far away
+        let k = abs(seed % 1000003) + i * 7919;
+        let spread = [1.0, 2.0, 7.3, 0.001][k % 4];
+        push(points, new window.Point {
+            x: float(k * 31 % 400 - 100) / 10.0 / spread,
+            y: float(k * 17 % 400 - 100) / 10.0 * spread
+        });
+    }
+    window.fill_polygon(a, points, color(seed));
+    if len(points) >= 3 {
+        ref_polygon(b, points, color(seed));
+    }
+    expect(a == b);
+}
+
+test "a polygon along the pixels is fill_rect, and one of a million a side covers all" {
+    let a = window.new_canvas(6, 5);
+    let b = window.new_canvas(6, 5);
+    window.fill_polygon(a, box(1.0, 1.0, 4.0, 3.0), 0x80FF0000);
+    window.fill_rect(b, 1, 1, 3, 2, 0x80FF0000);
+    expect(a == b);
+    window.fill_polygon(a, box(-1000000.0, -1000000.0, 1000000.0, 1000000.0), 0x80FF0000);
+    window.fill_rect(b, 0, 0, 6, 5, 0x80FF0000);
+    expect(a == b);
+}
+
+fn box(x0: float, y0: float, x1: float, y1: float) -> list[window.Point] {
+    return [
+        new window.Point { x: x0, y: y0 },
+        new window.Point { x: x1, y: y0 },
+        new window.Point { x: x1, y: y1 },
+        new window.Point { x: x0, y: y1 }
+    ];
+}
+
+test "discs of every small size, and corners exactly at the heights where a row is cut" {
+    for d in 1..24 {
+        let a = window.new_canvas(24, 24);
+        let b = window.new_canvas(24, 24);
+        window.fill_round_rect(a, 0, 0, d, d, d, 0xFFFFFFFF);
+        ref_round(b, 0, 0, d, d, d, 0xFFFFFFFF);
+        expect(a == b);
+    }
+    for k in 0..16 {
+        let a = window.new_canvas(6, 6);
+        let b = window.new_canvas(6, 6);
+        let y = float(k) / 8.0;
+        window.fill_polygon(a, box(0.5, y, 4.25, y + 2.25), 0xFFFFFFFF);
+        ref_polygon(b, box(0.5, y, 4.25, y + 2.25), 0xFFFFFFFF);
+        expect(a == b);
+    }
 }

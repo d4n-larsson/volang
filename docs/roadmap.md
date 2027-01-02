@@ -175,6 +175,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [168](../specs/168-mutate-one-file/) | `vo test --mutate --in FILE`: mutation testing of one file | **Implemented** ([results](../specs/168-mutate-one-file/results.md)) |
 | [169](../specs/169-window-loop/) | `std.window`: `scripted_window` tests the loop around a window, a still picture is not sent again, `text_width`, `with_alpha` | **Implemented** ([results](../specs/169-window-loop/results.md)) |
 | [170](../specs/170-interrupted-runs/) | Ctrl-C completes a run's recording, trace and profile; recorded paths that replay can use; `-dev` versions between releases | **Implemented** ([results](../specs/170-interrupted-runs/results.md)) |
+| [171](../specs/171-smooth-shapes/) | `std.window`: `fill_polygon` and `fill_round_rect` with smooth edges; a working fix for an anonymous function with parameter types only | **Implemented** ([results](../specs/171-smooth-shapes/results.md)) |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code
