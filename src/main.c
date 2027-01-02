@@ -432,7 +432,7 @@ int vo_main(long argc, char **argv, char **env)
     case CMD_VERSION: { /* spec 048: and the release of the embedded tz database */
         char tz[32];
         tz_version(tz);
-        out_cstr(1, opt_json ? "{\"v\":1,\"kind\":\"version\",\"version\":\"0.50.0\",\"schema\":1,\"tzdata\":\""
+        out_cstr(1, opt_json ? "{\"v\":1,\"kind\":\"version\",\"version\":\"" VO_VERSION "\",\"schema\":1,\"tzdata\":\""
                              : (char *)vo_version_text);
         if (!opt_json) out_cstr(1, "tzdata ");
         out_cstr(1, tz);
@@ -663,6 +663,7 @@ int cmd_run(void)
 {
     need_paths();
     if (pos_n != 1) usage_error(str_from_cstr("`run` takes exactly one file."));
+    if (opt_record && !ld_app) ((char **)pos_args)[0] = rcd_program(((char **)pos_args)[0]);
     long file = load_source(str_from_cstr(((char **)pos_args)[0]));
     check_program((int)file, 1);
     if (diag_errors) return finish_check(1); /* warnings do not stop the run (not shown either) */

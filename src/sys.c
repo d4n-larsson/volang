@@ -38,6 +38,7 @@ void vo_exit(int code)
     if (lsp_finish) code = lsp_finish(code); /* spec 038: turns the captured output into the answer */
     out_flush();
     if (out_failed) code = (int)out_lost(code); /* spec 163: output that did not arrive is no success */
+    cut_die(code); /* spec 170 */
     vo_syscall1(SYS_exit_group, code);
     for (;;) {}
 }
@@ -194,7 +195,8 @@ long sys_wait_fd(long fd, long events, long ms)
     long ts[2] = {ms / 1000, ms % 1000 * 1000000};
     long r;
     do r = vo_syscall5(SYS_ppoll, (long)&pfd, 1, ms < 0 ? 0 : (long)ts, 0, 8);
-    while (r == -4); /* EINTR (--profile): the kernel has left the remaining time in ts */
+    while (r == -4 && !cut_came()); /* EINTR (--profile): the kernel has left the remaining time in ts */
+    if (r == -4) return 0; /* spec 170: the run's deadline has passed */
     return r != 0;
 }
 

@@ -48,6 +48,8 @@ before writing code.
 - The time zone data in `third_party/tzdata/` is updated before every release:
   `tools/vendor_tzdata.sh VERSION SHA512` with the newest release on <https://www.iana.org/time-zones>,
   then `make test`.
+- A release is a commit in which `tools/set_version.sh X.Y.Z` wrote the version and `CHANGELOG.md` got its section, and the
+  tag `vX.Y.Z`. Right after it, `tools/set_version.sh X.Y+1.0-dev`: what is built from `main` never calls itself a release.
 
 ## License
 

@@ -80,16 +80,18 @@ void term_restore(void)
     if (term_on) term_set(&term_saved);
 }
 
-static void term_action(int sig, void (*handler)(int))
+/* Sets a signal's handler (0: the default, 1: ignored) and gives the one before (also src/serve.c's, for cut_arm). */
+long term_action(int sig, void (*handler)(int))
 {
-    KSigaction a = {0};
+    KSigaction a = {0}, old = {0};
     a.handler = handler;
     a.flags = SA_RESTART;
 #if SA_HAS_RESTORER
     a.flags |= SA_RESTORER;
     a.restorer = vo_sigreturn;
 #endif
-    vo_syscall4(SYS_rt_sigaction, sig, (long)&a, 0, 8);
+    vo_syscall4(SYS_rt_sigaction, sig, (long)&a, (long)&old, 8);
+    return (long)old.handler;
 }
 
 static void term_mask(int how, int sig)
@@ -103,6 +105,7 @@ static void term_mask(int how, int sig)
 static void term_fatal(int sig)
 {
     term_restore();
+    if (cut_note(sig)) return; /* spec 170: the run ends at its next step or wait */
     term_action(sig, 0);
     term_mask(SIG_UNBLOCK, sig);
     vo_syscall2(SYS_kill, vo_syscall0(SYS_getpid), sig);
@@ -128,6 +131,7 @@ static void term_handlers(int on)
     term_action(SIGHUP, on ? term_fatal : 0);
     term_action(SIGQUIT, on ? term_fatal : 0); /* (Ctrl-\) */
     term_action(SIGTSTP, on ? term_stop : 0);
+    if (!on) cut_arm();
 }
 
 static void term_off(void)

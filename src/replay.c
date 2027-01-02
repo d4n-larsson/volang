@@ -28,6 +28,7 @@ static long rp_seed;
 static long rp_clock = -1;
 static Vec *rp_args; /* strs */
 static long rp_saw_end;
+static long rp_cut; /* spec 170: 130 or 143 when a signal ended the recorded run, else 0 */
 
 static const char *const ev_names[] = {0,         "read_line", "read_all",    "read_file", "write_file",
                                        "env",     "now_ms",    "end",         "http",      "listen",
@@ -417,13 +418,14 @@ void rcd_start(void)
 }
 
 /* Completes the recording (a pending read or write that R0010 stopped is written as `denied`, then
- * the `end` record) and returns the exit status (74 when it could not be written). No allocation. */
+ * the `end` record) and returns the exit status (74 when it could not be written). Spec 170: one that a signal came in
+ * was not stopped by R0010, and is left out. No allocation. */
 long rcd_finish(long status)
 {
     if (rcd_mode != 1) return status;
     rcd_mode = 0;
     if (rcd_fb) {
-        if (rcd_pending_kind) rcd_event_raw(rcd_pending_kind, rcd_pending_path, EVR_DENIED, 0, 0);
+        if (rcd_pending_kind && !cut_came()) rcd_event_raw(rcd_pending_kind, rcd_pending_path, EVR_DENIED, 0, 0);
         rw(J_HEAD);
         rw("end");
         rw("\",\"status\":");
@@ -1018,6 +1020,7 @@ Str *rp_describe(char *tmpl, Str *name)
 /* R0014: what the program asked for, and what the recording has next (or that it has no more). */
 void rp_mismatch(long kind, Str *name, Event *event)
 {
+    if (!event && rp_cut && !rt_id) vo_exit((int)rp_cut); /* spec 170: here the signal came */
     Str *asked = rp_describe((char *)d_table[kind], name);
     Str *m;
     GC_ROOT(&asked);
@@ -1475,6 +1478,7 @@ void rp_read(char *text, long len)
                 rp_bad();
             } else if (kind == EVK_END) {
                 rp_saw_end = 1;
+                rp_cut = rf_status == 130 || rf_status == 143 ? rf_status : 0; /* (`exit` gives at most 63) */
             } else { /* an event */
                 rf_line = kind == EVK_SQL ? str_new(p, le - p) : 0;
                 Event *e = alloc(EV_SIZE);
@@ -1579,7 +1583,7 @@ void rp_check_event(Event *e)
 
 /* Spec 013 (C5): the recorded program must be a relative path ending in `.vo`, without `..` or empty
  * components, naming a regular file. */
-static int rp_program_ok(Str *program)
+static int rp_path_ok(Str *program)
 {
     if (!program || program->len < 4 || program->data[0] == '/') return 0;
     char *p = program->data;
@@ -1593,8 +1597,54 @@ static int rp_program_ok(Str *program)
             if (!p[k]) return 0;
         i = j + 1;
     }
+    return 1;
+}
+
+/* Spec 170 (D6): T0008 for the recorded program, with its path. */
+static void rp_program_check(Str *program)
+{
+    char *text, *why = 0;
+    if (!rp_path_ok(program))
+        why = "The recording `$1` is of `$2`, and `vo replay` opens only a `.vo` file under the current directory: record the run again from a "
+              "directory above the program.";
+    else if (read_whole_file(program->data, &text) < 0) /* opened without blocking; regular files only */
+        why = "The recording `$1` is of `$2`, which cannot be read here: run `vo replay` in the directory where it was recorded.";
+    if (!why) return;
+    SB *shown = sb_new(); /* somebody else's recording: its control bytes are not for the terminal (spec 013, L7) */
+    GC_ROOT(&shown);
+    sb_str(shown, program);
+    if (!opt_json) shown = sb_escape_controls(shown);
+    Str *path = sb_finish(shown);
+    GC_ROOT(&path);
+    toolchain_error((int)opt_json, (int)report_fd, "T0008", msg(why, str_from_cstr(((char **)pos_args)[0]), path, 0), 0);
+    vo_exit(EXIT_USAGE);
+}
+
+/* Spec 170 (D5): the path to run a program by when it is recorded: as given when replay can use it, else from the current
+ * directory, which it must be under (T0001). */
+char *rcd_program(char *path)
+{
+    Str *given = str_from_cstr(path), *here = 0, *real = 0;
+    if (rp_path_ok(given)) return path;
+    GC_ROOT(&given);
+    GC_ROOT(&here);
+    GC_ROOT(&real);
     char *text;
-    return read_whole_file(p, &text) >= 0; /* opened without blocking; regular files only */
+    if (read_whole_file(path, &text) < 0) { /* not there: T0002, as without --record */
+        GC_UNROOT(3);
+        return path;
+    }
+    here = rt_resolve(str_from_cstr("."));
+    real = rt_resolve(given);
+    Str *below = 0;
+    if (here && real && real->len > here->len + 1 && mem_eq(real->data, here->data, here->len) && real->data[here->len] == '/')
+        below = str_new(real->data + here->len + 1, real->len - here->len - 1);
+    if (!below || !rp_path_ok(below))
+        usage_error_arg("`--record` needs a `.vo` file under the current directory, and `$1` is not: `vo replay` opens no other. Run it from a "
+                        "directory above the program.",
+                        path);
+    GC_UNROOT(3);
+    return below->data;
 }
 
 /* `vo replay RECORDING` (contracts/cli.md, contracts/recording.md). */
@@ -1613,7 +1663,7 @@ int cmd_replay(void)
     if (gc_limit && len > gc_limit) rp_bad(); /* spec 013 (L6): a recording larger than --max-memory */
     rp_read(text, len);
     if (app_entry) rp_program = app_entry; /* spec 034: a built executable replays its own program */
-    if (!app_entry && !rp_program_ok(rp_program)) rp_bad(); /* spec 013 (C5) */
+    if (!app_entry) rp_program_check(rp_program); /* spec 013 (C5) */
     rt_set_option(1, rp_seed); /* the recorded run's seed, clock and arguments */
     if (rp_clock >= 0) rt_set_option(2, rp_clock);
     long n = rp_args ? rp_args->n : 0;

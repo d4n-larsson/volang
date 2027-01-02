@@ -139,9 +139,80 @@ int stop_ask(void)
     return stop_poll();
 }
 
+/* ---- spec 170: SIGINT and SIGTERM to a run that is recorded, traced or measured ----
+ * The first one ends the run where its deadline would (rt_timeout), which every step and wait looks at: the handler
+ * sets the deadline to long ago. Then the files are completed and the program ends by the signal. A second one ends it
+ * at once. ponytail: a signal in the instant between looking at the deadline and an endless ppoll is not seen by that
+ * wait; the second one is. A pipe to watch in every wait if that is ever met. */
+static long cut_owner; /* the run's process; a child made by fork ends by the signal */
+static volatile int cut_sig;
+static int cut_ignored; /* bit s: signal s was ignored when the run began, as for a script's background job: it stays so */
+
+static void on_cut(int sig)
+{
+    if (cut_note(sig)) return;
+    term_action(sig, 0);
+    vo_syscall2(SYS_kill, sys_getpid(), sig); /* (comes when the handler returns) */
+}
+
+/* Whether the run ends by itself after this signal. Only system calls and stores: called in handlers. */
+int cut_note(int sig)
+{
+    if (!cut_owner || cut_sig || cut_owner != sys_getpid()) return 0;
+    term_action(SIGINT, 0);
+    term_action(SIGTERM, 0);
+    cut_sig = sig;
+    deadline_ms = 1;
+    return 1;
+}
+
+/* When main is about to run (the deadline is set); and again when the terminal's key mode gives the signals back. */
+void cut_arm(void)
+{
+    if (!cut_owner || cut_sig || cut_owner != sys_getpid()) return;
+    term_action(SIGINT, cut_ignored & 1 << SIGINT ? (void (*)(int))1 : on_cut);
+    term_action(SIGTERM, cut_ignored & 1 << SIGTERM ? (void (*)(int))1 : on_cut);
+}
+
+void cut_start(void)
+{
+    cut_owner = sys_getpid();
+    if (term_action(SIGINT, on_cut) == 1) cut_ignored |= 1 << SIGINT;
+    if (term_action(SIGTERM, on_cut) == 1) cut_ignored |= 1 << SIGTERM;
+    if (cut_ignored) cut_arm();
+}
+
+/* A wait that a signal interrupted: whether it was this one. */
+int cut_came(void)
+{
+    return cut_sig != 0;
+}
+
+/* From rt_timeout: completes what the run writes and ends it by the signal; returns when none came. */
+void cut_end(void)
+{
+    if (!cut_sig || cut_owner != sys_getpid()) return;
+    deadline_ms = 0;
+    run_report();
+    /* (first the files: what ending the workers and children gives is no input of the program) */
+    vo_exit((int)exit_hooks(128 + cut_sig)); /* (cut_die, last) */
+}
+
+/* vo_exit's last step: by the signal when that is what ended the run. */
+void cut_die(int code)
+{
+    if (cut_sig && code == 128 + cut_sig && cut_owner == sys_getpid()) vo_syscall2(SYS_kill, cut_owner, cut_sig);
+}
+
 /* Ends the program with the stop's first signal (status 128 + it). */
 void stop_now(void)
 {
+    if (cut_owner && cut_owner == sys_getpid()) { /* spec 170 */
+        term_action(SIGINT, 0);
+        term_action(SIGTERM, 0);
+        cut_sig = st_signo;
+        cut_end();
+    }
     out_flush();
     vo_syscall2(SYS_kill, sys_getpid(), st_signo); /* (unblocked: it ends the process here) */
     vo_syscall1(SYS_exit_group, 128 + st_signo);

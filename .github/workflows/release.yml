@@ -30,6 +30,7 @@ jobs:
       - name: Build and check the version
         run: |
           make
+          case "$GITHUB_REF_NAME" in *-dev) echo "$GITHUB_REF_NAME is no release"; exit 1 ;; esac # spec 170
           want="vo ${GITHUB_REF_NAME#v} schema"
           got="$(build/vo version)"
           case "$got" in
