@@ -173,6 +173,7 @@ vo's goal is to be the language AI coding agents do best in, and that humans can
 | [166](../specs/166-follow-on-errors/) | One mistake in a generic call is one error: no E0501 in the callers after E0343 | **Implemented** ([results](../specs/166-follow-on-errors/results.md)) |
 | [167](../specs/167-window/) | `std.window`: a canvas, sprites and text, a window on X11, keys and the mouse, for 2D games | **Implemented**, tried by hand on X11, not yet on Wayland ([results](../specs/167-window/results.md)) |
 | [168](../specs/168-mutate-one-file/) | `vo test --mutate --in FILE`: mutation testing of one file | **Implemented** ([results](../specs/168-mutate-one-file/results.md)) |
+| [169](../specs/169-window-loop/) | `std.window`: `scripted_window` tests the loop around a window, a still picture is not sent again, `text_width`, `with_alpha` | **Implemented** ([results](../specs/169-window-loop/results.md)) |
 | Ongoing | Benchmarks that can tell languages apart | Continuous |
 
 ## What mainstream languages get wrong for agent-written code

@@ -50,6 +50,7 @@ typedef struct Win {
     unsigned seq;     /* the last request's number, 16 bits */
     long width, height; /* the window's, as the server last told */
     int resized;
+    int redraw; /* spec 169: the next frame is sent even when it is the last one's equal */
     int xkb_event; /* the code of XKEYBOARD's events, 0 without it */
     int broken, destroyed;
     int remap; /* the keyboard changed: 1, its new map is to be asked for; 2, it is asked for (map_seq) */
@@ -68,6 +69,7 @@ static Win win;
 static long last_id;
 static int forgotten; /* a forked child */
 static unsigned char *in, *out;
+static uint32_t *sent; /* the last canvas sent, win.w * win.h pixels */
 static long ev[EVENTS_ROOM][3];
 static long nev;
 static char why[256]; /* the error an opening ends with: its case, a space, its text */
@@ -94,7 +96,9 @@ static void win_close(void)
     if (win.fd >= 0 && win.id) sys_close(win.fd);
     if (in) sys_unmap(in, IN_MAX);
     if (out) sys_unmap(out, OUT_MAX);
+    if (sent) sys_unmap(sent, win.w * win.h * 4);
     in = out = 0;
+    sent = 0;
     win.id = 0;
 }
 
@@ -363,6 +367,7 @@ static void event(const unsigned char *m)
         for (int i = 0; i < 256; i++) key_up((unsigned)i);
         if (nev < EVENTS_MAX || !has_event(FOCUS_LOST)) add(FOCUS_LOST, 0, 0);
         return;
+    case 12: win.redraw = 1; return; /* Expose: the server has lost a part */
     case 17: win.destroyed = 1; return;
     case 22: /* ConfigureNotify */
         x = u16(m + 20);
@@ -657,7 +662,7 @@ static int open_x(Str *title, long scale, Node *call)
     long digits = local_display(display, &number), until = sys_clock_ns() + OPEN_NS, len;
     if (!digits) return FAIL("unsupported", "a display that is not on this machine");
     if (win.w * scale > 32767 || win.h * scale > 32767) return FAIL("unsupported", "a window over 32767 pixels");
-    if (!(in = sys_map(IN_MAX)) || !(out = sys_map(OUT_MAX))) return FAIL("other", "out of memory");
+    if (!(in = sys_map(IN_MAX)) || !(out = sys_map(OUT_MAX)) || !(sent = sys_map(win.w * win.h * 4))) return FAIL("other", "out of memory");
     if (!connect_to(number, digits, until, call) || !setup(number, digits, until, call)) return 0;
     if (win.max_request < 24 + win.w * 4) return FAIL("unsupported", "a canvas this wide");
 
@@ -673,9 +678,10 @@ static int open_x(Str *title, long scale, Node *call)
 
     win.width = win.w * scale;
     win.height = win.h * scale;
+    win.redraw = 1;
     uint32_t create[10] = {1, window, win.root, 0, (uint32_t)(win.width | win.height << 16), 1 << 16 /* InputOutput */, 0 /* the root's visual */,
                            0x802 /* background pixel, events */, 0,
-                           0x1 | 0x2 | 0x4 | 0x8 | 0x40 | 0x20000 | 0x200000 /* keys, buttons, pointer motion, structure, focus */};
+                           0x1 | 0x2 | 0x4 | 0x8 | 0x40 | 0x8000 | 0x20000 | 0x200000 /* keys, buttons, pointer motion, exposure, structure, focus */};
     request_words(create, 10, until, call);
     property(39 /* WM_NAME */, utf8, 8, title->data, title->len, until, call);
     property(net_name, utf8, 8, title->data, title->len, until, call);
@@ -726,6 +732,26 @@ static Variant *win_open(Record *job, Node *call)
 }
 
 /* ---- a frame ---- */
+
+/* Spec 169: whether the canvas differs from the one in `sent`, which then becomes it. Row by row: a still picture is
+ * only read, and the inner loop is vectorized, as in src/matrix.c: -O2 alone does not. */
+#pragma GCC push_options
+#pragma GCC optimize("tree-vectorize", "vect-cost-model=dynamic")
+static int changed(const W *pixels)
+{
+    long y = 0, w = win.w;
+    for (; y < win.h; y++) {
+        const W *row = pixels + y * w;
+        const uint32_t *old = sent + y * w;
+        uint32_t d = 0;
+        for (long x = 0; x < w; x++) d |= old[x] ^ (uint32_t)row[x].i;
+        if (d) break;
+    }
+    if (y == win.h) return 0;
+    for (long i = y * w; i < win.h * w; i++) sent[i] = (uint32_t)pixels[i].i;
+    return 1;
+}
+#pragma GCC pop_options
 
 /* Research R3: the canvas as strips of whole rows, each row scaled as it is written. */
 static void send_frame(const W *pixels, Node *call)
@@ -784,7 +810,10 @@ static void frame(const W *pixels, Node *call)
 {
     handle(call); /* (what came while the window opened) */
     while (win.awaiting && !win.broken) pump(NEVER, call);
-    send_frame(pixels, call);
+    if (changed(pixels) | win.redraw | win.resized) {
+        win.redraw = 0; /* (an Expose that comes while this is sent asks for the next) */
+        send_frame(pixels, call);
+    }
     long now = sys_clock_ns();
     if (!win.start) win.start = now;
     long at = win.start + (win.paced + 1) * 1000000000 / win.fps;

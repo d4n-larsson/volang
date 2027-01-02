@@ -1,5 +1,5 @@
 import std.window;
 
 fn main() uses window {
-    window.close_window(new window.Window { id: 0 });
+    window.close_window(new window.Window { id: 0, script: [], held: [] });
 }

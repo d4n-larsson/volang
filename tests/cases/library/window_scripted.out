@@ -1,0 +1,6 @@
+PASS the loop runs on a script (0ms)
+PASS the window closes when the script ends (0ms)
+PASS held keys are let go (0ms)
+PASS a script is the window's own (0ms)
+PASS text width and alpha (0ms)
+5 passed, 0 failed

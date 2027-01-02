@@ -1,0 +1,5 @@
+window_err_width.vo:4:15: runtime error[R0012]: Precondition `scale >= 1 and scale <= 64` of `text_width` does not hold.
+   4 |     print(str(window.text_width("a", 65)));
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+trace:
+  at main (window_err_width.vo:4:15)

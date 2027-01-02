@@ -8,7 +8,8 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 
 - **`std.window`: 2D games.** A canvas with rectangles, lines, sprites (`picture` reads PNG and JPEG), text and `to_png` needs no effect, so a
   game's drawing is tested without a display. `open_window`, `show`, `is_down` and `close_window` have the new effect `window`: a window on an
-  X11 display or through XWayland, with keys as they are held and the mouse. Sessions can be recorded and replayed.
+  X11 display or through XWayland, with keys as they are held and the mouse. Sessions can be recorded and replayed. `scripted_window` runs the loop
+  around the window in a test, and a picture that has not changed is not sent again.
 - **A program whose `main` has `window` has no time limit** under `vo run`, as one with `serve`.
 - **`expect_ok(r)` in a test gives the value of a result**, and fails the test when it is an `err`, which it shows. It takes the place of a
   `match` with `expect(false)`. A program with a function of its own called `expect_ok` must rename it (E0202).

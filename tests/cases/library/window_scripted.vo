@@ -1,0 +1,106 @@
+import std.window;
+
+record Seen {
+    frames: int;
+    jumps: int;
+    right: int;
+}
+
+# A game's loop, which takes its window.
+fn loop_of(w: window.Window, seen: Seen) -> result[void, window.WindowError] uses window {
+    let c = window.new_canvas(4, 4);
+    while true {
+        for e in try window.show(w, c) {
+            if e == window.WindowEvent.close_asked {
+                window.close_window(w);
+                return ok();
+            }
+            if e == window.WindowEvent.key_down(window.GameKey.space) {
+                set seen.jumps = seen.jumps + 1;
+            }
+        }
+        set seen.frames = seen.frames + 1;
+        if window.is_down(w, window.GameKey.right) {
+            set seen.right = seen.right + 1;
+        }
+    }
+}
+
+fn nothing_seen() -> Seen {
+    return new Seen { frames: 0, jumps: 0, right: 0 };
+}
+
+test "the loop runs on a script" uses window {
+    let down = window.WindowEvent.key_down(window.GameKey.right);
+    let up = window.WindowEvent.key_up(window.GameKey.right);
+    let jump = window.WindowEvent.key_down(window.GameKey.space);
+    let w = window.scripted_window([
+        [],
+        [down],
+        [jump],
+        [up],
+        [down, up],
+        [window.WindowEvent.close_asked],
+        [jump]
+    ]);
+    let seen = nothing_seen();
+    expect_eq(loop_of(w, seen), ok());
+    expect_eq(seen, new Seen { frames: 5, jumps: 1, right: 2 });
+    # Closed by the loop, though the script had one frame more.
+    expect_eq(window.show(w, window.new_canvas(4, 4)), err(window.WindowError.closed));
+}
+
+test "the window closes when the script ends" uses window {
+    let seen = nothing_seen();
+    expect_eq(loop_of(window.scripted_window([[], []]), seen), err(window.WindowError.closed));
+    expect_eq(seen.frames, 2);
+}
+
+test "held keys are let go" uses window {
+    let c = window.new_canvas(1, 1);
+    let a = window.GameKey.char("a");
+    let shift = window.GameKey.shift;
+    let both = [window.WindowEvent.key_down(a), window.WindowEvent.key_down(shift)];
+    let w = window.scripted_window([
+        both,
+        [window.WindowEvent.key_up(a)],
+        [window.WindowEvent.focus_lost],
+        both
+    ]);
+    expect(not window.is_down(w, a));
+    let _ = expect_ok(window.show(w, c));
+    expect(window.is_down(w, a) and window.is_down(w, shift));
+    let _ = expect_ok(window.show(w, c));
+    expect(not window.is_down(w, a) and window.is_down(w, shift));
+    let _ = expect_ok(window.show(w, c));
+    expect(not window.is_down(w, shift));
+    let _ = expect_ok(window.show(w, c));
+    window.close_window(w);
+    expect(not window.is_down(w, a));
+    window.close_window(w);
+}
+
+test "a script is the window's own" uses window {
+    let frames: list[list[window.WindowEvent]] = [[window.WindowEvent.wheel(1)]];
+    let w = window.scripted_window(frames);
+    push(frames, [window.WindowEvent.wheel(2)]);
+    expect_eq(window.show(w, window.new_canvas(1, 1)), ok([window.WindowEvent.wheel(1)]));
+    expect_eq(window.show(w, window.new_canvas(1, 1)), err(window.WindowError.closed));
+    expect_eq(len(frames), 2);
+}
+
+test "text width and alpha" {
+    expect_eq(window.text_width("", 3), 0);
+    expect_eq(window.text_width("åäö", 2), 36);
+    expect_eq(window.text_width("ab\nabcd\n", 1), 24);
+    # As wide as what is drawn: nothing at or past the width, something in the last character.
+    let c = window.new_canvas(40, 10);
+    window.draw_text(c, "HH", 0, 0, 2, window.rgb(255, 255, 255));
+    for i, p in c.pixels {
+        expect(i % 40 < window.text_width("HH", 2) or p == window.rgb(0, 0, 0));
+    }
+    expect_eq(window.with_alpha(0xFF102030, 0), 0x00102030);
+    expect_eq(window.with_alpha(0x00102030, 255), window.rgb(0x10, 0x20, 0x30));
+    expect_eq(window.with_alpha(-1, 128), 0x80FFFFFF);
+    expect_eq(window.with_alpha(0xFFFFFFFFFF102030, 1), 0x01102030);
+}

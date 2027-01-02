@@ -2,6 +2,6 @@ import std.window;
 
 fn main() uses console, window {
     print(str(
-        window.show(new window.Window { id: 1 }, new window.Canvas { width: 2, height: 2, pixels: [0] }) == err(window.WindowError.closed)
+        window.show(new window.Window { id: 1, script: [], held: [] }, new window.Canvas { width: 2, height: 2, pixels: [0] }) == err(window.WindowError.closed)
     ));
 }
