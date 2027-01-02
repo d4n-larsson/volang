@@ -199,7 +199,7 @@ static void cv_polygon(Canvas c, W *f, Node *call)
     List *points = f[0].p;
     unsigned color = (unsigned)(unsigned long)f[1].i;
     if (!points || points->len > POINT_MAX) cv_bug(call);
-    long n = points->len, lowest = 0, highest = 0;
+    long n = points->len, lowest = 0, highest = 0, least = 0, most = 0;
     if (n < 3) return;
     for (long i = 0; i < n; i++) {
         double at[2];
@@ -211,11 +211,16 @@ static void cv_polygon(Canvas c, W *f, Node *call)
         }
         if (!i || py[i] < highest) highest = py[i]; /* (up is smaller) */
         if (!i || py[i] > lowest) lowest = py[i];
+        if (!i || px[i] < least) least = px[i];
+        if (!i || px[i] > most) most = px[i];
     }
+    /* the columns it can touch: a row costs what the shape is wide, not what the canvas is */
+    long lo = floor_div(least, 256), hi = at_most(floor_div(most, 256), c.w - 1);
+    if (lo < 0) lo = 0;
+    if (lo > hi) return;
     long from = floor_div(highest, 256), to = at_most(floor_div(lowest, 256), c.h - 1), right = c.w * 256;
     for (long y = from < 0 ? 0 : from; y <= to; y++) {
-        long lo = c.w, hi = -1; /* the pixels with a cover */
-        memset(cover, 0, (size_t)c.w * sizeof *cover);
+        memset(cover + lo, 0, (size_t)(hi - lo + 1) * sizeof *cover);
         for (long at = y * 256 + 32; at < y * 256 + 256; at += 64) {
             long m = 0;
             for (long i = 0, j = n - 1; i < n; j = i++) {
@@ -229,8 +234,6 @@ static void cv_polygon(Canvas c, W *f, Node *call)
                 long l = cross[k] < 0 ? 0 : cross[k], r = at_most(cross[k + 1], right);
                 if (l >= r) continue;
                 long first = l / 256, last = (r - 1) / 256;
-                lo = at_most(lo, first);
-                if (last > hi) hi = last;
                 for (long i = first; i <= last; i++) cover[i] += 256;
                 cover[first] -= l - first * 256;
                 cover[last] -= (last + 1) * 256 - r;
@@ -238,7 +241,7 @@ static void cv_polygon(Canvas c, W *f, Node *call)
             POLL(n + m);
         }
         for (long i = lo; i <= hi; i++) blend_part(c.list->data + y * c.w + i, color, cover[i]);
-        POLL(c.w / 4);
+        POLL(hi - lo);
     }
 }
 

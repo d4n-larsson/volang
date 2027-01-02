@@ -888,7 +888,7 @@ Two definitions share the same name.
 
 Fixable: sometimes
 
-Each top-level item (function, record, variant, test) and each field, case and parameter needs a unique name, because vo has no overloading. The diagnostic's `related` location points at the first definition. Rename or remove one of them. Module names count too (since vo 0.4.0): two imports that end in the same name, or a module named like an item of the file, cannot be told apart (there is no `import ... as`: rename a file); the same import written twice gets the fix that removes the second.
+Each top-level item (function, record, variant, test) and each field, case and parameter needs a unique name, because vo has no overloading. The diagnostic's `related` location points at the first definition. Rename or remove one of them. A builtin's name (`all`, `keys`) is taken as well; the message suggests another where it can. There is no fix for it, since a call in the file may mean the builtin. Module names count too (since vo 0.4.0): two imports that end in the same name, or a module named like an item of the file, cannot be told apart (there is no `import ... as`: rename a file); the same import written twice gets the fix that removes the second.
 
 ### Example
 

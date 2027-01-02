@@ -29,6 +29,7 @@ may and may not change is in [`docs/stability.md`](docs/stability.md).
 - **An `else` in a `match` on a variant is one error** (E0415), not three, also as `case _`. Its fix writes the missing cases in place of the `else`.
 - **`std.lists` has `count`, `filled` and `flatten`.**
 - **A local named like a builtin (E0203) gets a better name from the fix**: `length` for `len`, `all_items` for `all`, not `len_value` and `all_value`.
+  For a function or a constant (E0202) the message suggests one: `keys_of`, `find_in`.
 - **`vo test --mutate --in FILE`** changes the code of one file only. The tests are still the whole program's. In `vo mcp` it is `in`.
 
 ## 0.50.0

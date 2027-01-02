@@ -1,0 +1,26 @@
+# A function or constant named like a builtin: E0202, with a name to use instead where there is one the file does not have.
+const max = 3;
+
+fn keys(n: int) -> int {
+    return n;
+}
+
+fn find(n: int) -> int {
+    return n;
+}
+
+fn chr(n: int) -> int {
+    return n;
+}
+
+fn all(n: int) -> int {
+    return n;
+}
+
+fn all_of(n: int) -> int {
+    return n + 1;
+}
+
+fn main() uses console {
+    print(str(all_of(1)));
+}
